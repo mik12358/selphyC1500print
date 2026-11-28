@@ -210,12 +210,12 @@ final class SRGBConversionTests: XCTestCase {
     }
 }
 
-/// The four test pictures that come with the app, and their use in the validation assistant.
+/// The five test pictures that come with the app, and their use in the validation assistant.
 @MainActor
 final class BuiltInTestPhotoTests: XCTestCase {
-    func testTheFourPicturesAreThereAsPrintReadySRGB() throws {
+    func testTheSyntheticPicturesAreThereAsPrintReadySRGB() throws {
         XCTAssertTrue(BuiltInTestPhotos.available)
-        for role in PhotoRole.allCases {
+        for role in PhotoRole.allCases where role != .portraitLeaves {
             let url = try XCTUnwrap(BuiltInTestPhotos.url(for: role))
             let loaded = try ColorCorrectionService.loadSource(from: url)
             XCTAssertEqual(loaded.width, 1800, role.rawValue)
@@ -231,6 +231,32 @@ final class BuiltInTestPhotoTests: XCTestCase {
             maximum = max(maximum, abs(Int(pixels[index]) - Int(pixels[index + 1])), abs(Int(pixels[index + 1]) - Int(pixels[index + 2])))
         }
         XCTAssertLessThanOrEqual(maximum, 1)
+    }
+
+    func testThePortraitAmongLeavesIsAnAdobeRGBPhotograph() throws {
+        let url = try XCTUnwrap(BuiltInTestPhotos.url(for: .portraitLeaves))
+        let loaded = try ColorCorrectionService.loadSource(from: url)
+        XCTAssertEqual(loaded.width, 667)
+        XCTAssertEqual(loaded.height, 1000, "portrait-oriented")
+        let icc = try XCTUnwrap(loaded.embeddedICC, "the photograph carries its profile")
+        XCTAssertTrue(String(decoding: icc, as: UTF8.self).contains("Adobe RGB"), "a source wider than sRGB, part of the test")
+    }
+
+    func testASessionSavedWithFourPhotoRolesGetsTheFifth() throws {
+        var data = ValidationSessionData()
+        data.visual = [PhotoRole.portrait, .foliageSky, .lowKey, .blackAndWhite].map { VisualVerdict(photoRole: $0.rawValue) }
+        data.visual[0].choice = .corrected
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("selphy-roles-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let store = folder.appendingPathComponent("validation-session.json")
+        try JSONEncoder().encode(data).write(to: store)
+        let suite = "selphy-roles-\(UUID().uuidString)"
+        addTeardownBlock { UserDefaults().removePersistentDomain(forName: suite) }
+        let model = ValidationModel(settings: AppSettings(defaults: try XCTUnwrap(UserDefaults(suiteName: suite))), storeURL: store)
+        XCTAssertEqual(model.data.visual.map(\.photoRole), PhotoRole.allCases.map(\.rawValue))
+        XCTAssertEqual(model.data.visual[0].choice, .corrected, "earlier verdicts are kept")
+        XCTAssertEqual(model.data.visual.last?.choice, .notJudged)
     }
 
     func testTheAssistantCanUseThemAndPrintThem() throws {

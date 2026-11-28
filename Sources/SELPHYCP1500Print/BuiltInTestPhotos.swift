@@ -1,9 +1,11 @@
 import Foundation
 
-/// The four test pictures that come with the app, one per role of the physical test (skin tones,
-/// foliage and sky, dark tones, neutral greys), rendered by `scripts/make-test-photos.py`:
-/// synthetic, so free of rights and with every tone known. 1800 x 1200 pixels (6 x 4 in at
-/// 300 ppi), sRGB PNG with an embedded profile.
+/// The five test pictures that come with the app, one per role of the physical test. Four are
+/// rendered by `scripts/make-test-photos.py` (skin tones, foliage and sky, dark tones, neutral
+/// greys): synthetic, so free of rights and with every tone known, 1800 x 1200 pixels (6 x 4 in at
+/// 300 ppi), sRGB PNG with an embedded profile. The fifth is a real photograph free of copyright,
+/// a portrait among leaves (skin and greens together), 667 x 1000 pixels in Adobe RGB: it also
+/// exercises a source wider than sRGB and a portrait-oriented sheet.
 enum BuiltInTestPhotos {
     static func fileName(for role: PhotoRole) -> String {
         switch role {
@@ -11,6 +13,7 @@ enum BuiltInTestPhotos {
         case .foliageSky: "foliage-sky.png"
         case .lowKey: "low-key.png"
         case .blackAndWhite: "black-and-white.png"
+        case .portraitLeaves: "portrait-leaves.png"
         }
     }
 

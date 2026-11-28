@@ -3,10 +3,10 @@
 // the placeholders match.
 enum ItalianStrings {
     static let table: [String: String] = [
-        "The chart is printed five times: original and corrected, with the printer's Image Optimize off and on, and corrected with the other rendering intent. Four photographs (optional: your own, or the test pictures that come with the app) are printed as original and corrected.": "La carta di prova viene stampata cinque volte: originale e corretta, con l'Image Optimize della stampante disattivato e attivo, e corretta con l'altro rendering intent. Quattro fotografie (facoltative: tue, o le immagini di prova incluse nell'app) vengono stampate originali e corrette.",
+        "The chart is printed five times: original and corrected, with the printer's Image Optimize off and on, and corrected with the other rendering intent. Five photographs (optional: your own, or the test pictures that come with the app) are printed as original and corrected.": "La carta di prova viene stampata cinque volte: originale e corretta, con l'Image Optimize della stampante disattivato e attivo, e corretta con l'altro rendering intent. Cinque fotografie (facoltative: tue, o le immagini di prova incluse nell'app) vengono stampate originali e corrette.",
         "built-in": "inclusa",
         "Use the built-in test pictures": "Usa le immagini di prova incluse",
-        "Four synthetic pictures made for this test (skin tones from light to deep, foliage and sky, a dark still life, a neutral grey still life with a step wedge): every tone is known and they can be shared freely. Your own photographs show the problems on the pictures you print.": "Quattro immagini sintetiche create per questa prova (incarnati dal chiaro allo scuro, fogliame e cielo, una natura morta scura, una natura morta in grigi neutri con scala di grigi): ogni tono è noto e si possono condividere liberamente. Le tue fotografie mostrano i problemi sulle immagini che stampi davvero.",
+        "Four synthetic pictures made for this test (skin tones from light to deep, foliage and sky, a dark still life, a neutral grey still life with a step wedge), where every tone is known, and a real copyright-free photograph of a portrait among leaves in Adobe RGB: they can all be shared freely. Your own photographs show the problems on the pictures you print.": "Quattro immagini sintetiche create per questa prova (incarnati dal chiaro allo scuro, fogliame e cielo, una natura morta scura, una natura morta in grigi neutri con scala di grigi), in cui ogni tono è noto, e una fotografia reale libera da copyright di un ritratto tra le foglie, in Adobe RGB: si possono condividere tutte liberamente. Le tue fotografie mostrano i problemi sulle immagini che stampi davvero.",
         "Completed": "Completato",
         "Passed": "Superato",
         "Not passed": "Non superato",
@@ -280,6 +280,7 @@ enum ItalianStrings {
         "Analysing scan %d of %d…": "Analisi della scansione %d di %d…",
         "Back": "Indietro",
         "Before every sheet: Setup > Print settings > Image Optimize as the print order says (off, ON only where marked).": "Prima di ogni foglio: Setup > Print settings > Image Optimize come indica l'ordine di stampa (spento, ON solo dove indicato).",
+        "Portrait among leaves (real photograph)": "Ritratto tra le foglie (fotografia reale)",
         "Black and white": "Bianco e nero",
         "Chart prints": "Stampe della carta di prova",
         "Chart prints (ΔE00, paper-relative)": "Stampe della carta di prova (ΔE00, relativo alla carta)",

@@ -3,14 +3,19 @@
 Versioning: `0.0.x` pre-releases while verification is incomplete; `1.0.0` only once the
 checklist in `Documentation/RELEASE.md` is fully ticked.
 
-## [Unreleased]
+## [0.0.10] - 2026-11-28
+Tenth pre-release. Not verified on physical prints.
 
 ### Added
-- **Built-in test pictures** for the physical validation, one per role: skin tones (six tones from
+- **Built-in test pictures** for the physical validation, four synthetic ones: skin tones (six tones from
   light to deep, softly lit), foliage and sky, a low-key still life, a neutral grey still life with
   a 21-step wedge. Synthetic (rendered by `scripts/make-test-photos.py`, deterministic): free of
   rights, every tone known. 1800 x 1200 px (6 x 4 in at 300 ppi), sRGB PNG. In the assistant:
   **Use the built-in test pictures**; your own photographs can still be chosen.
+- **A fifth photograph in the validation**: a real, copyright-free portrait among leaves, for skin
+  and greens together in a real photograph. It comes with the app (667 x 1000 px, Adobe RGB, so it
+  also exercises a source wider than sRGB, and a portrait-oriented sheet). The validation now prints
+  15 sheets; sessions saved by earlier versions keep their photographs and get the new verdict row.
 
 ### Changed
 - Full screen: each full-resolution layer computes only what it needs (no statistics; the sRGB copy

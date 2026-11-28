@@ -289,8 +289,8 @@ final class ValidationTests: XCTestCase {
 
     func testPlanIsCompleteBlindAndReproducible() {
         let plan = ValidationPlan.make(mode: .scanner, photos: PhotoRole.allCases, seed: 20261128)
-        XCTAssertEqual(plan.count, 13)
-        XCTAssertEqual(Set(plan.map(\.code)).count, 13)
+        XCTAssertEqual(plan.count, 15, "five chart variants, five photographs as original and corrected")
+        XCTAssertEqual(Set(plan.map(\.code)).count, 15)
         XCTAssertEqual(plan.first?.code, "P01")
         XCTAssertEqual(plan.filter { $0.imageOptimizeOn }.count, 2, "V3 and V4")
         XCTAssertEqual(Set(plan.compactMap(\.chartVariant)), Set(ChartVariant.allCases))

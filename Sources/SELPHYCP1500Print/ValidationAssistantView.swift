@@ -282,13 +282,13 @@ struct ValidationAssistantView: View {
     private var files: some View {
         VStack(alignment: .leading, spacing: 12) {
             paragraph(model.data.mode == .scanner
-                      ? tr("The chart is printed five times: original and corrected, with the printer's Image Optimize off and on, and corrected with the other rendering intent. Four photographs (optional: your own, or the test pictures that come with the app) are printed as original and corrected.")
+                      ? tr("The chart is printed five times: original and corrected, with the printer's Image Optimize off and on, and corrected with the other rendering intent. Five photographs (optional: your own, or the test pictures that come with the app) are printed as original and corrected.")
                       : tr("The chart is printed as original and corrected; your photographs as original and corrected, to be compared side by side."))
             GroupBox(tr("Photographs")) {
                 VStack(alignment: .leading, spacing: 8) {
                     ForEach(PhotoRole.allCases) { role in
                         HStack {
-                            Text(role.title).frame(width: 190, alignment: .leading)
+                            Text(role.title).fixedSize(horizontal: false, vertical: true).frame(width: 220, alignment: .leading)
                             if let slot = model.data.photos.first(where: { $0.role == role }) {
                                 Text(slot.name).lineLimit(1).truncationMode(.middle)
                                 if slot.builtIn == true { Text(tr("built-in")).font(.caption).foregroundStyle(.secondary) }
@@ -306,7 +306,7 @@ struct ValidationAssistantView: View {
                             Button(tr("Use the built-in test pictures")) { model.useBuiltInPhotos() }
                             Spacer()
                         }
-                        note(tr("Four synthetic pictures made for this test (skin tones from light to deep, foliage and sky, a dark still life, a neutral grey still life with a step wedge): every tone is known and they can be shared freely. Your own photographs show the problems on the pictures you print."))
+                        note(tr("Four synthetic pictures made for this test (skin tones from light to deep, foliage and sky, a dark still life, a neutral grey still life with a step wedge), where every tone is known, and a real copyright-free photograph of a portrait among leaves in Adobe RGB: they can all be shared freely. Your own photographs show the problems on the pictures you print."))
                     }
                     note(tr("The black-and-white photograph settles how neutral greys print; skin tones, foliage and dark pictures show the typical problems."))
                 }

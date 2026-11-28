@@ -30,9 +30,10 @@ enum Bookmarks {
     }
 }
 
-/// The four photographs of the physical test.
+/// The five photographs of the physical test.
 enum PhotoRole: String, Codable, CaseIterable, Identifiable, Sendable {
     case portrait, foliageSky = "foliage-sky", lowKey = "low-key", blackAndWhite = "black-and-white"
+    case portraitLeaves = "portrait-leaves"
 
     var id: String { rawValue }
 
@@ -42,6 +43,7 @@ enum PhotoRole: String, Codable, CaseIterable, Identifiable, Sendable {
         case .foliageSky: tr("Foliage and sky")
         case .lowKey: tr("Low-key (dark tones)")
         case .blackAndWhite: tr("Black and white")
+        case .portraitLeaves: tr("Portrait among leaves (real photograph)")
         }
     }
 }
@@ -304,7 +306,10 @@ final class ValidationModel {
             }
         }
         let renewed = loaded.renewStaleBookmarks()
-        if loaded.visual.isEmpty { loaded.visual = PhotoRole.allCases.map { VisualVerdict(photoRole: $0.rawValue) } }
+        // Sessions saved before a role existed get its verdict too, at the end.
+        for role in PhotoRole.allCases where !loaded.visual.contains(where: { $0.photoRole == role.rawValue }) {
+            loaded.visual.append(VisualVerdict(photoRole: role.rawValue))
+        }
         data = loaded
         storageWarning = warning
         if renewed { save() }
@@ -395,7 +400,7 @@ final class ValidationModel {
         data.exportedAt = nil
     }
 
-    /// Fills the four photographs with the test pictures that come with the app.
+    /// Fills the five photographs with the test pictures that come with the app.
     func useBuiltInPhotos() {
         guard BuiltInTestPhotos.available else { return }
         data.photos = PhotoRole.allCases.map { role in
@@ -496,7 +501,8 @@ final class ValidationModel {
             "SELPHY CP1500 print validation – files to print",
             "",
             "Print the files in code order (P01, P02, ...) from Preview: File > Print, paper size Postcard (100 x 148 mm),",
-            "the same scaling and borderless choice for every sheet. Write only the code on the back of each print.",
+            "the same scaling and borderless choice for every sheet. Keep Auto Rotate on, so that portrait-oriented pictures",
+            "fill the sheet like the others. Write only the code on the back of each print.",
             "Before every sheet check on the printer: Setup > Print settings > Image Optimize (it resets at power-off).",
             "",
             "Code  Image Optimize",
