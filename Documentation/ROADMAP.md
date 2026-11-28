@@ -177,6 +177,7 @@ Owner feedback (2026-11-24, screenshot of release 0.0.1): the window is unattrac
 - [ ] Scanner check moved first: three sessions. (1) Scanner, any time: introduction, reference chart, scanner check. (2) Printing: files, print session. (3) Measuring, at least 24 h later: chart scans, photographs, report. Saved sessions reopen at the matching step.
 - [ ] Every chart scan compared automatically with the ColorChecker scan (bit depth, embedded profile, resolution), with a warning when they differ; an optional ColorChecker re-scan on measuring day (owner to decide whether the app proposes it).
 - [ ] Scanner check diagnosis: neutral row cast (colour balance, per-channel brightness), white and black L* (curve, brightness, levels), chroma ratio measured/reference (saturation, colour space), clipped channels, 8-bit or untagged files; per-patch table with measured and reference Lab.
+- [ ] Scanner profile self-check: when the chosen scanner profile carries its own measurements (ArgyllCMS profiles keep them in the `targ` tag), re-apply the profile to them and warn when it does not reproduce them (owner's first profile: matrix-only with linear curves, built on gamma-encoded TIFF data, 18 dE00 on its own patches; a shaper+matrix fit of the same data gives about 2). Also warn on matrix-only profiles with identity curves.
 - [ ] VueScan help in the scanner-check step: the settings for VueScan 9.8 (Input, Color, Output tabs) and the principle for other scanner software (profile applied once, output profile embedded).
 
 ### M6 - Release
