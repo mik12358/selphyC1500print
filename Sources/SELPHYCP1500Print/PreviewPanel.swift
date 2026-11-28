@@ -256,10 +256,14 @@ struct PreviewPanel: View {
                 }
                 .pickerStyle(.segmented)
                 .labelsHidden()
-                .frame(maxWidth: 380)
+                // Its own width: a narrower slot does not shrink a segmented control, it spills
+                // out of it, over the text beside it and past the leading edge.
+                .fixedSize()
                 Text(tr("Shows the sheet as the print dialog would place the image; the dimmed part is cut off."))
                     .font(.caption)
                     .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
             }
         default:
             EmptyView()

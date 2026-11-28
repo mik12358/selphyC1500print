@@ -3,6 +3,13 @@
 Versioning: `0.0.x` pre-releases while verification is incomplete; `1.0.0` only once the
 checklist in `Documentation/RELEASE.md` is fully ticked.
 
+## [Unreleased]
+
+### Fixed
+- Preview, **Postcard layout**: the image placement control (Fit the whole image / Fill the paper)
+  was squeezed into a slot narrower than itself, so it spilled past the left edge of the row and
+  over the explanation next to it. It now takes its own width and the explanation wraps beside it.
+
 ## [0.0.10] - 2026-11-28
 Tenth pre-release. Not verified on physical prints.
 

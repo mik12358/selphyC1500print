@@ -225,6 +225,12 @@ final class HostedView {
     }
 
     /// The pop-up menus (menu-style pickers) of the window.
+    /// The frame of a node on the screen, as the accessibility tree reports it.
+    func frame(of node: Node) -> CGRect? {
+        guard node.object.responds(to: NSSelectorFromString("accessibilityFrame")) else { return nil }
+        return (node.object.value(forKey: "accessibilityFrame") as? NSValue)?.rectValue
+    }
+
     func popUpMenus() -> [Node] { nodes().filter { $0.role == NSAccessibility.Role.popUpButton.rawValue } }
 
     /// The value shown by the pop-up menu labelled `label` (its selected item).
@@ -444,6 +450,34 @@ final class InterfaceTests: XCTestCase {
         XCTAssertTrue(window.waitUntil(timeout: 20) { window.shows(compareHint) }, window.dump())
         window.choose(tr("Original"))
         XCTAssertTrue(window.waitUntil { !window.shows(compareHint) }, window.dump())
+    }
+
+    func testThePostcardLayoutControlsStayInTheirPlace() throws {
+        let settings = try interfaceSettings(profile: true)
+        let photos = try interfacePhotos(1)
+        let window = HostedView(ContentView(initialPhotos: photos).environment(settings).environment(PhotoSelection()))
+        defer { window.close() }
+        for language in [AppLanguage.english, .italian] {
+            settings.language = language
+            let caption = tr("Shows the sheet as the print dialog would place the image; the dimmed part is cut off.")
+            window.choose(tr("Postcard layout"))
+            XCTAssertTrue(window.waitUntil(timeout: 20) { window.shows(caption) }, window.dump())
+            window.pump(0.3)
+            let nodes = window.nodes()
+            let staticText = NSAccessibility.Role.staticText.rawValue
+            func segmentedControls(in view: NSView) -> [NSSegmentedControl] {
+                ((view as? NSSegmentedControl).map { [$0] } ?? []) + view.subviews.flatMap(segmentedControls)
+            }
+            let control = try XCTUnwrap(segmentedControls(in: window.host).first { control in
+                (0..<control.segmentCount).contains { control.label(forSegment: $0) == PrintFit.fill.title }
+            }, window.dump())
+            let segments = window.window.convertToScreen(control.convert(control.bounds, to: nil))
+            let text = try XCTUnwrap(window.frame(of: try XCTUnwrap(nodes.first { $0.role == staticText && $0.matches(caption) })))
+            let view = try XCTUnwrap(window.frame(of: try XCTUnwrap(nodes.first { $0.role == staticText && $0.matches(tr("View")) })))
+            XCTAssertGreaterThanOrEqual(control.frame.width + 1, control.intrinsicContentSize.width, "\(language): not squeezed")
+            XCTAssertLessThanOrEqual(segments.maxX, text.minX + 1, "\(language): the caption starts after the segments")
+            XCTAssertGreaterThanOrEqual(segments.minX + 1, view.minX, "\(language): aligned with the row above, not past it")
+        }
     }
 
     func testTheLanguageChangesTheOpenWindowsAtOnce() throws {
