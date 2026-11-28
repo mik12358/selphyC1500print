@@ -171,6 +171,14 @@ Owner feedback (2026-11-24, screenshot of release 0.0.1): the window is unattrac
 - [x] Fifth photo role: a real copyright-free portrait among leaves (skin and greens, Adobe RGB source, portrait orientation).
 - [ ] Raise the minimum to macOS 27.2 (`Package.swift`, `Packaging/Info.plist`, README, user guide) once the CI runner image runs 27.2: a binary built for 27.2 does not run on the 27.0.1 runner, so the macOS tests would stop running.
 
+### M3.4 - Validation assistant, scanner first (owner requests, 2026-11-28; for the next release)
+- [ ] PNG scans accepted in the scanner-check and chart-scan steps (the decoder already reads 16-bit PNG; only the file choosers are TIFF-only).
+- [ ] Scan texts corrected in the assistant, the user guide and `PHYSICAL_VALIDATION.md`: 16-bit TIFF or PNG, 300 dpi is enough (chart patches about 150 px, the centre 60% sampled); two valid routes for the scanner profile, with VueScan's as the recommended one (profile applied by VueScan, output colour space ProPhoto RGB embedded, no scanner profile chosen in the app). VueScan cannot write device RGB; its raw files skip the colour settings, so the VueScan profile does not apply to them. Sheet count 13 -> 15.
+- [ ] Scanner check moved first: three sessions. (1) Scanner, any time: introduction, reference chart, scanner check. (2) Printing: files, print session. (3) Measuring, at least 24 h later: chart scans, photographs, report. Saved sessions reopen at the matching step.
+- [ ] Every chart scan compared automatically with the ColorChecker scan (bit depth, embedded profile, resolution), with a warning when they differ; an optional ColorChecker re-scan on measuring day (owner to decide whether the app proposes it).
+- [ ] Scanner check diagnosis: neutral row cast (colour balance, per-channel brightness), white and black L* (curve, brightness, levels), chroma ratio measured/reference (saturation, colour space), clipped channels, 8-bit or untagged files; per-patch table with measured and reference Lab.
+- [ ] VueScan help in the scanner-check step: the settings for VueScan 9.8 (Input, Color, Output tabs) and the principle for other scanner software (profile applied once, output profile embedded).
+
 ### M6 - Release
 - [x] User documentation with limitations: `Documentation/USER_GUIDE.md` (0.0.7); release checklist and versioned releases exist.
 - [ ] Keep the "experimental" label until track P has produced evidence.
@@ -180,7 +188,7 @@ Owner feedback (2026-11-24, screenshot of release 0.0.1): the window is unattrac
 - [x] ColorChecker Classic made before 2014 (owner, 2026-11-27): the before-November-2014 values are the default in the app and in `check_scanner.py`.
 - [ ] **Owner to do before print day:** how VueScan outputs the scan (profile applied or not), and the printer's native raster.
 
-Not blocking. Procedure and tools: `Documentation/PHYSICAL_VALIDATION.md` (`validation/`: chart generator, scan analysis, scanner check, report, self-tested with synthetic scans). First session planned for the owner's physical prints (13 sheets, ColorChecker-checked scanner chain, no repeats). Original sketch: matched uncorrected/corrected chart set (ramps, shadow steps, skin tones, primaries, gradient, one photograph) at the printer's native raster, 3 repeats, same paper pack and settings, randomised order, neutral light, measured patches if an instrument is available; results in `Documentation/validation/`. Use it to confirm or revise the default intent/BPC and the print-path identity assumption.
+Not blocking. Procedure and tools: `Documentation/PHYSICAL_VALIDATION.md` (`validation/`: chart generator, scan analysis, scanner check, report, self-tested with synthetic scans). First session planned for the owner's physical prints (15 sheets, ColorChecker-checked scanner chain, no repeats). Original sketch: matched uncorrected/corrected chart set (ramps, shadow steps, skin tones, primaries, gradient, one photograph) at the printer's native raster, 3 repeats, same paper pack and settings, randomised order, neutral light, measured patches if an instrument is available; results in `Documentation/validation/`. Use it to confirm or revise the default intent/BPC and the print-path identity assumption.
 
 ## Working rules
 1. Never modify user source images.
