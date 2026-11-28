@@ -230,6 +230,12 @@ final class ValidationTests: XCTestCase {
         XCTAssertLessThan(result.summary.max, 0.01)
         XCTAssertTrue(result.isTrustworthy)
         XCTAssertEqual(result.resolution, 1)
+        XCTAssertEqual(result.readAsSRGB, true, "no scanner profile and nothing embedded")
+        XCTAssertEqual(result.scanInfo?.bitsPerComponent, 16)
+        XCTAssertNil(result.scanInfo?.profileDigest)
+        // The first patch has a red channel at 0: clipped.
+        XCTAssertEqual(result.clippedPatches?.first, 0)
+        XCTAssertFalse(result.clippedPatches?.contains(7) ?? true)
         let interpolated = ScannerCheck.patchCentres(corners: corners, columns: 6, rows: 4)[7]
         XCTAssertEqual(interpolated.x, centre(1, 1).x, accuracy: 1e-9)
         XCTAssertEqual(interpolated.y, centre(1, 1).y, accuracy: 1e-9)

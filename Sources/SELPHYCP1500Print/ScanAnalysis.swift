@@ -12,6 +12,14 @@ struct ScanImage {
     let embeddedICC: Data?
     /// Name of the embedded profile, if any.
     let profileName: String?
+    /// Bits per channel of the file (8 or 16).
+    var bitsPerComponent: Int = 16
+    var dpi: Double?
+
+    /// How the file was saved, to compare scans with each other.
+    var info: ScanFileInfo {
+        ScanFileInfo(bitsPerComponent: bitsPerComponent, dpi: dpi, profileName: profileName, embeddedICC: embeddedICC)
+    }
 
     enum LoadError: LocalizedError {
         case unreadable(String)
@@ -41,8 +49,12 @@ struct ScanImage {
                 rgb[i * 3 + 2] = UInt16(bigEndian: words[i * 4 + 2])
             }
         }
+        let properties = CGImageSourceCreateWithURL(url as CFURL, nil)
+            .flatMap { CGImageSourceCopyPropertiesAtIndex($0, 0, nil) as? [CFString: Any] }
+        let depth = (properties?[kCGImagePropertyDepth] as? NSNumber)?.intValue ?? 16
         return ScanImage(width: loaded.width, height: loaded.height, rgb16: rgb,
-                         embeddedICC: loaded.embeddedICC, profileName: loaded.profileName)
+                         embeddedICC: loaded.embeddedICC, profileName: loaded.profileName,
+                         bitsPerComponent: depth, dpi: loaded.dpi?.width)
     }
 
     /// A reduced copy for display (8-bit, in the scan's own colour space).
@@ -79,7 +91,7 @@ enum ScanAnalysisError: LocalizedError {
             case SELPHY_ERR_CHART_SHAPE: tr("The corner marks do not form the expected rectangle: check the scan.")
             default: trf("Colour core error: %@", String(cString: selphy_status_message(status)))
             }
-        case .noScannerProfile: tr("No scanner profile: embed it in the TIFF or choose it.")
+        case .noScannerProfile: tr("No scanner profile: embed the output profile in the scan or choose the scanner profile.")
         case .patchOutside: tr("A patch lies outside the scan: check the corner points.")
         }
     }
@@ -278,6 +290,12 @@ struct ScannerCheckResult: Codable, Equatable, Sendable {
     /// twice or not at all" check).
     var alternativeProfile: String?
     var alternativeMean: Double?
+    /// How the scan file was saved (absent in sessions of version 0.0.10 and earlier).
+    var scanInfo: ScanFileInfo?
+    /// Patches with clipped channels (indices).
+    var clippedPatches: [Int]?
+    /// Neither a scanner profile nor an embedded one: the values were read as sRGB.
+    var readAsSRGB: Bool?
 
     /// A flatbed typically measures a ColorChecker within a few dE00; above this something is off.
     static let suspiciousMean = 5.0
@@ -293,6 +311,7 @@ struct ScannerCheckResult: Codable, Equatable, Sendable {
         case measuredLab = "measured_lab", referenceLab = "reference_lab"
         case de00, summary
         case profileUsed = "profile_used", alternativeProfile = "alternative_profile", alternativeMean = "alternative_mean"
+        case scanInfo = "scan_info", clippedPatches = "clipped_patches", readAsSRGB = "read_as_srgb"
     }
 }
 
@@ -333,6 +352,28 @@ enum ScannerCheck {
         return out
     }
 
+    /// Patches where more than 2% of the sampled pixels have a channel at 0 or at the maximum.
+    static func clippedPatches(_ scan: ScanImage, corners: [CGPoint], model: ColourTargetModel) -> [Int] {
+        let centres = patchCentres(corners: corners, columns: model.columns, rows: model.rows)
+        let pitch = hypot(corners[1].x - corners[0].x, corners[1].y - corners[0].y) / Double(model.columns - 1)
+        let radius = max(2, Int(pitch * 0.22))
+        var out: [Int] = []
+        for (index, centre) in centres.enumerated() {
+            let x0 = max(0, Int(centre.x) - radius), x1 = min(scan.width, Int(centre.x) + radius + 1)
+            let y0 = max(0, Int(centre.y) - radius), y1 = min(scan.height, Int(centre.y) + radius + 1)
+            guard x1 > x0, y1 > y0 else { continue }
+            var clipped = 0
+            for y in y0..<y1 {
+                for x in x0..<x1 {
+                    let i = (y * scan.width + x) * 3
+                    if (0..<3).contains(where: { scan.rgb16[i + $0] == 0 || scan.rgb16[i + $0] == 65535 }) { clipped += 1 }
+                }
+            }
+            if Double(clipped) > 0.02 * Double((x1 - x0) * (y1 - y0)) { out.append(index) }
+        }
+        return out
+    }
+
     static func check(_ scan: ScanImage, corners: [CGPoint], reference: ReferenceSet, scannerICC: Data?) throws -> ScannerCheckResult {
         let samples = try samples(scan, corners: corners, model: reference.model)
         // The profile to use: the one chosen for the scanner, else the embedded one, else sRGB.
@@ -358,6 +399,8 @@ enum ScannerCheck {
             corners: corners.map { [Double($0.x), Double($0.y)] },
             measuredLab: measured.map { $0.map(DeltaStats.round3) }, referenceLab: reference3,
             de00: de.map(DeltaStats.round3), summary: DeltaStats(de), profileUsed: candidates[0].0,
-            alternativeProfile: alternativeName, alternativeMean: alternativeMean)
+            alternativeProfile: alternativeName, alternativeMean: alternativeMean, scanInfo: scan.info,
+            clippedPatches: clippedPatches(scan, corners: corners, model: reference.model),
+            readAsSRGB: scannerICC == nil && scan.embeddedICC == nil)
     }
 }

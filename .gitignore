@@ -10,6 +10,8 @@ xcuserdata/
 *.icc
 *.icm
 !/ICC-Profile165-CP1500.icc
+# Synthetic test profiles written by scripts/make-scanner-profile-fixtures.py.
+!/Tests/Fixtures/scanner-*.icc
 
 # CMake build trees
 build/

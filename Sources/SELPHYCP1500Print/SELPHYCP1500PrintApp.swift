@@ -51,7 +51,8 @@ struct SELPHYCP1500PrintApp: App {
         .windowResizability(.contentMinSize)
         // Advanced > Print validation assistant: the physical test, step by step (M3.3).
         Window(tr("Print validation assistant"), id: ValidationAssistantView.windowID) {
-            ValidationAssistantView(model: validation)
+            // A saved session reopens where it was left, whatever the order of the steps.
+            ValidationAssistantView(model: validation, initialStep: validation.resumeStep(profileChosen: settings.profileBookmark != nil))
                 .environment(settings)
         }
         .defaultSize(width: 1040, height: 760)

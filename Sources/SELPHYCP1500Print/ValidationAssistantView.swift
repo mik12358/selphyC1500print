@@ -2,9 +2,10 @@ import AppKit
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// The steps of the print validation assistant (Documentation/PHYSICAL_VALIDATION.md).
+/// The steps of the print validation assistant (Documentation/PHYSICAL_VALIDATION.md), in the
+/// order of the sessions: the scanner first, then the printing, then the measuring 24 hours later.
 enum ValidationStep: String, CaseIterable, Identifiable {
-    case intro, reference, files, printing, scannerCheck, scans, visual, report
+    case intro, reference, scannerCheck, files, printing, scannerAgain, scans, visual, report
 
     var id: String { rawValue }
 
@@ -15,6 +16,7 @@ enum ValidationStep: String, CaseIterable, Identifiable {
         case .files: tr("Files to print")
         case .printing: tr("Print session")
         case .scannerCheck: tr("Scanner check")
+        case .scannerAgain: tr("ColorChecker again")
         case .scans: tr("Chart scans")
         case .visual: tr("Photographs")
         case .report: tr("Report")
@@ -28,6 +30,7 @@ enum ValidationStep: String, CaseIterable, Identifiable {
         case .files: "doc.on.doc"
         case .printing: "printer"
         case .scannerCheck: "scanner"
+        case .scannerAgain: "arrow.triangle.2.circlepath"
         case .scans: "doc.viewfinder"
         case .visual: "eye"
         case .report: "doc.text"
@@ -36,8 +39,33 @@ enum ValidationStep: String, CaseIterable, Identifiable {
 
     func isVisible(in mode: ValidationMode) -> Bool {
         switch self {
-        case .reference, .scannerCheck, .scans: mode == .scanner
+        case .reference, .scannerCheck, .scannerAgain, .scans: mode == .scanner
         default: true
+        }
+    }
+
+    var session: ValidationSessionPart {
+        switch self {
+        case .intro: .start
+        case .reference, .scannerCheck: .scanner
+        case .files, .printing: .printing
+        case .scannerAgain, .scans, .visual, .report: .measuring
+        }
+    }
+}
+
+/// The sessions of the validation: each can be done on another day.
+enum ValidationSessionPart: Int, CaseIterable, Identifiable {
+    case start, scanner, printing, measuring
+    var id: Int { rawValue }
+
+    func title(in mode: ValidationMode) -> String {
+        switch self {
+        case .start: ""
+        case .scanner: tr("Scanner, any day")
+        case .printing: tr("Printing")
+        case .measuring: mode == .scanner ? tr("Measuring, at least 24 hours after printing")
+                                          : tr("Comparing, at least 24 hours after printing")
         }
     }
 }
@@ -50,7 +78,10 @@ struct ValidationAssistantView: View {
     @State private var step: ValidationStep? = .intro
     @State private var colorCheckerScan: ScanImage?
     @State private var colorCheckerThumbnail: CGImage?
+    @State private var againScan: ScanImage?
+    @State private var againThumbnail: CGImage?
     @State private var confirmingReset = false
+    @State private var showingScannerHelp = false
 
     /// The model belongs to the app (one session, read from disk once at launch).
     init(model: ValidationModel, initialStep: ValidationStep = .intro) {
@@ -63,17 +94,15 @@ struct ValidationAssistantView: View {
     var body: some View {
         NavigationSplitView {
             List(selection: $step) {
-                ForEach(Array(steps.enumerated()), id: \.element) { index, item in
-                    HStack {
-                        Label("\(index + 1). \(item.title)", systemImage: item.systemImage)
-                        Spacer()
-                        if isDone(item) {
-                            // Without a label VoiceOver reads the symbol as "Selected".
-                            Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
-                                .accessibilityLabel(tr("Completed"))
+                ForEach(sessions) { part in
+                    let items = steps.filter { $0.session == part }
+                    if part == .start {
+                        ForEach(items) { stepRow($0) }
+                    } else {
+                        Section(trf("Session %d · %@", sessionNumber(part), part.title(in: model.data.mode))) {
+                            ForEach(items) { stepRow($0) }
                         }
                     }
-                    .tag(item)
                 }
             }
             .navigationSplitViewColumnWidth(min: 200, ideal: 220)
@@ -100,6 +129,8 @@ struct ValidationAssistantView: View {
                 model.reset()
                 colorCheckerScan = nil
                 colorCheckerThumbnail = nil
+                againScan = nil
+                againThumbnail = nil
                 step = .intro
             }
         } message: {
@@ -108,20 +139,29 @@ struct ValidationAssistantView: View {
         .task { await model.updateReport() }
     }
 
-    private func isDone(_ item: ValidationStep) -> Bool {
-        let d = model.data
-        switch item {
-        case .intro: return settings.profileBookmark != nil
-        case .reference: return true
-        case .files: return d.exportedAt != nil
-        case .printing: return !d.record.isEmpty && PrintChecklist.items.allSatisfy { d.checklist[$0.key] == true }
-        case .scannerCheck: return d.scannerCheck != nil
-        case .scans:
-            let charts = d.plan.filter { $0.chartVariant != nil }
-            return !charts.isEmpty && charts.allSatisfy { d.scans[$0.code]?.result != nil }
-        case .visual: return d.visual.contains { $0.choice != .notJudged }
-        case .report: return false
+    private var sessions: [ValidationSessionPart] {
+        ValidationSessionPart.allCases.filter { part in steps.contains { $0.session == part } }
+    }
+
+    private func sessionNumber(_ part: ValidationSessionPart) -> Int {
+        (sessions.filter { $0 != .start }.firstIndex(of: part) ?? 0) + 1
+    }
+
+    private func stepRow(_ item: ValidationStep) -> some View {
+        HStack {
+            Label("\((steps.firstIndex(of: item) ?? 0) + 1). \(item.title)", systemImage: item.systemImage)
+            Spacer()
+            if isDone(item) {
+                // Without a label VoiceOver reads the symbol as "Selected".
+                Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
+                    .accessibilityLabel(tr("Completed"))
+            }
         }
+        .tag(item)
+    }
+
+    private func isDone(_ item: ValidationStep) -> Bool {
+        model.isDone(item, profileChosen: settings.profileBookmark != nil)
     }
 
     // MARK: Layout helpers
@@ -135,6 +175,7 @@ struct ValidationAssistantView: View {
         case .files: files
         case .printing: printing
         case .scannerCheck: scannerCheck
+        case .scannerAgain: scannerAgain
         case .scans: scans
         case .visual: visual
         case .report: reportView
@@ -194,12 +235,14 @@ struct ValidationAssistantView: View {
         Text(text).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
     }
 
-    // MARK: 1. Introduction
+    // MARK: Introduction
 
     private var intro: some View {
         VStack(alignment: .leading, spacing: 12) {
             paragraph(tr("This assistant checks with real prints whether the pre-correction improves the printed colour, which rendering intent prints best, and whether the printer's own Image Optimize stays out of the way. It follows the procedure the project uses for its validation."))
-            paragraph(tr("It takes two sessions: printing (about an hour), and scanning at least 24 hours later, when the prints have settled. The assistant remembers where you are, so you can close it in between."))
+            paragraph(model.data.mode == .scanner
+                      ? tr("It takes three sessions: the scanner check, on any day before printing; printing (about an hour); and measuring, at least 24 hours after printing, when the prints have settled. The assistant remembers where you are, so you can close it in between.")
+                      : tr("It takes two sessions: printing (about an hour), and comparing at least 24 hours later, when the prints have settled. The assistant remembers where you are, so you can close it in between."))
             Picker(tr("How will you judge the prints?"), selection: $model.data.mode) {
                 ForEach(ValidationMode.allCases) { Text($0.title).tag($0) }
             }
@@ -216,11 +259,11 @@ struct ValidationAssistantView: View {
         }
     }
 
-    // MARK: 2. Reference chart
+    // MARK: Reference chart
 
     private var reference: some View {
         VStack(alignment: .leading, spacing: 12) {
-            paragraph(tr("The physical ColorChecker is scanned once to measure the error of the scanner chain. Its reference values depend on the chart model and on when it was made: X-Rite changed the formulation in November 2014."))
+            paragraph(tr("The physical ColorChecker is scanned to measure the error of the scanner chain: before printing, and again on measuring day. Its reference values depend on the chart model and on when it was made: X-Rite changed the formulation in November 2014."))
             ForEach(ColourTargetModel.allCases) { targetModel in
                 GroupBox(targetModel.title) {
                     VStack(alignment: .leading, spacing: 8) {
@@ -248,7 +291,7 @@ struct ValidationAssistantView: View {
         let selected = model.data.referenceID == set.id
         return Button {
             model.data.referenceID = set.id
-            model.data.scannerCheck = nil
+            model.data.clearCheckerResults()
         } label: {
             HStack(alignment: .top, spacing: 8) {
                 Image(systemName: selected ? "largecircle.fill.circle" : "circle")
@@ -277,7 +320,7 @@ struct ValidationAssistantView: View {
         if panel.runModal() == .OK, let url = panel.url { model.importReference(from: url) }
     }
 
-    // MARK: 3. Files to print
+    // MARK: Files to print
 
     private var files: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -361,7 +404,7 @@ struct ValidationAssistantView: View {
         Task { await model.exportPrintSet(to: folder) }
     }
 
-    // MARK: 4. Print session
+    // MARK: Print session
 
     private var printing: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -393,58 +436,90 @@ struct ValidationAssistantView: View {
         }
     }
 
-    // MARK: 5. Scanner check
+    // MARK: Scanner check (session 1)
 
     private var scannerCheck: some View {
         VStack(alignment: .leading, spacing: 12) {
-            paragraph(tr("Scan the ColorChecker with exactly the settings you will use for the prints: VueScan with every automatic correction off (levels, colour restoration, sharpening, dust), 16-bit TIFF, 600 dpi. Save the TIFF without applying your scanner profile, or with the profile embedded — never both."))
+            paragraph(tr("Scan the ColorChecker with exactly the settings you will use for the prints: every automatic correction off, a 48-bit (16 bits per channel) TIFF or PNG, 300 dpi or more, the output colour space embedded in the file. The scanner profile is applied once: here (recommended: your profile chosen below, the scanning software doing only its own conversion), or by the scanning software with a profile it made itself — never both."))
+            scannerHelp
             GroupBox(tr("Scanner profile")) {
-                HStack {
-                    Text(model.data.scannerProfileName ?? tr("none: the profile embedded in the scans is used"))
-                        .foregroundStyle(model.data.scannerProfileName == nil ? .secondary : .primary)
-                    Spacer()
-                    if model.data.scannerProfileName != nil { Button(tr("Remove")) { model.setScannerProfile(nil) } }
-                    Button(tr("Choose…")) { chooseScannerProfile() }
-                }
-                .padding(.vertical, 4)
-            }
-            GroupBox(trf("ColorChecker scan (%@)", model.data.reference.title)) {
-                VStack(alignment: .leading, spacing: 8) {
+                VStack(alignment: .leading, spacing: 6) {
                     HStack {
-                        Text(model.data.colorCheckerScanName ?? tr("no scan chosen"))
-                            .foregroundStyle(model.data.colorCheckerScanName == nil ? .secondary : .primary)
+                        Text(model.data.scannerProfileName ?? tr("none: the profile embedded in the scans is used"))
+                            .foregroundStyle(model.data.scannerProfileName == nil ? .secondary : .primary)
                         Spacer()
-                        Button(tr("Choose…")) { chooseColorCheckerScan() }
+                        if model.data.scannerProfileName != nil { Button(tr("Remove")) { model.setScannerProfile(nil) } }
+                        Button(tr("Choose…")) { chooseScannerProfile() }
                     }
-                    if let thumbnail = colorCheckerThumbnail, let scan = colorCheckerScan {
-                        let target = model.data.reference.model
-                        note(model.data.corners.count < 4
-                             ? trf("Click the centre of: %@. %@", target.cornerPatches[model.data.corners.count], target.orientationHint)
-                             : tr("The grid shows where each patch is sampled. Check it, then measure."))
-                        CornerPicker(image: thumbnail, scanSize: CGSize(width: scan.width, height: scan.height),
-                                     corners: $model.data.corners, model: target)
-                            .frame(height: 420)
-                        HStack {
-                            Button(tr("Clear the points")) { model.data.corners = []; model.data.scannerCheck = nil }
-                                .disabled(model.data.corners.isEmpty)
-                            Button(tr("Measure")) { Task { await model.runScannerCheck(scan: scan) } }
-                                .disabled(model.data.corners.count < 4)
-                                .keyboardShortcut(.return, modifiers: [.command])
-                        }
-                    }
-                    if let check = model.data.scannerCheck { scannerCheckResult(check) }
+                    if model.data.scannerProfileName != nil, let check = model.scannerProfileCheck { profileFindings(check) }
                 }
                 .padding(.vertical, 4)
             }
+            colorCheckerPanel(.first)
         }
         .task(id: model.data.colorCheckerScanBookmark) {
-            colorCheckerScan = await model.loadColorCheckerScan()
+            colorCheckerScan = await model.loadColorCheckerScan(slot: .first)
             colorCheckerThumbnail = colorCheckerScan?.thumbnail(maxDimension: 1400)
+        }
+        .task(id: model.data.scannerProfileBookmark) { await model.inspectScannerProfile() }
+    }
+
+    @ViewBuilder
+    private func profileFindings(_ check: ScannerProfileCheck) -> some View {
+        if let fit = check.selfFit {
+            if check.isSuspicious {
+                Label(trf("The profile does not reproduce the patches it was made from (ΔE00 mean %.1f): it cannot measure the prints. Make it again (with ArgyllCMS: colprof -as, shaper and matrix).", fit.mean),
+                      systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
+            } else {
+                Label(trf("The profile reproduces the %d patches it was made from within %.1f ΔE00 on average.", fit.n, fit.mean),
+                      systemImage: "checkmark.circle").foregroundStyle(.green)
+            }
+        }
+        if check.identityCurves {
+            note(tr("The profile has linear tone curves (a matrix only): it is right only for linear scan data, and scans saved as ordinary TIFF or PNG files are gamma-encoded."))
+        }
+    }
+
+    /// One of the two ColorChecker scans: choose the file, place the corners, measure.
+    @ViewBuilder
+    private func colorCheckerPanel(_ slot: ColorCheckerSlot) -> some View {
+        let scan = slot == .first ? colorCheckerScan : againScan
+        let thumbnail = slot == .first ? colorCheckerThumbnail : againThumbnail
+        let corners = model.data.corners(slot)
+        GroupBox(trf("ColorChecker scan (%@)", model.data.reference.title)) {
+            VStack(alignment: .leading, spacing: 8) {
+                HStack {
+                    Text(model.data.checkerScanName(slot) ?? tr("no scan chosen"))
+                        .foregroundStyle(model.data.checkerScanName(slot) == nil ? .secondary : .primary)
+                    Spacer()
+                    Button(tr("Choose…")) { chooseColorCheckerScan(slot) }
+                }
+                if let thumbnail, let scan {
+                    let target = model.data.reference.model
+                    note(corners.count < 4
+                         ? trf("Click the centre of: %@. %@", target.cornerPatches[corners.count], target.orientationHint)
+                         : tr("The grid shows where each patch is sampled. Check it, then measure."))
+                    CornerPicker(image: thumbnail, scanSize: CGSize(width: scan.width, height: scan.height),
+                                 corners: Binding(get: { model.data.corners(slot) }, set: { model.data.setCorners($0, slot) }),
+                                 model: target)
+                        .frame(height: 420)
+                    HStack {
+                        Button(tr("Clear the points")) { model.data.setCorners([], slot) }
+                            .disabled(corners.isEmpty)
+                        Button(tr("Measure")) { Task { await model.runScannerCheck(scan: scan, slot: slot) } }
+                            .disabled(corners.count < 4)
+                            .keyboardShortcut(.return, modifiers: [.command])
+                    }
+                }
+                if let check = model.data.check(slot) { scannerCheckResult(check) }
+            }
+            .padding(.vertical, 4)
         }
     }
 
     @ViewBuilder
     private func scannerCheckResult(_ check: ScannerCheckResult) -> some View {
+        let names = model.data.reference.patches.map(\.name)
         VStack(alignment: .leading, spacing: 6) {
             Text(String(format: "ΔE00 mean %.2f · median %.2f · 95th pct %.2f · max %.2f", check.summary.mean, check.summary.median,
                         check.summary.p95, check.summary.max))
@@ -462,9 +537,72 @@ struct ValidationAssistantView: View {
                      + (mean + 2 < check.summary.mean ? " " + tr("That is much lower: the scan was probably already converted, so do not apply the scanner profile again.") : ""))
             }
             let worst = check.de00.enumerated().sorted { $0.element > $1.element }.prefix(3)
-            Text(trf("Worst patches: %@", worst.map { "\(model.data.reference.patches[$0.offset].name) (\(String(format: "%.1f", $0.element)))" }.joined(separator: ", ")))
+            Text(trf("Worst patches: %@", worst.map { "\(names.indices.contains($0.offset) ? names[$0.offset] : "\($0.offset + 1)") (\(String(format: "%.1f", $0.element)))" }.joined(separator: ", ")))
                 .font(.caption).foregroundStyle(.secondary)
+            ForEach(Array(check.diagnosis(patchNames: names).enumerated()), id: \.offset) { _, finding in
+                Label(finding.text, systemImage: finding.isProblem ? "exclamationmark.triangle" : "checkmark.circle")
+                    .font(.callout)
+                    .foregroundStyle(finding.isProblem ? Color.orange : Color.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            DisclosureGroup(tr("Every patch")) {
+                Grid(alignment: .leading, horizontalSpacing: 14, verticalSpacing: 2) {
+                    GridRow {
+                        Text(tr("Patch")).bold()
+                        Text(tr("Measured L* a* b*")).bold()
+                        Text(tr("Reference L* a* b*")).bold()
+                        Text("ΔE00").bold()
+                    }
+                    ForEach(check.de00.indices, id: \.self) { i in
+                        GridRow {
+                            Text(names.indices.contains(i) ? names[i] : "\(i + 1)")
+                            Text(Self.labText(check.measuredLab[i]))
+                            Text(Self.labText(check.referenceLab[i]))
+                            Text(String(format: "%.1f", check.de00[i]))
+                        }
+                    }
+                }
+                .font(.caption.monospacedDigit())
+                .padding(.top, 4)
+            }
         }
+    }
+
+    static func labText(_ lab: [Double]) -> String {
+        lab.count == 3 ? String(format: "%5.1f %+6.1f %+6.1f", lab[0], lab[1], lab[2]) : ""
+    }
+
+    private var scannerHelp: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Button { showingScannerHelp.toggle() } label: {
+                Label(tr("How to set up the scanning software"), systemImage: showingScannerHelp ? "chevron.down" : "chevron.right")
+            }
+            .buttonStyle(.plain)
+            .foregroundStyle(Color.accentColor)
+            if showingScannerHelp { scannerHelpText }
+        }
+    }
+
+    private var scannerHelpText: some View {
+            VStack(alignment: .leading, spacing: 10) {
+                Text(tr("VueScan 9.8")).font(.headline)
+                note(tr("Input: Media Color, Bits per pixel 48 bit, Scan resolution 300 dpi, Auto skew off, Rotation None."))
+                note(tr("Filter: every filter off (Infrared clean, Restore colors, Restore fading, Grain reduction, Sharpen)."))
+                note(tr("Color: Color balance None; Curve low 0.25 and Curve high 0.75 (the defaults); Brightness and Brightness red, green, blue 1; Saturation as it was when the scanner was profiled; Scanner color space Built-in; Output color space ProPhoto RGB."))
+                note(tr("Output: TIFF (or PNG) file type 48 bit RGB, TIFF profile (or PNG profile) on, so that the output colour space is embedded; compression Off or Standard, both lossless."))
+                Text(tr("The scanner profile, with ArgyllCMS")).font(.headline)
+                note(tr("Scan the ColorChecker (or an IT8 target) with the settings above, then build the profile from that scan, giving the full path of ArgyllCMS's ref folder (with Homebrew: /opt/homebrew/share/argyll/ref):"))
+                Text("scanin -v -dipn scan.tif REF/ColorChecker.cht REF/ColorChecker.cie\ncolprof -v -D \"Scanner\" -qm -as scan")
+                    .font(.callout.monospaced())
+                    .textSelection(.enabled)
+                    .padding(8)
+                    .background(Color.secondary.opacity(0.1), in: RoundedRectangle(cornerRadius: 6))
+                note(tr("Open diag.tif to check that every patch was found, then choose scan.icc as the scanner profile. Use -as (curves and matrix): a matrix-only profile cannot follow the tone curve of a TIFF and misses the colours by several ΔE00. With an IT8 target use it8.cht and the reference file of its batch: the ColorChecker check is then independent of the profile."))
+                Text(tr("Other scanning software")).font(.headline)
+                note(tr("The same principle: every automatic correction off, 16 bits per channel, the output colour space embedded, the scanner profile applied once (by the scanning software or here, never both), and the same settings for the ColorChecker and for the prints."))
+            }
+            .padding(.top, 8)
+            .padding(.leading, 20)
     }
 
     private func chooseScannerProfile() {
@@ -473,17 +611,55 @@ struct ValidationAssistantView: View {
         if panel.runModal() == .OK, let url = panel.url { model.setScannerProfile(url) }
     }
 
-    private func chooseColorCheckerScan() {
+    private func chooseColorCheckerScan(_ slot: ColorCheckerSlot) {
         let panel = NSOpenPanel()
-        panel.allowedContentTypes = [.tiff]
-        if panel.runModal() == .OK, let url = panel.url { model.setColorCheckerScan(url) }
+        panel.allowedContentTypes = Self.scanTypes
+        if panel.runModal() == .OK, let url = panel.url { model.setColorCheckerScan(url, slot: slot) }
     }
 
-    // MARK: 6. Chart scans
+    /// Scans are 16-bit TIFF or PNG files.
+    static let scanTypes: [UTType] = [.tiff, .png]
+
+    // MARK: ColorChecker again (session 3)
+
+    private var scannerAgain: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            paragraph(tr("Before scanning the prints, scan the ColorChecker again with the settings you will use for them. Compared with the scan of the scanner check, it shows whether a setting of the scanning software, or the scanner itself, has changed since."))
+            if model.data.scannerCheck == nil {
+                note(tr("Do the scanner check first: this scan is compared with it."))
+            }
+            colorCheckerPanel(.again)
+            if let comparison = model.data.recheckComparison { recheckResult(comparison) }
+        }
+        .task(id: model.data.againScanBookmark) {
+            againScan = await model.loadColorCheckerScan(slot: .again)
+            againThumbnail = againScan?.thumbnail(maxDimension: 1400)
+        }
+    }
+
+    @ViewBuilder
+    private func recheckResult(_ comparison: RecheckComparison) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            if comparison.isSame {
+                Label(trf("Same as the scanner check: the two scans differ by %.2f ΔE00 on average. Scan the prints with these settings.", comparison.difference.mean),
+                      systemImage: "checkmark.circle").foregroundStyle(.green)
+            } else {
+                Label(trf("The two scans differ by %.2f ΔE00 on average (max %.2f): a setting of the scanning software or the scanner has changed since the scanner check. Compare the settings with the help in the scanner check before scanning the prints.", comparison.difference.mean, comparison.difference.max),
+                      systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
+                ForEach(comparison.fileDifferences, id: \.self) { note(trf("This scan: %@.", $0)) }
+                if !comparison.sameProfile { note(tr("The two checks did not use the same profile.")) }
+            }
+        }
+    }
+
+    // MARK: Chart scans
 
     private var scans: some View {
         VStack(alignment: .leading, spacing: 12) {
-            paragraph(tr("Scan every chart print at least 24 hours after printing, flat under the lid, glossy side down, always the same way, with the same settings as the ColorChecker. The whole print with its four corner marks must be in the scan; the orientation does not matter. Name the files by code (P05.tif)."))
+            paragraph(tr("Scan every chart print at least 24 hours after printing, flat under the lid, glossy side down, always the same way, with the same settings as the ColorChecker. The whole print with its four corner marks must be in the scan; the orientation does not matter. Name the files by code (P05.tif or P05.png)."))
+            if model.data.scannerCheck != nil, model.data.againCheck == nil {
+                note(tr("Scan the ColorChecker again first (previous step): it shows whether the settings are still those of the scanner check."))
+            }
             let charts = model.data.plan.filter { $0.chartVariant != nil }
             if charts.isEmpty {
                 note(tr("Make the print order first (step Files to print)."))
@@ -506,6 +682,11 @@ struct ValidationAssistantView: View {
                                     Spacer()
                                 }
                                 Button(tr("Choose…")) { chooseScan(item.code) }
+                            }
+                            if let differences = model.data.scanDifferences[item.code] {
+                                Label(trf("Saved differently from the ColorChecker scan: %@.", differences.joined(separator: "; ")),
+                                      systemImage: "exclamationmark.triangle")
+                                    .font(.caption).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
                             }
                         }
                     }
@@ -530,12 +711,12 @@ struct ValidationAssistantView: View {
 
     private func chooseScan(_ code: String) {
         let panel = NSOpenPanel()
-        panel.allowedContentTypes = [.tiff]
+        panel.allowedContentTypes = Self.scanTypes
         panel.message = trf("Scan of the print %@", code)
         if panel.runModal() == .OK, let url = panel.url { model.setScan(url, code: code) }
     }
 
-    // MARK: 7. Photographs
+    // MARK: Photographs
 
     private var visual: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -595,7 +776,7 @@ struct ValidationAssistantView: View {
         }
     }
 
-    // MARK: 8. Report
+    // MARK: Report
 
     private var reportView: some View {
         VStack(alignment: .leading, spacing: 12) {

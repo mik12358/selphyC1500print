@@ -632,6 +632,28 @@ final class InterfaceTests: XCTestCase {
         XCTAssertTrue(window.waitUntil { window.shows(trf("Printer profile: %@", settings.profileDisplayName)) }, window.dump())
     }
 
+    func testTheScannerComesFirstWithItsHelp() throws {
+        let settings = try interfaceSettings(profile: true)
+        let model = ValidationModel(settings: settings, storeURL: nil)
+        let step = model.resumeStep(profileChosen: settings.profileBookmark != nil)
+        XCTAssertEqual(step, .scannerCheck)
+        let window = HostedView(ValidationAssistantView(model: model, initialStep: step).environment(settings), size: CGSize(width: 1040, height: 760))
+        defer { window.close() }
+        // The sidebar groups the steps by session, the scanner first.
+        XCTAssertTrue(window.waitUntil { window.shows(trf("Session %d · %@", 1, tr("Scanner, any day"))) }, window.dump())
+        XCTAssertTrue(window.shows(trf("Session %d · %@", 2, tr("Printing"))), window.dump())
+        XCTAssertTrue(window.shows(trf("Session %d · %@", 3, tr("Measuring, at least 24 hours after printing"))), window.dump())
+        XCTAssertTrue(window.shows("3. " + tr("Scanner check")), window.dump())
+        XCTAssertTrue(window.shows("6. " + tr("ColorChecker again")), window.dump())
+        // The help on the scanning software opens on request.
+        XCTAssertFalse(window.shows(tr("VueScan 9.8")))
+        window.press(tr("How to set up the scanning software"))
+        XCTAssertTrue(window.waitUntil { window.shows(tr("VueScan 9.8")) && window.shows("colprof -v -D") }, window.dump())
+        // Next leads to the printing.
+        window.press(tr("Next"))
+        XCTAssertTrue(window.waitUntil { window.control(tr("Export the files to print…")) != nil }, window.dump())
+    }
+
     func testTheAssistantModeMenuChangesTheSession() throws {
         let settings = try interfaceSettings(profile: false)
         let model = ValidationModel(settings: settings, storeURL: nil)

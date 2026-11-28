@@ -25,7 +25,7 @@ which remain the reference implementation.
 - **Physical ColorChecker Classic**: scanned once, compared with the reference Lab of your chart:
   this bounds the scanner-chain error. It is not printed (it is a pigment chart).
 
-## Variants (13 sheets)
+## Variants (15 sheets)
 All chart sheets use the same chart file; V1, V2 are produced with the app (output PNG, sRGB tag).
 
 | Variant | File printed | Printer *Image Optimize* | Purpose |
@@ -57,7 +57,8 @@ question on neutral rendering.
    `python3 validation/check_scanner.py cc.tif --corners "x,y x,y x,y x,y" --out results`
    (add `--reference validation/references/<edition>.csv` for another edition, or your own file).
    Mean dE00 of a few units is normal for a flatbed; above about 5, suspect that the profile is applied twice
-   or not at all (see scanning).
+   or not at all, or a profile that cannot reproduce its own patches (see scanning). The assistant in the app does
+   this step first, as its own session, with a diagnosis of the settings.
 3. **Native raster.** Confirm the printer's native pixel size for the 100 x 148 mm print and, if
    it differs from 1181 x 1748, regenerate: `python3 validation/make_chart.py --width <px>`
    (the manifest and the tests follow). Do not let macOS/AirPrint rescale; if it must, record it.
@@ -89,10 +90,21 @@ question on neutral rendering.
 - Let the prints rest at least 24 hours (the overcoat and dyes settle).
 - Scanner warmed up (30 minutes). One scan per print, no repeats. The whole print with its four corner marks
   must be in the scan; any orientation or a slight skew is fine.
-- Same VueScan settings as when the scanner profile was made, all automatic corrections off
-  (auto levels, colour restoration, sharpening, dust/grain), 16-bit TIFF, 600 dpi. Save the TIFF *without* applying your
-  profile (device RGB), or with the profile embedded — never both, the analysis applies it. If the file is untagged
-  pass `--scanner-icc`. Name the files by blind code.
+- Before the prints, scan the ColorChecker again with the settings you will use for them and compare it with the
+  scanner check (the assistant does it in the step "ColorChecker again"): two scans with the same settings agree
+  within about 1 dE00.
+- The same settings as for the ColorChecker, all automatic corrections off (auto levels, colour restoration,
+  sharpening, dust/grain), a 48-bit TIFF or PNG, 300 dpi or more (a chart patch is then about 150 px, of which the
+  centre 60% is sampled), the output colour space embedded. The scanner profile is applied once.
+  Verified route (owner, Canon 8800F, VueScan 9.8, 2026-11-28): VueScan with Scanner color space Built-in, Color
+  balance None, Curve low/high 0.25/0.75, brightness 1, Output color space ProPhoto RGB, TIFF profile on; the
+  scanner profile made with ArgyllCMS from such a scan of the ColorChecker
+  (`scanin -v -dipn cc.tif <ref>/ColorChecker.cht <ref>/ColorChecker.cie`, then `colprof -v -qm -as cc`,
+  curves and matrix) and passed with `--scanner-icc` (in the app: chosen as the scanner profile). ColorChecker
+  check 2.82 dE00 mean, 3.96 max; VueScan's own conversion alone 3.49. A matrix-only profile (`-am`, linear
+  curves) on such gamma-encoded data missed its own patches by about 18 dE00 and the ColorChecker by 8.95.
+  VueScan cannot save device RGB, and its raw files skip the colour settings: a profile applied *inside* VueScan
+  must be one VueScan made (Profile scanner). Name the files by blind code.
 - The chart sheets must be scanned with the print flat under the lid, glossy side down, always the same way.
 
 ## Analysis (after de-blinding with the run plan)

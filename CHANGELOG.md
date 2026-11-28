@@ -3,7 +3,35 @@
 Versioning: `0.0.x` pre-releases while verification is incomplete; `1.0.0` only once the
 checklist in `Documentation/RELEASE.md` is fully ticked.
 
-## [Unreleased]
+## [0.0.11] - 2026-11-28
+Eleventh pre-release. Not verified on physical prints.
+
+### Changed
+- **Validation assistant, the scanner first.** The steps follow three sessions, grouped in the
+  sidebar: the scanner (reference chart, scanner check), on any day before printing; the printing;
+  and the measuring, at least 24 hours after printing. A saved session reopens at its first open
+  step.
+- Scan texts corrected: a 48-bit (16 bits per channel) TIFF **or PNG**, 300 dpi is enough, the
+  output colour space embedded, the scanner profile applied once; the route verified on the owner's
+  scanner (VueScan with its built-in conversion and ProPhoto RGB embedded, an ArgyllCMS
+  curves-and-matrix profile chosen in the app) in the assistant, the user guide and
+  `PHYSICAL_VALIDATION.md`. 15 sheets.
+
+### Added
+- **PNG scans** in the scanner check and the chart scans (also picked up from a folder by code).
+- **ColorChecker again** (measuring day): the chart scanned again before the prints and compared
+  patch by patch with the scanner check; above 1 ΔE00, or with the file saved differently, the
+  assistant says that a setting of the scanning software or the scanner has changed.
+- Each chart scan is compared with the ColorChecker scan (bits per channel, embedded profile,
+  resolution) and flagged when it was saved differently; also in the report.
+- **Diagnosis of the scanner check**: a cast in the greys, white and black too light or too dark,
+  colours too saturated or too dull, clipped channels, an 8-bit or untagged file, each with the
+  setting to look at; a table of every patch (measured and reference Lab, ΔE00).
+- **Scanner profile self-check**: a profile that carries the patches it was made from (ArgyllCMS
+  keeps them in the profile) is applied to them; one that cannot reproduce them, such as a
+  matrix-only profile made from a TIFF, is flagged before any scan is measured.
+- **How to set up the scanning software**: VueScan 9.8 settings (Input, Filter, Color, Output) and
+  the ArgyllCMS commands for a scanner profile, in the scanner check.
 
 ### Fixed
 - Preview, **Postcard layout**: the image placement control (Fit the whole image / Fill the paper)

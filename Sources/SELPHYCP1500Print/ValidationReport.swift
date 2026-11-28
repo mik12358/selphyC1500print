@@ -127,7 +127,8 @@ enum ValidationReport {
     /// REPORT.md, in the format of validation/report.py, plus the visual verdicts of the photos
     /// and the session record.
     static func markdown(results: [ChartVariant: ChartScanResult], models: [ChartVariant: ScanSummary],
-                         scannerCheck: ScannerCheckResult?, visual: [VisualVerdict], record: String) -> String {
+                         scannerCheck: ScannerCheckResult?, againCheck: ScannerCheckResult? = nil,
+                         scanDifferences: [String: [String]] = [:], visual: [VisualVerdict], record: String) -> String {
         var lines = ["# Physical validation report", "",
                      "Evidence level: scanner-estimated colorimetry (flatbed scanner + ICC profile), not a spectrophotometer. "
                      + "dE00 against the intended appearance of the sRGB source, paper-relative.", ""]
@@ -135,8 +136,23 @@ enum ValidationReport {
             lines += [String(format: "Scanner chain on the ColorChecker (%@): dE00 mean %.2f, p95 %.2f, max %.2f. ",
                              s.referenceTitle, s.summary.mean, s.summary.p95, s.summary.max)
                       + String(format: "Differences between variants smaller than about %.1f dE00 are not interpreted.", s.resolution), ""]
+            let problems = s.diagnosis(patchNames: s.measuredLab.indices.map { "\($0 + 1)" }).filter(\.isProblem)
+            if !problems.isEmpty {
+                lines += ["Scanner check findings:", ""] + problems.map { "- \($0.text)" } + [""]
+            }
         } else if !results.isEmpty {
             lines += ["Scanner chain not checked on the ColorChecker: absolute values carry an unknown measurement error.", ""]
+        }
+        if let again = againCheck, let comparison = RecheckComparison(first: scannerCheck, again: again) {
+            lines += [String(format: "ColorChecker scanned again on measuring day: dE00 mean %.2f; the two scans differ by %.2f dE00 on average (max %.2f). ",
+                             again.summary.mean, comparison.difference.mean, comparison.difference.max)
+                      + (comparison.isSame ? "Same settings as the scanner check."
+                         : "The scanning settings or the scanner changed since the scanner check"
+                           + (comparison.fileDifferences.isEmpty ? "." : ": " + comparison.fileDifferences.joined(separator: "; ") + ".")), ""]
+        }
+        if !scanDifferences.isEmpty {
+            lines += ["Chart scans saved differently from the ColorChecker scan (their values are not comparable):", ""]
+                + scanDifferences.keys.sorted().map { "- \($0): " + scanDifferences[$0]!.joined(separator: "; ") } + [""]
         }
         if !results.isEmpty {
             lines += ["## Summary (dE00 on all patches)", "",

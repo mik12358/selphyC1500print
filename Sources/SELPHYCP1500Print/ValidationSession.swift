@@ -179,6 +179,13 @@ struct ScanEntry: Codable, Equatable, Sendable {
     var bookmark: Data
     var result: ChartScanResult?
     var error: String?
+    /// How the file was saved, read when it is analysed.
+    var info: ScanFileInfo?
+}
+
+/// The two ColorChecker scans: the scanner check, and the same chart again on measuring day.
+enum ColorCheckerSlot: Sendable {
+    case first, again
 }
 
 /// Everything the assistant remembers between the steps (and between days: print, wait 24 h, scan).
@@ -199,6 +206,10 @@ struct ValidationSessionData: Codable, Equatable {
     var colorCheckerScanBookmark: Data?
     var corners: [[Double]] = []
     var scannerCheck: ScannerCheckResult?
+    var againScanName: String?
+    var againScanBookmark: Data?
+    var againCorners: [[Double]] = []
+    var againCheck: ScannerCheckResult?
     var scans: [String: ScanEntry] = [:]
     var visual: [VisualVerdict] = []
     var printerProfileDigest: Data?
@@ -227,6 +238,10 @@ struct ValidationSessionData: Codable, Equatable {
         colorCheckerScanBookmark = try container.decodeIfPresent(Data.self, forKey: .colorCheckerScanBookmark)
         corners = try value(.corners, defaults.corners)
         scannerCheck = try container.decodeIfPresent(ScannerCheckResult.self, forKey: .scannerCheck)
+        againScanName = try container.decodeIfPresent(String.self, forKey: .againScanName)
+        againScanBookmark = try container.decodeIfPresent(Data.self, forKey: .againScanBookmark)
+        againCorners = try value(.againCorners, defaults.againCorners)
+        againCheck = try container.decodeIfPresent(ScannerCheckResult.self, forKey: .againCheck)
         scans = try value(.scans, defaults.scans)
         visual = try value(.visual, defaults.visual)
         printerProfileDigest = try container.decodeIfPresent(Data.self, forKey: .printerProfileDigest)
@@ -248,12 +263,57 @@ struct ValidationSessionData: Codable, Equatable {
         renewOptional(&exportFolderBookmark)
         renewOptional(&scannerProfileBookmark)
         renewOptional(&colorCheckerScanBookmark)
+        renewOptional(&againScanBookmark)
         return changed
     }
 
     var reference: ReferenceSet {
         if let importedReference, importedReference.id == referenceID { return importedReference }
         return ReferenceSet.builtIn(id: referenceID) ?? .default
+    }
+
+    // MARK: The two ColorChecker scans
+
+    func checkerScanName(_ slot: ColorCheckerSlot) -> String? { slot == .first ? colorCheckerScanName : againScanName }
+    func checkerScanBookmark(_ slot: ColorCheckerSlot) -> Data? { slot == .first ? colorCheckerScanBookmark : againScanBookmark }
+    func corners(_ slot: ColorCheckerSlot) -> [[Double]] { slot == .first ? corners : againCorners }
+    func check(_ slot: ColorCheckerSlot) -> ScannerCheckResult? { slot == .first ? scannerCheck : againCheck }
+
+    mutating func setCorners(_ points: [[Double]], _ slot: ColorCheckerSlot) {
+        if slot == .first { corners = points; scannerCheck = nil } else { againCorners = points; againCheck = nil }
+    }
+
+    mutating func setCheck(_ result: ScannerCheckResult?, _ slot: ColorCheckerSlot) {
+        if slot == .first { scannerCheck = result } else { againCheck = result }
+    }
+
+    mutating func setCheckerScan(name: String?, bookmark: Data?, _ slot: ColorCheckerSlot) {
+        if slot == .first { colorCheckerScanName = name; colorCheckerScanBookmark = bookmark } else { againScanName = name; againScanBookmark = bookmark }
+        setCorners([], slot)
+    }
+
+    /// Both ColorChecker results are no longer valid (another reference or scanner profile).
+    mutating func clearCheckerResults() {
+        scannerCheck = nil
+        againCheck = nil
+    }
+
+    /// The scan the chart scans must match: the ColorChecker of measuring day, else the first.
+    var referenceScanInfo: ScanFileInfo? { againCheck?.scanInfo ?? scannerCheck?.scanInfo }
+
+    var recheckComparison: RecheckComparison? { RecheckComparison(first: scannerCheck, again: againCheck) }
+
+    /// How each analysed chart scan was saved differently from the ColorChecker scan.
+    var scanDifferences: [String: [String]] {
+        guard let reference = referenceScanInfo else { return [:] }
+        var out: [String: [String]] = [:]
+        for (code, entry) in scans {
+            if let info = entry.info {
+                let differences = info.differences(from: reference)
+                if !differences.isEmpty { out[code] = differences }
+            }
+        }
+        return out
     }
 
     var chartResults: [ChartVariant: ChartScanResult] {
@@ -355,6 +415,7 @@ final class ValidationModel {
     }
 
     func reset() {
+        scannerProfileCheck = nil
         data = ValidationSessionData()
         data.visual = PhotoRole.allCases.map { VisualVerdict(photoRole: $0.rawValue) }
         report = ""
@@ -371,6 +432,30 @@ final class ValidationModel {
         return data
     }
 
+    // MARK: Steps
+
+    func isDone(_ step: ValidationStep, profileChosen: Bool) -> Bool {
+        let d = data
+        switch step {
+        case .intro: return profileChosen
+        case .reference: return true
+        case .scannerCheck: return d.scannerCheck != nil
+        case .files: return d.exportedAt != nil
+        case .printing: return !d.record.isEmpty && PrintChecklist.items.allSatisfy { d.checklist[$0.key] == true }
+        case .scannerAgain: return d.againCheck != nil
+        case .scans:
+            let charts = d.plan.filter { $0.chartVariant != nil }
+            return !charts.isEmpty && charts.allSatisfy { d.scans[$0.code]?.result != nil }
+        case .visual: return d.visual.contains { $0.choice != .notJudged }
+        case .report: return false
+        }
+    }
+
+    /// Where a saved session goes on: the first step of the mode that is not done yet.
+    func resumeStep(profileChosen: Bool) -> ValidationStep {
+        ValidationStep.allCases.first { $0.isVisible(in: data.mode) && !isDone($0, profileChosen: profileChosen) } ?? .report
+    }
+
     // MARK: Reference
 
     func importReference(from url: URL) {
@@ -381,7 +466,7 @@ final class ValidationModel {
             let set = try ReferenceImport.parse(text, name: url.lastPathComponent)
             data.importedReference = set
             data.referenceID = set.id
-            data.scannerCheck = nil
+            data.clearCheckerResults()
             errorMessage = nil
             message = trf("Imported %d patches from %@.", set.patches.count, url.lastPathComponent)
         } catch {
@@ -517,23 +602,30 @@ final class ValidationModel {
     func setScannerProfile(_ url: URL?) {
         data.scannerProfileName = url?.lastPathComponent
         data.scannerProfileBookmark = url.flatMap { try? Bookmarks.make($0) }
-        data.scannerCheck = nil
+        data.clearCheckerResults()
         for code in data.scans.keys { data.scans[code]?.result = nil }
+        scannerProfileCheck = scannerICC().map(ScannerProfileCheck.inspect)
     }
 
     private func scannerICC() -> Data? {
         try? Bookmarks.withAccess(data.scannerProfileBookmark) { try Data(contentsOf: $0) }
     }
 
-    func setColorCheckerScan(_ url: URL) {
-        data.colorCheckerScanName = url.lastPathComponent
-        data.colorCheckerScanBookmark = try? Bookmarks.make(url)
-        data.corners = []
-        data.scannerCheck = nil
+    /// What the chosen scanner profile says about itself (nil without a profile).
+    var scannerProfileCheck: ScannerProfileCheck?
+
+    /// Inspects the chosen scanner profile again (when the assistant opens).
+    func inspectScannerProfile() async {
+        guard let icc = scannerICC() else { scannerProfileCheck = nil; return }
+        scannerProfileCheck = await Task.detached(priority: .utility) { ScannerProfileCheck.inspect(icc) }.value
     }
 
-    func loadColorCheckerScan() async -> ScanImage? {
-        guard let bookmark = data.colorCheckerScanBookmark else { return nil }
+    func setColorCheckerScan(_ url: URL, slot: ColorCheckerSlot = .first) {
+        data.setCheckerScan(name: url.lastPathComponent, bookmark: try? Bookmarks.make(url), slot)
+    }
+
+    func loadColorCheckerScan(slot: ColorCheckerSlot = .first) async -> ScanImage? {
+        guard let bookmark = data.checkerScanBookmark(slot) else { return nil }
         let loaded: ScanImage? = await Task.detached(priority: .userInitiated) { () -> ScanImage? in
             guard let image = try? Bookmarks.withAccess(bookmark, { try ScanImage.load($0) }) else { return nil }
             return image
@@ -541,17 +633,18 @@ final class ValidationModel {
         return loaded
     }
 
-    func runScannerCheck(scan: ScanImage) async {
-        guard data.corners.count == 4 else { return }
+    func runScannerCheck(scan: ScanImage, slot: ColorCheckerSlot = .first) async {
+        guard data.corners(slot).count == 4 else { return }
         busy = tr("Measuring the ColorChecker…")
         defer { busy = nil }
-        let corners = data.corners.map { CGPoint(x: $0[0], y: $0[1]) }
+        let corners = data.corners(slot).map { CGPoint(x: $0[0], y: $0[1]) }
         let reference = data.reference
         let icc = scannerICC()
         do {
-            data.scannerCheck = try await Task.detached(priority: .userInitiated) {
+            let result = try await Task.detached(priority: .userInitiated) {
                 try ScannerCheck.check(scan, corners: corners, reference: reference, scannerICC: icc)
             }.value
+            data.setCheck(result, slot)
             errorMessage = nil
         } catch {
             errorMessage = error.localizedDescription
@@ -572,13 +665,16 @@ final class ValidationModel {
         let files = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
         var matched = 0
         for item in data.plan where item.chartVariant != nil {
-            if let file = files.first(where: { ["tif", "tiff"].contains($0.pathExtension.lowercased()) && Self.name($0, matches: item.code) }) {
+            if let file = files.first(where: { Self.scanExtensions.contains($0.pathExtension.lowercased()) && Self.name($0, matches: item.code) }) {
                 setScan(file, code: item.code)
                 matched += 1
             }
         }
         return matched
     }
+
+    /// The file types a scan can be saved as (16-bit TIFF or PNG).
+    nonisolated static let scanExtensions: Set<String> = ["tif", "tiff", "png"]
 
     /// "P05.tif", "P05 scan.tif", "p05-600dpi.tiff" match P05; "P050.tif" does not.
     nonisolated static func name(_ url: URL, matches code: String) -> Bool {
@@ -599,12 +695,15 @@ final class ValidationModel {
             let bookmark = entry.bookmark
             let name = entry.name
             do {
-                let result: ChartScanResult? = try await Task.detached(priority: .userInitiated) {
+                let analysed: (ChartScanResult, ScanFileInfo)? = try await Task.detached(priority: .userInitiated) {
                     try Bookmarks.withAccess(bookmark) { url in
-                        try ChartScanAnalysis.analyse(try ScanImage.load(url), scannerICC: icc, label: variant.rawValue, scanName: name)
+                        let scan = try ScanImage.load(url)
+                        return (try ChartScanAnalysis.analyse(scan, scannerICC: icc, label: variant.rawValue, scanName: name), scan.info)
                     }
                 }.value
+                let result = analysed?.0
                 entry.result = result
+                entry.info = analysed?.1
                 entry.error = result == nil ? tr("The scan file can no longer be opened: choose it again.") : nil
             } catch {
                 entry.result = nil
@@ -628,6 +727,7 @@ final class ValidationModel {
             self.models = models
         }
         report = ValidationReport.markdown(results: results, models: models, scannerCheck: data.scannerCheck,
+                                           againCheck: data.againCheck, scanDifferences: data.scanDifferences,
                                            visual: data.visual.filter { $0.choice != .notJudged || !$0.notes.isEmpty },
                                            record: data.record)
     }
@@ -645,10 +745,13 @@ final class ValidationModel {
                 try ValidationReport.pythonJSON(result).write(to: target.appendingPathComponent("results_\(variant.rawValue).json"))
                 try ValidationReport.csv(result).write(to: target.appendingPathComponent("results_\(variant.rawValue).csv"), atomically: true, encoding: .utf8)
             }
+            let encoder = JSONEncoder()
+            encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
             if let check = data.scannerCheck {
-                let encoder = JSONEncoder()
-                encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
                 try encoder.encode(check).write(to: target.appendingPathComponent("scanner_check.json"))
+            }
+            if let check = data.againCheck {
+                try encoder.encode(check).write(to: target.appendingPathComponent("scanner_check_measuring_day.json"))
             }
             if !data.plan.isEmpty {
                 try ValidationPlan.keyCSV(data.plan).write(to: target.appendingPathComponent("run-plan.csv"), atomically: true, encoding: .utf8)

@@ -88,30 +88,56 @@ of the questions the validation assistant answers.
 ## 6. Print validation assistant (Advanced menu)
 
 A guided version of [`PHYSICAL_VALIDATION.md`](PHYSICAL_VALIDATION.md), for anyone who wants to
-check the correction on their own printer. It remembers where you are between sessions; if the saved session ever cannot be read, it is kept aside (not overwritten) and the assistant says so.
+check the correction on their own printer. It takes three sessions, on different days if you like:
+the scanner, the printing, and the measuring at least 24 hours after printing (without a scanner:
+printing and comparing). The sidebar groups the steps by session, and a saved session reopens at
+its first open step; if the saved session ever cannot be read, it is kept aside (not overwritten)
+and the assistant says so.
 
-1. **Mode** — with a flatbed scanner (measured) or without (visual comparison).
+1. **Introduction** — with a flatbed scanner (measured) or without (visual comparison).
+
+*Session 1 · Scanner, any day before printing*
+
 2. **Reference chart** — the edition of your physical ColorChecker: Classic made before November
    2014 (default), from November 2014, the 2005 and 1976 data, the BabelColor average, ColorChecker
    SG before / from November 2014, or your own values (CSV or CGATS).
-3. **Files to print** — the test chart (original, corrected Perceptual, corrected Relative
+3. **Scanner check** — scan the ColorChecker, click its four corner patches. The error of the
+   scanner chain sets how small a difference between prints can be trusted. The assistant also
+   says what the patches tell about the settings (a cast in the greys, white and black too light
+   or too dark, colours too saturated or too dull, clipped channels, an 8-bit file), lists every
+   patch, and checks the scanner profile itself: an ArgyllCMS profile carries the patches it was
+   made from, and one that cannot reproduce them (such as a matrix-only profile made from a TIFF)
+   is flagged. **How to set up the scanning software** gives the settings for VueScan 9.8 and the
+   ArgyllCMS commands for the profile.
+
+*Session 2 · Printing*
+
+4. **Files to print** — the test chart (original, corrected Perceptual, corrected Relative
    colorimetric; with Image Optimize off and on) and up to five photographs (yours, or the five test
    pictures that come with the app: **Use the built-in test pictures**), exported
    with blind codes (P01, P02, …) in random order, plus the print order and a sealed key.
-4. **Print session** — checklist and a record of the conditions.
-5. **Scanner check** — scan the ColorChecker, click its four corner patches; the error of the
-   scanner chain sets how small a difference between prints can be trusted, and the assistant
-   warns when the scanner profile looks applied twice or not at all.
-6. **Chart scans** — choose the TIFF of each chart print (or a folder with files named by code);
-   the corner marks are found automatically, whatever the orientation.
-7. **Photographs** — which print of each pair looks closer to the screen, chosen by code.
-8. **Report** — table of the variants with what the model predicted, the pass/fail criteria
-   declared beforehand (G1–G4), the intent choice, the photos' verdicts; export as `REPORT.md`
-   with results in the format of the Python tools in `validation/`.
+5. **Print session** — checklist and a record of the conditions.
 
-Scan settings that matter: all automatic corrections off, 16-bit TIFF, 600 dpi, the same settings
-as when the scanner profile was made; save without applying the profile *or* with it embedded,
-never both. Let prints rest 24 hours before scanning.
+*Session 3 · Measuring, at least 24 hours after printing*
+
+6. **ColorChecker again** — the same chart scanned again before the prints, with the settings you
+   will use for them: compared with the scanner check, it shows whether a setting of the scanning
+   software, or the scanner, has changed since.
+7. **Chart scans** — choose the scan of each chart print, TIFF or PNG (or a folder with files named
+   by code); the corner marks are found automatically, whatever the orientation. A scan saved
+   differently from the ColorChecker scan (bit depth, embedded profile, resolution) is flagged.
+8. **Photographs** — which print of each pair looks closer to the screen, chosen by code.
+9. **Report** — table of the variants with what the model predicted, the pass/fail criteria
+   declared beforehand (G1–G4), the intent choice, the photos' verdicts, the two ColorChecker
+   checks; export as `REPORT.md` with results in the format of the Python tools in `validation/`.
+
+Scan settings that matter: all automatic corrections off, a 48-bit (16 bits per channel) TIFF or
+PNG, 300 dpi or more, the output colour space embedded, and the scanner profile applied once. The
+route checked on the owner's scanner (Canon 8800F, VueScan 9.8): VueScan with Scanner color space
+**Built-in**, Color balance **None**, Output color space **ProPhoto RGB** embedded; the scanner profile
+made with ArgyllCMS from such a scan (`colprof -as`) and chosen in the assistant (ColorChecker
+check 2.8 ΔE00). A profile applied inside VueScan works only if VueScan made it (Profile scanner).
+Let prints rest 24 hours before scanning.
 
 ## 7. Settings
 
@@ -138,4 +164,5 @@ colours) and the reminder shown before printing.
 | no preview, message about the profile | choose the profile in Settings again (the file may have moved) |
 | thumbnails stay grey | the file cannot be decoded by macOS; check it opens in Preview |
 | prints look washed out or too contrasty | check Image Optimize on the printer (it turns itself back on) |
-| scanner check far above 5 ΔE00 | profile applied twice / not at all, wrong chart edition, an automatic scan correction on |
+| scanner check far above 5 ΔE00 | read the findings under the result: profile applied twice / not at all, a profile that misses its own patches, wrong chart edition, an automatic scan correction on |
+| "ColorChecker again" differs from the scanner check | a setting of the scanning software changed: compare it with the help in the scanner check before scanning the prints |
