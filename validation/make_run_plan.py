@@ -18,7 +18,7 @@ CHART_VARIANTS = [
     ("V3", "chart, corrected Perceptual", "ON"),
     ("V4", "chart, original file", "ON"),
 ]
-PHOTOS = ["portrait", "foliage-sky", "low-key", "black-and-white", "portrait-leaves"]
+PHOTOS = ["portrait-leaves", "portrait-flowers", "landscape", "market", "pattern"]
 
 
 def plan(seed):

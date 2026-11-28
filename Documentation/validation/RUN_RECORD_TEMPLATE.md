@@ -21,9 +21,10 @@
 ## Photographs (visual notes, V0 vs V1, neutral light)
 | Photo | Skin tones | Shadows | Neutral cast | Verdict |
 |---|---|---|---|---|
-| portrait | | | | |
-| foliage-sky | | | | |
-| low-key | | | | |
-| black-and-white | | | | |
+| portrait-leaves | | | | |
+| portrait-flowers | | | | |
+| landscape | | | | |
+| market | | | | |
+| pattern (ramps, neutral ramp, shadow steps) | | | | |
 
 ## Conclusions and decisions

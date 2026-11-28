@@ -3,6 +3,24 @@
 Versioning: `0.0.x` pre-releases while verification is incomplete; `1.0.0` only once the
 checklist in `Documentation/RELEASE.md` is fully ticked.
 
+## [Unreleased]
+
+### Changed
+- **New test pictures in the validation assistant.** The four synthetic pictures are replaced by
+  real photographs, which the eye judges against what it knows, and by a pattern that shows the
+  problems objectively:
+  - portrait among leaves (kept): light skin and greens, Adobe RGB;
+  - portrait with flowers: deep skin, saturated reds and pinks;
+  - Tuscan landscape: a sky from storm grey to deep blue, cloud highlights, wheat;
+  - market: reds, oranges and yellows beyond the printer's gamut;
+  - pattern: hue ramps from grey to the most saturated colours, skin and sky gradients, neutral
+    ramp and wedge, shadow and highlight steps, the 24 ColorChecker patches; 16-bit linear
+    ProPhoto RGB, rendered by `scripts/make-pattern-chart.py`.
+
+  Sources and licences in `Packaging/TestPhotos/CREDITS.md` (also inside the app, and in the
+  About window). A saved session that used the old pictures moves to the new ones, unless its files
+  were already exported: then it is finished as it was printed. Still 15 sheets.
+
 ## [0.0.11] - 2026-11-28
 Eleventh pre-release. Not verified on physical prints.
 

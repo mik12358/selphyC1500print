@@ -114,7 +114,9 @@ and the assistant says so.
 
 4. **Files to print** — the test chart (original, corrected Perceptual, corrected Relative
    colorimetric; with Image Optimize off and on) and up to five photographs (yours, or the five test
-   pictures that come with the app: **Use the built-in test pictures**), exported
+   pictures that come with the app: **Use the built-in test pictures**: a portrait among leaves, a
+   portrait with flowers, a Tuscan landscape, a market stall and a pattern of ramps, greys and
+   ColorChecker patches), exported
    with blind codes (P01, P02, …) in random order, plus the print order and a sealed key.
 5. **Print session** — checklist and a record of the conditions.
 

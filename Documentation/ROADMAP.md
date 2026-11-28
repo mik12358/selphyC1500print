@@ -169,6 +169,7 @@ Owner feedback (2026-11-24, screenshot of release 0.0.1): the window is unattrac
 - [x] Full screen: each layer computes only what it needs (corrected view 8.2 s -> 5.4 s on 3 cores).
 - [x] Built-in synthetic test pictures for the four photo roles of the validation (`scripts/make-test-photos.py`).
 - [x] Fifth photo role: a real copyright-free portrait among leaves (skin and greens, Adobe RGB source, portrait orientation).
+- [x] Test pictures replaced (owner request, 2026-11-28): real photographs judge better by eye than synthetic ones, and a pattern shows clipping, hue drift, banding and shadow separation objectively. Set: portrait among leaves, portrait with flowers (deep skin), Tuscan landscape (sky, clouds, wheat), market (reds beyond the gamut), pattern (`scripts/make-pattern-chart.py`); sources and licences in `Packaging/TestPhotos/CREDITS.md`. A saved session with the old pictures moves to the new set until its files are exported. Not released yet.
 - [ ] Raise the minimum to macOS 27.2 (`Package.swift`, `Packaging/Info.plist`, README, user guide) once the CI runner image runs 27.2: a binary built for 27.2 does not run on the 27.0.1 runner, so the macOS tests would stop running.
 
 ### M3.4 - Validation assistant, scanner first (owner requests, 2026-11-28; done in 0.0.11, to be checked on a Mac)

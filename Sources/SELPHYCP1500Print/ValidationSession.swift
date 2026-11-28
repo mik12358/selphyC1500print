@@ -32,18 +32,31 @@ enum Bookmarks {
 
 /// The five photographs of the physical test.
 enum PhotoRole: String, Codable, CaseIterable, Identifiable, Sendable {
+    case portraitLeaves = "portrait-leaves", portraitFlowers = "portrait-flowers", landscape, market, pattern
+    /// The roles of 0.0.11 and earlier (synthetic pictures): no longer offered, kept only so that a
+    /// session saved with them can still be read, and finished if its files were already printed.
     case portrait, foliageSky = "foliage-sky", lowKey = "low-key", blackAndWhite = "black-and-white"
-    case portraitLeaves = "portrait-leaves"
+
+    /// The roles of a new session, in the order the assistant shows them.
+    static let allCases: [PhotoRole] = [.portraitLeaves, .portraitFlowers, .landscape, .market, .pattern]
+    /// Every role a saved session may hold.
+    static let known: [PhotoRole] = allCases + [.portrait, .foliageSky, .lowKey, .blackAndWhite]
+
+    var isRetired: Bool { !Self.allCases.contains(self) }
 
     var id: String { rawValue }
 
     var title: String {
         switch self {
+        case .portraitLeaves: tr("Portrait among leaves (light skin, greens)")
+        case .portraitFlowers: tr("Portrait with flowers (deep skin, saturated reds)")
+        case .landscape: tr("Landscape (sky, clouds, wheat)")
+        case .market: tr("Market (reds and oranges beyond the printer)")
+        case .pattern: tr("Pattern (ramps, greys, ColorChecker)")
         case .portrait: tr("Portrait (skin tones)")
         case .foliageSky: tr("Foliage and sky")
         case .lowKey: tr("Low-key (dark tones)")
         case .blackAndWhite: tr("Black and white")
-        case .portraitLeaves: tr("Portrait among leaves (real photograph)")
         }
     }
 }
@@ -267,6 +280,24 @@ struct ValidationSessionData: Codable, Equatable {
         return changed
     }
 
+    /// A session of 0.0.11 or earlier holds the retired synthetic pictures. Until its files are
+    /// exported they are replaced: the retired slots and the plan go, and a session that used the
+    /// built-in pictures gets the new ones. An exported session is finished as it was printed.
+    /// Returns whether anything changed.
+    mutating func retireOldPhotoRoles() -> Bool {
+        let retiredInPlan = plan.contains { if case .photo(let role, _) = $0.content { return role.isRetired } else { return false } }
+        guard exportedAt == nil, retiredInPlan || photos.contains(where: { $0.role.isRetired }) else { return false }
+        let usedBuiltIn = !photos.isEmpty && photos.allSatisfy { $0.builtIn == true }
+        photos.removeAll { $0.role.isRetired }
+        if usedBuiltIn && BuiltInTestPhotos.available {
+            photos = PhotoRole.allCases.map { PhotoSlot(role: $0, name: BuiltInTestPhotos.fileName(for: $0), bookmark: Data(), builtIn: true) }
+        }
+        plan = []
+        scans = [:]
+        visual.removeAll { PhotoRole(rawValue: $0.photoRole)?.isRetired ?? false }
+        return true
+    }
+
     var reference: ReferenceSet {
         if let importedReference, importedReference.id == referenceID { return importedReference }
         return ReferenceSet.builtIn(id: referenceID) ?? .default
@@ -366,13 +397,14 @@ final class ValidationModel {
             }
         }
         let renewed = loaded.renewStaleBookmarks()
+        let retired = loaded.retireOldPhotoRoles()
         // Sessions saved before a role existed get its verdict too, at the end.
         for role in PhotoRole.allCases where !loaded.visual.contains(where: { $0.photoRole == role.rawValue }) {
             loaded.visual.append(VisualVerdict(photoRole: role.rawValue))
         }
         data = loaded
         storageWarning = warning
-        if renewed { save() }
+        if renewed || retired { save() }
     }
 
     /// Moves an unreadable session file next to itself under a dated name; returns that name.

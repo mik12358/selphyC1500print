@@ -36,11 +36,19 @@ All chart sheets use the same chart file; V1, V2 are produced with the app (outp
 | V3 | same file as V1 | **ON** (printer default) | does the printer-side optimisation act on this route? |
 | V4 | same file as V0 | **ON** | control for V3 |
 
-Plus 5 photographs (portrait, foliage/sky, low-key, black-and-white, portrait among leaves; the app
-includes a set made for this: four synthetic pictures, see `Packaging/TestPhotos` and
-`scripts/make-test-photos.py`, and a real copyright-free photograph in Adobe RGB), each as original
-(OFF) and corrected Perceptual (OFF): 10 sheets. Total 15. The black-and-white photo settles the open
-question on neutral rendering.
+Plus 5 pictures, each as original (OFF) and corrected Perceptual (OFF): 10 sheets. Total 15. The
+app includes a set made for this (`Packaging/TestPhotos`, sources and licences in its `CREDITS.md`):
+
+| Picture | What it shows on the print |
+|---|---|
+| portrait among leaves | light skin and real greens; an Adobe RGB source; a portrait-oriented sheet |
+| portrait with flowers | deep skin; saturated reds and pinks |
+| landscape (Tuscany) | a sky from storm grey to deep blue, cloud highlights, wheat ochres |
+| market | reds, oranges and yellows beyond the printer's gamut |
+| pattern | 12 hue ramps from grey to the most saturated colour of each hue (where and how chroma is clipped or compressed, hue drift), skin and sky gradients (banding), a neutral ramp and a 21-step wedge, shadow steps L* 0-15 and highlight steps L* 85-100, the 24 ColorChecker patches to hold next to the real chart; 16-bit linear ProPhoto RGB, `scripts/make-pattern-chart.py` |
+
+The pattern's neutral ramp, wedge and shadow steps settle the open question on neutral rendering
+(black-and-white photographs): neutrality against shadow detail.
 
 ## Before print day
 1. **Tools.** Python 3 with `numpy pillow scipy tifffile`; build the colour core library once:
@@ -127,7 +135,8 @@ the key, the dialog screenshot and the filled `Documentation/validation/RUN_RECO
 | G4 | sheet uniformity: the four mid-greys within 1 dE00 (otherwise print/scan non-uniformity limits the conclusions) |
 
 Photographs: compare V0 and V1 side by side under neutral light, record skin tones, shadows,
-neutral cast, and the black-and-white verdict in the run record.
+neutral cast, and on the pattern the ramps (clipping, hue drift, banding), the neutral ramp and the
+shadow steps (the black-and-white verdict) in the run record.
 
 ## Decisions this test drives
 - Default intent (the model predicts Relative colorimetric closer on in-gamut colours; confirm with the photographs).

@@ -10,10 +10,12 @@ sips -g pixelWidth "$app/Contents/Resources/$icon.icns" >/dev/null || { echo "::
 [ -s "$app/Contents/Resources/Credits.rtf" ] || { echo "::error::missing Credits.rtf"; exit 1; }
 grep -q "Permission is hereby granted" "$app/Contents/Resources/Licenses/LittleCMS-LICENSE.txt" \
   || { echo "::error::missing LittleCMS licence text"; exit 1; }
-for photo in portrait-skin-tones:1800 foliage-sky:1800 low-key:1800 black-and-white:1800 portrait-leaves:667; do
+for photo in portrait-leaves:667 portrait-flowers:1800 landscape:1800 market:1800 pattern:1800; do
   sips -g pixelWidth "$app/Contents/Resources/TestPhotos/${photo%%:*}.png" 2>/dev/null | grep -q "pixelWidth: ${photo##*:}$" \
     || { echo "::error::missing or wrong test picture ${photo%%:*}.png"; exit 1; }
 done
+grep -q "Martin Falbisoner" "$app/Contents/Resources/TestPhotos/CREDITS.md" \
+  || { echo "::error::missing credits of the test pictures"; exit 1; }
 codesign --verify --strict --deep "$app"
 ent=$(codesign -d --entitlements - --xml "$app" 2>/dev/null || codesign -d --entitlements :- "$app")
 for k in com.apple.security.app-sandbox com.apple.security.files.user-selected.read-write com.apple.security.files.bookmarks.app-scope com.apple.security.print; do

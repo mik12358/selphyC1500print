@@ -213,24 +213,43 @@ final class SRGBConversionTests: XCTestCase {
 /// The five test pictures that come with the app, and their use in the validation assistant.
 @MainActor
 final class BuiltInTestPhotoTests: XCTestCase {
-    func testTheSyntheticPicturesAreThereAsPrintReadySRGB() throws {
+    func testThePhotographsAreThereAsPrintReadySRGB() throws {
         XCTAssertTrue(BuiltInTestPhotos.available)
-        for role in PhotoRole.allCases where role != .portraitLeaves {
+        for role in [PhotoRole.portraitFlowers, .landscape, .market] {
             let url = try XCTUnwrap(BuiltInTestPhotos.url(for: role))
             let loaded = try ColorCorrectionService.loadSource(from: url)
             XCTAssertEqual(loaded.width, 1800, role.rawValue)
             XCTAssertEqual(loaded.height, 1200, role.rawValue)
             XCTAssertEqual(loaded.dpi?.width ?? 0, 300, accuracy: 1, "6 x 4 in at 300 ppi")
-            XCTAssertNotNil(loaded.embeddedICC, "\(role.rawValue) carries its sRGB profile")
+            XCTAssertEqual(loaded.interpretation, .embeddedProfile, "\(role.rawValue) carries its sRGB profile")
         }
-        // The black-and-white picture is exactly neutral.
-        let bw = try ColorCorrectionService.loadSource(from: try XCTUnwrap(BuiltInTestPhotos.url(for: .blackAndWhite)), forceSRGB: true)
-        let pixels = [UInt8](try ColorCorrectionService.convertRGBX16Pixels(bw.pixels, width: bw.width, height: bw.height, transform: nil, orientation: 1))
-        var maximum = 0
-        for index in stride(from: 0, to: pixels.count, by: 4 * 97) {
-            maximum = max(maximum, abs(Int(pixels[index]) - Int(pixels[index + 1])), abs(Int(pixels[index + 1]) - Int(pixels[index + 2])))
+    }
+
+    func testThePatternIsASixteenBitLinearProPhotoPicture() throws {
+        let url = try XCTUnwrap(BuiltInTestPhotos.url(for: .pattern))
+        let loaded = try ColorCorrectionService.loadSource(from: url)
+        XCTAssertEqual(loaded.width, 1800)
+        XCTAssertEqual(loaded.height, 1200)
+        let icc = try XCTUnwrap(loaded.embeddedICC, "the pattern carries its own profile")
+        XCTAssertTrue(String(decoding: icc, as: UTF8.self).contains("Linear ProPhoto RGB"), "wider than any printer, on purpose")
+        // The neutral ramp (rows 684-723 in scripts/make-pattern-chart.py) is neutral and rises
+        // steadily from black to white once converted to sRGB.
+        let srgb = try ColorCorrectionService.loadSource(from: url, forceSRGB: true)
+        let pixels = [UInt8](try ColorCorrectionService.convertRGBX16Pixels(srgb.pixels, width: srgb.width, height: srgb.height, transform: nil, orientation: 1))
+        let row = 704 * srgb.width * 4
+        var previous = -1, cast = 0, steps = 0
+        for x in stride(from: 152, to: 1774, by: 3) {
+            let i = row + x * 4
+            cast = max(cast, abs(Int(pixels[i]) - Int(pixels[i + 1])), abs(Int(pixels[i + 1]) - Int(pixels[i + 2])))
+            // Rising; the colour conversion may round one level back now and then.
+            XCTAssertGreaterThanOrEqual(Int(pixels[i + 1]), previous - 1, "x \(x)")
+            if Int(pixels[i + 1]) > previous { steps += 1 }
+            previous = Int(pixels[i + 1])
         }
-        XCTAssertLessThanOrEqual(maximum, 1)
+        XCTAssertLessThanOrEqual(cast, 2, "no cast on the neutral ramp")
+        XCTAssertGreaterThan(steps, 150, "a smooth ramp, not a few bands")
+        XCTAssertLessThan(Int(pixels[row + 152 * 4 + 1]), 10, "starts at black")
+        XCTAssertGreaterThan(previous, 245, "ends at white")
     }
 
     func testThePortraitAmongLeavesIsAnAdobeRGBPhotograph() throws {
@@ -242,21 +261,47 @@ final class BuiltInTestPhotoTests: XCTestCase {
         XCTAssertTrue(String(decoding: icc, as: UTF8.self).contains("Adobe RGB"), "a source wider than sRGB, part of the test")
     }
 
-    func testASessionSavedWithFourPhotoRolesGetsTheFifth() throws {
+    /// A session of 0.0.11 (synthetic pictures) saved before its files were exported.
+    private func oldSession(exported: Bool) -> ValidationSessionData {
         var data = ValidationSessionData()
-        data.visual = [PhotoRole.portrait, .foliageSky, .lowKey, .blackAndWhite].map { VisualVerdict(photoRole: $0.rawValue) }
-        data.visual[0].choice = .corrected
+        let old: [PhotoRole] = [.portrait, .foliageSky, .lowKey, .blackAndWhite, .portraitLeaves]
+        data.photos = old.map { PhotoSlot(role: $0, name: BuiltInTestPhotos.fileName(for: $0), bookmark: Data(), builtIn: true) }
+        data.plan = ValidationPlan.make(mode: .scanner, photos: old, seed: 5)
+        data.visual = old.map { VisualVerdict(photoRole: $0.rawValue) }
+        data.visual[4].choice = .corrected
+        if exported { data.exportedAt = Date(timeIntervalSince1970: 1_800_000_000) }
+        return data
+    }
+
+    private func load(_ data: ValidationSessionData) throws -> ValidationModel {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("selphy-roles-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: folder) }
+        addTeardownBlock { try? FileManager.default.removeItem(at: folder) }
         let store = folder.appendingPathComponent("validation-session.json")
         try JSONEncoder().encode(data).write(to: store)
         let suite = "selphy-roles-\(UUID().uuidString)"
         addTeardownBlock { UserDefaults().removePersistentDomain(forName: suite) }
-        let model = ValidationModel(settings: AppSettings(defaults: try XCTUnwrap(UserDefaults(suiteName: suite))), storeURL: store)
+        return ValidationModel(settings: AppSettings(defaults: try XCTUnwrap(UserDefaults(suiteName: suite))), storeURL: store)
+    }
+
+    func testASessionWithTheRetiredPicturesMovesToTheNewSetBeforePrinting() throws {
+        let model = try load(oldSession(exported: false))
+        XCTAssertNil(model.storageWarning, "the old session reads")
+        XCTAssertEqual(model.data.photos.map(\.role), PhotoRole.allCases, "the built-in pictures are the new ones")
+        XCTAssertTrue(model.data.photos.allSatisfy { $0.builtIn == true && $0.url != nil })
+        XCTAssertTrue(model.data.plan.isEmpty, "the plan is made again with the new pictures")
         XCTAssertEqual(model.data.visual.map(\.photoRole), PhotoRole.allCases.map(\.rawValue))
-        XCTAssertEqual(model.data.visual[0].choice, .corrected, "earlier verdicts are kept")
-        XCTAssertEqual(model.data.visual.last?.choice, .notJudged)
+        XCTAssertEqual(model.data.visual[0].choice, .corrected, "the verdict on the portrait among leaves is kept")
+    }
+
+    func testAnExportedSessionWithTheRetiredPicturesIsFinishedAsPrinted() throws {
+        let saved = oldSession(exported: true)
+        let model = try load(saved)
+        XCTAssertEqual(model.data.plan, saved.plan, "the sheets already printed keep their codes")
+        XCTAssertEqual(model.data.photos, saved.photos)
+        let shown = PhotoRole.known.filter { role in model.data.plan.contains { if case .photo(role, _) = $0.content { return true } else { return false } } }
+        XCTAssertEqual(shown, [.portraitLeaves, .portrait, .foliageSky, .lowKey, .blackAndWhite], "the visual step lists what was printed")
+        XCTAssertFalse(PhotoRole.allCases.contains(.portrait), "a new session never offers them")
     }
 
     func testTheAssistantCanUseThemAndPrintThem() throws {

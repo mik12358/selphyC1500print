@@ -349,7 +349,7 @@ struct ValidationAssistantView: View {
                             Button(tr("Use the built-in test pictures")) { model.useBuiltInPhotos() }
                             Spacer()
                         }
-                        note(tr("Four synthetic pictures made for this test (skin tones from light to deep, foliage and sky, a dark still life, a neutral grey still life with a step wedge), where every tone is known, and a real copyright-free photograph of a portrait among leaves in Adobe RGB: they can all be shared freely. Your own photographs show the problems on the pictures you print."))
+                        note(tr("Four free photographs (a portrait among leaves, a portrait with flowers, a Tuscan landscape, a market stall) and a pattern made for this test (hue ramps up to the most saturated colours, greys, shadow and highlight steps, the ColorChecker). Sources and licences are in TestPhotos/CREDITS.md inside the app. Your own photographs show the problems on the pictures you print."))
                     }
                     note(tr("The black-and-white photograph settles how neutral greys print; skin tones, foliage and dark pictures show the typical problems."))
                 }
@@ -721,7 +721,7 @@ struct ValidationAssistantView: View {
     private var visual: some View {
         VStack(alignment: .leading, spacing: 12) {
             paragraph(tr("Put the two prints of the same photograph side by side under neutral light (daylight from a window, not direct sun) and compare them with the photo on the screen — ideally in the full-screen view on the neutral grey. Which one is closer?"))
-            let roles = PhotoRole.allCases.filter { role in model.data.plan.contains { if case .photo(role, _) = $0.content { return true } else { return false } } }
+            let roles = PhotoRole.known.filter { role in model.data.plan.contains { if case .photo(role, _) = $0.content { return true } else { return false } } }
             if roles.isEmpty {
                 note(tr("No photographs in the print order."))
             }
