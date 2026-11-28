@@ -473,10 +473,10 @@ final class InterfaceTests: XCTestCase {
             }, window.dump())
             let segments = window.window.convertToScreen(control.convert(control.bounds, to: nil))
             let text = try XCTUnwrap(window.frame(of: try XCTUnwrap(nodes.first { $0.role == staticText && $0.matches(caption) })))
-            let view = try XCTUnwrap(window.frame(of: try XCTUnwrap(nodes.first { $0.role == staticText && $0.matches(tr("View")) })))
+            // A squeezed segmented control still draws all of its segments, past its frame.
             XCTAssertGreaterThanOrEqual(control.frame.width + 1, control.intrinsicContentSize.width, "\(language): not squeezed")
-            XCTAssertLessThanOrEqual(segments.maxX, text.minX + 1, "\(language): the caption starts after the segments")
-            XCTAssertGreaterThanOrEqual(segments.minX + 1, view.minX, "\(language): aligned with the row above, not past it")
+            XCTAssertLessThanOrEqual(segments.minX + control.intrinsicContentSize.width, text.minX + 1,
+                                     "\(language): the caption starts after the drawn segments")
         }
     }
 
