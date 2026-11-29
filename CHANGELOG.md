@@ -3,7 +3,8 @@
 Versioning: `0.0.x` pre-releases while verification is incomplete; `1.0.0` only once the
 checklist in `Documentation/RELEASE.md` is fully ticked.
 
-## [Unreleased]
+## [0.0.12] - 2026-11-29
+Twelfth pre-release. Not verified on physical prints.
 
 ### Changed
 - **New test pictures in the validation assistant.** The four synthetic pictures are replaced by
@@ -26,6 +27,18 @@ checklist in `Documentation/RELEASE.md` is fully ticked.
   which half is which is drawn at random and kept in the key, and the visual step asks which half
   is closer to the screen. The chart sheets stay as they were. A plan not yet exported is made
   again this way.
+
+### Maintenance
+- Work is checked on a `next` branch before it reaches `main`, so `main` is always green and a
+  manual release is refused on any other branch (`Documentation/RELEASE.md`).
+- `scripts/check-local.sh` runs what needs no Mac before pushing: the colour core and its tests,
+  the Python tools, the translation table (`scripts/check-translations.py`) and the facts kept in
+  more than one place (`scripts/check-consistency.py`: photo roles, chart variants, number of
+  sheets, test pictures shipped, checked and credited); the last two also run in CI.
+- Tests derive sheet counts from the roles and variants, read the pattern's layout from the file
+  its script writes, and say where their empirical thresholds come from.
+- The two largest source files are split, with no change in behaviour: the assistant's view by
+  session (scanner, printing, measuring), and the session file into data, model and print set.
 
 ## [0.0.11] - 2026-11-28
 Eleventh pre-release. Not verified on physical prints.
