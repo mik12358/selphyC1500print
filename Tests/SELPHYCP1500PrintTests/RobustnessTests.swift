@@ -359,20 +359,23 @@ final class BuiltInTestPhotoTests: XCTestCase {
             let reference = try mean(of: original, in: CGRect(x: 0, y: 0, width: original.width, height: original.height))
             let originalHalf = try mean(of: sheet, in: originalRect)
             let correctedHalf = try mean(of: sheet, in: correctedRect)
+            // Scaling moves the mean a little where the picture has sharp, clipped detail (the
+            // pattern's labels, frames and saturated ramps); a wrong colour conversion would move
+            // it by tens of levels.
             for c in 0..<3 {
-                XCTAssertEqual(originalHalf[c], reference[c], accuracy: 1.5, "\(role.rawValue): the original half keeps the original's colours")
+                XCTAssertEqual(originalHalf[c], reference[c], accuracy: 3, "\(role.rawValue): the original half keeps the original's colours")
             }
             XCTAssertGreaterThan(zip(originalHalf, correctedHalf).map { abs($0 - $1) }.max() ?? 0, 1, "\(role.rawValue): the correction shows")
         }
     }
 
     /// Mean 8-bit RGB of a rectangle (pixel coordinates from the top-left corner).
-    private func mean(of image: CGImage, in rect: CGRect) throws -> [Double] {
+    private func mean(of image: CGImage, in rect: CGRect, step sampling: Int = 1) throws -> [Double] {
         let bytes = try XCTUnwrap(image.dataProvider?.data as Data?)
         let step = image.bitsPerPixel / 8
         var sum = [0.0, 0.0, 0.0], count = 0.0
-        for y in stride(from: Int(rect.minY), to: Int(rect.maxY), by: 4) {
-            for x in stride(from: Int(rect.minX), to: Int(rect.maxX), by: 4) {
+        for y in stride(from: Int(rect.minY), to: Int(rect.maxY), by: sampling) {
+            for x in stride(from: Int(rect.minX), to: Int(rect.maxX), by: sampling) {
                 let i = y * image.bytesPerRow + x * step
                 for c in 0..<3 { sum[c] += Double(bytes[i + c]) }
                 count += 1
