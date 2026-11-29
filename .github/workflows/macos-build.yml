@@ -6,7 +6,8 @@ concurrency:
 
 on:
   push:
-    branches: [main]
+    # next: work in progress is checked here first; main only receives commits that passed.
+    branches: [main, next]
     tags: ['v*']
   pull_request:
     branches: [main]
@@ -38,6 +39,10 @@ jobs:
         run: |
           python3 -m pip install --quiet numpy pillow scipy tifffile
           SELPHY_CORE_LIB="$PWD/build/libselphy_core_shared.so" python3 -W ignore -m unittest discover -s validation/tests -v
+      - name: Facts kept in more than one place agree (photo roles, chart variants, sheets, test pictures)
+        run: |
+          python3 scripts/check-consistency.py
+          python3 scripts/check-translations.py
 
   build:
     runs-on: xcode-27
@@ -118,7 +123,8 @@ jobs:
 
   release:
     # Publishes a GitHub release when a v* tag is pushed, after build and tests have passed.
-    if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.release)
+    # A manual release only from main, which only holds commits that passed on next.
+    if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.release && github.ref == 'refs/heads/main')
     needs: [core-linux, build]
     runs-on: ubuntu-latest
     permissions:

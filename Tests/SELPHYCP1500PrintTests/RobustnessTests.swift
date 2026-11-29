@@ -189,7 +189,7 @@ final class SRGBConversionTests: XCTestCase {
         XCTAssertLessThanOrEqual(maximum, 1, "same ColorSync conversion, at most a rounding step apart")
         // ColorSync gets 16-bit input here instead of the file's 8 bits: a few values round the
         // other way (one step in 255, invisible, and only in the uncorrected comparison layer).
-        XCTAssertLessThan(Double(differing) / Double(reference.count * 3 / 4), 0.03)
+        XCTAssertLessThan(Double(differing) / Double(reference.count * 3 / 4), 0.03, "a few per cent of channels, measured at about 1.2%")
         print("Preview check sRGB copy: max difference \(maximum), \(differing) of \(reference.count * 3 / 4) channels differ")
     }
 
@@ -232,13 +232,19 @@ final class BuiltInTestPhotoTests: XCTestCase {
         XCTAssertEqual(loaded.height, 1200)
         let icc = try XCTUnwrap(loaded.embeddedICC, "the pattern carries its own profile")
         XCTAssertTrue(String(decoding: icc, as: UTF8.self).contains("Linear ProPhoto RGB"), "wider than any printer, on purpose")
-        // The neutral ramp (rows 684-723 in scripts/make-pattern-chart.py) is neutral and rises
-        // steadily from black to white once converted to sRGB.
+        // The neutral ramp, where scripts/make-pattern-chart.py says it drew it, is neutral and
+        // rises steadily from black to white once converted to sRGB.
+        struct Layout: Decodable { var width: Int; var height: Int; var regions: [String: [Int]] }
+        let layoutURL = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent().appendingPathComponent("Packaging/TestPhotos/pattern-layout.json")
+        let layout = try JSONDecoder().decode(Layout.self, from: Data(contentsOf: layoutURL))
+        XCTAssertEqual([layout.width, layout.height], [loaded.width, loaded.height], "the layout belongs to this picture")
+        let ramp = try XCTUnwrap(layout.regions["neutral ramp"])   // x0, y0, x1, y1
         let srgb = try ColorCorrectionService.loadSource(from: url, forceSRGB: true)
         let pixels = [UInt8](try ColorCorrectionService.convertRGBX16Pixels(srgb.pixels, width: srgb.width, height: srgb.height, transform: nil, orientation: 1))
-        let row = 704 * srgb.width * 4
+        let row = (ramp[1] + ramp[3]) / 2 * srgb.width * 4
         var previous = -1, cast = 0, steps = 0
-        for x in stride(from: 152, to: 1774, by: 3) {
+        for x in stride(from: ramp[0] + 2, to: ramp[2] - 2, by: 3) {
             let i = row + x * 4
             cast = max(cast, abs(Int(pixels[i]) - Int(pixels[i + 1])), abs(Int(pixels[i + 1]) - Int(pixels[i + 2])))
             // Rising; the colour conversion may round one level back now and then.
@@ -248,7 +254,7 @@ final class BuiltInTestPhotoTests: XCTestCase {
         }
         XCTAssertLessThanOrEqual(cast, 2, "no cast on the neutral ramp")
         XCTAssertGreaterThan(steps, 150, "a smooth ramp, not a few bands")
-        XCTAssertLessThan(Int(pixels[row + 152 * 4 + 1]), 10, "starts at black")
+        XCTAssertLessThan(Int(pixels[row + (ramp[0] + 2) * 4 + 1]), 10, "starts at black")
         XCTAssertGreaterThan(previous, 245, "ends at white")
     }
 

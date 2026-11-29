@@ -701,13 +701,13 @@ final class ColorCorrectionIntegrationTests: XCTestCase {
         // Mid grey: reproduced, neutral, black and white.
         let grey = try solidPreview(red: 0.5, green: 0.5, blue: 0.5).stats
         print("Preview check stats grey: mean=\(grey.meanDeltaE) neutral=\(grey.neutralShare) chroma=\(String(describing: grey.neutralP95Chroma)) darkest=\(grey.darkestToneL)")
-        XCTAssertLessThan(grey.meanDeltaE, 1.0)
+        XCTAssertLessThan(grey.meanDeltaE, 1.0, "a mid grey is well inside the gamut: only the model's residual error")
         XCTAssertEqual(grey.shareNotReproducible, 0)
         XCTAssertEqual(grey.shareBelowDarkestTone, 0)
         XCTAssertEqual(grey.neutralShare, 1)
         XCTAssertTrue(grey.isBlackAndWhite)
         XCTAssertLessThanOrEqual(try XCTUnwrap(grey.neutralP95Chroma), 1.5)
-        XCTAssertEqual(grey.darkestToneL, 17.8, accuracy: 1.0)
+        XCTAssertEqual(grey.darkestToneL, 17.8, accuracy: 1.0, "the darkest tone of the Farbenwerk CP1500 profile used in CI; another profile has its own")
 
         // Pure red: outside the printer gamut, colourful.
         let red = try solidPreview(red: 1, green: 0, blue: 0).stats
@@ -715,7 +715,7 @@ final class ColorCorrectionIntegrationTests: XCTestCase {
         XCTAssertEqual(red.neutralShare, 0)
         XCTAssertNil(red.neutralP95Chroma)
         XCTAssertFalse(red.isBlackAndWhite)
-        XCTAssertGreaterThan(red.meanDeltaE, 5)
+        XCTAssertGreaterThan(red.meanDeltaE, 5, "sRGB red is far outside what dye sublimation reaches")
 
         // Very dark grey: below the darkest tone the print reproduces.
         let dark = try solidPreview(red: 0.02, green: 0.02, blue: 0.02).stats
@@ -785,7 +785,7 @@ final class ColorCorrectionIntegrationTests: XCTestCase {
         print("Preview check timing: 3000x2000 -> \(preview.corrected.width)x\(preview.corrected.height); cold \(String(format: "%.2f", cold)) s, option toggle \(String(format: "%.2f", toggle)) s, repeat \(String(format: "%.3f", repeated)) s; stages \(stages.map { "\($0.key)=\(String(format: "%.2f", $0.value))" }.sorted().joined(separator: " "))")
         XCTAssertEqual(max(preview.corrected.width, preview.corrected.height), 1400)
         XCTAssertLessThanOrEqual(max(preview.heatMap.width, preview.heatMap.height), 512, "the checks run on a reduced copy")
-        XCTAssertLessThan(cold, 30)
+        XCTAssertLessThan(cold, 30, "a very loose bound: only a pathological slowdown fails it on a shared runner")
         // Wall-clock ratios are too noisy on a shared runner; what must not be repeated is asserted
         // through the counters below. Only a very loose bound is kept here.
         XCTAssertLessThan(repeated, 1.0, "an identical request is served from memory")

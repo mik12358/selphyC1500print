@@ -128,7 +128,8 @@ final class InputMatrixTests: XCTestCase {
         // The same numbers mean a more saturated colour in P3: the result must differ.
         let redSRGB = try solid16([1, 0, 0], space: sRGB), redP3 = try solid16([1, 0, 0], space: p3)
         defer { [redSRGB, redP3].forEach { try? FileManager.default.removeItem(at: $0) } }
-        XCTAssertGreaterThan(maxDifference(centre(try corrected(redSRGB)), centre(try corrected(redP3))), 2)
+        XCTAssertGreaterThan(maxDifference(centre(try corrected(redSRGB)), centre(try corrected(redP3))), 2,
+                             "more than rounding: the source profile was honoured")
     }
 
     /// The preview's Original view shows a P3 photo with its own colours, not clipped to sRGB.

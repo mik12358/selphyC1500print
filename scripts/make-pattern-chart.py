@@ -18,6 +18,7 @@ Contents, top to bottom:
 
     python3 scripts/make-pattern-chart.py [output.png]   (default: Packaging/TestPhotos/pattern.png)
 """
+import json
 import struct
 import sys
 import zlib
@@ -141,6 +142,7 @@ def main():
     lab[..., 0] = 100.0                         # paper-white background
     labels = []                                 # (y centre, text)
     frames = []                                 # (y0, y1, x0, x1) outlined in mid grey
+    regions = {}                                # name -> [x0, y0, x1, y1], for the tests
     width = W - LEFT - RIGHT
     x = np.linspace(0, 1, width)
     y = TOP
@@ -151,6 +153,7 @@ def main():
         cmax = max_chroma(L, hue)
         lab[y:y + row, LEFT:LEFT + width] = lch(np.full(width, L), x * cmax, hue)[None]
         labels.append((y + row // 2, name))
+        regions[f"ramp {name}"] = [LEFT, y, LEFT + width, y + row]
         y += row + GAP
     y += 8
 
@@ -169,12 +172,14 @@ def main():
     lab[y:y + row, LEFT:LEFT + width, 1:] = 0
     frames.append((y, y + row, LEFT, LEFT + width))
     labels.append((y + row // 2, "neutral"))
+    regions["neutral ramp"] = [LEFT, y, LEFT + width, y + row]
     y += row + GAP
     steps = np.minimum((x * 21).astype(int), 20) * 5.0
     lab[y:y + row, LEFT:LEFT + width, 0] = steps[None]
     lab[y:y + row, LEFT:LEFT + width, 1:] = 0
     frames.append((y, y + row, LEFT, LEFT + width))
     labels.append((y + row // 2, "21 steps"))
+    regions["wedge"] = [LEFT, y, LEFT + width, y + row]
     y += row + GAP + 8
 
     # 4. Shadow and highlight steps, side by side
@@ -230,6 +235,9 @@ def main():
     rgb = rgb * (1 - m) + grey * m
 
     write_png16(out, np.round(rgb * 65535).astype(np.uint16), icc)
+    # Where things are, so that tests read the picture without hard-coded coordinates.
+    layout = Path(out).with_name(Path(out).stem + "-layout.json")
+    layout.write_text(json.dumps({"width": W, "height": H, "regions": regions}, indent=1) + "\n")
     print("wrote", out)
 
 

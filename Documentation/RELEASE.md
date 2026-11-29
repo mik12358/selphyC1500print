@@ -20,10 +20,17 @@ every release's notes.
 - The version lives in `Packaging/Info.plist` (`CFBundleShortVersionString`); the release tag
   must be `v<version>` or the CI fails.
 
+## Where work happens
+- Changes go to the `next` branch first; the CI builds and tests every push there. Run
+  `scripts/check-local.sh` before pushing: it runs what can run without a Mac (Python tools,
+  translation table, sheet counts).
+- `main` only moves forward to a `next` commit whose CI passed (`git push origin next:main`, a
+  fast-forward), so `main` is always green and every release comes from a tested commit.
+
 ## How to release
 1. Update `CHANGELOG.md` (a `## [x.y.z]` section is required: it becomes the release notes)
-   and the version in `Packaging/Info.plist`; merge to `main` with green CI.
-2. Either push the tag (`git tag vX.Y.Z && git push origin vX.Y.Z`) or run the workflow manually (Actions → macOS build → Run workflow, "release" ticked): the CI then creates the tag.
+   and the version in `Packaging/Info.plist`; on `next`, wait for green CI, then move `main` to it.
+2. Either push the tag (`git tag vX.Y.Z && git push origin vX.Y.Z`) or run the workflow manually on `main` (Actions → macOS build → Run workflow, "release" ticked; refused on other branches): the CI then creates the tag.
 3. The workflow rebuilds, tests, verifies, and publishes the zip and its SHA-256 as a GitHub
    release (a pre-release for `0.x`).
 

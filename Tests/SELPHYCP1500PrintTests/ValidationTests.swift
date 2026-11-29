@@ -295,8 +295,9 @@ final class ValidationTests: XCTestCase {
 
     func testPlanIsCompleteBlindAndReproducible() {
         let plan = ValidationPlan.make(mode: .scanner, photos: PhotoRole.allCases, seed: 20261128)
-        XCTAssertEqual(plan.count, 10, "five chart variants, one sheet per photograph with original and corrected")
-        XCTAssertEqual(Set(plan.map(\.code)).count, 10)
+        let sheets = ChartVariant.allCases.count + PhotoRole.allCases.count
+        XCTAssertEqual(plan.count, sheets, "the chart variants, one sheet per photograph with original and corrected")
+        XCTAssertEqual(Set(plan.map(\.code)).count, sheets)
         let pairs = plan.compactMap { item -> (PhotoRole, Bool)? in
             if case .photoPair(let role, let correctedFirst) = item.content { return (role, correctedFirst) } else { return nil }
         }
@@ -314,7 +315,7 @@ final class ValidationTests: XCTestCase {
         XCTAssertTrue(key.hasPrefix("print_order_code,variant,content,printer_image_optimize\n"))
         let order = ValidationPlan.printOrderCSV(plan)
         XCTAssertFalse(order.contains("V1"), "the print order does not reveal the content")
-        XCTAssertTrue(ValidationModel.readme(plan: plan).contains("P10"))
+        XCTAssertTrue(ValidationModel.readme(plan: plan).contains(String(format: "P%02d", sheets)))
         XCTAssertTrue(key.contains("top or left half: "), "the key says which half is which")
         XCTAssertTrue(ValidationModel.name(URL(fileURLWithPath: "/x/P05.tif"), matches: "P05"))
         XCTAssertTrue(ValidationModel.name(URL(fileURLWithPath: "/x/p05 scan.tiff"), matches: "P05"))
