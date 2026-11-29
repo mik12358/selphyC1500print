@@ -1,0 +1,122 @@
+import AppKit
+import SwiftUI
+import UniformTypeIdentifiers
+
+/// The printing steps of the assistant (session 2): the files to print and the print session.
+extension ValidationAssistantView {
+    // MARK: Files to print
+
+    var files: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            paragraph(model.data.mode == .scanner
+                      ? tr("The chart is printed five times: original and corrected, with the printer's Image Optimize off and on, and corrected with the other rendering intent. Five photographs (optional: your own, or the test pictures that come with the app) are printed one sheet each, with the original and the corrected copy side by side: 10 sheets in all.")
+                      : tr("The chart is printed as original and corrected; each of your photographs on one sheet, with the original and the corrected copy side by side."))
+            GroupBox(tr("Photographs")) {
+                VStack(alignment: .leading, spacing: 8) {
+                    ForEach(PhotoRole.allCases) { role in
+                        HStack {
+                            Text(role.title).fixedSize(horizontal: false, vertical: true).frame(width: 220, alignment: .leading)
+                            if let slot = model.data.photos.first(where: { $0.role == role }) {
+                                Text(slot.name).lineLimit(1).truncationMode(.middle)
+                                if slot.builtIn == true { Text(tr("built-in")).font(.caption).foregroundStyle(.secondary) }
+                                Spacer()
+                                Button(tr("Remove")) { model.setPhoto(nil, for: role) }
+                            } else {
+                                Text(tr("none")).foregroundStyle(.secondary)
+                                Spacer()
+                            }
+                            Button(tr("Choose…")) { choosePhoto(role) }
+                        }
+                    }
+                    if BuiltInTestPhotos.available {
+                        HStack {
+                            Button(tr("Use the built-in test pictures")) { model.useBuiltInPhotos() }
+                            Spacer()
+                        }
+                        note(tr("Four free photographs (a portrait among leaves, a portrait with flowers, a Tuscan landscape, a market stall) and a pattern made for this test (hue ramps up to the most saturated colours, greys, shadow and highlight steps, the ColorChecker). Sources and licences are in TestPhotos/CREDITS.md inside the app. Your own photographs show the problems on the pictures you print."))
+                    }
+                    note(tr("The black-and-white photograph settles how neutral greys print; skin tones, foliage and dark pictures show the typical problems."))
+                }
+                .padding(.vertical, 4)
+            }
+            HStack {
+                Button(model.data.plan.isEmpty ? tr("Make the print order") : tr("Shuffle the print order again")) { model.makePlan() }
+                Button(tr("Export the files to print…")) { exportPrintSet() }
+                    .disabled(settings.profileBookmark == nil)
+            }
+            if !model.data.plan.isEmpty { printOrder }
+            if let exported = model.data.exportedAt {
+                note(trf("Exported on %@ to %@. Open the files with Preview to print them.",
+                         exported.formatted(date: .abbreviated, time: .shortened), model.data.exportFolderName ?? ""))
+            }
+            note(tr("The files are named only by code (P01, P02, ...) in random order, so that you do not know which is which while printing and scanning. The key is written to a separate folder: open it only after scanning."))
+        }
+    }
+
+    var printOrder: some View {
+        GroupBox(tr("Print order")) {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), alignment: .leading)], alignment: .leading, spacing: 6) {
+                ForEach(model.data.plan) { item in
+                    HStack(spacing: 6) {
+                        Text(item.code).font(.body.monospacedDigit().bold())
+                        Text(item.imageOptimizeOn ? tr("Image Optimize ON") : tr("Image Optimize off"))
+                            .foregroundStyle(item.imageOptimizeOn ? Color.orange : Color.secondary)
+                    }
+                }
+            }
+            .padding(.vertical, 4)
+        }
+    }
+
+    func choosePhoto(_ role: PhotoRole) {
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [.jpeg, .png, .tiff, UTType(filenameExtension: "jxl") ?? .image]
+        if panel.runModal() == .OK, let url = panel.url { model.setPhoto(url, for: role) }
+    }
+
+    func chooseFolder(prompt: String) -> URL? {
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = false
+        panel.canCreateDirectories = true
+        panel.prompt = prompt
+        return panel.runModal() == .OK ? panel.url : nil
+    }
+
+    func exportPrintSet() {
+        guard let folder = chooseFolder(prompt: tr("Export here")) else { return }
+        Task { await model.exportPrintSet(to: folder) }
+    }
+
+    // MARK: Print session
+
+    var printing: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            paragraph(tr("Print every sheet in code order, from Preview (File > Print), with the same paper and ink pack, in the same room and away from sunlight."))
+            GroupBox(tr("Checklist")) {
+                VStack(alignment: .leading, spacing: 6) {
+                    ForEach(PrintChecklist.items, id: \.key) { item in
+                        Toggle(item.text, isOn: Binding(
+                            get: { model.data.checklist[item.key] ?? false },
+                            set: { model.data.checklist[item.key] = $0 }))
+                    }
+                }
+                .padding(.vertical, 4)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            if !model.data.plan.isEmpty { printOrder }
+            GroupBox(tr("Session record")) {
+                VStack(alignment: .leading, spacing: 6) {
+                    note(tr("Write down what can change the result: it goes into the report."))
+                    TextEditor(text: $model.data.record)
+                        .font(.body.monospaced())
+                        .frame(minHeight: 160)
+                    if model.data.record.isEmpty {
+                        Button(tr("Insert the record template")) { model.data.record = PrintChecklist.recordTemplate }
+                    }
+                }
+                .padding(.vertical, 4)
+            }
+        }
+    }
+}
