@@ -325,8 +325,8 @@ struct ValidationAssistantView: View {
     private var files: some View {
         VStack(alignment: .leading, spacing: 12) {
             paragraph(model.data.mode == .scanner
-                      ? tr("The chart is printed five times: original and corrected, with the printer's Image Optimize off and on, and corrected with the other rendering intent. Five photographs (optional: your own, or the test pictures that come with the app) are printed as original and corrected.")
-                      : tr("The chart is printed as original and corrected; your photographs as original and corrected, to be compared side by side."))
+                      ? tr("The chart is printed five times: original and corrected, with the printer's Image Optimize off and on, and corrected with the other rendering intent. Five photographs (optional: your own, or the test pictures that come with the app) are printed one sheet each, with the original and the corrected copy side by side: 10 sheets in all.")
+                      : tr("The chart is printed as original and corrected; each of your photographs on one sheet, with the original and the corrected copy side by side."))
             GroupBox(tr("Photographs")) {
                 VStack(alignment: .leading, spacing: 8) {
                     ForEach(PhotoRole.allCases) { role in
@@ -720,8 +720,8 @@ struct ValidationAssistantView: View {
 
     private var visual: some View {
         VStack(alignment: .leading, spacing: 12) {
-            paragraph(tr("Put the two prints of the same photograph side by side under neutral light (daylight from a window, not direct sun) and compare them with the photo on the screen — ideally in the full-screen view on the neutral grey. Which one is closer?"))
-            let roles = PhotoRole.known.filter { role in model.data.plan.contains { if case .photo(role, _) = $0.content { return true } else { return false } } }
+            paragraph(tr("Each photograph sheet holds the same picture twice, in two halves (top and bottom, or left and right for an upright picture). Look at it under neutral light (daylight from a window, not direct sun) and compare both halves with the photo on the screen — ideally in the full-screen view on the neutral grey. Which half is closer?"))
+            let roles = PhotoRole.known.filter { role in model.data.plan.contains { $0.content.photoRole == role } }
             if roles.isEmpty {
                 note(tr("No photographs in the print order."))
             }
@@ -729,6 +729,14 @@ struct ValidationAssistantView: View {
                 visualRow(role)
             }
         }
+    }
+
+    /// The sheet of a photograph printed as a pair: its code and whether the corrected copy is the first half.
+    private func pairSheet(for role: PhotoRole) -> (code: String, correctedFirst: Bool)? {
+        for item in model.data.plan {
+            if case .photoPair(role, let correctedFirst) = item.content { return (item.code, correctedFirst) }
+        }
+        return nil
     }
 
     private func codes(for role: PhotoRole) -> (original: String, corrected: String)? {
@@ -744,7 +752,40 @@ struct ValidationAssistantView: View {
 
     @ViewBuilder
     private func visualRow(_ role: PhotoRole) -> some View {
-        if let index = model.data.visual.firstIndex(where: { $0.photoRole == role.rawValue }), let pair = codes(for: role) {
+        if let index = model.data.visual.firstIndex(where: { $0.photoRole == role.rawValue }), let sheet = pairSheet(for: role) {
+            // The halves are named by position only: the choice is made blind and decoded with the plan.
+            GroupBox(trf("%@ · sheet %@", role.title, sheet.code)) {
+                VStack(alignment: .leading, spacing: 8) {
+                    Picker(tr("Closer to the screen"), selection: Binding<String>(
+                        get: {
+                            switch model.data.visual[index].choice {
+                            case .corrected: sheet.correctedFirst ? "first" : "second"
+                            case .original: sheet.correctedFirst ? "second" : "first"
+                            case .same: "same"
+                            case .notJudged: ""
+                            }
+                        },
+                        set: { value in
+                            let correctedValue = sheet.correctedFirst ? "first" : "second"
+                            model.data.visual[index].choice = switch value {
+                            case "same": .same
+                            case "first", "second": value == correctedValue ? .corrected : .original
+                            default: .notJudged
+                            }
+                        })) {
+                        Text(tr("Not judged yet")).tag("")
+                        Text(tr("Top or left half")).tag("first")
+                        Text(tr("Bottom or right half")).tag("second")
+                        Text(tr("No visible difference")).tag("same")
+                    }
+                    .pickerStyle(.radioGroup)
+                    TextField(tr("Notes: skin tones, shadows, colour cast…"), text: $model.data.visual[index].notes, axis: .vertical)
+                        .lineLimit(2...4)
+                }
+                .padding(.vertical, 4)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        } else if let index = model.data.visual.firstIndex(where: { $0.photoRole == role.rawValue }), let pair = codes(for: role) {
             // Shown by code, in code order: the choice is made blind and decoded with the plan.
             let shown = [pair.original, pair.corrected].sorted()
             GroupBox(role.title) {

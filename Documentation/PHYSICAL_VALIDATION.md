@@ -25,7 +25,7 @@ which remain the reference implementation.
 - **Physical ColorChecker Classic**: scanned once, compared with the reference Lab of your chart:
   this bounds the scanner-chain error. It is not printed (it is a pigment chart).
 
-## Variants (15 sheets)
+## Variants (10 sheets)
 All chart sheets use the same chart file; V1, V2 are produced with the app (output PNG, sRGB tag).
 
 | Variant | File printed | Printer *Image Optimize* | Purpose |
@@ -36,8 +36,12 @@ All chart sheets use the same chart file; V1, V2 are produced with the app (outp
 | V3 | same file as V1 | **ON** (printer default) | does the printer-side optimisation act on this route? |
 | V4 | same file as V0 | **ON** | control for V3 |
 
-Plus 5 pictures, each as original (OFF) and corrected Perceptual (OFF): 10 sheets. Total 15. The
-app includes a set made for this (`Packaging/TestPhotos`, sources and licences in its `CREDITS.md`):
+Plus 5 pictures, one sheet each (OFF): the original and the corrected Perceptual copy of the
+picture in two halves, top and bottom (left and right for an upright picture), which half is which
+drawn at random and kept in the key. Both halves come out of the same ribbon panel, head pass and
+paper, so only the correction differs, and they are judged side by side. 5 sheets. Total 10. The
+original half is the original converted to sRGB, as printing the file from Preview does; the
+corrected half is the corrected copy unchanged. The app includes a set made for this (`Packaging/TestPhotos`, sources and licences in its `CREDITS.md`):
 
 | Picture | What it shows on the print |
 |---|---|
@@ -134,7 +138,7 @@ the key, the dialog screenshot and the filled `Documentation/validation/RUN_RECO
 | G3 | V3 (Image Optimize ON) worse than V1 by more than 1 dE00: the printer-side optimisation acts on this route; if V3 = V1 the setting has no visible effect on it |
 | G4 | sheet uniformity: the four mid-greys within 1 dE00 (otherwise print/scan non-uniformity limits the conclusions) |
 
-Photographs: compare V0 and V1 side by side under neutral light, record skin tones, shadows,
+Photographs: compare the two halves of each sheet under neutral light, record skin tones, shadows,
 neutral cast, and on the pattern the ramps (clipping, hue drift, banding), the neutral ramp and the
 shadow steps (the black-and-white verdict) in the run record.
 

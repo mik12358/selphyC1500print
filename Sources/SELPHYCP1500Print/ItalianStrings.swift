@@ -3,7 +3,7 @@
 // the placeholders match.
 enum ItalianStrings {
     static let table: [String: String] = [
-        "The chart is printed five times: original and corrected, with the printer's Image Optimize off and on, and corrected with the other rendering intent. Five photographs (optional: your own, or the test pictures that come with the app) are printed as original and corrected.": "La carta di prova viene stampata cinque volte: originale e corretta, con l'Image Optimize della stampante disattivato e attivo, e corretta con l'altro rendering intent. Cinque fotografie (facoltative: tue, o le immagini di prova incluse nell'app) vengono stampate originali e corrette.",
+        "The chart is printed five times: original and corrected, with the printer's Image Optimize off and on, and corrected with the other rendering intent. Five photographs (optional: your own, or the test pictures that come with the app) are printed one sheet each, with the original and the corrected copy side by side: 10 sheets in all.": "La carta di prova viene stampata cinque volte: originale e corretta, con l'Image Optimize della stampante disattivato e attivo, e corretta con l'altro rendering intent. Cinque fotografie (facoltative: le tue, oppure le immagini di prova incluse nell'app) vengono stampate una per foglio, con l'originale e la copia corretta affiancate: 10 fogli in tutto.",
         "built-in": "inclusa",
         "Use the built-in test pictures": "Usa le immagini di prova incluse",
         "Four free photographs (a portrait among leaves, a portrait with flowers, a Tuscan landscape, a market stall) and a pattern made for this test (hue ramps up to the most saturated colours, greys, shadow and highlight steps, the ColorChecker). Sources and licences are in TestPhotos/CREDITS.md inside the app. Your own photographs show the problems on the pictures you print.": "Quattro fotografie libere (un ritratto tra le foglie, un ritratto con fiori, un paesaggio toscano, un banco del mercato) e un pattern creato per questa prova (rampe di tinta fino ai colori più saturi, grigi, gradini nei neri e nei bianchi, il ColorChecker). Fonti e licenze sono in TestPhotos/CREDITS.md dentro l'app. Le tue fotografie mostrano i problemi sulle immagini che stampi davvero.",
@@ -353,7 +353,10 @@ enum ItalianStrings {
         "Printer firmware:": "Firmware della stampante:",
         "Printer profile: %@": "Profilo della stampante: %@",
         "Profile used: %@. Reference: %@.": "Profilo usato: %@. Riferimento: %@.",
-        "Put the two prints of the same photograph side by side under neutral light (daylight from a window, not direct sun) and compare them with the photo on the screen — ideally in the full-screen view on the neutral grey. Which one is closer?": "Metti le due stampe della stessa fotografia una accanto all'altra sotto una luce neutra (luce diurna da una finestra, non sole diretto) e confrontale con la foto sullo schermo, meglio se nella vista a tutto schermo sul grigio neutro. Quale si avvicina di più?",
+        "Each photograph sheet holds the same picture twice, in two halves (top and bottom, or left and right for an upright picture). Look at it under neutral light (daylight from a window, not direct sun) and compare both halves with the photo on the screen — ideally in the full-screen view on the neutral grey. Which half is closer?": "Ogni foglio di una fotografia contiene la stessa immagine due volte, in due metà (in alto e in basso, oppure a sinistra e a destra per un'immagine verticale). Guardalo sotto una luce neutra (luce diurna da una finestra, non sole diretto) e confronta le due metà con la foto sullo schermo, meglio se nella vista a tutto schermo sul grigio neutro. Quale metà si avvicina di più?",
+        "%@ · sheet %@": "%@ · foglio %@",
+        "Top or left half": "Metà in alto o a sinistra",
+        "Bottom or right half": "Metà in basso o a destra",
         "REPORT.md": "REPORT.md",
         "Reference chart": "Carta di riferimento",
         "Report": "Report",
@@ -372,7 +375,7 @@ enum ItalianStrings {
         "Take them from a folder…": "Prendile da una cartella…",
         "That is much lower: the scan was probably already converted, so do not apply the scanner profile again.": "È molto più basso: probabilmente la scansione era già convertita, quindi non applicare di nuovo il profilo dello scanner.",
         "The black-and-white photograph settles how neutral greys print; skin tones, foliage and dark pictures show the typical problems.": "La fotografia in bianco e nero mostra come vengono stampati i grigi neutri; incarnato, fogliame e immagini scure mostrano i problemi tipici.",
-        "The chart is printed as original and corrected; your photographs as original and corrected, to be compared side by side.": "La carta di prova viene stampata originale e corretta; le tue fotografie originali e corrette, da confrontare affiancate.",
+        "The chart is printed as original and corrected; each of your photographs on one sheet, with the original and the corrected copy side by side.": "La carta di prova viene stampata originale e corretta; ognuna delle tue fotografie su un foglio, con l'originale e la copia corretta affiancate.",
                 "The choices, results and notes of the current session are discarded. Exported files are not touched.": "Scelte, risultati e note della sessione corrente vengono scartati. I file esportati non vengono toccati.",
         "The code written on the back of every print, nothing else.": "Il codice scritto sul retro di ogni stampa, nient'altro.",
         "The corner marks do not form the expected rectangle: check the scan.": "I marcatori d'angolo non formano il rettangolo atteso: controlla la scansione.",

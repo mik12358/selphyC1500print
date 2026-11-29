@@ -295,20 +295,27 @@ final class ValidationTests: XCTestCase {
 
     func testPlanIsCompleteBlindAndReproducible() {
         let plan = ValidationPlan.make(mode: .scanner, photos: PhotoRole.allCases, seed: 20261128)
-        XCTAssertEqual(plan.count, 15, "five chart variants, five photographs as original and corrected")
-        XCTAssertEqual(Set(plan.map(\.code)).count, 15)
+        XCTAssertEqual(plan.count, 10, "five chart variants, one sheet per photograph with original and corrected")
+        XCTAssertEqual(Set(plan.map(\.code)).count, 10)
+        let pairs = plan.compactMap { item -> (PhotoRole, Bool)? in
+            if case .photoPair(let role, let correctedFirst) = item.content { return (role, correctedFirst) } else { return nil }
+        }
+        XCTAssertEqual(Set(pairs.map(\.0)), Set(PhotoRole.allCases), "every photograph once")
+        XCTAssertTrue(pairs.contains { $0.1 } && pairs.contains { !$0.1 }, "the corrected half is drawn at random")
         XCTAssertEqual(plan.first?.code, "P01")
         XCTAssertEqual(plan.filter { $0.imageOptimizeOn }.count, 2, "V3 and V4")
         XCTAssertEqual(Set(plan.compactMap(\.chartVariant)), Set(ChartVariant.allCases))
         XCTAssertEqual(ValidationPlan.make(mode: .scanner, photos: PhotoRole.allCases, seed: 20261128), plan)
         XCTAssertNotEqual(ValidationPlan.make(mode: .scanner, photos: PhotoRole.allCases, seed: 1).map(\.variantLabel), plan.map(\.variantLabel))
         let visual = ValidationPlan.make(mode: .visual, photos: [.market], seed: 3)
-        XCTAssertEqual(Set(visual.map(\.variantLabel)), ["V0", "V1", "market/V0", "market/V1"])
+        XCTAssertEqual(visual.count, 3)
+        XCTAssertTrue(Set(visual.map(\.variantLabel)).isSubset(of: ["V0", "V1", "market/V0-V1", "market/V1-V0"]))
         let key = ValidationPlan.keyCSV(plan)
         XCTAssertTrue(key.hasPrefix("print_order_code,variant,content,printer_image_optimize\n"))
         let order = ValidationPlan.printOrderCSV(plan)
         XCTAssertFalse(order.contains("V1"), "the print order does not reveal the content")
-        XCTAssertTrue(ValidationModel.readme(plan: plan).contains("P13"))
+        XCTAssertTrue(ValidationModel.readme(plan: plan).contains("P10"))
+        XCTAssertTrue(key.contains("top or left half: "), "the key says which half is which")
         XCTAssertTrue(ValidationModel.name(URL(fileURLWithPath: "/x/P05.tif"), matches: "P05"))
         XCTAssertTrue(ValidationModel.name(URL(fileURLWithPath: "/x/p05 scan.tiff"), matches: "P05"))
         XCTAssertFalse(ValidationModel.name(URL(fileURLWithPath: "/x/P050.tif"), matches: "P05"))

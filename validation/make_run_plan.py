@@ -3,7 +3,8 @@
 
     python3 validation/make_run_plan.py --out Documentation/validation/run-plan.csv [--seed 20261128]
 
-Each sheet gets a code (P01, P02, ...) in random order: print in this order, write ONLY the code
+Five chart sheets and one sheet per photograph (original and corrected side by side, see the
+app's PairSheet), 10 in all. Each sheet gets a code (P01, P02, ...) in random order: print in this order, write ONLY the code
 on the back, and keep the key (variant per code) apart until the scans are done.
 """
 import argparse
@@ -22,11 +23,16 @@ PHOTOS = ["portrait-leaves", "portrait-flowers", "landscape", "market", "pattern
 
 
 def plan(seed):
+    """Chart variants, then one sheet per photograph with the original (V0) and the corrected
+    Perceptual copy (V1) in two halves, the top or left one drawn at random."""
+    rng = random.Random(seed)
     items = [(v, d, cm) for v, d, cm in CHART_VARIANTS]
     for photo in PHOTOS:
-        items.append((f"{photo}/V0", f"photo {photo}, original file", "OFF"))
-        items.append((f"{photo}/V1", f"photo {photo}, corrected Perceptual", "OFF"))
-    random.Random(seed).shuffle(items)
+        first, second = ("V1", "V0") if rng.random() < 0.5 else ("V0", "V1")
+        name = {"V0": "original file", "V1": "corrected Perceptual"}
+        items.append((f"{photo}/{first}-{second}",
+                      f"photo {photo}, top or left half: {name[first]}, bottom or right half: {name[second]}", "OFF"))
+    rng.shuffle(items)
     return [(f"P{i + 1:02d}", v, d, cm) for i, (v, d, cm) in enumerate(items)]
 
 

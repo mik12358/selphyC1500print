@@ -19,7 +19,13 @@ checklist in `Documentation/RELEASE.md` is fully ticked.
 
   Sources and licences in `Packaging/TestPhotos/CREDITS.md` (also inside the app, and in the
   About window). A saved session that used the old pictures moves to the new ones, unless its files
-  were already exported: then it is finished as it was printed. Still 15 sheets.
+  were already exported: then it is finished as it was printed.
+- **One sheet per photograph: 10 sheets instead of 15.** The original and the corrected copy of
+  each picture are printed in two halves of the same sheet (top and bottom, or left and right for
+  an upright picture), so they share ribbon, head pass and paper and are compared side by side;
+  which half is which is drawn at random and kept in the key, and the visual step asks which half
+  is closer to the screen. The chart sheets stay as they were. A plan not yet exported is made
+  again this way.
 
 ## [0.0.11] - 2026-11-28
 Eleventh pre-release. Not verified on physical prints.

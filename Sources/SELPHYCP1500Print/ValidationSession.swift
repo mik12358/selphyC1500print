@@ -65,7 +65,19 @@ enum PhotoRole: String, Codable, CaseIterable, Identifiable, Sendable {
 struct PlanItem: Codable, Equatable, Identifiable, Sendable {
     enum Content: Codable, Equatable, Sendable {
         case chart(ChartVariant)
+        /// One photograph on one sheet, original and corrected Perceptual side by side (see
+        /// `PairSheet`); `correctedFirst`: the corrected copy is the top or left half.
+        case photoPair(PhotoRole, correctedFirst: Bool)
+        /// One version of a photograph on a sheet of its own: the plans of 0.0.11 and earlier,
+        /// kept so that a session printed with them can be finished.
         case photo(PhotoRole, corrected: Bool)
+
+        var photoRole: PhotoRole? {
+            switch self {
+            case .chart: nil
+            case .photoPair(let role, _), .photo(let role, _): role
+            }
+        }
     }
 
     var code: String
@@ -81,6 +93,7 @@ struct PlanItem: Codable, Equatable, Identifiable, Sendable {
     var variantLabel: String {
         switch content {
         case .chart(let variant): variant.rawValue
+        case .photoPair(let role, let correctedFirst): "\(role.rawValue)/\(correctedFirst ? "V1-V0" : "V0-V1")"
         case .photo(let role, let corrected): "\(role.rawValue)/\(corrected ? "V1" : "V0")"
         }
     }
@@ -95,6 +108,9 @@ struct PlanItem: Codable, Equatable, Identifiable, Sendable {
             case .v3: "chart, corrected Perceptual"
             case .v4: "chart, original file"
             }
+        case .photoPair(let role, let correctedFirst):
+            "photo \(role.rawValue), top or left half: \(correctedFirst ? "corrected Perceptual" : "original file"), "
+                + "bottom or right half: \(correctedFirst ? "original file" : "corrected Perceptual")"
         case .photo(let role, let corrected): "photo \(role.rawValue), \(corrected ? "corrected Perceptual" : "original file")"
         }
     }
@@ -117,18 +133,18 @@ func uniqueFolder(in folder: URL, name: String) -> URL {
 }
 
 enum ValidationPlan {
-    /// The sheets of the session in random order with blind codes P01, P02, ...
+    /// The sheets of the session in random order with blind codes P01, P02, ...: the chart
+    /// variants, and one sheet per photograph with the original and the corrected copy in halves
+    /// drawn at random.
     static func make(mode: ValidationMode, photos: [PhotoRole], seed: UInt64? = nil) -> [PlanItem] {
         let variants: [ChartVariant] = mode == .scanner ? ChartVariant.allCases : [.v0, .v1]
         var contents: [PlanItem.Content] = variants.map { .chart($0) }
-        for role in photos {
-            contents.append(.photo(role, corrected: false))
-            contents.append(.photo(role, corrected: true))
-        }
         if let seed {
             var generator = SeededGenerator(seed: seed)
+            for role in photos { contents.append(.photoPair(role, correctedFirst: Bool.random(using: &generator))) }
             contents.shuffle(using: &generator)
         } else {
+            for role in photos { contents.append(.photoPair(role, correctedFirst: Bool.random())) }
             contents.shuffle()
         }
         return contents.enumerated().map { PlanItem(code: String(format: "P%02d", $0.offset + 1), content: $0.element) }
@@ -284,9 +300,12 @@ struct ValidationSessionData: Codable, Equatable {
     /// exported they are replaced: the retired slots and the plan go, and a session that used the
     /// built-in pictures gets the new ones. An exported session is finished as it was printed.
     /// Returns whether anything changed.
+    /// The same holds for a plan that prints each version of a photograph on its own sheet: it is
+    /// made again with one sheet per photograph.
     mutating func retireOldPhotoRoles() -> Bool {
-        let retiredInPlan = plan.contains { if case .photo(let role, _) = $0.content { return role.isRetired } else { return false } }
-        guard exportedAt == nil, retiredInPlan || photos.contains(where: { $0.role.isRetired }) else { return false }
+        let retiredInPlan = plan.contains { $0.content.photoRole?.isRetired ?? false }
+        let separateSheets = plan.contains { if case .photo = $0.content { return true } else { return false } }
+        guard exportedAt == nil, retiredInPlan || separateSheets || photos.contains(where: { $0.role.isRetired }) else { return false }
         let usedBuiltIn = !photos.isEmpty && photos.allSatisfy { $0.builtIn == true }
         photos.removeAll { $0.role.isRetired }
         if usedBuiltIn && BuiltInTestPhotos.available {
@@ -591,6 +610,15 @@ final class ValidationModel {
             switch item.content {
             case .chart(let variant):
                 source = chartFiles[variant.modelVariant]!
+            case .photoPair(let role, let correctedFirst):
+                guard let slot = photos.first(where: { $0.role == role }), let url = slot.url else { continue }
+                let access = url.startAccessingSecurityScopedResource()
+                defer { if access { url.stopAccessingSecurityScopedResource() } }
+                let correctedCopy = try corrected(url, intent: .perceptual)
+                let sheet = work.appendingPathComponent("\(item.code)-pair.png")
+                try PairSheet.write(original: PairSheet.originalAsSRGB(url), corrected: PairSheet.image(at: correctedCopy),
+                                    correctedFirst: correctedFirst, to: sheet)
+                source = sheet
             case .photo(let role, let isCorrected):
                 guard let slot = photos.first(where: { $0.role == role }), let url = slot.url else { continue }
                 let access = url.startAccessingSecurityScopedResource()
@@ -620,6 +648,7 @@ final class ValidationModel {
             "Print the files in code order (P01, P02, ...) from Preview: File > Print, paper size Postcard (100 x 148 mm),",
             "the same scaling and borderless choice for every sheet. Keep Auto Rotate on, so that portrait-oriented pictures",
             "fill the sheet like the others. Write only the code on the back of each print.",
+            "A photograph sheet holds two versions of the same picture: judge them on the measuring day.",
             "Before every sheet check on the printer: Setup > Print settings > Image Optimize (it resets at power-off).",
             "",
             "Code  Image Optimize",

@@ -170,6 +170,7 @@ Owner feedback (2026-11-24, screenshot of release 0.0.1): the window is unattrac
 - [x] Built-in synthetic test pictures for the four photo roles of the validation (`scripts/make-test-photos.py`).
 - [x] Fifth photo role: a real copyright-free portrait among leaves (skin and greens, Adobe RGB source, portrait orientation).
 - [x] Test pictures replaced (owner request, 2026-11-28): real photographs judge better by eye than synthetic ones, and a pattern shows clipping, hue drift, banding and shadow separation objectively. Set: portrait among leaves, portrait with flowers (deep skin), Tuscan landscape (sky, clouds, wheat), market (reds beyond the gamut), pattern (`scripts/make-pattern-chart.py`); sources and licences in `Packaging/TestPhotos/CREDITS.md`. A saved session with the old pictures moves to the new set until its files are exported. Not released yet.
+- [x] One sheet per photograph (owner request, 2026-11-29): original and corrected Perceptual in two halves, positions drawn at random and kept in the key; the visual verdict asks which half is closer. 10 sheets instead of 15. Not released yet.
 - [ ] Raise the minimum to macOS 27.2 (`Package.swift`, `Packaging/Info.plist`, README, user guide) once the CI runner image runs 27.2: a binary built for 27.2 does not run on the 27.0.1 runner, so the macOS tests would stop running.
 
 ### M3.4 - Validation assistant, scanner first (owner requests, 2026-11-28; done in 0.0.11, to be checked on a Mac)
@@ -192,7 +193,7 @@ Owner feedback (2026-11-24, screenshot of release 0.0.1): the window is unattrac
 - [x] How VueScan outputs the scan (owner, 2026-11-28): Built-in scanner colour space, ProPhoto RGB embedded, 48-bit TIFF at 300 dpi; scanner profile `cc.icc` (ArgyllCMS, shaper+matrix, from the ColorChecker) applied in the app. Scanner check: 2.82 dE00 mean.
 - [ ] **Owner to do before print day:** the printer's native raster.
 
-Not blocking. Procedure and tools: `Documentation/PHYSICAL_VALIDATION.md` (`validation/`: chart generator, scan analysis, scanner check, report, self-tested with synthetic scans). First session planned for the owner's physical prints (15 sheets, ColorChecker-checked scanner chain, no repeats). Original sketch: matched uncorrected/corrected chart set (ramps, shadow steps, skin tones, primaries, gradient, one photograph) at the printer's native raster, 3 repeats, same paper pack and settings, randomised order, neutral light, measured patches if an instrument is available; results in `Documentation/validation/`. Use it to confirm or revise the default intent/BPC and the print-path identity assumption.
+Not blocking. Procedure and tools: `Documentation/PHYSICAL_VALIDATION.md` (`validation/`: chart generator, scan analysis, scanner check, report, self-tested with synthetic scans). First session planned for the owner's physical prints (10 sheets, ColorChecker-checked scanner chain, no repeats). Original sketch: matched uncorrected/corrected chart set (ramps, shadow steps, skin tones, primaries, gradient, one photograph) at the printer's native raster, 3 repeats, same paper pack and settings, randomised order, neutral light, measured patches if an instrument is available; results in `Documentation/validation/`. Use it to confirm or revise the default intent/BPC and the print-path identity assumption.
 
 ## Working rules
 1. Never modify user source images.

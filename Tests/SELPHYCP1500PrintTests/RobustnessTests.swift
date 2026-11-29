@@ -266,7 +266,10 @@ final class BuiltInTestPhotoTests: XCTestCase {
         var data = ValidationSessionData()
         let old: [PhotoRole] = [.portrait, .foliageSky, .lowKey, .blackAndWhite, .portraitLeaves]
         data.photos = old.map { PhotoSlot(role: $0, name: BuiltInTestPhotos.fileName(for: $0), bookmark: Data(), builtIn: true) }
-        data.plan = ValidationPlan.make(mode: .scanner, photos: old, seed: 5)
+        // 0.0.11 printed each version of a photograph on a sheet of its own.
+        let contents: [PlanItem.Content] = ChartVariant.allCases.map { .chart($0) }
+            + old.flatMap { [.photo($0, corrected: false), .photo($0, corrected: true)] }
+        data.plan = contents.enumerated().map { PlanItem(code: String(format: "P%02d", $0.offset + 1), content: $0.element) }
         data.visual = old.map { VisualVerdict(photoRole: $0.rawValue) }
         data.visual[4].choice = .corrected
         if exported { data.exportedAt = Date(timeIntervalSince1970: 1_800_000_000) }
@@ -294,12 +297,25 @@ final class BuiltInTestPhotoTests: XCTestCase {
         XCTAssertEqual(model.data.visual[0].choice, .corrected, "the verdict on the portrait among leaves is kept")
     }
 
+    func testAPlanWithSeparatePhotoSheetsIsMadeAgainBeforePrinting() throws {
+        var data = ValidationSessionData()
+        data.photos = PhotoRole.allCases.map { PhotoSlot(role: $0, name: BuiltInTestPhotos.fileName(for: $0), bookmark: Data(), builtIn: true) }
+        data.plan = [PlanItem(code: "P01", content: .chart(.v0)), PlanItem(code: "P02", content: .photo(.market, corrected: false)),
+                     PlanItem(code: "P03", content: .photo(.market, corrected: true))]
+        let model = try load(data)
+        XCTAssertTrue(model.data.plan.isEmpty, "made again with one sheet per photograph")
+        XCTAssertEqual(model.data.photos, data.photos, "the pictures stay")
+        var exported = data
+        exported.exportedAt = Date()
+        XCTAssertEqual(try load(exported).data.plan, data.plan, "a printed plan stays")
+    }
+
     func testAnExportedSessionWithTheRetiredPicturesIsFinishedAsPrinted() throws {
         let saved = oldSession(exported: true)
         let model = try load(saved)
         XCTAssertEqual(model.data.plan, saved.plan, "the sheets already printed keep their codes")
         XCTAssertEqual(model.data.photos, saved.photos)
-        let shown = PhotoRole.known.filter { role in model.data.plan.contains { if case .photo(role, _) = $0.content { return true } else { return false } } }
+        let shown = PhotoRole.known.filter { role in model.data.plan.contains { $0.content.photoRole == role } }
         XCTAssertEqual(shown, [.portraitLeaves, .portrait, .foliageSky, .lowKey, .blackAndWhite], "the visual step lists what was printed")
         XCTAssertFalse(PhotoRole.allCases.contains(.portrait), "a new session never offers them")
     }
@@ -328,16 +344,70 @@ final class BuiltInTestPhotoTests: XCTestCase {
         let target = try ValidationModel.writePrintSet(plan: plan, photos: model.data.photos, folder: folder,
                                                        profileURL: URL(fileURLWithPath: path))
         let printed = try FileManager.default.contentsOfDirectory(atPath: target.path).filter { $0.hasSuffix(".png") }
-        XCTAssertEqual(printed.count, plan.count, "chart variants plus every picture, original and corrected")
+        XCTAssertEqual(printed.count, plan.count, "chart variants plus one sheet per picture")
+        XCTAssertEqual(printed.count, 10)
         for item in plan {
-            guard case .photo(let role, let corrected) = item.content else { continue }
-            let file = target.appendingPathComponent("\(item.code).png")
-            let original = try Data(contentsOf: try XCTUnwrap(BuiltInTestPhotos.url(for: role)))
-            if corrected {
-                XCTAssertNotEqual(try Data(contentsOf: file), original, "\(role.rawValue) corrected")
-            } else {
-                XCTAssertEqual(try Data(contentsOf: file), original, "\(role.rawValue) original, untouched")
+            guard case .photoPair(let role, let correctedFirst) = item.content else { continue }
+            let sheet = try PairSheet.image(at: target.appendingPathComponent("\(item.code).png"))
+            let original = try PairSheet.originalAsSRGB(try XCTUnwrap(BuiltInTestPhotos.url(for: role)))
+            let layout = PairSheet.layout(width: original.width, height: original.height)
+            XCTAssertEqual([sheet.width, sheet.height], [layout.width, layout.height], role.rawValue)
+            XCTAssertEqual(layout.sideBySide, role == .portraitLeaves, "only the upright portrait goes side by side")
+            // The original half is the original converted to sRGB, the other one is not.
+            let originalRect = correctedFirst ? layout.second : layout.first
+            let correctedRect = correctedFirst ? layout.first : layout.second
+            let reference = try mean(of: original, in: CGRect(x: 0, y: 0, width: original.width, height: original.height))
+            let originalHalf = try mean(of: sheet, in: originalRect)
+            let correctedHalf = try mean(of: sheet, in: correctedRect)
+            for c in 0..<3 {
+                XCTAssertEqual(originalHalf[c], reference[c], accuracy: 1.5, "\(role.rawValue): the original half keeps the original's colours")
             }
+            XCTAssertGreaterThan(zip(originalHalf, correctedHalf).map { abs($0 - $1) }.max() ?? 0, 1, "\(role.rawValue): the correction shows")
+        }
+    }
+
+    /// Mean 8-bit RGB of a rectangle (pixel coordinates from the top-left corner).
+    private func mean(of image: CGImage, in rect: CGRect) throws -> [Double] {
+        let bytes = try XCTUnwrap(image.dataProvider?.data as Data?)
+        let step = image.bitsPerPixel / 8
+        var sum = [0.0, 0.0, 0.0], count = 0.0
+        for y in stride(from: Int(rect.minY), to: Int(rect.maxY), by: 4) {
+            for x in stride(from: Int(rect.minX), to: Int(rect.maxX), by: 4) {
+                let i = y * image.bytesPerRow + x * step
+                for c in 0..<3 { sum[c] += Double(bytes[i + c]) }
+                count += 1
+            }
+        }
+        return sum.map { $0 / count }
+    }
+
+    func testAPairSheetPutsBothVersionsUnchangedInTheirHalves() throws {
+        func solid(_ rgb: [UInt8], width: Int, height: Int) throws -> CGImage {
+            var pixels = Data(count: width * height * 4)
+            for i in 0..<(width * height) { pixels[i * 4] = rgb[0]; pixels[i * 4 + 1] = rgb[1]; pixels[i * 4 + 2] = rgb[2]; pixels[i * 4 + 3] = 255 }
+            return try ColorCorrectionService.makeImage(rgbx: pixels, width: width, height: height, colorSpace: CGColorSpace(name: CGColorSpace.sRGB)!)
+        }
+        for (width, height) in [(300, 200), (200, 300)] {
+            let original = try solid([40, 120, 200], width: width, height: height)
+            let corrected = try solid([200, 90, 30], width: width, height: height)
+            let url = FileManager.default.temporaryDirectory.appendingPathComponent("selphy-pair-\(UUID().uuidString).png")
+            addTeardownBlock { try? FileManager.default.removeItem(at: url) }
+            try PairSheet.write(original: original, corrected: corrected, correctedFirst: true, to: url)
+            let sheet = try PairSheet.image(at: url)
+            let layout = PairSheet.layout(width: width, height: height)
+            XCTAssertEqual([sheet.width, sheet.height], height > width ? [1800, 1200] : [1200, 1800], "6 x 4 in, turned to fit two copies")
+            XCTAssertEqual(layout.sideBySide, height > width)
+            XCTAssertFalse(layout.first.intersects(layout.second))
+            for rect in [layout.first, layout.second] {
+                XCTAssertGreaterThanOrEqual(rect.minX, CGFloat(PairSheet.margin))
+                XCTAssertGreaterThanOrEqual(rect.minY, CGFloat(PairSheet.margin))
+                XCTAssertLessThanOrEqual(rect.maxX, CGFloat(layout.width - PairSheet.margin))
+                XCTAssertLessThanOrEqual(rect.maxY, CGFloat(layout.height - PairSheet.margin))
+            }
+            // Inside the halves, the values are exactly the ones given: no colour conversion.
+            XCTAssertEqual(try mean(of: sheet, in: layout.first.insetBy(dx: 8, dy: 8)), [200, 90, 30], "corrected first")
+            XCTAssertEqual(try mean(of: sheet, in: layout.second.insetBy(dx: 8, dy: 8)), [40, 120, 200], "then the original")
+            XCTAssertEqual(try mean(of: sheet, in: CGRect(x: 0, y: 0, width: 40, height: 40)), [255, 255, 255], "white border")
         }
     }
 }

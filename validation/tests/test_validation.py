@@ -299,9 +299,12 @@ class ReportTests(unittest.TestCase):
 class RunPlanTests(unittest.TestCase):
     def test_plan_is_complete_random_and_reproducible(self):
         rows = make_run_plan.plan(1)
-        self.assertEqual(len(rows), 15)                       # 5 chart variants + 5 photos x 2
-        self.assertEqual([r[0] for r in rows], [f"P{i:02d}" for i in range(1, 16)])
-        self.assertEqual(len({r[1] for r in rows}), 15)
+        self.assertEqual(len(rows), 10)                       # 5 chart variants + 5 photo sheets
+        self.assertEqual([r[0] for r in rows], [f"P{i:02d}" for i in range(1, 11)])
+        self.assertEqual(len({r[1] for r in rows}), 10)
+        pairs = [r[1].split("/")[1] for r in rows if "/" in r[1]]
+        self.assertEqual(len(pairs), 5)
+        self.assertTrue(set(pairs) <= {"V0-V1", "V1-V0"})
         self.assertEqual(rows, make_run_plan.plan(1))
         self.assertNotEqual([r[1] for r in rows], [r[1] for r in make_run_plan.plan(2)])
         self.assertEqual(sum(1 for r in rows if r[3] == "ON"), 2)
