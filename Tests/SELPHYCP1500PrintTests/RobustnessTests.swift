@@ -190,7 +190,7 @@ final class SRGBConversionTests: XCTestCase {
         // ColorSync gets 16-bit input here instead of the file's 8 bits: a few values round the
         // other way (one step in 255, invisible, and only in the uncorrected comparison layer).
         XCTAssertLessThan(Double(differing) / Double(reference.count * 3 / 4), 0.03, "a few per cent of channels, measured at about 1.2%")
-        print("Preview check sRGB copy: max difference \(maximum), \(differing) of \(reference.count * 3 / 4) channels differ")
+        diagnostic("Preview check sRGB copy: max difference \(maximum), \(differing) of \(reference.count * 3 / 4) channels differ")
     }
 
     func testTheStripsDoNotChangeTheResult() throws {

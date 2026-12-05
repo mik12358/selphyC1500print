@@ -174,6 +174,6 @@ final class InputMatrixTests: XCTestCase {
         let properties = try XCTUnwrap(CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any])
         XCTAssertEqual(properties[kCGImagePropertyPixelWidth] as? Int, width)
         XCTAssertEqual(properties[kCGImagePropertyPixelHeight] as? Int, height)
-        print(String(format: "Preview check timing export 6000x4000 (PNG): %.2f s; %d cores", elapsed, ProcessInfo.processInfo.activeProcessorCount))
+        diagnostic(String(format: "Preview check timing export 6000x4000 (PNG): %.2f s; %d cores", elapsed, ProcessInfo.processInfo.activeProcessorCount))
     }
 }

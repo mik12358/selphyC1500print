@@ -3,6 +3,16 @@
 Versioning: `0.0.x` pre-releases while verification is incomplete; `1.0.0` only once the
 checklist in `Documentation/RELEASE.md` is fully ticked.
 
+## [Unreleased]
+
+### Maintenance
+- **Faster CI with the same checks**: the Swift tests that compute run in parallel (those that
+  open windows still one after another, and every listed test must have run exactly once); the
+  app and the window snapshots are built in a second macOS job beside the tests; a commit already
+  green on `next` is not built again on `main`, and its release publishes the app that was built
+  and verified for it; documentation-only pushes run the Linux checks only. The heaviest new
+  sheet test renders a quarter-size sheet (same code, same checks).
+
 ## [0.0.15] - 2026-12-05
 Fifteenth pre-release: two or four photos per sheet, the neutral grey behind the preview in every
 theme, the scanner profile remembered. Not verified on physical prints.

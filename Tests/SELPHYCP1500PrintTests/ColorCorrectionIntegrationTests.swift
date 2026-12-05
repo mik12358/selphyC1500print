@@ -350,10 +350,10 @@ final class ColorCorrectionIntegrationTests: XCTestCase {
             sumCorrected += deltaE(predicted, intended, patch: patch)
             sumBaseline += deltaE(baseline, intended, patch: patch)
         }
-        print("End-to-end model check: mean dE00 corrected=\(sumCorrected / 32), uncorrected=\(sumBaseline / 32)")
+        diagnostic("End-to-end model check: mean dE00 corrected=\(sumCorrected / 32), uncorrected=\(sumBaseline / 32)")
         for patch in neutralPatches + skinPatches {
             let de = deltaE(predicted, intended, patch: patch)
-            print("End-to-end patch \(patch): dE00=\(de)")
+            diagnostic("End-to-end patch \(patch): dE00=\(de)")
             XCTAssertLessThanOrEqual(de, 1.0, "patch \(patch) dE00 \(de)")
         }
         XCTAssertLessThanOrEqual(sumCorrected, 0.5 * sumBaseline, "correction must at least halve the mean model deviation")
@@ -454,7 +454,7 @@ final class ColorCorrectionIntegrationTests: XCTestCase {
             let largestDifference = zip(lossyCentre, try centre(of: pngURL)).map { abs(Int($0) - Int($1)) }.max() ?? 0
             XCTAssertLessThanOrEqual(largestDifference, 3, "JPEG XL flat patch should convert like the lossless source")
         } else {
-            print("JPEG XL encoding not available on this system; JXL input not exercised")
+            diagnostic("JPEG XL encoding not available on this system; JXL input not exercised")
         }
     }
 
@@ -589,7 +589,7 @@ final class ColorCorrectionIntegrationTests: XCTestCase {
                 worst = max(worst, de)
             }
             summary[quality] = (sum / Double(pixelCount), worst)
-            print("JPEG penalty q=\(quality): mean dE00=\(sum / Double(pixelCount)) max dE00=\(worst)")
+            diagnostic("JPEG penalty q=\(quality): mean dE00=\(sum / Double(pixelCount)) max dE00=\(worst)")
         }
         // Measured on CI (macOS 27, textured 96x64 image, +-8 noise): mean 0.66 / max 4.1 dE00 at q=0.98.
         XCTAssertLessThanOrEqual(summary[0.98]?.mean ?? 99, 1.0, "measured 0.66 on CI")
@@ -632,7 +632,7 @@ final class ColorCorrectionIntegrationTests: XCTestCase {
             sumWith += deltaE(withCorrection, original, patch: patch)
             sumWithout += deltaE(withoutCorrection, original, patch: patch)
         }
-        print("Preview check: mean dE00 with correction=\(sumWith / 32), without=\(sumWithout / 32), out-of-gamut=\(preview.outOfGamutFraction)")
+        diagnostic("Preview check: mean dE00 with correction=\(sumWith / 32), without=\(sumWithout / 32), out-of-gamut=\(preview.outOfGamutFraction)")
         XCTAssertLessThanOrEqual(sumWith, 0.5 * sumWithout, "the corrected preview must be at least twice as close to the original")
         for patch in neutralPatches + skinPatches {
             let de = deltaE(withCorrection, original, patch: patch)
@@ -700,7 +700,7 @@ final class ColorCorrectionIntegrationTests: XCTestCase {
     func testPhotoStatsForKnownImages() throws {
         // Mid grey: reproduced, neutral, black and white.
         let grey = try solidPreview(red: 0.5, green: 0.5, blue: 0.5).stats
-        print("Preview check stats grey: mean=\(grey.meanDeltaE) neutral=\(grey.neutralShare) chroma=\(String(describing: grey.neutralP95Chroma)) darkest=\(grey.darkestToneL)")
+        diagnostic("Preview check stats grey: mean=\(grey.meanDeltaE) neutral=\(grey.neutralShare) chroma=\(String(describing: grey.neutralP95Chroma)) darkest=\(grey.darkestToneL)")
         XCTAssertLessThan(grey.meanDeltaE, 1.0, "a mid grey is well inside the gamut: only the model's residual error")
         XCTAssertEqual(grey.shareNotReproducible, 0)
         XCTAssertEqual(grey.shareBelowDarkestTone, 0)
@@ -749,7 +749,7 @@ final class ColorCorrectionIntegrationTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: grayFile) }
         let converted = try makePreview(of: grayFile)
         XCTAssertTrue(converted.sourceDescription.contains("converted to sRGB"), converted.sourceDescription)
-        print("Preview check descriptions: \(grey.sourceDescription) | \(converted.sourceDescription)")
+        diagnostic("Preview check descriptions: \(grey.sourceDescription) | \(converted.sourceDescription)")
     }
 
     /// Timing probe for a photo-sized image (not a pass/fail performance claim).
@@ -782,7 +782,7 @@ final class ColorCorrectionIntegrationTests: XCTestCase {
         let repeatStart = Date()
         _ = try makePreview(of: url, paperWhite: true, session: session)
         let repeated = Date().timeIntervalSince(repeatStart)
-        print("Preview check timing: 3000x2000 -> \(preview.corrected.width)x\(preview.corrected.height); cold \(String(format: "%.2f", cold)) s, option toggle \(String(format: "%.2f", toggle)) s, repeat \(String(format: "%.3f", repeated)) s; stages \(stages.map { "\($0.key)=\(String(format: "%.2f", $0.value))" }.sorted().joined(separator: " "))")
+        diagnostic("Preview check timing: 3000x2000 -> \(preview.corrected.width)x\(preview.corrected.height); cold \(String(format: "%.2f", cold)) s, option toggle \(String(format: "%.2f", toggle)) s, repeat \(String(format: "%.3f", repeated)) s; stages \(stages.map { "\($0.key)=\(String(format: "%.2f", $0.value))" }.sorted().joined(separator: " "))")
         XCTAssertEqual(max(preview.corrected.width, preview.corrected.height), 1400)
         XCTAssertLessThanOrEqual(max(preview.heatMap.width, preview.heatMap.height), 512, "the checks run on a reduced copy")
         XCTAssertLessThan(cold, 30, "a very loose bound: only a pathological slowdown fails it on a shared runner")

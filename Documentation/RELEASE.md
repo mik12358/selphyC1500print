@@ -31,8 +31,21 @@ every release's notes.
 1. Update `CHANGELOG.md` (a `## [x.y.z]` section is required: it becomes the release notes)
    and the version in `Packaging/Info.plist`; on `next`, wait for green CI, then move `main` to it.
 2. Either push the tag (`git tag vX.Y.Z && git push origin vX.Y.Z`) or run the workflow manually on `main` (Actions → macOS build → Run workflow, "release" ticked; refused on other branches): the CI then creates the tag.
-3. The workflow rebuilds, tests, verifies, and publishes the zip and its SHA-256 as a GitHub
-   release (a pre-release for `0.x`).
+3. The workflow publishes the zip and its SHA-256 as a GitHub release (a pre-release for `0.x`).
+   If the same commit already passed every job on `next` or `main` (Linux checks, Swift tests,
+   app build and verification), the release takes the app that run built and verified, after
+   checking its version and checksum, instead of building and testing it again; otherwise the
+   release run builds and tests it first.
+
+## How the CI saves time without checking less
+- A `plan` job decides what each run does. A push of `main` to a commit already green on `next`
+  checks nothing twice; a push that changes only documentation (`README.md`, `CHANGELOG.md`,
+  `VALIDATION_PLAN.md`, `Documentation/`) runs the Linux checks (consistency, translations)
+  without the macOS jobs.
+- On macOS, `test` (the Swift tests) and `package` (the .app and the window snapshots) run side
+  by side. The tests that compute run in parallel; those that open windows run one after another;
+  a last step checks that every listed test ran exactly once. Timings and model checks printed
+  by the tests are collected through `SELPHY_TEST_DIAGNOSTICS` into the summary annotation.
 
 ## Checklist for 1.0.0 (proposed; the owner confirms or edits it)
 - [ ] The owner has run the app on a real Mac: file pickers and bookmarks in the sandbox,

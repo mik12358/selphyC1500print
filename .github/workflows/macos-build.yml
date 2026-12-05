@@ -1,7 +1,8 @@
 name: macOS build
 
 concurrency:
-  group: selphy-cp1500-ci-${{ github.ref }}
+  # One run per branch and kind of event: a release started right after a push does not cancel it.
+  group: selphy-cp1500-ci-${{ github.ref }}-${{ github.event_name }}
   cancel-in-progress: true
 
 on:
@@ -19,9 +20,62 @@ on:
         default: false
 
 jobs:
+  plan:
+    # Decides what this run has to do, so that nothing is checked twice:
+    # - a commit already verified by a run on next or main (every job green, app built) is not
+    #   built again on main, and its release publishes the app that run built and verified;
+    # - a push that changes only documentation runs the Linux checks (consistency, translations)
+    #   without the macOS jobs.
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      build: ${{ steps.plan.outputs.build }}
+      reuse_run: ${{ steps.plan.outputs.reuse_run }}
+    steps:
+      - name: Plan the run
+        id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE: ${{ inputs.release }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          set -uo pipefail
+          repo="$GITHUB_REPOSITORY"
+          build=true; reuse=""
+          if [[ "$GITHUB_REF" == refs/heads/main && ( "$GITHUB_EVENT_NAME" == push || ( "$GITHUB_EVENT_NAME" == workflow_dispatch && "$RELEASE" == true ) ) ]]; then
+            runs=$(gh api "repos/$repo/actions/workflows/macos-build.yml/runs?head_sha=$GITHUB_SHA&event=push&status=success&per_page=50" \
+                     -q '.workflow_runs[] | select(.head_branch == "next" or .head_branch == "main") | .id' || true)
+            for id in $runs; do
+              [ "$id" = "$GITHUB_RUN_ID" ] && continue
+              jobs=$(gh api "repos/$repo/actions/runs/$id/jobs" \
+                       -q '[.jobs[] | select(.name == "core-linux" or .name == "test" or .name == "package") | select(.conclusion == "success")] | length' || echo 0)
+              app=$(gh api "repos/$repo/actions/runs/$id/artifacts" \
+                      -q '[.artifacts[] | select(.name == "SELPHY-CP1500-Print-app" and .expired == false)] | length' || echo 0)
+              if [ "$jobs" = 3 ] && [ "$app" = 1 ]; then reuse=$id; build=false; break; fi
+            done
+          fi
+          if [ -n "$reuse" ]; then
+            echo "::notice title=Already verified::$GITHUB_SHA passed every job in run $reuse: its app is used, nothing is built again."
+          elif [[ "$GITHUB_EVENT_NAME" == push && "$GITHUB_REF" == refs/heads/* && -n "$BEFORE" && "$BEFORE" != 0000000000000000000000000000000000000000 ]]; then
+            if files=$(gh api "repos/$repo/compare/$BEFORE...$GITHUB_SHA" -q 'if (.files | length) < 300 then .files[].filename else "too-many" end'); then
+              if [ -n "$files" ] && ! grep -qvE '^(README\.md|CHANGELOG\.md|VALIDATION_PLAN\.md|Documentation/.*)$' <<< "$files"; then
+                build=false
+                echo "::notice title=Documentation only::No file of the app changed: the Linux checks run, the macOS jobs do not."
+              fi
+            fi
+          fi
+          echo "build=$build" >> "$GITHUB_OUTPUT"
+          echo "reuse_run=$reuse" >> "$GITHUB_OUTPUT"
+
   core-linux:
     # Fast gate for the portable colour core (vendored LittleCMS, no macOS APIs).
+    needs: plan
+    if: needs.plan.outputs.reuse_run == ''
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     steps:
       - name: Check out repository
         uses: actions/checkout@v7
@@ -44,11 +98,21 @@ jobs:
           python3 scripts/check-consistency.py
           python3 scripts/check-translations.py
 
-  build:
+  test:
+    # The build and every Swift test. The tests that compute run in parallel (one process per
+    # test); the tests that open windows run one after another, as before, so that they cannot
+    # disturb each other. A last step checks that every listed test ran exactly once.
+    needs: plan
+    if: needs.plan.outputs.build == 'true'
     runs-on: xcode-27
     permissions:
-      # contents: write only for the ui-snapshots branch (step "Publish window snapshots").
-      contents: write
+      contents: read
+    env:
+      # The Farbenwerk profile is committed at the repository root by owner decision.
+      SELPHY_TEST_PRINTER_PROFILE: ${{ github.workspace }}/ICC-Profile165-CP1500.icc
+      # Timings and model checks printed by the tests (the parallel runner shows only failures).
+      SELPHY_TEST_DIAGNOSTICS: ${{ github.workspace }}/.test-diagnostics.txt
+      WINDOW_TESTS: '^SELPHYCP1500PrintTests\.(AppLifecycleTests|InterfaceDrawingTests|InterfaceTests|WindowTests)/'
     steps:
       - name: Check out repository
         uses: actions/checkout@v7
@@ -60,6 +124,7 @@ jobs:
       - name: Show toolchain and OS versions
         run: |
           sw_vers
+          echo "cores: $(sysctl -n hw.ncpu)"
           xcodebuild -version || true
           swift --version
           os=$(sw_vers -productVersion)
@@ -69,53 +134,65 @@ jobs:
           else
             echo "::notice title=macOS minimum::Runner on macOS $os, $(xcodebuild -version | head -1): the minimum stays 27.0 until the runner reaches 27.2."
           fi
-      - name: Build package
-        run: swift build -v
-      - name: Run automated tests
-        env:
-          # The Farbenwerk profile is committed at the repository root by owner decision.
-          SELPHY_TEST_PRINTER_PROFILE: ${{ github.workspace }}/ICC-Profile165-CP1500.icc
+      - name: Build package and tests
+        run: swift build --build-tests
+      - name: List the tests
+        run: |
+          swift test list --skip-build > "$RUNNER_TEMP/tests.txt"
+          total=$(grep -c . "$RUNNER_TEMP/tests.txt")
+          windows=$(grep -cE "$WINDOW_TESTS" "$RUNNER_TEMP/tests.txt")
+          echo "$total tests, $windows of them with windows"
+          [ "$total" -gt 0 ] && [ "$windows" -gt 0 ] || { echo "::error::no tests listed"; exit 1; }
+      - name: Run the computing tests (in parallel)
         run: |
           set -o pipefail
-          swift test 2>&1 | tee "$RUNNER_TEMP/test.log"
-      - name: Render window snapshots (for design review; never fails the build)
-        # Also after failed tests: the snapshots help to see what went wrong.
+          swift test --skip-build --parallel --skip "$WINDOW_TESTS" --xunit-output "$RUNNER_TEMP/parallel.xml" 2>&1 | tee "$RUNNER_TEMP/parallel.log"
+      - name: Run the window tests (one after another)
         if: ${{ !cancelled() }}
-        continue-on-error: true
-        env:
-          SELPHY_TEST_PRINTER_PROFILE: ${{ github.workspace }}/ICC-Profile165-CP1500.icc
         run: |
-          mkdir -p "$RUNNER_TEMP/snapshots"
-          SELPHY_SNAPSHOT_DIR="$RUNNER_TEMP/snapshots" swift test --filter WindowTests/testRenderWindowSnapshots > "$RUNNER_TEMP/snap.log" 2>&1 || true
-          body=$( { tail -25 "$RUNNER_TEMP/snap.log"; ls -la "$RUNNER_TEMP/snapshots"; } | cut -c1-240 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')
-          echo "::notice title=window snapshots::${body}"
-      - name: Upload window snapshots
+          set -o pipefail
+          swift test --skip-build --filter "$WINDOW_TESTS" 2>&1 | tee "$RUNNER_TEMP/windows.log"
+      - name: Every test ran exactly once
         if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@v7
-        with:
-          name: window-snapshots
-          path: ${{ runner.temp }}/snapshots
-          if-no-files-found: ignore
-      - name: Publish window snapshots to the ui-snapshots branch (design review of next)
-        # The artifact storage is not reachable from every review environment; the branch is.
-        # One commit, replaced on every push of next: the branch never grows.
-        if: ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/next' }}
-        continue-on-error: true
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: |
-          set -e
-          dir="$RUNNER_TEMP/snapshots"
-          ls "$dir"/*.png >/dev/null 2>&1 || exit 0
-          work="$RUNNER_TEMP/ui-snapshots"
-          rm -rf "$work"; mkdir -p "$work"; cp "$dir"/*.png "$work"/
-          cd "$work"
-          printf 'Window snapshots rendered by CI from %s (next), for design review. Replaced on every push.\n' "$GITHUB_SHA" > README.md
-          git init -q -b ui-snapshots
-          git add -A
-          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
-            commit -q -m "Window snapshots of ${GITHUB_SHA::7}"
-          git push -q -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" HEAD:refs/heads/ui-snapshots
+          total=$(grep -c . "$RUNNER_TEMP/tests.txt")
+          windows=$(grep -cE "$WINDOW_TESTS" "$RUNNER_TEMP/tests.txt")
+          ran_parallel=$(grep -o '<testcase ' "$RUNNER_TEMP/parallel.xml" 2>/dev/null | wc -l | tr -d ' ')
+          ran_windows=$(grep -oE 'Executed [0-9]+ tests' "$RUNNER_TEMP/windows.log" 2>/dev/null | tail -1 | grep -oE '[0-9]+' || echo 0)
+          echo "listed $total; ran $ran_parallel in parallel + $ran_windows with windows (listed $windows)"
+          [ "$ran_parallel" -eq $((total - windows)) ] && [ "$ran_windows" -eq "$windows" ] || {
+            echo "::error::tests listed and tests run differ: $total listed, $ran_parallel + $ran_windows run"; exit 1; }
+      - name: Publish test diagnostics as annotations
+        if: always()
+        run: |
+          # Annotations are readable through the public API; raw logs are not.
+          # Annotations are truncated at 4096 characters: put the verdict first.
+          body=$( {
+            grep -oE '<testsuite [^>]*' "$RUNNER_TEMP/parallel.xml" 2>/dev/null | head -1 | sed 's/^/parallel: /'
+            grep -E "Executed [0-9]+ tests" "$RUNNER_TEMP/windows.log" 2>/dev/null | tail -1 | sed 's/^/windows: /'
+            cat "$RUNNER_TEMP/parallel.log" "$RUNNER_TEMP/windows.log" 2>/dev/null | grep -E "error:|Test Case .* failed" | head -30
+            grep -E "End-to-end|JPEG penalty|Preview check" "$SELPHY_TEST_DIAGNOSTICS" 2>/dev/null | head -25
+          } | cut -c1-300 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')
+          echo "::notice title=swift test summary::${body}"
+
+  package:
+    # The .app (release build, ad-hoc signature) and the window snapshots for design review, in
+    # parallel with the tests. A release publishes only an app whose commit passed every job.
+    needs: plan
+    if: needs.plan.outputs.build == 'true'
+    runs-on: xcode-27
+    permissions:
+      # contents: write only for the ui-snapshots branch (step "Publish window snapshots").
+      contents: write
+    env:
+      SELPHY_TEST_PRINTER_PROFILE: ${{ github.workspace }}/ICC-Profile165-CP1500.icc
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+      - name: Select the newest Xcode
+        run: |
+          newest=$(ls -d /Applications/Xcode_*.app 2>/dev/null | grep -v -i beta | sort -V | tail -1)
+          if [ -n "$newest" ]; then sudo xcode-select -s "$newest/Contents/Developer"; fi
       - name: Build the .app bundle (ad-hoc signed)
         run: scripts/make-app.sh "$RUNNER_TEMP/app"
       - name: Verify bundle, signature and entitlements
@@ -137,32 +214,73 @@ jobs:
           path: |
             ${{ runner.temp }}/${{ env.ZIP_NAME }}
             ${{ runner.temp }}/${{ env.ZIP_NAME }}.sha256
-      - name: Publish test diagnostics as annotations
-        if: always()
+      - name: Render window snapshots (for design review; never fails the build)
+        if: ${{ github.ref == 'refs/heads/next' || github.event_name == 'pull_request' }}
+        continue-on-error: true
         run: |
-          log="$RUNNER_TEMP/test.log"
-          [ -f "$log" ] || exit 0
-          # Annotations are readable through the public API; raw logs are not.
-          # Annotations are truncated at 4096 characters: put the verdict first.
-          body=$( { grep -E "Executed [0-9]+ tests" "$log" | tail -1; grep -E "error:|End-to-end|JPEG penalty|Preview check|Test Case .* failed" "$log" | head -40; } | cut -c1-300 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')
-          echo "::notice title=swift test summary::${body}"
+          mkdir -p "$RUNNER_TEMP/snapshots"
+          SELPHY_SNAPSHOT_DIR="$RUNNER_TEMP/snapshots" swift test --filter WindowTests/testRenderWindowSnapshots > "$RUNNER_TEMP/snap.log" 2>&1 || true
+          body=$( { tail -25 "$RUNNER_TEMP/snap.log"; ls -la "$RUNNER_TEMP/snapshots"; } | cut -c1-240 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')
+          echo "::notice title=window snapshots::${body}"
+      - name: Upload window snapshots
+        if: ${{ github.ref == 'refs/heads/next' || github.event_name == 'pull_request' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: window-snapshots
+          path: ${{ runner.temp }}/snapshots
+          if-no-files-found: ignore
+      - name: Publish window snapshots to the ui-snapshots branch (design review of next)
+        # The artifact storage is not reachable from every review environment; the branch is.
+        # One commit, replaced on every push of next: the branch never grows.
+        if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/next' }}
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          dir="$RUNNER_TEMP/snapshots"
+          ls "$dir"/*.png >/dev/null 2>&1 || exit 0
+          work="$RUNNER_TEMP/ui-snapshots"
+          rm -rf "$work"; mkdir -p "$work"; cp "$dir"/*.png "$work"/
+          cd "$work"
+          printf 'Window snapshots rendered by CI from %s (next), for design review. Replaced on every push.\n' "$GITHUB_SHA" > README.md
+          git init -q -b ui-snapshots
+          git add -A
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -q -m "Window snapshots of ${GITHUB_SHA::7}"
+          git push -q -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" HEAD:refs/heads/ui-snapshots
 
   release:
-    # Publishes a GitHub release when a v* tag is pushed, after build and tests have passed.
-    # A manual release only from main, which only holds commits that passed on next.
-    if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.release && github.ref == 'refs/heads/main')
-    needs: [core-linux, build]
+    # Publishes a GitHub release from main (manual) or when a v* tag is pushed. The app is the one
+    # built and verified for this very commit: by this run, or by the run on next or main that
+    # already passed every job (checked by the plan job), so it is never built twice.
+    if: >-
+      always() && needs.plan.result == 'success' &&
+      (startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.release && github.ref == 'refs/heads/main')) &&
+      (needs.plan.outputs.reuse_run != '' ||
+       (needs.core-linux.result == 'success' && needs.test.result == 'success' && needs.package.result == 'success'))
+    needs: [plan, core-linux, test, package]
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      actions: read
     steps:
       - name: Check out repository
         uses: actions/checkout@v7
-      - name: Download app bundle
+      - name: Download the app built by this run
+        if: needs.plan.outputs.reuse_run == ''
         uses: actions/download-artifact@v8
         with:
           name: SELPHY-CP1500-Print-app
           path: dist
+      - name: Download the app of the run that verified this commit
+        if: needs.plan.outputs.reuse_run != ''
+        uses: actions/download-artifact@v8
+        with:
+          name: SELPHY-CP1500-Print-app
+          path: dist
+          run-id: ${{ needs.plan.outputs.reuse_run }}
+          github-token: ${{ github.token }}
       - name: Extract release notes from the changelog
         run: |
           version=$(grep -o 'CFBundleShortVersionString</key><string>[^<]*' Packaging/Info.plist | sed 's/.*<string>//')
@@ -170,6 +288,13 @@ jobs:
           echo "VERSION=$version" >> "$GITHUB_ENV"
           awk -v v="$version" '$0 ~ "^## \\[" v "\\]" {on=1; next} /^## \[/ {on=0} on' CHANGELOG.md > notes.md
           [ -s notes.md ] || { echo "::error::no changelog entry for $version"; exit 1; }
+      - name: Check the app (version and checksum)
+        run: |
+          cd dist
+          zip="SELPHY-CP1500-Print-$VERSION-macOS.zip"
+          [ -f "$zip" ] && [ -f "$zip.sha256" ] || { echo "::error::$zip or its checksum not found: $(ls)"; exit 1; }
+          [ "$(ls | wc -l)" -eq 2 ] || { echo "::error::unexpected files: $(ls)"; exit 1; }
+          sha256sum -c "$zip.sha256"
       - name: Create GitHub release
         uses: softprops/action-gh-release@v3
         with:

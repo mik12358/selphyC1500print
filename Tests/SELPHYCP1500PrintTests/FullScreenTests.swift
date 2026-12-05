@@ -250,7 +250,7 @@ final class FullScreenTests: XCTestCase {
         let elapsed = Date().timeIntervalSince(start)
         XCTAssertEqual(full.corrected.width, 6000)
         let stages = session.timings.sorted { $0.key < $1.key }.map { String(format: "%@=%.2f", $0.key, $0.value) }.joined(separator: " ")
-        print(String(format: "Preview check timing full-res 6000x4000: %.2f s; stages %@; %d cores",
+        diagnostic(String(format: "Preview check timing full-res 6000x4000: %.2f s; stages %@; %d cores",
                      elapsed, stages, ProcessInfo.processInfo.activeProcessorCount))
 
         // The path of the full-screen view: one layer at a time, the needed one first.
@@ -264,7 +264,7 @@ final class FullScreenTests: XCTestCase {
         }
         XCTAssertEqual(delivered.map(\.0), [.corrected, .uncorrected, .original])
         let layerStages = screen.timings.sorted { $0.key < $1.key }.map { String(format: "%@=%.2f", $0.key, $0.value) }.joined(separator: " ")
-        print(String(format: "Preview check timing full-screen layers 6000x4000: corrected after %.2f s, uncorrected %.2f s, original %.2f s; stages %@",
+        diagnostic(String(format: "Preview check timing full-screen layers 6000x4000: corrected after %.2f s, uncorrected %.2f s, original %.2f s; stages %@",
                      delivered[0].1, delivered[1].1, delivered[2].1, layerStages))
     }
 }

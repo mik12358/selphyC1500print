@@ -134,14 +134,13 @@ final class PrintRasterTests: XCTestCase {
     func testPhotosAreNeverCroppedOrStretched() throws {
         let colours: [[UInt8]] = [[200, 30, 30], [30, 160, 40], [40, 60, 200], [220, 200, 40]]
         let sizes = [(1800, 1200), (667, 1000), (1000, 1000), (3000, 1000)]
-        let area = PrintRaster.PixelRect(x: 0, y: 0, width: PrintRaster.postcardWidth, height: PrintRaster.postcardHeight)
+        let postcard = PrintRaster.PixelRect(x: 0, y: 0, width: PrintRaster.postcardWidth, height: PrintRaster.postcardHeight)
+        // The geometry on the real sheet, with photos of camera size (arithmetic only)…
         for layout in [SheetLayout.two, .four] {
-            let sources = zip(colours, sizes).prefix(layout.rawValue).map { flat(width: $0.1.0, height: $0.1.1, $0.0) }
-            let sheet = try PrintRaster.renderSheet(Array(sources), layout: layout, area: area)
-            let cells = PrintRaster.cells(for: layout, width: area.width, height: area.height)
-            for (index, (source, cell)) in zip(sources, cells).enumerated() {
-                let turn = PrintRaster.needsTurn(width: source.width, height: source.height, area: cell)
-                let w = turn ? source.height : source.width, h = turn ? source.width : source.height
+            let cells = PrintRaster.cells(for: layout, width: postcard.width, height: postcard.height)
+            for (index, (size, cell)) in zip(sizes, cells).enumerated() {
+                let turn = PrintRaster.needsTurn(width: size.0, height: size.1, area: cell)
+                let w = turn ? size.1 : size.0, h = turn ? size.0 : size.1
                 let placed = PrintRaster.placedSize(width: w, height: h, area: cell, fit: .fit)
                 XCTAssertTrue(placed.width == cell.width || placed.height == cell.height, "\(layout) \(index): one side fills its part")
                 XCTAssertLessThanOrEqual(placed.width, cell.width, "never larger than its part (no cropping)")
@@ -149,6 +148,16 @@ final class PrintRasterTests: XCTestCase {
                 let ratio = Double(placed.width) / Double(placed.height), original = Double(w) / Double(h)
                 XCTAssertEqual(ratio, original, accuracy: original / Double(min(placed.width, placed.height)),
                                "\(layout) \(index): proportions kept within one dot")
+            }
+        }
+        // …and the pixels on a sheet a quarter of the size, with smaller photos of the same
+        // proportions: the same code, a sixteenth of the work.
+        let area = PrintRaster.PixelRect(x: 0, y: 0, width: postcard.width / 4, height: postcard.height / 4)
+        for layout in [SheetLayout.two, .four] {
+            let sources = zip(colours, sizes).prefix(layout.rawValue).map { flat(width: $0.1.0 / 5, height: $0.1.1 / 5, $0.0) }
+            let sheet = try PrintRaster.renderSheet(Array(sources), layout: layout, area: area)
+            let cells = PrintRaster.cells(for: layout, width: area.width, height: area.height)
+            for (index, cell) in cells.prefix(sources.count).enumerated() {
                 XCTAssertEqual(rgb(sheet, x: cell.x + cell.width / 2, y: cell.y + cell.height / 2), colours[index])
             }
             // The borders between and around the parts are white.
@@ -163,8 +172,8 @@ final class PrintRasterTests: XCTestCase {
     }
 
     func testAShortLastSheetLeavesItsOtherPartsWhite() throws {
-        let area = PrintRaster.PixelRect(x: 0, y: 0, width: PrintRaster.postcardWidth, height: PrintRaster.postcardHeight)
-        let sheet = try PrintRaster.renderSheet([flat(width: 300, height: 200, [10, 20, 30])], layout: .four, area: area)
+        let area = PrintRaster.PixelRect(x: 0, y: 0, width: PrintRaster.postcardWidth / 4, height: PrintRaster.postcardHeight / 4)
+        let sheet = try PrintRaster.renderSheet([flat(width: 150, height: 100, [10, 20, 30])], layout: .four, area: area)
         let cells = PrintRaster.cells(for: .four, width: area.width, height: area.height)
         XCTAssertEqual(rgb(sheet, x: cells[0].x + cells[0].width / 2, y: cells[0].y + cells[0].height / 2), [10, 20, 30])
         for cell in cells.dropFirst() {
