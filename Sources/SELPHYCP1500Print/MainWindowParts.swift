@@ -40,9 +40,10 @@ struct MainInspector: View {
                         }
                     }
                     caption(settings.outputFormat.explanation)
-                    Button(tr("Profile and more options in Settings…"), action: openSettings)
+                    Button(tr("Profile and more in Settings…"), action: openSettings)
                         .buttonStyle(.link)
                         .font(.callout)
+                        .multilineTextAlignment(.leading)
                 }
                 section(tr("Printing")) {
                     field(tr("Image placement")) {

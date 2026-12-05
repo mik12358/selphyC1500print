@@ -530,7 +530,6 @@ enum ItalianStrings {
         "Computing the preview…": "Calcolo dell'anteprima…",
         "Conversion": "Conversione",
         "Correct colours on the Canon SELPHY CP1500": "Colori corretti sulla Canon SELPHY CP1500",
-        "Corrected copy ready": "Copia corretta pronta",
         "Forget %@": "Dimentica %@",
         "Generate Corrected Copies": "Genera le copie corrette",
         "Generate again": "Genera di nuovo",
@@ -546,7 +545,6 @@ enum ItalianStrings {
         "Preview": "Anteprima",
         "Print Corrected Copies…": "Stampa le copie corrette…",
         "Print the corrected copies on the SELPHY (Command-P)": "Stampa le copie corrette sulla SELPHY (Comando-P)",
-        "Profile and more options in Settings…": "Profilo e altre opzioni nelle Impostazioni…",
         "Release Notes": "Note di rilascio",
         "Remove every photo from the list (the files are not touched)": "Togli tutte le foto dall'elenco (i file non vengono toccati)",
         "Report a Problem…": "Segnala un problema…",
@@ -574,5 +572,8 @@ enum ItalianStrings {
         "Add photos (JPEG, JPEG XL, PNG, TIFF) to see them as they will print.": "Aggiungi le foto (JPEG, JPEG XL, PNG, TIFF) per vederle come verranno stampate.",
         "Choose the printer profile in Settings to start.": "Per iniziare scegli il profilo della stampante nelle Impostazioni.",
         "ON and OFF: the printer's Image Optimize setting for each sheet.": "ON e OFF: l'impostazione Image Optimize della stampante per ogni foglio.",
+        "Copy ready": "Copia pronta",
+        "The corrected copies are ready: print them or save them.": "Le copie corrette sono pronte: stampale o salvale.",
+        "Profile and more in Settings…": "Profilo e altro nelle Impostazioni…",
     ]
 }

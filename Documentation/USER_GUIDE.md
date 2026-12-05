@@ -30,7 +30,7 @@ evidence. Then it has three columns:
 - **Photos** (left; hide or show it with the sidebar button or ⌃⌘S): add JPEG, JPEG XL, PNG or
   TIFF files with **+**, **File > Add Photos…** (⌘O) or by dragging them in; ↑ and ↓ move through
   the list, ⌫ removes a photo (the trash button at the foot removes them all). Originals are never
-  modified. Once the copies are made, each photo says *Corrected copy ready*, or *Settings
+  modified. Once the copies are made, each photo says *Copy ready*, or *Settings
   changed* when the rendering intent, the format or the profile changed after they were made.
 - **Preview** (centre): choose what to look at in the view menu:
   - *Original* — the photo with its own colours (wide-gamut files keep their gamut);

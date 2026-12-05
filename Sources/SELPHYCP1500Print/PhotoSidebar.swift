@@ -126,7 +126,7 @@ struct PhotoSidebar: View {
                     .truncationMode(.middle)
                 switch state {
                 case .ready:
-                    status(tr("Corrected copy ready"), symbol: "checkmark.circle.fill", color: .green)
+                    status(tr("Copy ready"), symbol: "checkmark.circle.fill", color: .green)
                 case .outdated:
                     status(tr("Settings changed"), symbol: "arrow.triangle.2.circlepath", color: .orange)
                 case .none:

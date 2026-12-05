@@ -56,6 +56,7 @@ struct ContentView: View {
     private var defaultStatus: String {
         if settings.profileBookmark == nil { return tr("Choose the printer profile in Settings to start.") }
         if selectedPhotos.isEmpty { return tr("Add photos (JPEG, JPEG XL, PNG, TIFF) to see them as they will print.") }
+        if !generatedCopies.isEmpty && !copiesOutdated { return tr("The corrected copies are ready: print them or save them.") }
         return trn(selectedPhotos.count,
                    one: "1 photo. Check the preview, then generate the corrected copy.",
                    other: "%d photos. Check the previews, then generate the corrected copies.")
@@ -299,6 +300,8 @@ struct ContentView: View {
                 copiesBanner
                     .padding(.horizontal, Design.l)
                     .padding(.bottom, Design.s)
+                    // Its texts get their lines before the preview takes the rest.
+                    .layoutPriority(2)
             }
             Divider()
             HStack(spacing: Design.m) {

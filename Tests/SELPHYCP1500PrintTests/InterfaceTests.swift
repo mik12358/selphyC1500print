@@ -422,7 +422,7 @@ final class InterfaceTests: XCTestCase {
         XCTAssertNotNil(window.control(tr("Save to a folder…")), window.dump())
         XCTAssertTrue(window.shows(tr("Show in Finder")))
         // Each photo of the list says its copy is ready; a change of settings makes them outdated.
-        XCTAssertTrue(window.shows(tr("Corrected copy ready")), window.dump())
+        XCTAssertTrue(window.shows(tr("Copy ready")), window.dump())
         settings.renderingIntent = settings.renderingIntent == .perceptual ? .saturation : .perceptual
         XCTAssertTrue(window.waitUntil { window.shows(tr("Settings changed")) && window.shows(tr("Generate again")) }, window.dump())
         XCTAssertEqual(window.control(tr("Print…"))?.enabled, false, "outdated copies are not printed")
