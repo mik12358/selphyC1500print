@@ -121,12 +121,18 @@ struct ContentView: View {
             )
             .navigationSplitViewColumnWidth(min: Design.sidebarWidth.min, ideal: Design.sidebarWidth.ideal, max: Design.sidebarWidth.max)
         } detail: {
-            detail
-                .inspector(isPresented: Binding(get: { inspectorVisible && !showsWelcome },
-                                                set: { if !showsWelcome { inspectorVisible = $0 } })) {
+            // The inspector is a column of the detail rather than SwiftUI's .inspector: that one
+            // looped in AppKit's constraint passes when the window is hosted outside a scene.
+            HStack(spacing: 0) {
+                detail
+                if inspectorVisible && !showsWelcome {
+                    Divider()
                     MainInspector(analysis: analysis, openSettings: showSettings)
-                        .inspectorColumnWidth(min: Design.inspectorWidth.min, ideal: Design.inspectorWidth.ideal, max: Design.inspectorWidth.max)
+                        .frame(width: Design.inspectorWidth.ideal)
+                        .transition(.move(edge: .trailing))
                 }
+            }
+            .animation(.easeInOut(duration: 0.18), value: inspectorVisible)
         }
         .frame(minWidth: 900, minHeight: 560)
         .themed(settings.theme)
