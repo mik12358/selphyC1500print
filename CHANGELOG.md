@@ -3,6 +3,25 @@
 Versioning: `0.0.x` pre-releases while verification is incomplete; `1.0.0` only once the
 checklist in `Documentation/RELEASE.md` is fully ticked.
 
+## [Unreleased]
+
+### Added
+- **Two or four photos per sheet** (inspector > Printing): the photos of the list go on the sheets
+  in order, each scaled whole into its part of the sheet (turned if it lies the other way), never
+  cropped or stretched, with a 2 mm white border between the photos and around them. The Postcard
+  layout view shows the sheet; the status line counts sheets.
+- **Neutral grey behind the photo in every theme**: the preview keeps the same middle grey
+  (#777777, L* 50) around the photo in the light and dark themes too; an option in the inspector and
+  in Settings > General, on by default. The neutral grey theme and the full-screen view use the
+  same grey.
+- **Scanner profile remembered**: the profile chosen in the validation assistant is proposed in
+  every new session and can be chosen or removed in **Settings > Scanner profile**; the report
+  records its name and SHA-256.
+
+### Changed
+- README: the beginning now explains the whole workflow and what the app does, and what you can
+  do, for the best quality in colour and in scaling.
+
 ## [0.0.14] - 2026-12-05
 Fourteenth pre-release: the interface redesigned. Not verified on physical prints.
 

@@ -121,6 +121,13 @@ Correction of an earlier statement: the darkest the printer can print is L* 13.2
 - [x] Visual review in CI: the windows rendered in the three themes and published to the `ui-snapshots` branch on every push of `next`; the interface tests read the whole window, toolbar included.
 - [ ] Check on a real Mac: sidebar selection and vibrancy, toolbar glass, the assistant's selected row (the CI rendering cannot draw them).
 
+### M3.5 - Several photos per sheet, grey surround, scanner profile (owner requests, 2026-12-05)
+- [x] 2 or 4 photos per sheet: equal parts of the printer's raster with a 2 mm white border between and around them; each photo scaled whole (one side fills its part, the other keeps the proportions), turned losslessly if needed, never cropped or stretched. Tested in CI on the raster and on the print operation.
+- [x] The same middle grey (#777777) behind the photo in the main preview in every theme; option on by default.
+- [x] Scanner profile remembered between sessions (security-scoped bookmark in the settings, also chosen in Settings); its SHA-256 kept in the session and written in the report.
+- [x] README: workflow and best-quality steps (colour and scaling) at the beginning.
+- [ ] Check on a real printer: the 2 mm border survives the borderless trim; two and four photos per sheet print as the layout view shows.
+
 ### M3.3 - Guided validation assistant (built in 0.0.7, before the first real session at the owner's request, 2026-11-27)
 - [x] Wizard in the app (menu Advanced > Print validation assistant) built on `Documentation/PHYSICAL_VALIDATION.md`: mode, reference chart, files to print with blind codes in random order (print order + separate key), print checklist and session record, scanner check, chart scans (folder matching by code), photographs (blind visual verdict by code), report with the gates and export. The session is saved (Application Support) so printing and scanning can happen on different days.
 - [x] The analysis algorithms (corner marks, homography, patch sampling) are in the portable C core (`selphy_chart.c`) and cross-checked on Linux against `validation/analyze_scan.py` on synthetic scans (same marks within 1e-6 px, samples within one 16-bit step); summaries, gates and report text follow `analyze_scan.py` / `report.py` (numpy percentiles, rounding), and exported results use the Python tools' format.

@@ -40,12 +40,13 @@ evidence. Then it has three columns:
   - *ΔE map* — where the corrected print still deviates (adjustable scale);
   - *Dark zones* — shadows darker than the printer's deepest black;
   - *Out of gamut* — colours the print makes duller;
-  - *Postcard layout* — the corrected copy on the 100 × 148 mm sheet.
+  - *Postcard layout* — the corrected copy on the 100 × 148 mm sheet; with two or four photos per
+    sheet, the photo on screen in the first place and the places the next photos of the list fill.
   Zoom with the zoom control; the line under the image reads the colour under the pointer.
 - **Inspector** (right; toolbar button or ⌥⌘I): the rendering intent (*Perceptual* by default;
   *Relative colorimetric* keeps in-gamut colours more exactly), the output format (PNG lossless by
-  default, or JPEG), the placement on the Postcard, the preview options and what the model
-  predicts for the photo on screen.
+  default, or JPEG), how many photos go on a sheet and the placement on the Postcard, the preview
+  options and what the model predicts for the photo on screen.
 
 The toolbar holds the work: **Generate corrected copies** (⌘R) converts every photo in the list
 (the originals are not touched); **Print…** (⌘P) and **Save** (⌘S) act on the copies. A banner
@@ -57,12 +58,16 @@ page to report a problem.
 
 The preview is a soft proof: it uses the printer profile's model and your display's profile.
 *Simulate paper white* and *Monitor black* (inspector) make it closer to the look of a print on
-paper; they change only what you see, not the copies.
+paper; they change only what you see, not the copies. *Neutral grey behind the photo* (inspector,
+or Settings > General; on by default) keeps the same middle grey (L* 50) around the photo in every
+theme.
 
 **Themes** (Settings > General): *Neutral grey* is the default — mid-grey panels and a middle grey
 (L* 50) around the photo, controls without the accent colour, so that colours and brightness are
 judged against a neutral surround, as in darktable. *Light* and *Dark* follow the system's
-colours; they are fine for everything except judging the colours of a photo.
+colours; the photo keeps the middle grey around it, but the light or dark window around the preview
+still changes how its colours look, so judge them in the neutral grey theme or in the full-screen
+view.
 
 ## 3. Full-screen view
 
@@ -109,6 +114,15 @@ What the app sends is the printer's own raster: the SELPHY prints at 300 dpi onl
 made into 1181 × 1748 dots for the borderless Postcard (fewer with a border), placed on whole dots,
 and only resampled when its size differs (once, with Lanczos in linear light); a landscape picture
 is turned a quarter turn without resampling. macOS then has nothing left to scale or convert.
+A photo is never stretched: *Fit the whole image* (default) leaves white margins where its
+proportions differ from the paper's; *Fill the paper* covers the sheet by cropping the edges.
+
+**Photos per sheet** (inspector): 1, 2 or 4. With two or four, the photos of the list go on the
+sheets in order (a last sheet with fewer photos leaves its other places white). Each is scaled whole
+into its part of the sheet — turned if it lies the other way, never cropped or stretched — with a
+2 mm white border between the photos and around them; *Image placement* applies to one photo per
+sheet only. For the sharpest result, give each photo at least the dots of its place: 1133 × 838
+with two per sheet, 554 × 838 with four (1181 × 1748 for a whole borderless Postcard).
 
 Before printing, the app looks at the printer's queue: a paused queue, no paper, an empty ink
 cassette or a printer that cannot be reached are reported, and you can still print anyway. After
@@ -138,7 +152,9 @@ and the assistant says so.
    patch, and checks the scanner profile itself: an ArgyllCMS profile carries the patches it was
    made from, and one that cannot reproduce them (such as a matrix-only profile made from a TIFF)
    is flagged. **How to set up the scanning software** gives the settings for VueScan 9.8 and the
-   ArgyllCMS commands for the profile.
+   ArgyllCMS commands for the profile. The scanner profile you choose is remembered and proposed
+   in every new session (it can also be chosen or removed in **Settings > Scanner profile**); the
+   report records its name and SHA-256, so that it is clear which profile measured the prints.
 
 *Session 2 · Printing*
 
@@ -178,12 +194,13 @@ Let prints rest 24 hours before scanning.
 
 ## 7. Settings
 
-Profile, rendering intent and black point compensation (BPC is always on for Perceptual with a v4
-profile, as the ICC specification requires), the folder for the temporary copies (the system one by
-default; a chosen folder gets a subfolder "SELPHY CP1500 Print temporary", and only the app's own
-sessions older than 24 hours are ever removed from it), language (English / Italiano), interface theme
-(follow the system, light, dark, or **neutral grey** — darktable's grey, recommended when judging
-colours) and the reminder shown before printing.
+Profile, rendering intent and black point compensation (BPC is always on for Perceptual and
+Saturation with a v4 profile, as the ICC specification requires), the folder for the temporary
+copies (the system one by default; a chosen folder gets a subfolder "SELPHY CP1500 Print
+temporary", and only the app's own sessions older than 24 hours are ever removed from it), the
+scanner profile of the validation assistant, language (English / Italiano), interface theme
+(**neutral grey**, the default — darktable's grey, recommended when judging colours — light or
+dark), the neutral grey behind the photo in the preview, and the reminder shown before printing.
 
 ## 8. Limits
 
