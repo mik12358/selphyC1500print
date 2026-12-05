@@ -170,7 +170,10 @@ struct PreviewPanel: View {
                     }
                 }
                 .pickerStyle(.menu)
-                .fixedSize()
+                // May get narrower (the menu truncates its title): the zoom control cannot, and
+                // the window's columns keep their widths in every language.
+                .frame(minWidth: 120, idealWidth: 200, maxWidth: 220)
+                .layoutPriority(-1)
                 Picker(tr("Zoom"), selection: $zoom) {
                     ForEach(Zoom.allCases) { zoom in
                         Text(zoom.title).tag(zoom)
