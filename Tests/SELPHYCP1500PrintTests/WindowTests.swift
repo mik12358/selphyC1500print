@@ -191,6 +191,14 @@ final class WindowTests: XCTestCase {
         UserDefaults.standard.set(true, forKey: "sidebarVisible")
         try snapshot(ContentView(initialPhotos: files, copiesReady: true).environment(settings).environment(selection), size: size,
                      name: "06b-copies-ready-grey", dark: true, wait: 5, to: out)
+        UserDefaults.standard.set(false, forKey: "sidebarVisible")
+        try snapshot(ContentView(initialPhotos: files, copiesReady: true).environment(settings).environment(selection), size: size,
+                     name: "06c-copies-ready-no-sidebar-grey", dark: true, wait: 5, to: out)
+        UserDefaults.standard.set(true, forKey: "sidebarVisible")
+        try snapshot(PhotoSidebar(photos: files, selection: files[0], states: [files[0]: .ready, files[1]: .outdated],
+                                  select: { _ in }, remove: { _ in }, clear: {}, add: {}, drop: { _ in false })
+                        .environment(\.palette, .neutralGrey).background(ThemePalette.neutralGrey.panelBackground),
+                     size: CGSize(width: 240, height: 420), name: "06d-sidebar-alone-grey", dark: true, wait: 2, to: out)
         settings.language = .italian
         try main("07-photos-it-grey", theme: .neutralGrey)
         try snapshot(SettingsView().environment(settings), size: CGSize(width: 540, height: 680), name: "08-settings-it-grey", dark: true, wait: 1, to: out)

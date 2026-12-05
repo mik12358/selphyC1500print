@@ -164,9 +164,11 @@ struct ValidationAssistantView: View {
             Spacer()
             if isDone(item) {
                 // Without a label VoiceOver reads the symbol as "Selected".
-                // Multicolour: green with a white tick, whatever the sidebar's vibrancy does to icons.
+                // Two explicit colours (white tick on green): the sidebar would otherwise draw it
+                // in the accent colour.
                 Image(systemName: "checkmark.circle.fill")
-                    .symbolRenderingMode(.multicolor)
+                    .symbolRenderingMode(.palette)
+                    .foregroundStyle(Color.white, Color.green)
                     .accessibilityLabel(tr("Completed"))
             }
         }

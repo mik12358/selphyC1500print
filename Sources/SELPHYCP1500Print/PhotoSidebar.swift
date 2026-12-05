@@ -48,7 +48,11 @@ struct PhotoSidebar: View {
             }
             footer
         }
-        .background(palette.paintsBackgrounds ? palette.panelBackground : Color.clear)
+        // The column's own background (not a .background, which made the column's content run
+        // under the window edge).
+        .containerBackground(for: .navigation) {
+            if palette.paintsBackgrounds { palette.panelBackground }
+        }
         .overlay {
             if isTargeted {
                 RoundedRectangle(cornerRadius: Design.corner)

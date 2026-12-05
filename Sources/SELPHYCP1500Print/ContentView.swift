@@ -293,9 +293,11 @@ struct ContentView: View {
                 PreviewPanel(photo: currentPhoto, hasPhotos: true, analysis: analysis)
                     .padding(Design.l)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .layoutPriority(1)
             }
             if !generatedCopies.isEmpty {
                 copiesBanner
+                    .fixedSize(horizontal: false, vertical: true)
                     .padding(.horizontal, Design.l)
                     .padding(.bottom, Design.s)
             }

@@ -61,8 +61,8 @@ extension ValidationAssistantView {
                         let printed = model.data.printed[item.code] != nil
                         HStack(spacing: Design.s) {
                             Image(systemName: printed ? "checkmark.circle.fill" : "circle")
-                                .symbolRenderingMode(printed ? .multicolor : .monochrome)
-                                .foregroundStyle(printed ? Color.green : Color.secondary)
+                                .symbolRenderingMode(.palette)
+                                .foregroundStyle(printed ? Color.white : Color.secondary, printed ? Color.green : Color.secondary)
                                 .help(printed ? tr("Printed") : tr("Not printed yet"))
                             Text(item.code).font(.body.monospacedDigit().weight(.semibold))
                             Text(item.imageOptimizeOn ? tr("ON") : tr("OFF"))
