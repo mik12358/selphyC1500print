@@ -3,7 +3,8 @@
 Versioning: `0.0.x` pre-releases while verification is incomplete; `1.0.0` only once the
 checklist in `Documentation/RELEASE.md` is fully ticked.
 
-## [Unreleased]
+## [0.0.14] - 2026-12-05
+Fourteenth pre-release: the interface redesigned. Not verified on physical prints.
 
 ### Changed
 - **Interface redesigned** around the standard Mac layout: a sidebar with the photos (each says
