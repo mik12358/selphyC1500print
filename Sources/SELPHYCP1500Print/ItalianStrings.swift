@@ -34,7 +34,6 @@ enum ItalianStrings {
         "These copies are temporary and are removed after 24 hours. To keep them, save them to a folder: existing files are never overwritten or deleted.": "Queste copie sono temporanee e vengono rimosse dopo 24 ore. Per conservarle, salvale in una cartella: i file esistenti non vengono mai sovrascritti né cancellati.",
         "Show in Finder": "Mostra nel Finder",
         "Save to another folder…": "Salva in un'altra cartella…",
-        "Save to %@": "Salva in %@",
         "Save to a folder…": "Salva in una cartella…",
         "Saved to %@": "Salvate in %@",
         "Open folder": "Apri la cartella",
@@ -572,5 +571,6 @@ enum ItalianStrings {
 
         "Save goes to %@.": "Il salvataggio va in %@.",
         "Save the copies to %@ (Command-S).": "Salva le copie in %@ (Comando-S).",
+
     ]
 }
