@@ -78,8 +78,11 @@ final class ColorCorrectionIntegrationTests: XCTestCase {
         }
 
         let validBytes = try Data(contentsOf: validURL)
-        let root = FileManager.default.temporaryDirectory
-            .appendingPathComponent("SELPHYCP1500Print", isDirectory: true)
+        // A folder of its own: other tests, running at the same time, make sessions in the system one.
+        let parent = FileManager.default.temporaryDirectory.appendingPathComponent("selphy-failure-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: parent, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: parent) }
+        let root = ColorCorrectionService.sessionRoot(in: parent)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         let before = Set(try FileManager.default.contentsOfDirectory(atPath: root.path))
 
@@ -87,7 +90,8 @@ final class ColorCorrectionIntegrationTests: XCTestCase {
             from: [validURL, invalidURL],
             printerProfileURL: profileURL,
             intent: .perceptual,
-            blackPointCompensation: false
+            blackPointCompensation: false,
+            temporaryParent: parent
         )) { error in
             guard case ColorCorrectionService.CorrectionError.unreadableImage = error else {
                 return XCTFail("Expected unreadableImage, got \(error)")

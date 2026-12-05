@@ -7,8 +7,8 @@ checklist in `Documentation/RELEASE.md` is fully ticked.
 
 ### Maintenance
 - **Faster CI with the same checks**: the Swift tests that compute run in parallel (those that
-  open windows still one after another, in a job of their own with the window snapshots, and every
-  listed test must have run exactly once); the app is built in a third macOS job beside them; a commit already
+  open windows still one after another, in a job of their own, and every listed test must have
+  run exactly once); the app and the window snapshots are built in two more macOS jobs beside them; a commit already
   green on `next` is not built again on `main`, and its release publishes the app that was built
   and verified for it; documentation-only pushes run the Linux checks only. The heaviest new
   sheet test renders a quarter-size sheet (same code, same checks).

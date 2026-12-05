@@ -42,9 +42,10 @@ every release's notes.
   checks nothing twice; a push that changes only documentation (`README.md`, `CHANGELOG.md`,
   `VALIDATION_PLAN.md`, `Documentation/`) runs the Linux checks (consistency, translations)
   without the macOS jobs.
-- Three macOS jobs run side by side: `test` (the Swift tests that compute, in parallel, one
-  process per test), `windows` (the tests that open windows, one after another as before, then the
-  window snapshots) and `package` (the .app). The classes that open windows are named once, in the
+- The macOS jobs run side by side: `test` (the Swift tests that compute, in parallel, one
+  process per test), `windows` (the tests that open windows, one after another as before),
+  `package` (the .app) and, on `next` and pull requests, `snapshots` (the windows rendered for
+  design review, published to the `ui-snapshots` branch). The classes that open windows are named once, in the
   workflow's `WINDOW_TESTS`; each job checks that every test it owns ran exactly once, so no test
   can be lost between the two. Timings and model checks printed by the tests are collected through
   `SELPHY_TEST_DIAGNOSTICS` into the summary annotation.
