@@ -28,26 +28,21 @@ struct PhotoSidebar: View {
                 // A List without its own selection: the rows draw the selection in the theme's
                 // colour (a neutral grey in the grey theme, never the blue accent next to a photo),
                 // the List keeps the sidebar's margins and scrolling.
-                ScrollViewReader { scroller in
-                    List {
-                        Section {
-                            ForEach(photos, id: \.self) { url in
-                                row(for: url)
-                                    .id(url)
-                                    .listRowInsets(EdgeInsets(top: Design.xxs, leading: Design.xs, bottom: Design.xxs, trailing: Design.xs))
-                                    .listRowBackground(Color.clear)
-                                    .listRowSeparator(.hidden)
-                            }
-                        } header: {
-                            Text(trn(photos.count, one: "1 photo", other: "%d photos"))
+                List {
+                    Section {
+                        ForEach(photos, id: \.self) { url in
+                            row(for: url)
+                                .listRowInsets(EdgeInsets(top: Design.xxs, leading: Design.xs, bottom: Design.xxs, trailing: Design.xs))
+                                .listRowBackground(Color.clear)
+                                .listRowSeparator(.hidden)
                         }
+                    } header: {
+                        Text(trn(photos.count, one: "1 photo", other: "%d photos"))
                     }
-                    .listStyle(.sidebar)
-                    .scrollContentBackground(palette.paintsBackgrounds ? .hidden : .automatic)
-                    .onChange(of: selection) { if let selection { scroller.scrollTo(selection) } }
                 }
-                .focusable()
-                .focusEffectDisabled()
+                .listStyle(.sidebar)
+                .scrollContentBackground(palette.paintsBackgrounds ? .hidden : .automatic)
+                // The arrow keys move through the photos, Delete removes one.
                 .onMoveCommand(perform: move)
                 .onDeleteCommand { if let selection { remove(selection) } }
             }

@@ -28,7 +28,7 @@ final class HostedView {
     let window: NSWindow
     let host: NSView
 
-    init<V: View>(_ view: V, size: CGSize = CGSize(width: 1024, height: 720)) {
+    init<V: View>(_ view: V, size: CGSize = CGSize(width: 1024, height: 660)) {
         Self.prepareApplication()
         let host = NSHostingView(rootView: view)
         // The toolbar is part of the window, as in the app: SwiftUI installs it on the window.
