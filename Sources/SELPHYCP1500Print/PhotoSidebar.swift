@@ -25,20 +25,30 @@ struct PhotoSidebar: View {
             if photos.isEmpty {
                 emptyState
             } else {
-                List(selection: Binding(get: { selection }, set: { if let url = $0 { select(url) } })) {
-                    Section {
-                        ForEach(photos, id: \.self) { url in
-                            row(for: url).tag(url)
+                // Rows drawn here rather than a List: the selection keeps the theme's own colour
+                // (a neutral grey in the grey theme, never the blue accent next to a photo).
+                ScrollViewReader { scroller in
+                    ScrollView {
+                        LazyVStack(alignment: .leading, spacing: Design.xxs) {
+                            Text(trn(photos.count, one: "1 photo", other: "%d photos"))
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(.secondary)
+                                .padding(.horizontal, Design.s)
+                                .padding(.top, Design.s)
+                                .padding(.bottom, Design.xs)
+                                .accessibilityAddTraits(.isHeader)
+                            ForEach(photos, id: \.self) { url in
+                                row(for: url).id(url)
+                            }
                         }
-                    } header: {
-                        Text(trn(photos.count, one: "1 photo", other: "%d photos"))
+                        .padding(.horizontal, Design.s)
+                        .padding(.bottom, Design.s)
                     }
+                    .onChange(of: selection) { if let selection { scroller.scrollTo(selection) } }
                 }
-                .listStyle(.sidebar)
-                .scrollContentBackground(palette.paintsBackgrounds ? .hidden : .automatic)
-                .contextMenu(forSelectionType: URL.self) { urls in
-                    Button(tr("Remove from list")) { urls.forEach(remove) }
-                }
+                .focusable()
+                .focusEffectDisabled()
+                .onMoveCommand(perform: move)
                 .onDeleteCommand { if let selection { remove(selection) } }
             }
             footer
@@ -92,8 +102,22 @@ struct PhotoSidebar: View {
         .overlay(alignment: .top) { Divider() }
     }
 
+    /// The arrow keys move the selection through the list.
+    private func move(_ direction: MoveCommandDirection) {
+        guard let current = selection.flatMap(photos.firstIndex(of:)) else {
+            if let first = photos.first { select(first) }
+            return
+        }
+        switch direction {
+        case .up where current > 0: select(photos[current - 1])
+        case .down where current < photos.count - 1: select(photos[current + 1])
+        default: break
+        }
+    }
+
     private func row(for url: URL) -> some View {
         let state = states[url] ?? .none
+        let isSelected = url == selection
         return HStack(spacing: Design.s) {
             ThumbnailView(url: url, side: Design.thumbnail)
             VStack(alignment: .leading, spacing: Design.xxs) {
@@ -115,9 +139,20 @@ struct PhotoSidebar: View {
             .labelStyle(SmallStatusLabelStyle())
             Spacer(minLength: 0)
         }
-        .padding(.vertical, Design.xxs)
+        .padding(Design.xs + 2)
+        .background(
+            RoundedRectangle(cornerRadius: Design.corner)
+                .fill(isSelected ? palette.selection : Color.clear)
+        )
+        .contentShape(Rectangle())
+        .onTapGesture { select(url) }
+        .contextMenu {
+            Button(tr("Remove from list")) { remove(url) }
+        }
         .help(url.path)
         .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
+        .accessibilityAction { select(url) }
         .accessibilityAction(named: tr("Remove from list")) { remove(url) }
     }
 }

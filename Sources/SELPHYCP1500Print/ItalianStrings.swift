@@ -16,7 +16,6 @@ enum ItalianStrings {
         "The saved validation session could not be read, so a new one was started. The old file was kept as “%@”.": "Non è stato possibile leggere la sessione di validazione salvata, quindi ne è stata avviata una nuova. Il vecchio file è stato conservato come “%@”.",
         "The saved validation session could not be read and could not be set aside, so nothing will be saved until “%@” is moved away.": "Non è stato possibile leggere la sessione di validazione salvata né metterla da parte: non verrà salvato nulla finché “%@” non viene spostato.",
         "The validation session could not be saved: %@": "Non è stato possibile salvare la sessione di validazione: %@",
-        "Select an ICC profile and one or more photos (JPEG, JPEG XL, PNG, TIFF).": "Seleziona un profilo ICC e una o più fotografie (JPEG, JPEG XL, PNG, TIFF).",
         "Farbenwerk ICC profile": "Profilo ICC Farbenwerk",
         "No profile selected": "Nessun profilo selezionato",
         "The path is remembered securely between launches. You can also drag an .icc file here.": "Il percorso viene ricordato in modo sicuro tra gli avvii. Puoi anche trascinare qui un file .icc.",
@@ -45,8 +44,6 @@ enum ItalianStrings {
         "Saved %d copies to %@. Originals and existing files were not modified.": "Salvate %d copie in %@. Gli originali e i file già presenti non sono stati modificati.",
         "Saving failed: %@": "Salvataggio non riuscito: %@",
         "The remembered profile can no longer be read: %@": "Il profilo ricordato non è più leggibile: %@",
-        "1 photo queued.": "1 fotografia in coda.",
-        "%d photos queued.": "%d fotografie in coda.",
         "Photo selection failed: %@": "Selezione fotografie non riuscita: %@",
         "Unable to verify the profile: %@": "Impossibile verificare il profilo: %@",
         "Profile selection failed: %@": "Selezione profilo non riuscita: %@",
@@ -572,5 +569,9 @@ enum ItalianStrings {
         "Save goes to %@.": "Il salvataggio va in %@.",
         "Save the copies to %@ (Command-S).": "Salva le copie in %@ (Comando-S).",
 
+        "%d photos. Check the previews, then generate the corrected copies.": "%d foto. Controlla le anteprime, poi genera le copie corrette.",
+        "1 photo. Check the preview, then generate the corrected copy.": "1 foto. Controlla l'anteprima, poi genera la copia corretta.",
+        "Add photos (JPEG, JPEG XL, PNG, TIFF) to see them as they will print.": "Aggiungi le foto (JPEG, JPEG XL, PNG, TIFF) per vederle come verranno stampate.",
+        "Choose the printer profile in Settings to start.": "Per iniziare scegli il profilo della stampante nelle Impostazioni.",
     ]
 }

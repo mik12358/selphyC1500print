@@ -52,6 +52,15 @@ struct ContentView: View {
     /// A failed conversion, shown in an alert (the status line alone was easy to miss).
     @State private var conversionError: String?
 
+    /// What to do next, when nothing else is being reported.
+    private var defaultStatus: String {
+        if settings.profileBookmark == nil { return tr("Choose the printer profile in Settings to start.") }
+        if selectedPhotos.isEmpty { return tr("Add photos (JPEG, JPEG XL, PNG, TIFF) to see them as they will print.") }
+        return trn(selectedPhotos.count,
+                   one: "1 photo. Check the preview, then generate the corrected copy.",
+                   other: "%d photos. Check the previews, then generate the corrected copies.")
+    }
+
     /// `initialPhotos` is only used to present the window with photos already loaded (snapshots).
     init(initialPhotos: [URL] = []) {
         _selectedPhotos = State(initialValue: initialPhotos)
@@ -59,7 +68,7 @@ struct ContentView: View {
     }
 
     private var statusMessage: String {
-        get { statusOverride ?? tr("Select an ICC profile and one or more photos (JPEG, JPEG XL, PNG, TIFF).") }
+        get { statusOverride ?? defaultStatus }
         nonmutating set {
             statusOverride = newValue
             statusKind = .info
@@ -497,7 +506,7 @@ struct ContentView: View {
         fresh.forEach(access.retain)
         selectedPhotos.append(contentsOf: fresh)
         if previewPhoto == nil || !selectedPhotos.contains(previewPhoto!) { previewPhoto = selectedPhotos.first }
-        statusMessage = trn(selectedPhotos.count, one: "1 photo queued.", other: "%d photos queued.")
+        statusOverride = nil   // the default status says how many photos there are and what is next
         resetGeneratedCopies()
         return true
     }
@@ -510,6 +519,7 @@ struct ContentView: View {
     }
 
     private func clearPhotos() {
+        statusOverride = nil
         selectedPhotos.removeAll()
         access.releaseAll()
         previewPhoto = nil

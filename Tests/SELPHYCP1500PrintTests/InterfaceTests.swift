@@ -749,7 +749,7 @@ final class ObservationTests: XCTestCase {
         XCTAssertEqual(reloaded.renderingIntent, .saturation)
         XCTAssertEqual(reloaded.printFit, .fill)
         XCTAssertEqual(reloaded.outputFormat, .png)
-        XCTAssertEqual(reloaded.theme, .neutralGrey)
+        XCTAssertEqual(reloaded.theme, .dark)
         XCTAssertEqual(reloaded.language, .italian)
         XCTAssertEqual(reloaded.selectedPrinterName, "SELPHY")
         XCTAssertEqual(reloaded.printChoice, PrintChoice(printer: "SELPHY", paper: "Postcard.Fullbleed"), "printer and paper are remembered")

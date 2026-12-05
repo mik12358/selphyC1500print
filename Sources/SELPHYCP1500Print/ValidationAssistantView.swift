@@ -110,6 +110,8 @@ struct ValidationAssistantView: View {
                 }
             }
             .navigationSplitViewColumnWidth(min: 220, ideal: 260)
+            .scrollContentBackground(settings.theme.palette.paintsBackgrounds ? .hidden : .automatic)
+            .background(settings.theme.palette.paintsBackgrounds ? settings.theme.palette.panelBackground : Color.clear)
         } detail: {
             VStack(spacing: 0) {
                 ScrollView {

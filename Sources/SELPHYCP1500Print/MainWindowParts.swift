@@ -24,15 +24,19 @@ struct MainInspector: View {
         ScrollView {
             VStack(alignment: .leading, spacing: Design.l) {
                 section(tr("Conversion")) {
-                    Picker(tr("Rendering intent"), selection: Bindable(settings).renderingIntent) {
-                        ForEach(RenderingIntent.allCases) { intent in
-                            Text(intent.title).tag(intent)
+                    field(tr("Rendering intent")) {
+                        Picker(tr("Rendering intent"), selection: Bindable(settings).renderingIntent) {
+                            ForEach(RenderingIntent.allCases) { intent in
+                                Text(intent.title).tag(intent)
+                            }
                         }
                     }
                     caption(settings.renderingIntent.explanation)
-                    Picker(tr("Output file format"), selection: Bindable(settings).outputFormat) {
-                        ForEach(OutputFormat.allCases) { format in
-                            Text(format.title).tag(format)
+                    field(tr("Output file format")) {
+                        Picker(tr("Output file format"), selection: Bindable(settings).outputFormat) {
+                            ForEach(OutputFormat.allCases) { format in
+                                Text(format.title).tag(format)
+                            }
                         }
                     }
                     caption(settings.outputFormat.explanation)
@@ -41,9 +45,11 @@ struct MainInspector: View {
                         .font(.callout)
                 }
                 section(tr("Printing")) {
-                    Picker(tr("Image placement"), selection: Bindable(settings).printFit) {
-                        ForEach(PrintFit.allCases) { fit in
-                            Text(fit.title).tag(fit)
+                    field(tr("Image placement")) {
+                        Picker(tr("Image placement"), selection: Bindable(settings).printFit) {
+                            ForEach(PrintFit.allCases) { fit in
+                                Text(fit.title).tag(fit)
+                            }
                         }
                     }
                     caption(tr("On the borderless Postcard (100 × 148 mm) that the print dialog proposes. The Postcard layout view shows the result."))
@@ -68,6 +74,18 @@ struct MainInspector: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .background(palette.paintsBackgrounds ? palette.windowBackground : Color.clear)
+    }
+
+    /// A labelled control: the label above, the control the full width of the inspector, so that
+    /// every menu lines up whatever the length of its title or language.
+    private func field<Control: View>(_ label: String, @ViewBuilder control: () -> Control) -> some View {
+        VStack(alignment: .leading, spacing: Design.xs) {
+            Text(label).font(.callout)
+                .accessibilityHidden(true)
+            control()
+                .labelsHidden()
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
     }
 
     private func section<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
@@ -223,6 +241,8 @@ struct WelcomeView: View {
 private struct StepCard: View {
     enum Stage { case done, current, later }
 
+    @Environment(\.palette) private var palette
+
     let number: Int
     let title: String
     let detail: String
@@ -235,7 +255,7 @@ private struct StepCard: View {
             HStack(alignment: .top, spacing: Design.m) {
                 ZStack {
                     Circle()
-                        .fill(state == .current ? Color.accentColor : Color.secondary.opacity(0.25))
+                        .fill(state == .current ? (palette.tint ?? Color.accentColor) : Color.secondary.opacity(0.25))
                         .frame(width: 28, height: 28)
                     if state == .done {
                         Image(systemName: "checkmark").font(.callout.weight(.bold)).foregroundStyle(.white)
