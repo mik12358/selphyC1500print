@@ -18,49 +18,64 @@ struct MainInspector: View {
     let analysis: PreviewAnalysis
     let openSettings: () -> Void
 
+    // A scroll view of plain sections rather than a grouped Form: the Form's rows are AppKit table
+    // cells, rebuilt whenever a section comes and goes (the analysis appears with each preview).
     var body: some View {
-        Form {
-            Section(tr("Conversion")) {
-                Picker(tr("Rendering intent"), selection: Bindable(settings).renderingIntent) {
-                    ForEach(RenderingIntent.allCases) { intent in
-                        Text(intent.title).tag(intent)
+        ScrollView {
+            VStack(alignment: .leading, spacing: Design.l) {
+                section(tr("Conversion")) {
+                    Picker(tr("Rendering intent"), selection: Bindable(settings).renderingIntent) {
+                        ForEach(RenderingIntent.allCases) { intent in
+                            Text(intent.title).tag(intent)
+                        }
+                    }
+                    caption(settings.renderingIntent.explanation)
+                    Picker(tr("Output file format"), selection: Bindable(settings).outputFormat) {
+                        ForEach(OutputFormat.allCases) { format in
+                            Text(format.title).tag(format)
+                        }
+                    }
+                    caption(settings.outputFormat.explanation)
+                    Button(tr("Profile and more options in Settings…"), action: openSettings)
+                        .buttonStyle(.link)
+                        .font(.callout)
+                }
+                section(tr("Printing")) {
+                    Picker(tr("Image placement"), selection: Bindable(settings).printFit) {
+                        ForEach(PrintFit.allCases) { fit in
+                            Text(fit.title).tag(fit)
+                        }
+                    }
+                    caption(tr("On the borderless Postcard (100 × 148 mm) that the print dialog proposes. The Postcard layout view shows the result."))
+                }
+                section(tr("Preview")) {
+                    Toggle(tr("Simulate paper white"), isOn: Bindable(settings).simulatePaperWhite)
+                    Toggle(tr("Monitor black instead of printed black"), isOn: Bindable(settings).previewMonitorBlack)
+                        .disabled(settings.simulatePaperWhite)
+                }
+                section(tr("This photo")) {
+                    if let preview = analysis.preview {
+                        PhotoAnalysisView(preview: preview)
+                    } else {
+                        caption(tr("Computing the preview…"))
                     }
                 }
-                caption(settings.renderingIntent.explanation)
-                Picker(tr("Output file format"), selection: Bindable(settings).outputFormat) {
-                    ForEach(OutputFormat.allCases) { format in
-                        Text(format.title).tag(format)
-                    }
-                }
-                caption(settings.outputFormat.explanation)
-                Button(tr("Profile and more options in Settings…"), action: openSettings)
-                    .buttonStyle(.link)
-            }
-            Section(tr("Printing")) {
-                Picker(tr("Image placement"), selection: Bindable(settings).printFit) {
-                    ForEach(PrintFit.allCases) { fit in
-                        Text(fit.title).tag(fit)
-                    }
-                }
-                caption(tr("On the borderless Postcard (100 × 148 mm) that the print dialog proposes. The Postcard layout view shows the result."))
-            }
-            Section(tr("Preview")) {
-                Toggle(tr("Simulate paper white"), isOn: Bindable(settings).simulatePaperWhite)
-                Toggle(tr("Monitor black instead of printed black"), isOn: Bindable(settings).previewMonitorBlack)
-                    .disabled(settings.simulatePaperWhite)
-            }
-            if let preview = analysis.preview {
-                Section(tr("This photo")) {
-                    PhotoAnalysisView(preview: preview)
-                }
-            }
-            Section {
                 caption(tr("Simulation computed from the printer profile: it is not a proof and has not been validated with physical prints."))
             }
+            .pickerStyle(.menu)
+            .toggleStyle(.checkbox)
+            .padding(Design.l)
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .formStyle(.grouped)
-        .scrollContentBackground(palette.paintsBackgrounds ? .hidden : .automatic)
         .background(palette.paintsBackgrounds ? palette.windowBackground : Color.clear)
+    }
+
+    private func section<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: Design.s) {
+            SectionTitle(text: title)
+            content()
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private func caption(_ text: String) -> some View {

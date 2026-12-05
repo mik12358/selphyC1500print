@@ -122,7 +122,8 @@ struct ContentView: View {
             .navigationSplitViewColumnWidth(min: Design.sidebarWidth.min, ideal: Design.sidebarWidth.ideal, max: Design.sidebarWidth.max)
         } detail: {
             detail
-                .inspector(isPresented: Binding(get: { inspectorVisible && !showsWelcome }, set: { inspectorVisible = $0 })) {
+                .inspector(isPresented: Binding(get: { inspectorVisible && !showsWelcome },
+                                                set: { if !showsWelcome { inspectorVisible = $0 } })) {
                     MainInspector(analysis: analysis, openSettings: showSettings)
                         .inspectorColumnWidth(min: Design.inspectorWidth.min, ideal: Design.inspectorWidth.ideal, max: Design.inspectorWidth.max)
                 }
@@ -181,25 +182,19 @@ struct ContentView: View {
             }
             .help(tr("Add photos (Command-O)"))
         }
-        ToolbarItemGroup(placement: .primaryAction) {
-            if isPreparing {
-                ProgressView(value: Double(progress.completed), total: Double(max(1, progress.total)))
-                    .frame(width: 90)
-                    .help(trf("%d of %d photos converted", progress.completed, progress.total))
-                Button(tr("Cancel")) { conversionWork?.cancel() }
-                    .keyboardShortcut(.cancelAction)
-            } else {
-                Button { prepareCopies() } label: {
-                    Label(copiesOutdated ? tr("Generate again") : tr("Generate corrected copies"), systemImage: "wand.and.stars")
-                        .labelStyle(.titleAndIcon)
-                }
-                .buttonStyle(.borderedProminent)
-                .disabled(generateUnavailableReason != nil)
-                .help(generateUnavailableReason ?? trn(
-                    selectedPhotos.count,
-                    one: "Converts the photo in the list with the printer profile into a corrected copy to print or save. The original is not changed.",
-                    other: "Converts the %d photos in the list with the printer profile into corrected copies to print or save. The originals are not changed."))
+        // The items stay the same while working (only enabled or not): the progress and the
+        // Cancel button are in the status line.
+        ToolbarItem(placement: .primaryAction) {
+            Button { prepareCopies() } label: {
+                Label(copiesOutdated ? tr("Generate again") : tr("Generate corrected copies"), systemImage: "wand.and.stars")
+                    .labelStyle(.titleAndIcon)
             }
+            .buttonStyle(.borderedProminent)
+            .disabled(generateUnavailableReason != nil || isPreparing)
+            .help(generateUnavailableReason ?? trn(
+                selectedPhotos.count,
+                one: "Converts the photo in the list with the printer profile into a corrected copy to print or save. The original is not changed.",
+                other: "Converts the %d photos in the list with the printer profile into corrected copies to print or save. The originals are not changed."))
         }
         ToolbarItemGroup(placement: .primaryAction) {
             Button { printCopies() } label: {
@@ -290,9 +285,20 @@ struct ContentView: View {
                     .padding(.bottom, Design.s)
             }
             Divider()
-            StatusLine(text: statusMessage, kind: isPreparing ? .progress : statusKind)
-                .padding(.horizontal, Design.l)
-                .padding(.vertical, Design.s)
+            HStack(spacing: Design.m) {
+                StatusLine(text: statusMessage, kind: isPreparing ? .progress : statusKind)
+                if isPreparing {
+                    ProgressView(value: Double(progress.completed), total: Double(max(1, progress.total)))
+                        .frame(width: 120)
+                    Text(trf("%d of %d", progress.completed, progress.total))
+                        .font(.caption.monospacedDigit())
+                        .foregroundStyle(.secondary)
+                    Button(tr("Cancel")) { conversionWork?.cancel() }
+                        .keyboardShortcut(.cancelAction)
+                }
+            }
+            .padding(.horizontal, Design.l)
+            .padding(.vertical, Design.s)
         }
         // Explicit, appearance-aware background: without it the pane showed white under light-coloured
         // text in dark mode when the view was not drawn inside a window (and never depends on the host).

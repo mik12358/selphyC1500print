@@ -522,7 +522,6 @@ enum ItalianStrings {
         "Already printed another way": "Già stampati in altro modo",
         "For sheets printed from Preview with an earlier version: marks them all as printed.": "Per i fogli stampati da Anteprima con una versione precedente: li segna tutti come stampati.",
         "%d of %d": "%d di %d",
-        "%d of %d photos converted": "%d di %d foto convertite",
         "%d photos": "%d foto",
         "1 photo": "1 foto",
         "95th percentile": "95° percentile",
@@ -571,5 +570,6 @@ enum ItalianStrings {
         "The settings changed after these copies were made: generate them again before printing or saving.": "Le impostazioni sono cambiate dopo che queste copie sono state create: generale di nuovo prima di stampare o salvare.",
         "This photo": "Questa foto",
         "What the views show": "Cosa mostrano le viste",
+
     ]
 }

@@ -44,7 +44,14 @@ final class HostedView {
         pump(0.5)
     }
 
-    func close() { window.close() }
+    /// Takes the window apart while nothing else is laid out: its toolbar and content views are
+    /// released here, not later during the layout of the next test's window.
+    func close() {
+        window.toolbar = nil
+        window.contentView = nil
+        window.close()
+        pump(0.1)
+    }
 
     /// Whether SwiftUI exposes its accessibility tree in this process (it does not when no
     /// assistive client has asked for it, as on a CI runner without accessibility permission).

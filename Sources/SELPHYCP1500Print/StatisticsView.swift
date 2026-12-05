@@ -321,14 +321,16 @@ struct StatisticsView: View {
                 RuleMark(x: .value("mean", min(s.mean, upper)))
                     .foregroundStyle(Color.primary.opacity(0.7))
                     .lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 3]))
-                    .annotation(position: .top, alignment: .leading) {
-                        Text(tr("mean")).font(.caption2).foregroundStyle(.secondary)
+                    // Left of its line, the 95th percentile right of its own: the two labels
+                    // never overlap, however close the lines are.
+                    .annotation(position: .top, alignment: .trailing, spacing: 2) {
+                        Text(tr("mean")).font(.caption2).foregroundStyle(.secondary).padding(.trailing, 3)
                     }
                 RuleMark(x: .value("p95", min(s.p95, upper)))
                     .foregroundStyle(Color.primary.opacity(0.7))
                     .lineStyle(StrokeStyle(lineWidth: 1, dash: [1, 2]))
-                    .annotation(position: .top, alignment: .trailing) {
-                        Text(tr("95th pct")).font(.caption2).foregroundStyle(.secondary)
+                    .annotation(position: .top, alignment: .leading, spacing: 2) {
+                        Text(tr("95th pct")).font(.caption2).foregroundStyle(.secondary).padding(.leading, 3)
                     }
             }
             .chartForegroundStyleScale(
@@ -515,19 +517,34 @@ struct StatisticsView: View {
         VStack(alignment: .leading, spacing: 6) {
             Text(tr("All loaded photos")).font(.headline)
             Table(sortedRows, selection: Bindable(selection).selected, sortOrder: $sortOrder) {
-                TableColumn(tr("Photo"), value: \.name) { Text($0.name).lineLimit(1) }
-                TableColumn(tr("Mean"), value: \.sortMean) { Text($0.statistics.map { String(format: "%.1f", $0.mean) } ?? "—") }
-                TableColumn(tr("Median"), value: \.sortMedian) { Text($0.statistics.map { String(format: "%.1f", $0.median) } ?? "—") }
-                TableColumn(tr("95th pct"), value: \.sortP95) { Text($0.statistics.map { String(format: "%.1f", $0.p95) } ?? "—") }
-                TableColumn(tr("Max"), value: \.sortMax) { Text($0.statistics.map { String(format: "%.1f", $0.max) } ?? "—") }
-                TableColumn(tr("ΔE > 3"), value: \.sortNotReproducible) { Text($0.statistics == nil ? "—" : String(format: "%.0f%%", $0.shareNotReproducible * 100)) }
-                TableColumn(tr("Shadows lost"), value: \.sortShadowsLost) { Text($0.statistics == nil ? "—" : String(format: "%.0f%%", $0.shareBelowDarkest * 100)) }
-                TableColumn(tr("Dull colours"), value: \.sortDullColours) { Text($0.statistics == nil ? "—" : String(format: "%.0f%%", $0.gamutLossShare * 100)) }
+                TableColumn(tr("Photo"), value: \.name) { Text($0.name).lineLimit(1).truncationMode(.middle) }
+                    .width(min: 120, ideal: 200)
+                TableColumn(tr("Mean"), value: \.sortMean) { number($0.statistics.map { String(format: "%.1f", $0.mean) }) }
+                    .width(min: 44, ideal: 60)
+                TableColumn(tr("Median"), value: \.sortMedian) { number($0.statistics.map { String(format: "%.1f", $0.median) }) }
+                    .width(min: 44, ideal: 60)
+                TableColumn(tr("95th pct"), value: \.sortP95) { number($0.statistics.map { String(format: "%.1f", $0.p95) }) }
+                    .width(min: 44, ideal: 64)
+                TableColumn(tr("Max"), value: \.sortMax) { number($0.statistics.map { String(format: "%.1f", $0.max) }) }
+                    .width(min: 44, ideal: 56)
+                TableColumn(tr("ΔE > 3"), value: \.sortNotReproducible) { number($0.statistics == nil ? nil : String(format: "%.0f%%", $0.shareNotReproducible * 100)) }
+                    .width(min: 50, ideal: 64)
+                TableColumn(tr("Shadows lost"), value: \.sortShadowsLost) { number($0.statistics == nil ? nil : String(format: "%.0f%%", $0.shareBelowDarkest * 100)) }
+                    .width(min: 60, ideal: 90)
+                TableColumn(tr("Dull colours"), value: \.sortDullColours) { number($0.statistics == nil ? nil : String(format: "%.0f%%", $0.gamutLossShare * 100)) }
+                    .width(min: 60, ideal: 90)
             }
+            .alternatingRowBackgrounds(.disabled)
+            .scrollContentBackground(settings.theme.palette.paintsBackgrounds ? .hidden : .automatic)
             Text(tr("Click a photo to show it here and in the main window; click a column title to sort."))
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }
+    }
+
+    /// A number of the table: tabular digits, a dash while it is computed.
+    private func number(_ text: String?) -> some View {
+        Text(text ?? "—").monospacedDigit()
     }
 
     private func metric(_ title: String, _ value: Double, help: String) -> some View {

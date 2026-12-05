@@ -21,27 +21,37 @@ struct SettingsView: View {
     var body: some View {
         Form {
             Section(tr("Farbenwerk ICC profile")) {
-                HStack {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(settings.profileDisplayName.isEmpty ? tr("No profile selected") : settings.profileDisplayName)
-                            .lineLimit(1)
-                            .truncationMode(.middle)
-                        Text(tr("The path is remembered securely between launches. You can also drag an .icc file here."))
-                            .font(.caption)
+                VStack(alignment: .leading, spacing: Design.s) {
+                    HStack(spacing: Design.s) {
+                        Image(systemName: settings.profileDisplayName.isEmpty ? "doc.badge.plus" : "doc.richtext")
+                            .font(.title2)
                             .foregroundStyle(.secondary)
+                            .accessibilityHidden(true)
+                        VStack(alignment: .leading, spacing: Design.xxs) {
+                            Text(settings.profileDisplayName.isEmpty ? tr("No profile selected") : settings.profileDisplayName)
+                                .font(.body.weight(.medium))
+                                .lineLimit(1)
+                                .truncationMode(.middle)
+                            Text(tr("The path is remembered securely between launches. You can also drag an .icc file here."))
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
                     }
-                    Spacer()
-                    Button(tr("Choose profile…")) { showingProfilePicker = true }
-                    if !settings.profileDisplayName.isEmpty {
-                        Button(tr("Show in Finder")) { revealProfile() }
-                        Button(tr("Remove"), role: .destructive) {
-                            settings.clearProfile()
-                            profileReport = nil
-                            profileMessage = nil
+                    HStack(spacing: Design.s) {
+                        Button(tr("Choose profile…")) { showingProfilePicker = true }
+                        if !settings.profileDisplayName.isEmpty {
+                            Button(tr("Show in Finder")) { revealProfile() }
+                            Spacer()
+                            Button(tr("Remove"), role: .destructive) {
+                                settings.clearProfile()
+                                profileReport = nil
+                                profileMessage = nil
+                            }
                         }
                     }
                 }
-                .padding(4)
+                .padding(Design.xs)
                 .background(RoundedRectangle(cornerRadius: 6).stroke(Color.accentColor, lineWidth: 2).opacity(profileDropTargeted ? 1 : 0))
                 // A profile dragged from the Finder is chosen like one picked in the dialog.
                 .dropDestination(for: URL.self) { urls, _ in

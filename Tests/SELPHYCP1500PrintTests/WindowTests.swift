@@ -136,7 +136,10 @@ final class WindowTests: XCTestCase {
         frameView.cacheDisplay(in: frameView.bounds, to: rep)
         let png = try XCTUnwrap(rep.representation(using: .png, properties: [:]))
         try png.write(to: folder.appendingPathComponent("\(name).png"))
+        window.toolbar = nil
+        window.contentView = nil
         window.close()
+        RunLoop.current.run(until: Date().addingTimeInterval(0.1))
     }
 
     func testRenderWindowSnapshots() throws {
