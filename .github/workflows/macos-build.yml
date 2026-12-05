@@ -46,6 +46,9 @@ jobs:
 
   build:
     runs-on: xcode-27
+    permissions:
+      # contents: write only for the ui-snapshots branch (step "Publish window snapshots").
+      contents: write
     steps:
       - name: Check out repository
         uses: actions/checkout@v7
@@ -90,6 +93,26 @@ jobs:
           name: window-snapshots
           path: ${{ runner.temp }}/snapshots
           if-no-files-found: ignore
+      - name: Publish window snapshots to the ui-snapshots branch (design review of next)
+        # The artifact storage is not reachable from every review environment; the branch is.
+        # One commit, replaced on every push of next: the branch never grows.
+        if: github.event_name == 'push' && github.ref == 'refs/heads/next'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          dir="$RUNNER_TEMP/snapshots"
+          ls "$dir"/*.png >/dev/null 2>&1 || exit 0
+          work="$RUNNER_TEMP/ui-snapshots"
+          rm -rf "$work"; mkdir -p "$work"; cp "$dir"/*.png "$work"/
+          cd "$work"
+          printf 'Window snapshots rendered by CI from %s (next), for design review. Replaced on every push.\n' "$GITHUB_SHA" > README.md
+          git init -q -b ui-snapshots
+          git add -A
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -q -m "Window snapshots of ${GITHUB_SHA::7}"
+          git push -q -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" HEAD:refs/heads/ui-snapshots
       - name: Build the .app bundle (ad-hoc signed)
         run: scripts/make-app.sh "$RUNNER_TEMP/app"
       - name: Verify bundle, signature and entitlements

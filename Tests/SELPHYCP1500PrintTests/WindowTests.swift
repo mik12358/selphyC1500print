@@ -115,8 +115,12 @@ final class WindowTests: XCTestCase {
     private func snapshot<V: View>(_ view: V, size: CGSize, name: String, dark: Bool = false, wait: TimeInterval = 4, to folder: URL) throws {
         _ = NSApplication.shared
         let host = NSHostingView(rootView: view)
+        // The window's title bar and toolbar are part of the design: let SwiftUI install them.
+        host.sceneBridgingOptions = [.toolbars, .title]
         host.frame = CGRect(origin: .zero, size: size)
-        let window = NSWindow(contentRect: host.frame, styleMask: [.titled, .closable, .resizable], backing: .buffered, defer: false)
+        let window = NSWindow(contentRect: host.frame, styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
+                              backing: .buffered, defer: false)
+        window.toolbarStyle = .unified
         window.isReleasedWhenClosed = false   // ARC owns the window; the default would free it twice
         window.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
         window.contentView = host
@@ -125,8 +129,11 @@ final class WindowTests: XCTestCase {
         let end = Date().addingTimeInterval(wait)
         while Date() < end { RunLoop.current.run(until: Date().addingTimeInterval(0.1)) }
         host.layoutSubtreeIfNeeded()
-        let rep = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
-        host.cacheDisplay(in: host.bounds, to: rep)
+        // The whole window (frame view: title bar, toolbar and content), else the content alone.
+        let frameView = window.contentView?.superview ?? host
+        frameView.layoutSubtreeIfNeeded()
+        let rep = try XCTUnwrap(frameView.bitmapImageRepForCachingDisplay(in: frameView.bounds))
+        frameView.cacheDisplay(in: frameView.bounds, to: rep)
         let png = try XCTUnwrap(rep.representation(using: .png, properties: [:]))
         try png.write(to: folder.appendingPathComponent("\(name).png"))
         window.close()
