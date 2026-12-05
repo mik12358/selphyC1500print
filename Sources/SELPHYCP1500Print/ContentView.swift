@@ -230,25 +230,15 @@ struct ContentView: View {
         }
     }
 
-    /// Save: to the remembered folder in one click, or to another one from the menu.
+    /// Save: to the remembered folder in one click, else to a folder chosen now (the banner
+    /// offers another folder and forgetting the remembered one).
     private var saveMenu: some View {
-        Menu {
-            if settings.saveFolderBookmark != nil {
-                Button(trf("Save to %@", settings.saveFolderDisplayName)) { saveToRememberedFolder() }
-                Button(tr("Save to another folder…")) { showingSaveFolderPicker = true }
-                Divider()
-                Button(trf("Forget %@", settings.saveFolderDisplayName)) { settings.clearSaveFolder() }
-            } else {
-                Button(tr("Save to a folder…")) { showingSaveFolderPicker = true }
-            }
-        } label: {
+        Button { saveCopies() } label: {
             Label(tr("Save"), systemImage: "square.and.arrow.down")
-        } primaryAction: {
-            saveCopies()
         }
         .disabled(generatedCopies.isEmpty || copiesOutdated)
         .help(settings.saveFolderBookmark != nil
-              ? trf("Save the copies to %@ (Command-S); the menu offers another folder.", settings.saveFolderDisplayName)
+              ? trf("Save the copies to %@ (Command-S).", settings.saveFolderDisplayName)
               : tr("Save the copies to a folder (Command-S). Existing files are never overwritten or deleted."))
     }
 
@@ -340,15 +330,26 @@ struct ContentView: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
-                if let savedFolder {
-                    HStack(spacing: Design.s) {
+                HStack(spacing: Design.m) {
+                    if let savedFolder {
                         Label(trf("Saved to %@", savedFolder.lastPathComponent), systemImage: "checkmark.circle")
                             .foregroundStyle(.green)
                         Button(tr("Open folder")) { NSWorkspace.shared.open(savedFolder) }
-                            .buttonStyle(.link)
+                    } else if settings.saveFolderBookmark != nil {
+                        Text(trf("Save goes to %@.", settings.saveFolderDisplayName))
+                            .foregroundStyle(.secondary)
                     }
-                    .font(.caption)
+                    Spacer(minLength: 0)
+                    Button(settings.saveFolderBookmark != nil ? tr("Save to another folder…") : tr("Save to a folder…")) {
+                        showingSaveFolderPicker = true
+                    }
+                    .disabled(copiesOutdated)
+                    if settings.saveFolderBookmark != nil {
+                        Button(trf("Forget %@", settings.saveFolderDisplayName)) { settings.clearSaveFolder() }
+                    }
                 }
+                .buttonStyle(.link)
+                .font(.caption)
             }
         }
     }

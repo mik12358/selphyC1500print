@@ -418,7 +418,8 @@ final class InterfaceTests: XCTestCase {
         let ready = trn(2, one: "1 copy ready", other: "%d copies ready")
         XCTAssertTrue(window.waitUntil(timeout: 30) { window.shows(ready) }, window.dump())
         XCTAssertEqual(window.control(tr("Print…"))?.enabled, true, window.dump())
-        XCTAssertNotNil(window.nodes().first { $0.matches(tr("Save")) }, window.dump())
+        XCTAssertEqual(window.control(tr("Save"))?.enabled, true, window.dump())
+        XCTAssertNotNil(window.control(tr("Save to a folder…")), window.dump())
         XCTAssertTrue(window.shows(tr("Show in Finder")))
         // Each photo of the list says its copy is ready; a change of settings makes them outdated.
         XCTAssertTrue(window.shows(tr("Corrected copy ready")), window.dump())
@@ -736,7 +737,7 @@ final class ObservationTests: XCTestCase {
         XCTAssertTrue(invalidates({ _ = settings.outputFormat }, { settings.outputFormat = .jpeg }))
         XCTAssertTrue(invalidates({ _ = settings.simulatePaperWhite }, { settings.simulatePaperWhite.toggle() }))
         XCTAssertTrue(invalidates({ _ = settings.previewMonitorBlack }, { settings.previewMonitorBlack.toggle() }))
-        XCTAssertTrue(invalidates({ _ = settings.theme }, { settings.theme = .neutralGrey }))
+        XCTAssertTrue(invalidates({ _ = settings.theme }, { settings.theme = .dark }))
         XCTAssertTrue(invalidates({ _ = settings.language }, { settings.language = .italian }))
         XCTAssertTrue(invalidates({ _ = settings.selectedPrinterName }, { settings.selectedPrinterName = "SELPHY" }))
         XCTAssertTrue(invalidates({ _ = settings.printChoice }, { settings.printChoice = PrintChoice(printer: "SELPHY", paper: "Postcard.Fullbleed") }))

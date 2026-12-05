@@ -557,7 +557,6 @@ enum ItalianStrings {
         "SELPHY CP1500 Print User Guide": "Guida di SELPHY CP1500 Print",
         "Save": "Salva",
         "Save Corrected Copies…": "Salva le copie corrette…",
-        "Save the copies to %@ (Command-S); the menu offers another folder.": "Salva le copie in %@ (Comando-S); il menu offre un'altra cartella.",
         "Save the copies to a folder (Command-S). Existing files are never overwritten or deleted.": "Salva le copie in una cartella (Comando-S). I file esistenti non vengono mai sovrascritti né eliminati.",
         "Settings changed": "Impostazioni cambiate",
         "Setup > Print settings > Image Optimize": "Setup > Print settings > Image Optimize",
@@ -571,5 +570,7 @@ enum ItalianStrings {
         "This photo": "Questa foto",
         "What the views show": "Cosa mostrano le viste",
 
+        "Save goes to %@.": "Il salvataggio va in %@.",
+        "Save the copies to %@ (Command-S).": "Salva le copie in %@ (Comando-S).",
     ]
 }

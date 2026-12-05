@@ -79,6 +79,8 @@ jobs:
           set -o pipefail
           swift test 2>&1 | tee "$RUNNER_TEMP/test.log"
       - name: Render window snapshots (for design review; never fails the build)
+        # Also after failed tests: the snapshots help to see what went wrong.
+        if: ${{ !cancelled() }}
         continue-on-error: true
         env:
           SELPHY_TEST_PRINTER_PROFILE: ${{ github.workspace }}/ICC-Profile165-CP1500.icc
@@ -88,6 +90,7 @@ jobs:
           body=$( { tail -25 "$RUNNER_TEMP/snap.log"; ls -la "$RUNNER_TEMP/snapshots"; } | cut -c1-240 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')
           echo "::notice title=window snapshots::${body}"
       - name: Upload window snapshots
+        if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7
         with:
           name: window-snapshots
@@ -96,7 +99,7 @@ jobs:
       - name: Publish window snapshots to the ui-snapshots branch (design review of next)
         # The artifact storage is not reachable from every review environment; the branch is.
         # One commit, replaced on every push of next: the branch never grows.
-        if: github.event_name == 'push' && github.ref == 'refs/heads/next'
+        if: ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/next' }}
         continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}

@@ -81,15 +81,15 @@ final class LocalizationTests: XCTestCase {
 
     func testFormattingPluralsAndFallback() {
         Localizer.shared.language = .english
-        XCTAssertEqual(trn(1, one: "1 photo selected", other: "%d photos selected"), "1 photo selected")
-        XCTAssertEqual(trn(3, one: "1 photo selected", other: "%d photos selected"), "3 photos selected")
-        XCTAssertEqual(trf("Predicted deviation from the original: mean %.1f, 95th percentile %.1f (ΔE00).", 1.24, 3.5),
-                       "Predicted deviation from the original: mean 1.2, 95th percentile 3.5 (ΔE00).")
+        XCTAssertEqual(trn(1, one: "1 photo", other: "%d photos"), "1 photo")
+        XCTAssertEqual(trn(3, one: "1 photo", other: "%d photos"), "3 photos")
+        XCTAssertEqual(trf("Black-and-white photo: predicted residual tint in reproducible tones C* %.1f (0 = neutral).", 1.24),
+                       "Black-and-white photo: predicted residual tint in reproducible tones C* 1.2 (0 = neutral).")
 
         Localizer.shared.language = .italian
-        XCTAssertEqual(trn(3, one: "1 photo selected", other: "%d photos selected"), "3 fotografie selezionate")
-        XCTAssertEqual(trn(1, one: "1 photo selected", other: "%d photos selected"), "1 fotografia selezionata")
-        XCTAssertTrue(trf("Predicted deviation from the original: mean %.1f, 95th percentile %.1f (ΔE00).", 1.3, 3.5).contains("1,3"),
+        XCTAssertEqual(trn(3, one: "1 photo", other: "%d photos"), "3 foto")
+        XCTAssertEqual(trn(1, one: "1 photo", other: "%d photos"), "1 foto")
+        XCTAssertTrue(trf("Black-and-white photo: predicted residual tint in reproducible tones C* %.1f (0 = neutral).", 1.3).contains("1,3"),
                       "Italian uses the decimal comma")
         XCTAssertEqual(tr("Text that is not translated"), "Text that is not translated", "unknown keys fall back to English")
     }
