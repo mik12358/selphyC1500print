@@ -23,6 +23,15 @@ extension ValidationModel {
 
     func stopPrintingSheets() {
         printTask?.cancel()
+        answerSheetPrompt(print: false)
+    }
+
+    /// The answer to the sheet prompt: print the sheet, or stop.
+    func answerSheetPrompt(print: Bool) {
+        let answer = sheetPromptAnswer
+        sheetPromptAnswer = nil
+        sheetPrompt = nil
+        answer?.resume(returning: print)
     }
 
     func clearPrinted() {
@@ -67,7 +76,7 @@ extension ValidationModel {
                 errorMessage = trf("%@ is not in the exported folder %@: export the files again.", item.code, folder.lastPathComponent)
                 return
             }
-            guard confirmSheet(item) else { return }
+            guard await confirmSheet(item) else { return }
             let remembered = settings.printChoice
             if first, let problem = await PrintMonitor.problemBeforePrinting(printService.proposedPrinter(remembered: remembered)) {
                 let alert = NSAlert()
@@ -110,22 +119,15 @@ extension ValidationModel {
         data.printed[code] = PrintedSheet(date: Date(), printer: sheet.printer, paper: sheet.paper)
     }
 
-    /// Before every sheet: the Image Optimize setting on the printer.
-    private func confirmSheet(_ item: PlanItem) -> Bool {
-        let index = (data.plan.firstIndex { $0.code == item.code } ?? 0)
+    /// Before every sheet: the Image Optimize setting on the printer, in a sheet of the window.
+    private func confirmSheet(_ item: PlanItem) async -> Bool {
+        let index = data.plan.firstIndex { $0.code == item.code } ?? 0
         let previous = index > 0 ? data.plan[index - 1] : nil
-        let alert = NSAlert()
-        alert.messageText = trf("Sheet %@ (%d of %d)", item.code, index + 1, data.plan.count)
-        var text = item.imageOptimizeOn
-            ? tr("On the printer set Image Optimize to ON (Setup > Print settings > Image Optimize).")
-            : tr("On the printer set Image Optimize to OFF (Setup > Print settings > Image Optimize).")
-        if let previous, previous.imageOptimizeOn != item.imageOptimizeOn {
-            text += " " + tr("It changes from the previous sheet.")
-        }
-        alert.informativeText = text
-        alert.addButton(withTitle: trf("Print %@", item.code))
-        alert.addButton(withTitle: tr("Stop"))
-        return alert.runModal() == .alertFirstButtonReturn
+        answerSheetPrompt(print: false)
+        sheetPrompt = SheetPrompt(code: item.code, position: index + 1, count: data.plan.count,
+                                  imageOptimizeOn: item.imageOptimizeOn,
+                                  changes: previous.map { $0.imageOptimizeOn != item.imageOptimizeOn } ?? false)
+        return await withCheckedContinuation { sheetPromptAnswer = $0 }
     }
 
     private func askWhetherPrinted(_ code: String) -> Bool {
@@ -136,4 +138,16 @@ extension ValidationModel {
         alert.addButton(withTitle: tr("No, stop"))
         return alert.runModal() == .alertFirstButtonReturn
     }
+}
+
+/// What the printer needs before a sheet of the assistant is printed.
+struct SheetPrompt: Identifiable, Equatable {
+    var code: String
+    var position: Int
+    var count: Int
+    var imageOptimizeOn: Bool
+    /// Whether the setting differs from the previous sheet's.
+    var changes: Bool
+
+    var id: String { code }
 }

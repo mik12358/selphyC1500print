@@ -99,13 +99,17 @@ struct ValidationAssistantView: View {
                     if part == .start {
                         ForEach(items) { stepRow($0) }
                     } else {
-                        Section(trf("Session %d · %@", sessionNumber(part), part.title(in: model.data.mode))) {
+                        Section {
                             ForEach(items) { stepRow($0) }
+                        } header: {
+                            Text(trf("Session %d · %@", sessionNumber(part), part.title(in: model.data.mode)))
+                                .lineLimit(2)
+                                .fixedSize(horizontal: false, vertical: true)
                         }
                     }
                 }
             }
-            .navigationSplitViewColumnWidth(min: 200, ideal: 220)
+            .navigationSplitViewColumnWidth(min: 220, ideal: 260)
         } detail: {
             VStack(spacing: 0) {
                 ScrollView {
@@ -137,6 +141,12 @@ struct ValidationAssistantView: View {
             Text(tr("The choices, results and notes of the current session are discarded. Exported files are not touched."))
         }
         .task { await model.updateReport() }
+        .sheet(item: Binding(get: { model.sheetPrompt }, set: { if $0 == nil { model.answerSheetPrompt(print: false) } })) { prompt in
+            SheetPromptView(prompt: prompt,
+                            print: { model.answerSheetPrompt(print: true) },
+                            stop: { model.answerSheetPrompt(print: false) })
+                .themed(settings.theme)
+        }
     }
 
     var sessions: [ValidationSessionPart] {

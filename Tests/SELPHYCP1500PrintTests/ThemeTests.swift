@@ -11,21 +11,25 @@ final class ThemeTests: XCTestCase {
         return (Int((ns.redComponent * 255).rounded()), Int((ns.greenComponent * 255).rounded()), Int((ns.blueComponent * 255).rounded()))
     }
 
-    func testThemeIsRememberedAndFollowsTheSystemByDefault() throws {
+    func testThemeIsRememberedAndIsNeutralGreyByDefault() throws {
         let suite = "selphy-theme-\(UUID().uuidString)"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
-        XCTAssertEqual(AppSettings(defaults: defaults).theme, .system)
-        AppSettings(defaults: defaults).theme = .neutralGrey
+        XCTAssertEqual(AppSettings(defaults: defaults).theme, .neutralGrey, "photos are judged on a neutral surround")
+        AppSettings(defaults: defaults).theme = .dark
+        XCTAssertEqual(AppSettings(defaults: defaults).theme, .dark)
+        // "Follow the system" is retired: a stored choice of it opens in the default theme.
+        defaults.set("system", forKey: "interfaceTheme")
         XCTAssertEqual(AppSettings(defaults: defaults).theme, .neutralGrey)
+        XCTAssertEqual(AppTheme.allCases, [.neutralGrey, .light, .dark], "the default first in the menu")
     }
 
     func testAppearanceOfEachTheme() {
-        XCTAssertNil(AppTheme.system.appearanceName)
         XCTAssertEqual(AppTheme.light.appearanceName, .aqua)
         XCTAssertEqual(AppTheme.dark.appearanceName, .darkAqua)
         XCTAssertEqual(AppTheme.neutralGrey.appearanceName, .darkAqua, "light text on grey, as in darktable")
-        XCTAssertFalse(AppTheme.system.palette.paintsBackgrounds)
+        XCTAssertFalse(AppTheme.light.palette.paintsBackgrounds)
+        XCTAssertFalse(AppTheme.dark.palette.paintsBackgrounds)
         XCTAssertTrue(AppTheme.neutralGrey.palette.paintsBackgrounds)
         XCTAssertNil(AppTheme.dark.palette.tint)
     }
@@ -40,7 +44,8 @@ final class ThemeTests: XCTestCase {
         XCTAssertEqual(try grey(palette.windowBackground).r, 0x6A)
         XCTAssertEqual(try grey(palette.panelBackground).r, 0x6A)
         XCTAssertEqual(try grey(palette.selection).r, 0x84)
-        for color in [palette.windowBackground, palette.panelBackground, palette.imageSurround, palette.selection, palette.highlight] {
+        for color in [palette.windowBackground, palette.panelBackground, palette.imageSurround, palette.selection, palette.highlight,
+                      palette.cardBackground, palette.separator] {
             let c = try grey(color)
             XCTAssertTrue(c.r == c.g && c.g == c.b, "not neutral: \(c)")
         }

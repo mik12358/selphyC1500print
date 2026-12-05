@@ -21,6 +21,10 @@ final class ValidationModel {
     var printingSheets = false
     var printStatus: String?
     @ObservationIgnored var printTask: Task<Void, Never>?
+    /// The sheet about to be printed, shown with the Image Optimize setting it needs (a sheet of
+    /// the assistant's window); answered by `answerSheetPrompt`.
+    var sheetPrompt: SheetPrompt?
+    @ObservationIgnored var sheetPromptAnswer: CheckedContinuation<Bool, Never>?
     let printService = PrintService()
 
     let settings: AppSettings

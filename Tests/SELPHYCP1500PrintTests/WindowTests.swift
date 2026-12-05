@@ -162,38 +162,44 @@ final class WindowTests: XCTestCase {
            FileManager.default.fileExists(atPath: profile) {
             try settings.chooseProfile(at: URL(fileURLWithPath: profile))
         }
-        let size = CGSize(width: 980, height: 680)
+        let size = CGSize(width: 1240, height: 780)
         let selection = PhotoSelection()
+        func main(_ name: String, photos: [URL] = files, theme: AppTheme, sidebar: Bool = true) throws {
+            settings.theme = theme
+            UserDefaults.standard.set(sidebar, forKey: "sidebarVisible")
+            UserDefaults.standard.set(true, forKey: "inspectorVisible")
+            try snapshot(ContentView(initialPhotos: photos).environment(settings).environment(selection), size: size,
+                         name: name, dark: theme != .light, wait: photos.isEmpty ? 1 : 5, to: out)
+        }
 
-        UserDefaults.standard.set(true, forKey: "sidebarVisible")
-        try snapshot(ContentView().environment(settings).environment(selection), size: size, name: "1-empty-en", wait: 1, to: out)
-        try snapshot(ContentView(initialPhotos: files).environment(settings).environment(selection), size: size, name: "2-photos-en", to: out)
-        try snapshot(ContentView(initialPhotos: files).environment(settings).environment(selection), size: size, name: "3-photos-en-dark", dark: true, to: out)
-        UserDefaults.standard.set(false, forKey: "sidebarVisible")
-        try snapshot(ContentView(initialPhotos: files).environment(settings).environment(selection), size: size, name: "4-sidebar-hidden-en", to: out)
-        UserDefaults.standard.set(true, forKey: "sidebarVisible")
+        // The welcome screen: no profile yet, then no photos yet.
+        let freshSuite = "selphy-snapshots-fresh-\(UUID().uuidString)"
+        let fresh = AppSettings(defaults: try XCTUnwrap(UserDefaults(suiteName: freshSuite)))
+        defer { UserDefaults().removePersistentDomain(forName: freshSuite) }
+        try snapshot(ContentView().environment(fresh).environment(selection), size: size, name: "01-welcome-grey", dark: true, wait: 1, to: out)
+        try main("02-welcome-profile-light", photos: [], theme: .light)
+        // The main window in the three themes, the default (neutral grey) first.
+        try main("03-photos-grey", theme: .neutralGrey)
+        try main("04-photos-light", theme: .light)
+        try main("05-photos-dark", theme: .dark)
+        try main("06-sidebar-hidden-grey", theme: .neutralGrey, sidebar: false)
         settings.language = .italian
-        try snapshot(ContentView(initialPhotos: files).environment(settings).environment(selection), size: size, name: "5-photos-it", to: out)
-        try snapshot(SettingsView().environment(settings), size: CGSize(width: 540, height: 680), name: "6-settings-it", wait: 1, to: out)
+        try main("07-photos-it-grey", theme: .neutralGrey)
+        try snapshot(SettingsView().environment(settings), size: CGSize(width: 540, height: 680), name: "08-settings-it-grey", dark: true, wait: 1, to: out)
         settings.language = .english
-        try snapshot(SettingsView().environment(settings), size: CGSize(width: 540, height: 680), name: "7-settings-en", wait: 1, to: out)
+        settings.theme = .light
+        try snapshot(SettingsView().environment(settings), size: CGSize(width: 540, height: 680), name: "09-settings-light", wait: 1, to: out)
+        settings.theme = .neutralGrey
+        UserDefaults.standard.set(true, forKey: "sidebarVisible")
         let statistics = PhotoSelection()
         statistics.photos = files
         statistics.selected = files[0]
         try snapshot(StatisticsView().environment(settings).environment(statistics),
-                     size: CGSize(width: 920, height: 760), name: "8-statistics-en", wait: 8, to: out)
+                     size: CGSize(width: 920, height: 760), name: "10-statistics-grey", dark: true, wait: 8, to: out)
+        settings.theme = .light
         try snapshot(StatisticsView().environment(settings).environment(statistics),
-                     size: CGSize(width: 920, height: 760), name: "9-statistics-en-dark", dark: true, wait: 4, to: out)
-
-        // Neutral grey theme (darktable-like): built on the dark appearance.
+                     size: CGSize(width: 920, height: 760), name: "11-statistics-light", wait: 4, to: out)
         settings.theme = .neutralGrey
-        try snapshot(ContentView(initialPhotos: files).environment(settings).environment(selection), size: size,
-                     name: "10-photos-grey", dark: true, to: out)
-        try snapshot(StatisticsView().environment(settings).environment(statistics),
-                     size: CGSize(width: 920, height: 760), name: "11-statistics-grey", dark: true, wait: 4, to: out)
-        try snapshot(SettingsView().environment(settings), size: CGSize(width: 540, height: 680),
-                     name: "12-settings-grey", dark: true, wait: 1, to: out)
-        settings.theme = .system
 
         // Full-screen view (darktable middle grey), with the indications and thumbnails, then side by side.
         let full = FullScreenModel(photos: files, current: files[0], settings: settings, selection: nil)
@@ -201,10 +207,10 @@ final class WindowTests: XCTestCase {
         full.backingScale = 1
         full.start()
         try snapshot(FullScreenView(model: full).environment(settings), size: CGSize(width: 1280, height: 800),
-                     name: "13-fullscreen-compare", dark: true, wait: 8, to: out)
+                     name: "12-fullscreen-compare", dark: true, wait: 8, to: out)
         full.handle(.toggleSideBySide)
         try snapshot(FullScreenView(model: full).environment(settings), size: CGSize(width: 1280, height: 800),
-                     name: "14-fullscreen-side-by-side", dark: true, wait: 2, to: out)
+                     name: "13-fullscreen-side-by-side", dark: true, wait: 2, to: out)
         full.stop()
 
         // The ΔE00 distribution scope (below the fold of the Statistics window), on the four axes.
@@ -220,18 +226,36 @@ final class WindowTests: XCTestCase {
             }
             .padding(16)
             .background(Color(nsColor: .windowBackgroundColor))
-            try snapshot(scopes, size: CGSize(width: 900, height: 1260), name: "15-scope-en", wait: 1, to: out)
+            try snapshot(scopes, size: CGSize(width: 900, height: 1260), name: "14-scope-en", wait: 1, to: out)
         }
 
         // The print validation assistant: introduction and choice of the ColorChecker edition.
         let store = out.appendingPathComponent("validation-session.json")
         try snapshot(ValidationAssistantView(model: ValidationModel(settings: settings, storeURL: store), initialStep: .intro).environment(settings),
-                     size: CGSize(width: 1040, height: 760), name: "16-validation-intro-en", wait: 1, to: out)
+                     size: CGSize(width: 1040, height: 760), name: "15-validation-intro-grey", dark: true, wait: 1, to: out)
         try snapshot(ValidationAssistantView(model: ValidationModel(settings: settings, storeURL: store), initialStep: .reference).environment(settings),
-                     size: CGSize(width: 1040, height: 900), name: "17-validation-reference-en", wait: 1, to: out)
+                     size: CGSize(width: 1040, height: 900), name: "16-validation-reference-grey", dark: true, wait: 1, to: out)
+        let printing = ValidationModel(settings: settings, storeURL: store)
+        printing.makePlan()
+        printing.data.exportedAt = Date()
+        if let first = printing.data.plan.first {
+            printing.data.printed[first.code] = PrintedSheet(date: Date(), printer: "Canon SELPHY CP1500", paper: PrinterSetup.borderlessPostcard)
+        }
+        try snapshot(ValidationAssistantView(model: printing, initialStep: .printing).environment(settings),
+                     size: CGSize(width: 1040, height: 900), name: "17-validation-printing-grey", dark: true, wait: 1, to: out)
+        settings.theme = .light
+        try snapshot(ValidationAssistantView(model: ValidationModel(settings: settings, storeURL: store), initialStep: .intro).environment(settings),
+                     size: CGSize(width: 1040, height: 760), name: "18-validation-intro-light", wait: 1, to: out)
+        settings.theme = .neutralGrey
+        for (index, on) in [false, true].enumerated() {
+            let prompt = SheetPrompt(code: "P0\(index + 3)", position: index + 3, count: 10, imageOptimizeOn: on, changes: on)
+            try snapshot(SheetPromptView(prompt: prompt, print: {}, stop: {}).themed(.neutralGrey).environment(settings)
+                            .background(ThemePalette.neutralGrey.windowBackground),
+                         size: CGSize(width: 380, height: 420), name: "19-sheet-prompt-\(on ? "on" : "off")", dark: true, wait: 1, to: out)
+        }
         try? FileManager.default.removeItem(at: store)
 
         let written = try FileManager.default.contentsOfDirectory(atPath: out.path).filter { $0.hasSuffix(".png") }
-        XCTAssertGreaterThanOrEqual(written.count, 16)
+        XCTAssertGreaterThanOrEqual(written.count, 18)
     }
 }

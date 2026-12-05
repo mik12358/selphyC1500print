@@ -30,9 +30,10 @@ struct SELPHYCP1500PrintApp: App {
                 .onAppear { AppTheme.apply(settings.theme) }
                 .onChange(of: settings.theme) { AppTheme.apply(settings.theme) }
         }
-        .defaultSize(width: 980, height: 680)
+        .defaultSize(width: 1240, height: 780)
         .commands {
-            CommandGroup(replacing: .newItem) {}
+            FileCommands()
+            HelpCommands()
             CommandGroup(after: .toolbar) {
                 Button(tr("Full-screen view")) {
                     FullScreenController.shared.toggle(settings: settings, selection: selection)
@@ -61,6 +62,61 @@ struct SELPHYCP1500PrintApp: App {
         Settings {
             SettingsView()
                 .environment(settings)
+        }
+    }
+}
+
+/// What the File menu can do in the main window; nil = not available now.
+struct MainWindowActions {
+    var addPhotos: () -> Void
+    var generate: (() -> Void)?
+    var save: (() -> Void)?
+    var print: (() -> Void)?
+}
+
+extension FocusedValues {
+    @Entry var mainWindowActions: MainWindowActions?
+}
+
+/// The File menu: the four things the main window is for, with the standard shortcuts.
+struct FileCommands: Commands {
+    @FocusedValue(\.mainWindowActions) private var actions
+
+    var body: some Commands {
+        CommandGroup(replacing: .newItem) {
+            Button(tr("Add Photos…")) { actions?.addPhotos() }
+                .keyboardShortcut("o")
+                .disabled(actions == nil)
+        }
+        CommandGroup(replacing: .saveItem) {
+            Button(tr("Generate Corrected Copies")) { actions?.generate?() }
+                .keyboardShortcut("r")
+                .disabled(actions?.generate == nil)
+            Button(tr("Save Corrected Copies…")) { actions?.save?() }
+                .keyboardShortcut("s")
+                .disabled(actions?.save == nil)
+        }
+        CommandGroup(replacing: .printItem) {
+            Button(tr("Print Corrected Copies…")) { actions?.print?() }
+                .keyboardShortcut("p")
+                .disabled(actions?.print == nil)
+        }
+    }
+}
+
+/// The Help menu: the user guide and the release notes, on the project's site.
+struct HelpCommands: Commands {
+    static let guide = URL(string: "https://github.com/mspinolo/selphyC1500print/blob/main/Documentation/USER_GUIDE.md")!
+    static let changes = URL(string: "https://github.com/mspinolo/selphyC1500print/blob/main/CHANGELOG.md")!
+    static let issues = URL(string: "https://github.com/mspinolo/selphyC1500print/issues")!
+
+    var body: some Commands {
+        CommandGroup(replacing: .help) {
+            Button(tr("SELPHY CP1500 Print User Guide")) { NSWorkspace.shared.open(Self.guide) }
+                .keyboardShortcut("?")
+            Button(tr("Release Notes")) { NSWorkspace.shared.open(Self.changes) }
+            Divider()
+            Button(tr("Report a Problem…")) { NSWorkspace.shared.open(Self.issues) }
         }
     }
 }

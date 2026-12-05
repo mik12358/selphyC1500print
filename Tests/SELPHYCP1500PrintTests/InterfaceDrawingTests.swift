@@ -58,6 +58,7 @@ final class InterfaceDrawingTests: XCTestCase {
 
     func testTheThemeRepaintsTheMainWindowWithTheDarktableGrey() throws {
         let settings = try interfaceSettings(profile: true)
+        settings.theme = .light
         let photos = try interfacePhotos(1)
         let window = HostedView(ContentView(initialPhotos: photos).environment(settings).environment(PhotoSelection()))
         defer { window.close() }
@@ -65,7 +66,7 @@ final class InterfaceDrawingTests: XCTestCase {
         settings.theme = .neutralGrey
         XCTAssertGreaterThan(window.waitForDrawing(comparedWith: system, changed: true, threshold: 0.2), 0.2,
                              "most of the window should turn grey")
-        settings.theme = .system
+        settings.theme = .light
         XCTAssertLessThanOrEqual(window.waitForDrawing(comparedWith: system, changed: false, threshold: 0.01), 0.01)
     }
 

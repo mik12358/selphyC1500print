@@ -9,6 +9,8 @@ struct PreviewPanel: View {
     @Environment(AppSettings.self) private var settings
     let photo: URL?
     let hasPhotos: Bool
+    /// Shared with the inspector, which shows the analysis of the photo on screen.
+    var analysis: PreviewAnalysis? = nil
 
     enum Mode: String, CaseIterable, Identifiable {
         case original, uncorrected, corrected, compare, heatMap, shadows, gamut, layout
@@ -119,22 +121,30 @@ struct PreviewPanel: View {
             } else {
                 controls
                 previewArea
-                readout
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 6) {
-                        notes
-                        if let preview {
-                            ColorDetails(preview: preview)
-                        }
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                }
-                .frame(maxHeight: 110)
+                canvasFooter
             }
         }
         .task(id: renderKey) { await render() }
         .onChange(of: overlayKey) { recomputeOverlay() }
         .onChange(of: photo) { pointer.reading = nil }
+        .onChange(of: mode, initial: true) { analysis?.mode = mode }
+    }
+
+    /// Under the image: the colour under the pointer, and how to read the view on screen.
+    private var canvasFooter: some View {
+        VStack(alignment: .leading, spacing: Design.xxs) {
+            readout
+            if mode == .compare {
+                Text(tr("Left: predicted print without correction. Right: with correction. Drag to move the divider."))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            if let preview, preview.usedSRGBFallback {
+                Label(tr("Monitor profile unusable: the preview uses sRGB."), systemImage: "exclamationmark.triangle.fill")
+                    .font(.caption)
+                    .foregroundStyle(.orange)
+            }
+        }
     }
 
     private func placeholder(_ text: String, symbol: String) -> some View {
@@ -160,7 +170,7 @@ struct PreviewPanel: View {
                     }
                 }
                 .pickerStyle(.menu)
-                .frame(maxWidth: 280)
+                .fixedSize()
                 Picker(tr("Zoom"), selection: $zoom) {
                     ForEach(Zoom.allCases) { zoom in
                         Text(zoom.title).tag(zoom)
@@ -168,19 +178,14 @@ struct PreviewPanel: View {
                 }
                 .pickerStyle(.segmented)
                 .labelsHidden()
-                .frame(maxWidth: 240)
+                .fixedSize()
                 .disabled(mode == .layout)
                 .help(tr("Zoom of the preview image (100% = one preview pixel per point). Scroll to move around."))
                 Spacer()
-                Menu {
-                    Toggle(tr("Simulate paper white"), isOn: Bindable(settings).simulatePaperWhite)
-                    Toggle(tr("Monitor black instead of printed black"), isOn: Bindable(settings).previewMonitorBlack)
-                        .disabled(settings.simulatePaperWhite)
-                } label: {
-                    Label(tr("Preview options"), systemImage: "slider.horizontal.3")
+                if isRendering {
+                    ProgressView().controlSize(.small)
+                        .help(tr("Computing the preview…"))
                 }
-                .menuStyle(.borderlessButton)
-                .fixedSize()
             }
             modeControls
         }
@@ -298,14 +303,9 @@ struct PreviewPanel: View {
                 Label(errorMessage, systemImage: "exclamationmark.triangle")
                     .foregroundStyle(.orange)
             }
-            if isRendering {
-                ProgressView()
-                    .controlSize(.small)
-                    .padding(8)
-                    .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 8))
-            }
         }
         .frame(maxWidth: .infinity, minHeight: 200, maxHeight: .infinity)
+        .clipShape(RoundedRectangle(cornerRadius: Design.corner))
         // Behind the photo: the window colour, or middle grey (L* 50) in the neutral grey theme.
         .background(settings.theme.palette.imageSurround)
     }
@@ -342,30 +342,6 @@ struct PreviewPanel: View {
 
     private var readout: some View { ReadoutLine(pointer: pointer) }
 
-    @ViewBuilder
-    private var notes: some View {
-        VStack(alignment: .leading, spacing: 3) {
-            if mode == .compare {
-                Text(tr("Left: predicted print without correction. Right: with correction. Drag to move the divider."))
-                    .font(.caption)
-            }
-            if let preview {
-                if preview.outOfGamutFraction > 0.005 {
-                    Text(trf("About %.0f%% of pixels have printable colours outside the monitor's gamut: they are clipped in the preview.", preview.outOfGamutFraction * 100))
-                        .font(.caption)
-                }
-                if preview.usedSRGBFallback {
-                    Text(tr("Monitor profile unusable: the preview uses sRGB."))
-                        .font(.caption)
-                        .foregroundStyle(.orange)
-                }
-            }
-            Text(tr("Simulation computed from the printer profile: it is not a proof and has not been validated with physical prints."))
-                .font(.caption)
-                .foregroundStyle(.secondary)
-        }
-    }
-
     private func recomputeOverlay() {
         guard let preview else { overlay = nil; overlayShare = nil; return }
         switch mode {
@@ -389,6 +365,7 @@ struct PreviewPanel: View {
     private func render() async {
         guard let photo = currentPhoto, settings.profileBookmark != nil else {
             preview = nil
+            analysis?.preview = nil
             return
         }
         isRendering = true
@@ -408,11 +385,13 @@ struct PreviewPanel: View {
             }.value
             if Task.isCancelled { return }
             preview = result
+            analysis?.preview = result
             generation += 1
             errorMessage = nil
         } catch {
             if Task.isCancelled { return }
             preview = nil
+            analysis?.preview = nil
             overlay = nil
             overlayShare = nil
             errorMessage = trf("Preview unavailable: %@", error.localizedDescription)
@@ -565,54 +544,6 @@ struct ComparisonSlider: View {
     }
 }
 
-
-/// Collapsible explanation of the three views and the per-photo checks. Everything here is a
-/// model estimate from the printer profile, to be confirmed with a print.
-private struct ColorDetails: View {
-    let preview: PreviewService.Preview
-    @State private var expanded = false
-
-    var body: some View {
-        DisclosureGroup(tr("Colour details"), isExpanded: $expanded) {
-            VStack(alignment: .leading, spacing: 8) {
-                VStack(alignment: .leading, spacing: 3) {
-                    row(tr("Original"), trf("sRGB numbers of the photo (%@).", preview.sourceDescription))
-                    row(tr("Without correction"), trf("the same numbers sent to the printer, shown with the profile's model and converted to the monitor profile (%@).", preview.displayName))
-                    row(tr("With correction"), tr("the numbers corrected by the profile, shown the same way. The exported file tags them sRGB."))
-                }
-                Divider()
-                checks
-                Text(tr("Estimates from the profile's model, measured against the photo read as sRGB: to be confirmed with a print."))
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
-            .padding(.top, 4)
-        }
-        .font(.callout)
-    }
-
-    private func row(_ title: String, _ text: String) -> some View {
-        Text("\(Text(title + ": ").bold())\(text)").font(.caption)
-    }
-
-    @ViewBuilder
-    private var checks: some View {
-        let stats = preview.stats
-        VStack(alignment: .leading, spacing: 3) {
-            Text(trf("Predicted deviation from the original: mean %.1f, 95th percentile %.1f (ΔE00).", stats.meanDeltaE, stats.p95DeltaE))
-            Text(trf("Non-reproducible colours (ΔE00 above 3): %.0f%% of pixels.", stats.shareNotReproducible * 100))
-            Text(trf("Shadows darker than the darkest reproduced tone (L* %.0f): %.0f%% of pixels — they are merged or compressed.", stats.darkestToneL, stats.shareBelowDarkestTone * 100))
-            if stats.isBlackAndWhite {
-                if let chroma = stats.neutralP95Chroma {
-                    Text(trf("Black-and-white photo: predicted residual tint in reproducible tones C* %.1f (0 = neutral).", chroma))
-                } else {
-                    Text(tr("Black-and-white photo: no reproducible neutral tone to evaluate."))
-                }
-            }
-        }
-        .font(.caption)
-    }
-}
 
 /// What is under the pointer, kept apart from the panel's state (see `PreviewPanel.pointer`).
 @MainActor

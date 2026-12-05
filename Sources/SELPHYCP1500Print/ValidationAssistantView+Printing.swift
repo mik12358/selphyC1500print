@@ -172,3 +172,55 @@ extension ValidationAssistantView {
         }
     }
 }
+
+/// Before each sheet: the Image Optimize setting the printer needs for it, large enough to be
+/// checked against the printer's screen at a glance. A wrong setting costs a sheet.
+struct SheetPromptView: View {
+    let prompt: SheetPrompt
+    let print: () -> Void
+    let stop: () -> Void
+
+    var body: some View {
+        VStack(spacing: Design.l) {
+            VStack(spacing: Design.xs) {
+                Text(trf("Sheet %@", prompt.code))
+                    .font(.title.weight(.semibold).monospacedDigit())
+                Text(trf("%d of %d", prompt.position, prompt.count))
+                    .font(.callout.monospacedDigit())
+                    .foregroundStyle(.secondary)
+            }
+            VStack(spacing: Design.s) {
+                Text(tr("Image Optimize on the printer"))
+                    .font(.headline)
+                Text(prompt.imageOptimizeOn ? tr("ON") : tr("OFF"))
+                    .font(.system(size: 44, weight: .bold, design: .rounded))
+                    .foregroundStyle(.white)
+                    .frame(width: 160, height: 76)
+                    .background(prompt.imageOptimizeOn ? Color.orange : Color.gray,
+                                in: RoundedRectangle(cornerRadius: Design.largeCorner))
+                    .accessibilityLabel(prompt.imageOptimizeOn ? tr("Image Optimize ON") : tr("Image Optimize off"))
+                Text(tr("Setup > Print settings > Image Optimize"))
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                if prompt.changes {
+                    Label(tr("It changes from the previous sheet."), systemImage: "exclamationmark.triangle.fill")
+                        .foregroundStyle(.orange)
+                        .font(.callout.weight(.medium))
+                }
+            }
+            .padding(Design.l)
+            .frame(maxWidth: .infinity)
+            .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: Design.largeCorner))
+            HStack {
+                Button(tr("Stop"), role: .cancel, action: stop)
+                    .keyboardShortcut(.cancelAction)
+                Spacer()
+                Button(trf("Print %@", prompt.code), action: print)
+                    .keyboardShortcut(.defaultAction)
+                    .buttonStyle(.borderedProminent)
+            }
+        }
+        .padding(Design.xl)
+        .frame(width: 380)
+    }
+}

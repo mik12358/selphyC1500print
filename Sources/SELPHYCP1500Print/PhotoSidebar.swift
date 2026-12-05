@@ -1,9 +1,16 @@
 import SwiftUI
 
-/// The collapsible column with the photos: choosing one shows it in the preview.
+/// The column with the photos (the sidebar of the main window): choosing one shows it in the
+/// preview; each row tells whether its corrected copy is ready or must be made again.
 struct PhotoSidebar: View {
+    /// The corrected copy of a photo.
+    enum CopyState: Equatable {
+        case none, ready, outdated
+    }
+
     let photos: [URL]
     let selection: URL?
+    let states: [URL: CopyState]
     let select: (URL) -> Void
     let remove: (URL) -> Void
     let clear: () -> Void
@@ -14,91 +21,113 @@ struct PhotoSidebar: View {
     @Environment(\.palette) private var palette
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(tr("Original photos")).font(.headline)
-                Text(photos.isEmpty ? tr("No photos selected") : trn(photos.count, one: "1 photo selected", other: "%d photos selected"))
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 10)
-
-            Divider()
-
+        VStack(spacing: 0) {
             if photos.isEmpty {
-                VStack(spacing: 8) {
-                    Image(systemName: "square.and.arrow.down.on.square")
-                        .accessibilityHidden(true)
-                        .font(.system(size: 28))
-                        .foregroundStyle(.secondary)
-                    Text(tr("Drop photos here"))
-                        .font(.callout)
-                        .foregroundStyle(.secondary)
-                    Text(tr("Originals are only read. Conversion creates new temporary images."))
-                        .font(.caption)
-                        .foregroundStyle(.tertiary)
-                        .multilineTextAlignment(.center)
-                        .padding(.horizontal, 16)
-                }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                emptyState
             } else {
-                ScrollView {
-                    LazyVStack(spacing: 2) {
+                List(selection: Binding(get: { selection }, set: { if let url = $0 { select(url) } })) {
+                    Section {
                         ForEach(photos, id: \.self) { url in
-                            row(for: url)
+                            row(for: url).tag(url)
                         }
+                    } header: {
+                        Text(trn(photos.count, one: "1 photo", other: "%d photos"))
                     }
-                    .padding(6)
                 }
+                .listStyle(.sidebar)
+                .scrollContentBackground(palette.paintsBackgrounds ? .hidden : .automatic)
+                .contextMenu(forSelectionType: URL.self) { urls in
+                    Button(tr("Remove from list")) { urls.forEach(remove) }
+                }
+                .onDeleteCommand { if let selection { remove(selection) } }
             }
-
-            Divider()
-
-            HStack {
-                Button(tr("Add images…"), action: add)
-                Spacer()
-                Button(tr("Clear"), role: .destructive, action: clear)
-                    .disabled(photos.isEmpty)
-            }
-            .padding(10)
+            footer
         }
-        .background(palette.panelBackground)
+        .background(palette.paintsBackgrounds ? palette.panelBackground : Color.clear)
         .overlay {
             if isTargeted {
-                RoundedRectangle(cornerRadius: 6)
-                    .stroke(palette.highlight, lineWidth: 2)
-                    .padding(2)
+                RoundedRectangle(cornerRadius: Design.corner)
+                    .strokeBorder(palette.highlight, lineWidth: 2)
+                    .padding(Design.xs)
                     .allowsHitTesting(false)
             }
         }
         .dropDestination(for: URL.self) { urls, _ in drop(urls) } isTargeted: { isTargeted = $0 }
     }
 
+    private var emptyState: some View {
+        VStack(spacing: Design.s) {
+            Image(systemName: "square.and.arrow.down.on.square")
+                .accessibilityHidden(true)
+                .font(.system(size: 28, weight: .light))
+                .foregroundStyle(.secondary)
+            Text(tr("Drop photos here"))
+                .font(.callout.weight(.medium))
+                .foregroundStyle(.secondary)
+            Text(tr("Originals are only read. Conversion creates new temporary images."))
+                .font(.caption)
+                .foregroundStyle(.tertiary)
+                .multilineTextAlignment(.center)
+        }
+        .padding(.horizontal, Design.l)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    /// Add and clear, at the foot of the column as in the Finder's and Mail's sidebars.
+    private var footer: some View {
+        HStack(spacing: Design.s) {
+            Button(action: add) {
+                Label(tr("Add images…"), systemImage: "plus")
+            }
+            .help(tr("Add photos (Command-O)"))
+            Spacer()
+            Button(tr("Clear"), role: .destructive, action: clear)
+                .disabled(photos.isEmpty)
+                .help(tr("Remove every photo from the list (the files are not touched)"))
+        }
+        .buttonStyle(.borderless)
+        .controlSize(.regular)
+        .padding(.horizontal, Design.m)
+        .padding(.vertical, Design.s)
+        .overlay(alignment: .top) { Divider() }
+    }
+
     private func row(for url: URL) -> some View {
-        let isSelected = url == selection
-        return HStack(spacing: 8) {
-            ThumbnailView(url: url, side: 44)
-            Text(url.lastPathComponent)
-                .font(.callout)
-                .lineLimit(2)
-                .truncationMode(.middle)
+        let state = states[url] ?? .none
+        return HStack(spacing: Design.s) {
+            ThumbnailView(url: url, side: Design.thumbnail)
+            VStack(alignment: .leading, spacing: Design.xxs) {
+                Text(url.lastPathComponent)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                switch state {
+                case .ready:
+                    Label(tr("Corrected copy ready"), systemImage: "checkmark.circle.fill")
+                        .foregroundStyle(.green)
+                case .outdated:
+                    Label(tr("Settings changed"), systemImage: "arrow.triangle.2.circlepath")
+                        .foregroundStyle(.orange)
+                case .none:
+                    EmptyView()
+                }
+            }
+            .font(.callout)
+            .labelStyle(SmallStatusLabelStyle())
             Spacer(minLength: 0)
         }
-        .padding(6)
-        .background(
-            RoundedRectangle(cornerRadius: 8)
-                .fill(isSelected ? palette.selection : Color.clear)
-        )
-        .contentShape(Rectangle())
-        .onTapGesture { select(url) }
-        .contextMenu {
-            Button(tr("Remove from list")) { remove(url) }
-        }
+        .padding(.vertical, Design.xxs)
         .help(url.path)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(url.lastPathComponent)
-        .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
+        .accessibilityElement(children: .combine)
         .accessibilityAction(named: tr("Remove from list")) { remove(url) }
+    }
+}
+
+/// A status under a file name: small symbol and caption.
+private struct SmallStatusLabelStyle: LabelStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: Design.xs) {
+            configuration.icon.font(.caption2)
+            configuration.title.font(.caption).foregroundStyle(.secondary)
+        }
     }
 }

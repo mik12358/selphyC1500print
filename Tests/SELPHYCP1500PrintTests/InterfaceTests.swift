@@ -28,11 +28,13 @@ final class HostedView {
     let window: NSWindow
     let host: NSView
 
-    init<V: View>(_ view: V, size: CGSize = CGSize(width: 980, height: 680)) {
+    init<V: View>(_ view: V, size: CGSize = CGSize(width: 1240, height: 800)) {
         Self.prepareApplication()
         let host = NSHostingView(rootView: view)
+        // The toolbar is part of the window, as in the app: SwiftUI installs it on the window.
+        host.sceneBridgingOptions = [.toolbars, .title]
         host.frame = CGRect(origin: .zero, size: size)
-        let window = NSWindow(contentRect: host.frame, styleMask: [.titled, .closable, .resizable],
+        let window = NSWindow(contentRect: host.frame, styleMask: [.titled, .closable, .resizable, .fullSizeContentView],
                               backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         window.contentView = host
@@ -186,7 +188,8 @@ final class HostedView {
                 }
             }
         }
-        visit(host, depth: 0, precedingText: nil)
+        // The whole window: content and title bar with its toolbar.
+        visit(window.contentView?.superview ?? host, depth: 0, precedingText: nil)
         return result
     }
 
@@ -408,8 +411,13 @@ final class InterfaceTests: XCTestCase {
         let ready = trn(2, one: "1 copy ready", other: "%d copies ready")
         XCTAssertTrue(window.waitUntil(timeout: 30) { window.shows(ready) }, window.dump())
         XCTAssertEqual(window.control(tr("Print…"))?.enabled, true, window.dump())
-        XCTAssertNotNil(window.control(tr("Save to a folder…")))
+        XCTAssertNotNil(window.nodes().first { $0.matches(tr("Save")) }, window.dump())
         XCTAssertTrue(window.shows(tr("Show in Finder")))
+        // Each photo of the list says its copy is ready; a change of settings makes them outdated.
+        XCTAssertTrue(window.shows(tr("Corrected copy ready")), window.dump())
+        settings.renderingIntent = settings.renderingIntent == .perceptual ? .saturation : .perceptual
+        XCTAssertTrue(window.waitUntil { window.shows(tr("Settings changed")) && window.shows(tr("Generate again")) }, window.dump())
+        XCTAssertEqual(window.control(tr("Print…"))?.enabled, false, "outdated copies are not printed")
 
         window.press(tr("Clear"))
         XCTAssertTrue(window.waitUntil { !window.shows(ready) }, window.dump())
@@ -510,10 +518,13 @@ final class InterfaceTests: XCTestCase {
         window.press(tr("Show the notice before printing"))
         XCTAssertEqual(settings.hidePrintNotice, !notice)
 
+        XCTAssertEqual(settings.theme, .neutralGrey, "the default")
+        window.choose(AppTheme.dark.title)
+        XCTAssertEqual(settings.theme, .dark)
+        XCTAssertTrue(window.waitUntil { window.shows(AppTheme.dark.explanation) }, window.dump())
         window.choose(AppTheme.neutralGrey.title)
         XCTAssertEqual(settings.theme, .neutralGrey)
         XCTAssertTrue(window.waitUntil { window.shows(AppTheme.neutralGrey.explanation) }, window.dump())
-        settings.theme = .system
 
         window.choose(AppLanguage.italian.nativeName)
         XCTAssertEqual(settings.language, .italian)

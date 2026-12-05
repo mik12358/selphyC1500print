@@ -1,0 +1,253 @@
+import AppKit
+import SwiftUI
+
+/// What the preview has computed for the photo on screen, shared with the inspector.
+@MainActor
+@Observable
+final class PreviewAnalysis {
+    var preview: PreviewService.Preview?
+    var mode: PreviewPanel.Mode = .compare
+}
+
+/// The inspector of the main window (trailing column): the settings of the conversion and of the
+/// print, the preview options and the analysis of the photo on screen. The same settings as in
+/// the Settings window and in the Statistics window: a change anywhere shows everywhere.
+struct MainInspector: View {
+    @Environment(AppSettings.self) private var settings
+    @Environment(\.palette) private var palette
+    let analysis: PreviewAnalysis
+    let openSettings: () -> Void
+
+    var body: some View {
+        Form {
+            Section(tr("Conversion")) {
+                Picker(tr("Rendering intent"), selection: Bindable(settings).renderingIntent) {
+                    ForEach(RenderingIntent.allCases) { intent in
+                        Text(intent.title).tag(intent)
+                    }
+                }
+                caption(settings.renderingIntent.explanation)
+                Picker(tr("Output file format"), selection: Bindable(settings).outputFormat) {
+                    ForEach(OutputFormat.allCases) { format in
+                        Text(format.title).tag(format)
+                    }
+                }
+                caption(settings.outputFormat.explanation)
+                Button(tr("Profile and more options in Settings…"), action: openSettings)
+                    .buttonStyle(.link)
+            }
+            Section(tr("Printing")) {
+                Picker(tr("Image placement"), selection: Bindable(settings).printFit) {
+                    ForEach(PrintFit.allCases) { fit in
+                        Text(fit.title).tag(fit)
+                    }
+                }
+                caption(tr("On the borderless Postcard (100 × 148 mm) that the print dialog proposes. The Postcard layout view shows the result."))
+            }
+            Section(tr("Preview")) {
+                Toggle(tr("Simulate paper white"), isOn: Bindable(settings).simulatePaperWhite)
+                Toggle(tr("Monitor black instead of printed black"), isOn: Bindable(settings).previewMonitorBlack)
+                    .disabled(settings.simulatePaperWhite)
+            }
+            if let preview = analysis.preview {
+                Section(tr("This photo")) {
+                    PhotoAnalysisView(preview: preview)
+                }
+            }
+            Section {
+                caption(tr("Simulation computed from the printer profile: it is not a proof and has not been validated with physical prints."))
+            }
+        }
+        .formStyle(.grouped)
+        .scrollContentBackground(palette.paintsBackgrounds ? .hidden : .automatic)
+        .background(palette.paintsBackgrounds ? palette.windowBackground : Color.clear)
+    }
+
+    private func caption(_ text: String) -> some View {
+        Text(text)
+            .font(.caption)
+            .foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+}
+
+/// What the model predicts for the photo: the three views explained and the checks. Estimates
+/// from the printer profile, to be confirmed with a print.
+struct PhotoAnalysisView: View {
+    let preview: PreviewService.Preview
+
+    var body: some View {
+        let stats = preview.stats
+        VStack(alignment: .leading, spacing: Design.s) {
+            Grid(alignment: .leading, horizontalSpacing: Design.m, verticalSpacing: Design.xs) {
+                metric(tr("Mean deviation"), String(format: "%.1f", stats.meanDeltaE))
+                metric(tr("95th percentile"), String(format: "%.1f", stats.p95DeltaE))
+                metric(tr("Not reproducible (ΔE00 > 3)"), String(format: "%.0f%%", stats.shareNotReproducible * 100))
+                metric(tr("Below the darkest tone"), String(format: "%.0f%%", stats.shareBelowDarkestTone * 100))
+            }
+            Text(trf("Shadows darker than the darkest reproduced tone (L* %.0f): %.0f%% of pixels — they are merged or compressed.", stats.darkestToneL, stats.shareBelowDarkestTone * 100))
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            if stats.isBlackAndWhite {
+                Group {
+                    if let chroma = stats.neutralP95Chroma {
+                        Text(trf("Black-and-white photo: predicted residual tint in reproducible tones C* %.1f (0 = neutral).", chroma))
+                    } else {
+                        Text(tr("Black-and-white photo: no reproducible neutral tone to evaluate."))
+                    }
+                }
+                .font(.caption)
+                .fixedSize(horizontal: false, vertical: true)
+            }
+            if preview.outOfGamutFraction > 0.005 {
+                Text(trf("About %.0f%% of pixels have printable colours outside the monitor's gamut: they are clipped in the preview.", preview.outOfGamutFraction * 100))
+                    .font(.caption)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            if preview.usedSRGBFallback {
+                Label(tr("Monitor profile unusable: the preview uses sRGB."), systemImage: "exclamationmark.triangle.fill")
+                    .font(.caption)
+                    .foregroundStyle(.orange)
+            }
+            DisclosureGroup(tr("What the views show")) {
+                VStack(alignment: .leading, spacing: Design.xs) {
+                    row(tr("Original"), trf("sRGB numbers of the photo (%@).", preview.sourceDescription))
+                    row(tr("Without correction"), trf("the same numbers sent to the printer, shown with the profile's model and converted to the monitor profile (%@).", preview.displayName))
+                    row(tr("With correction"), tr("the numbers corrected by the profile, shown the same way. The exported file tags them sRGB."))
+                }
+                .padding(.top, Design.xs)
+            }
+            .font(.caption)
+        }
+    }
+
+    @ViewBuilder
+    private func metric(_ title: String, _ value: String) -> some View {
+        GridRow {
+            Text(title).font(.caption).foregroundStyle(.secondary)
+            Text(value).font(.callout.monospacedDigit().weight(.medium))
+                .gridColumnAlignment(.trailing)
+        }
+    }
+
+    private func row(_ title: String, _ text: String) -> some View {
+        Text("\(Text(title + ": ").bold())\(text)")
+            .font(.caption)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+}
+
+/// The main window before there is anything to preview: the three steps of the work, with the
+/// one to do now in evidence.
+struct WelcomeView: View {
+    @Environment(\.palette) private var palette
+    let profileName: String?
+    let photoCount: Int
+    let openSettings: () -> Void
+    let addPhotos: () -> Void
+    let drop: ([URL]) -> Bool
+
+    @State private var isTargeted = false
+
+    var body: some View {
+        ScrollView {
+            VStack(spacing: Design.xl) {
+                VStack(spacing: Design.s) {
+                    Image(nsImage: NSApp.applicationIconImage)
+                        .resizable()
+                        .frame(width: 72, height: 72)
+                        .accessibilityHidden(true)
+                    Text(tr("Correct colours on the Canon SELPHY CP1500"))
+                        .font(.title2.weight(.semibold))
+                    Text(tr("The photos are converted with your printer's profile into corrected copies, to print or to save. The originals are never changed."))
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                VStack(spacing: Design.m) {
+                    StepCard(number: 1,
+                             title: tr("Choose the printer profile"),
+                             detail: profileName.map { trf("In use: %@", $0) }
+                                ?? tr("The Farbenwerk ICC profile of your printer and paper (.icc file)."),
+                             state: profileName == nil ? .current : .done,
+                             actionTitle: profileName == nil ? tr("Open Settings…") : nil,
+                             action: openSettings)
+                    StepCard(number: 2,
+                             title: tr("Add the photos"),
+                             detail: tr("JPEG, JPEG XL, PNG or TIFF: drop them here or in the list, or add them with Command-O."),
+                             state: photoCount > 0 ? .done : (profileName == nil ? .later : .current),
+                             actionTitle: tr("Add images…"),
+                             action: addPhotos)
+                    StepCard(number: 3,
+                             title: tr("Generate, then print or save"),
+                             detail: tr("Check the preview and the statistics, generate the corrected copies, then print them on the borderless Postcard or save them to a folder."),
+                             state: .later,
+                             actionTitle: nil,
+                             action: {})
+                }
+            }
+            .frame(maxWidth: 560)
+            .padding(Design.xxl)
+            .frame(maxWidth: .infinity)
+        }
+        .background(palette.imageSurround.opacity(palette.paintsBackgrounds ? 1 : 0))
+        .overlay {
+            if isTargeted {
+                RoundedRectangle(cornerRadius: Design.largeCorner)
+                    .strokeBorder(palette.highlight, style: StrokeStyle(lineWidth: 2, dash: [6, 4]))
+                    .padding(Design.m)
+                    .allowsHitTesting(false)
+            }
+        }
+        .dropDestination(for: URL.self) { urls, _ in drop(urls) } isTargeted: { isTargeted = $0 }
+    }
+}
+
+/// One step of the welcome screen.
+private struct StepCard: View {
+    enum Stage { case done, current, later }
+
+    let number: Int
+    let title: String
+    let detail: String
+    let state: Stage
+    let actionTitle: String?
+    let action: () -> Void
+
+    var body: some View {
+        Card {
+            HStack(alignment: .top, spacing: Design.m) {
+                ZStack {
+                    Circle()
+                        .fill(state == .current ? Color.accentColor : Color.secondary.opacity(0.25))
+                        .frame(width: 28, height: 28)
+                    if state == .done {
+                        Image(systemName: "checkmark").font(.callout.weight(.bold)).foregroundStyle(.white)
+                    } else {
+                        Text("\(number)").font(.callout.weight(.semibold).monospacedDigit())
+                            .foregroundStyle(state == .current ? Color.white : Color.secondary)
+                    }
+                }
+                .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: Design.xs) {
+                    Text(title).font(.headline)
+                        .foregroundStyle(state == .later ? .secondary : .primary)
+                    Text(detail).font(.callout).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer(minLength: Design.s)
+                if let actionTitle, state != .later {
+                    if state == .current {
+                        Button(actionTitle, action: action).buttonStyle(.borderedProminent)
+                    } else {
+                        Button(actionTitle, action: action)
+                    }
+                }
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(trf("Step %d: %@", number, title))
+        .accessibilityValue(state == .done ? tr("Completed") : "")
+    }
+}

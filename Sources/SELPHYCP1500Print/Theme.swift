@@ -6,16 +6,21 @@ import SwiftUI
 /// a middle grey behind the image, so that the eye adapts to a neutral surround (L* 50) and the
 /// colours and brightness of the photo are judged without the bias of a white or black frame.
 enum AppTheme: String, CaseIterable, Identifiable, Sendable {
-    case system, light, dark, neutralGrey
+    /// The default: the photos are judged against a neutral surround.
+    case neutralGrey, light, dark
 
     var id: String { rawValue }
 
+    /// The theme a stored value names; the retired "system" (and anything unknown) is the default.
+    init(stored: String?) {
+        self = stored.flatMap(AppTheme.init(rawValue:)) ?? .neutralGrey
+    }
+
     var title: String {
         switch self {
-        case .system: tr("Follow the system")
+        case .neutralGrey: tr("Neutral grey (for judging colours)")
         case .light: tr("Light")
         case .dark: tr("Dark")
-        case .neutralGrey: tr("Neutral grey (for judging colours)")
         }
     }
 
@@ -28,23 +33,25 @@ enum AppTheme: String, CaseIterable, Identifiable, Sendable {
         }
     }
 
-    /// The AppKit appearance of the whole app (windows, dialogs, print and save panels); nil =
-    /// follow the system. The grey theme has light text, so it is built on the dark appearance.
-    var appearanceName: NSAppearance.Name? {
+    /// The AppKit appearance of the whole app (windows, dialogs, print and save panels). The grey
+    /// theme has light text, so it is built on the dark appearance.
+    var appearanceName: NSAppearance.Name {
         switch self {
-        case .system: nil
         case .light: .aqua
         case .dark, .neutralGrey: .darkAqua
         }
     }
 
     var palette: ThemePalette {
-        self == .neutralGrey ? .neutralGrey : .system
+        switch self {
+        case .neutralGrey: .neutralGrey
+        case .light, .dark: .standard
+        }
     }
 
     @MainActor
     static func apply(_ theme: AppTheme) {
-        NSApp.appearance = theme.appearanceName.flatMap { NSAppearance(named: $0) }
+        NSApp.appearance = NSAppearance(named: theme.appearanceName)
     }
 }
 
@@ -64,16 +71,22 @@ struct ThemePalette: Sendable {
     var tint: Color?
     /// Whether the app paints its own backgrounds over the system ones (forms, toolbar).
     var paintsBackgrounds: Bool
+    /// Cards and banners on the window background.
+    var cardBackground: Color
+    /// Hairlines around cards.
+    var separator: Color
 
-    /// The system look (light, dark or following macOS), as before themes existed.
-    static let system = ThemePalette(
+    /// The light and dark themes: the system's own colours for the chosen appearance.
+    static let standard = ThemePalette(
         windowBackground: Color(nsColor: .windowBackgroundColor),
         panelBackground: Color(nsColor: .controlBackgroundColor),
         imageSurround: Color(nsColor: .windowBackgroundColor),
         selection: Color.accentColor.opacity(0.18),
         highlight: Color.accentColor,
         tint: nil,
-        paintsBackgrounds: false
+        paintsBackgrounds: false,
+        cardBackground: Color(nsColor: .controlBackgroundColor),
+        separator: Color(nsColor: .separatorColor)
     )
 
     /// darktable's grey scale (darktable.css): grey_NN in sRGB.
@@ -89,12 +102,14 @@ struct ThemePalette: Sendable {
         selection: darktableGrey(0x84),          // grey_55: selected_bg_color
         highlight: darktableGrey(0xF1),          // grey_95: fg_color
         tint: darktableGrey(0x3B),               // grey_25: neutral, keeps white text readable
-        paintsBackgrounds: true
+        paintsBackgrounds: true,
+        cardBackground: darktableGrey(0x72),     // between bg_color and the middle grey
+        separator: darktableGrey(0x5A)
     )
 }
 
 private struct PaletteKey: EnvironmentKey {
-    static let defaultValue = ThemePalette.system
+    static let defaultValue = ThemePalette.neutralGrey
 }
 
 extension EnvironmentValues {

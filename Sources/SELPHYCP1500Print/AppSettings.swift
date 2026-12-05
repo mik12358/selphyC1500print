@@ -107,7 +107,7 @@ final class AppSettings {
         didSet { defaults.set(previewMonitorBlack, forKey: Keys.previewMonitorBlack) }
     }
 
-    /// Interface theme: follows the system by default; neutral grey for judging colours.
+    /// Interface theme: neutral grey by default (for judging colours); light or dark on request.
     var theme: AppTheme {
         didSet { defaults.set(theme.rawValue, forKey: Keys.theme) }
     }
@@ -184,7 +184,7 @@ final class AppSettings {
         self.outputFormat = OutputFormat(rawValue: defaults.string(forKey: Keys.outputFormat) ?? "") ?? .png
         self.printFit = PrintFit(rawValue: defaults.string(forKey: Keys.printFit) ?? "") ?? .fit
         self.hidePrintNotice = defaults.bool(forKey: Keys.hidePrintNotice)
-        self.theme = AppTheme(rawValue: defaults.string(forKey: Keys.theme) ?? "") ?? .system
+        self.theme = AppTheme(stored: defaults.string(forKey: Keys.theme))
         self.simulatePaperWhite = defaults.bool(forKey: Keys.simulatePaperWhite)
         self.previewMonitorBlack = defaults.bool(forKey: Keys.previewMonitorBlack)
         self.profileBookmark = defaults.data(forKey: Keys.profileBookmark)

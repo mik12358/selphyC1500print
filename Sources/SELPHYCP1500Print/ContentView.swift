@@ -25,6 +25,12 @@ struct ContentView: View {
     @Environment(\.openSettings) private var openSettings
     @Environment(\.openWindow) private var openWindow
     @AppStorage("sidebarVisible") private var sidebarVisible = true
+    @AppStorage("inspectorVisible") private var inspectorVisible = true
+    @State private var analysis = PreviewAnalysis()
+    /// The photos the copies on hand were made from, and the settings used.
+    @State private var generatedSources: [URL] = []
+    @State private var generatedWith: CopySettings?
+    @State private var statusKind: MessageKind = .info
     @State private var selectedPhotos: [URL]
     @State private var previewPhoto: URL?
     @State private var access = PhotoAccess()
@@ -54,7 +60,10 @@ struct ContentView: View {
 
     private var statusMessage: String {
         get { statusOverride ?? tr("Select an ICC profile and one or more photos (JPEG, JPEG XL, PNG, TIFF).") }
-        nonmutating set { statusOverride = newValue }
+        nonmutating set {
+            statusOverride = newValue
+            statusKind = .info
+        }
     }
 
     /// The photo shown in the preview: the chosen one, or the first when the choice is gone.
@@ -67,58 +76,62 @@ struct ContentView: View {
     private static let supportedImageTypes: [UTType] =
         [.jpeg, .png, .tiff] + [UTType("public.jpeg-xl")].compactMap { $0 }
 
+    /// The settings the copies were made with: when they change, the copies no longer match.
+    struct CopySettings: Equatable {
+        var intent: RenderingIntent
+        var blackPointCompensation: Bool
+        var format: OutputFormat
+        var profile: Data?
+    }
+
+    private var currentCopySettings: CopySettings {
+        CopySettings(intent: settings.renderingIntent, blackPointCompensation: settings.blackPointCompensation,
+                     format: settings.outputFormat, profile: settings.profileBookmark)
+    }
+
+    /// Whether the copies on hand were made with other settings than the current ones.
+    private var copiesOutdated: Bool {
+        !generatedCopies.isEmpty && generatedWith != nil && generatedWith != currentCopySettings
+    }
+
+    /// The state of each photo's corrected copy, for the list.
+    private var copyStates: [URL: PhotoSidebar.CopyState] {
+        let state: PhotoSidebar.CopyState = copiesOutdated ? .outdated : .ready
+        return Dictionary(generatedSources.map { ($0, state) }, uniquingKeysWith: { first, _ in first })
+    }
+
+    private var showsWelcome: Bool { settings.profileBookmark == nil || selectedPhotos.isEmpty }
+
+    private var columnVisibility: Binding<NavigationSplitViewVisibility> {
+        Binding(get: { sidebarVisible ? .all : .detailOnly },
+                set: { sidebarVisible = $0 != .detailOnly })
+    }
+
     var body: some View {
-        HStack(spacing: 0) {
-            if sidebarVisible {
-                PhotoSidebar(
-                    photos: selectedPhotos,
-                    selection: currentPhoto,
-                    select: { previewPhoto = $0 },
-                    remove: removePhoto,
-                    clear: clearPhotos,
-                    add: { showingPhotoPicker = true },
-                    drop: { addPhotos($0) }
-                )
-                .frame(width: 220)
-                .transition(.move(edge: .leading))
-                Divider()
-            }
+        NavigationSplitView(columnVisibility: columnVisibility) {
+            PhotoSidebar(
+                photos: selectedPhotos,
+                selection: currentPhoto,
+                states: copyStates,
+                select: { previewPhoto = $0 },
+                remove: removePhoto,
+                clear: clearPhotos,
+                add: { showingPhotoPicker = true },
+                drop: { addPhotos($0) }
+            )
+            .navigationSplitViewColumnWidth(min: Design.sidebarWidth.min, ideal: Design.sidebarWidth.ideal, max: Design.sidebarWidth.max)
+        } detail: {
             detail
+                .inspector(isPresented: Binding(get: { inspectorVisible && !showsWelcome }, set: { inspectorVisible = $0 })) {
+                    MainInspector(analysis: analysis, openSettings: showSettings)
+                        .inspectorColumnWidth(min: Design.inspectorWidth.min, ideal: Design.inspectorWidth.ideal, max: Design.inspectorWidth.max)
+                }
         }
-        .animation(.easeInOut(duration: 0.18), value: sidebarVisible)
-        .frame(minWidth: 760, minHeight: 520)
+        .frame(minWidth: 900, minHeight: 560)
         .themed(settings.theme)
         .navigationTitle("SELPHY CP1500 Print")
         .navigationSubtitle(currentPhoto?.lastPathComponent ?? "")
-        .toolbar {
-            ToolbarItem(placement: .navigation) {
-                Button { sidebarVisible.toggle() } label: {
-                    Label(tr("Show or hide the photo list"), systemImage: "sidebar.leading")
-                }
-                .help(tr("Show or hide the photo list"))
-                .keyboardShortcut("s", modifiers: [.command, .control])
-            }
-            ToolbarItem(placement: .primaryAction) {
-                Button { FullScreenController.shared.toggle(settings: settings, selection: selection) } label: {
-                    Label(tr("Full-screen view"), systemImage: "arrow.up.left.and.arrow.down.right")
-                }
-                .help(tr("Full-screen view at full resolution on a neutral grey background (Shift-Command-F; Esc closes it)"))
-                .disabled(selectedPhotos.isEmpty || settings.profileBookmark == nil)
-            }
-            ToolbarItem(placement: .primaryAction) {
-                Button { openWindow(id: StatisticsView.windowID) } label: {
-                    Label(tr("Statistics"), systemImage: "chart.bar")
-                }
-                .help(tr("Colour deviation statistics, intent comparison and export"))
-                .disabled(selectedPhotos.isEmpty || settings.profileBookmark == nil)
-            }
-            ToolbarItem(placement: .primaryAction) {
-                Button { showSettings() } label: {
-                    Label(tr("Settings"), systemImage: "gearshape")
-                }
-                .help(tr("Settings"))
-            }
-        }
+        .toolbar { mainToolbar }
         .alert(tr("The corrected copies could not be generated"), isPresented: Binding(
             get: { conversionError != nil },
             set: { if !$0 { conversionError = nil } })) {
@@ -138,12 +151,108 @@ struct ContentView: View {
             allowsMultipleSelection: false,
             onCompletion: handleSaveFolderSelection
         )
+        // The File menu acts on this window (Add photos, Generate, Save, Print).
+        .focusedSceneValue(\.mainWindowActions, actions)
         // Keep the Statistics window in step with the photo list and the previewed photo, and
         // follow a photo chosen there.
         .onAppear { publishSelection() }
         .onChange(of: selectedPhotos) { publishSelection() }
         .onChange(of: currentPhoto) { publishSelection() }
         .onChange(of: selection.selected) { followSelection() }
+    }
+
+    /// What the menus can do in this window now (nil = not available).
+    private var actions: MainWindowActions {
+        MainWindowActions(
+            addPhotos: { showingPhotoPicker = true },
+            generate: generateUnavailableReason == nil && !isPreparing ? { prepareCopies() } : nil,
+            save: generatedCopies.isEmpty || copiesOutdated ? nil : { saveCopies() },
+            print: generatedCopies.isEmpty || isPrinting || copiesOutdated ? nil : { printCopies() }
+        )
+    }
+
+    // MARK: Toolbar
+
+    @ToolbarContentBuilder
+    private var mainToolbar: some ToolbarContent {
+        ToolbarItem(placement: .navigation) {
+            Button { showingPhotoPicker = true } label: {
+                Label(tr("Add images…"), systemImage: "plus")
+            }
+            .help(tr("Add photos (Command-O)"))
+        }
+        ToolbarItemGroup(placement: .primaryAction) {
+            if isPreparing {
+                ProgressView(value: Double(progress.completed), total: Double(max(1, progress.total)))
+                    .frame(width: 90)
+                    .help(trf("%d of %d photos converted", progress.completed, progress.total))
+                Button(tr("Cancel")) { conversionWork?.cancel() }
+                    .keyboardShortcut(.cancelAction)
+            } else {
+                Button { prepareCopies() } label: {
+                    Label(copiesOutdated ? tr("Generate again") : tr("Generate corrected copies"), systemImage: "wand.and.stars")
+                        .labelStyle(.titleAndIcon)
+                }
+                .buttonStyle(.borderedProminent)
+                .disabled(generateUnavailableReason != nil)
+                .help(generateUnavailableReason ?? trn(
+                    selectedPhotos.count,
+                    one: "Converts the photo in the list with the printer profile into a corrected copy to print or save. The original is not changed.",
+                    other: "Converts the %d photos in the list with the printer profile into corrected copies to print or save. The originals are not changed."))
+            }
+        }
+        ToolbarItemGroup(placement: .primaryAction) {
+            Button { printCopies() } label: {
+                Label(tr("Print…"), systemImage: "printer")
+            }
+            .disabled(generatedCopies.isEmpty || isPrinting || copiesOutdated)
+            .help(tr("Print the corrected copies on the SELPHY (Command-P)"))
+            saveMenu
+        }
+        ToolbarItemGroup(placement: .primaryAction) {
+            Button { FullScreenController.shared.toggle(settings: settings, selection: selection) } label: {
+                Label(tr("Full-screen view"), systemImage: "arrow.up.left.and.arrow.down.right")
+            }
+            .help(tr("Full-screen view at full resolution on a neutral grey background (Shift-Command-F; Esc closes it)"))
+            .disabled(selectedPhotos.isEmpty || settings.profileBookmark == nil)
+            Button { openWindow(id: StatisticsView.windowID) } label: {
+                Label(tr("Statistics"), systemImage: "chart.bar")
+            }
+            .help(tr("Colour deviation statistics, intent comparison and export"))
+            .disabled(selectedPhotos.isEmpty || settings.profileBookmark == nil)
+            Button { inspectorVisible.toggle() } label: {
+                Label(tr("Show or hide the inspector"), systemImage: "sidebar.trailing")
+            }
+            .help(tr("Show or hide the inspector (Option-Command-I)"))
+            .keyboardShortcut("i", modifiers: [.command, .option])
+            .disabled(showsWelcome)
+        }
+    }
+
+    /// Save: to the remembered folder in one click, or to another one from the menu.
+    private var saveMenu: some View {
+        Menu {
+            if settings.saveFolderBookmark != nil {
+                Button(trf("Save to %@", settings.saveFolderDisplayName)) { saveToRememberedFolder() }
+                Button(tr("Save to another folder…")) { showingSaveFolderPicker = true }
+                Divider()
+                Button(trf("Forget %@", settings.saveFolderDisplayName)) { settings.clearSaveFolder() }
+            } else {
+                Button(tr("Save to a folder…")) { showingSaveFolderPicker = true }
+            }
+        } label: {
+            Label(tr("Save"), systemImage: "square.and.arrow.down")
+        } primaryAction: {
+            saveCopies()
+        }
+        .disabled(generatedCopies.isEmpty || copiesOutdated)
+        .help(settings.saveFolderBookmark != nil
+              ? trf("Save the copies to %@ (Command-S); the menu offers another folder.", settings.saveFolderDisplayName)
+              : tr("Save the copies to a folder (Command-S). Existing files are never overwritten or deleted."))
+    }
+
+    private func saveCopies() {
+        if settings.saveFolderBookmark != nil { saveToRememberedFolder() } else { showingSaveFolderPicker = true }
     }
 
     private func publishSelection() {
@@ -159,152 +268,74 @@ struct ContentView: View {
         }
     }
 
+    // MARK: Detail
+
     private var detail: some View {
         VStack(spacing: 0) {
-            PreviewPanel(photo: currentPhoto, hasPhotos: !selectedPhotos.isEmpty)
-                .padding(16)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-            if settings.profileBookmark == nil {
-                HStack {
-                    Label(tr("No ICC profile yet: choose the Farbenwerk profile in Settings."), systemImage: "exclamationmark.triangle")
-                        .foregroundStyle(.orange)
-                        .font(.callout)
-                    Spacer()
-                    Button(tr("Open Settings…")) { showSettings() }
-                }
-                .padding(.horizontal, 16)
-                .padding(.bottom, 10)
+            if showsWelcome {
+                WelcomeView(
+                    profileName: settings.profileBookmark == nil ? nil : settings.profileDisplayName,
+                    photoCount: selectedPhotos.count,
+                    openSettings: showSettings,
+                    addPhotos: { showingPhotoPicker = true },
+                    drop: { addPhotos($0) })
+            } else {
+                PreviewPanel(photo: currentPhoto, hasPhotos: true, analysis: analysis)
+                    .padding(Design.l)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
             if !generatedCopies.isEmpty {
-                generatedStrip
-                    .padding(.horizontal, 16)
-                    .padding(.bottom, 10)
+                copiesBanner
+                    .padding(.horizontal, Design.l)
+                    .padding(.bottom, Design.s)
             }
             Divider()
-            bottomBar
-                .padding(.horizontal, 16)
-                .padding(.vertical, 10)
+            StatusLine(text: statusMessage, kind: isPreparing ? .progress : statusKind)
+                .padding(.horizontal, Design.l)
+                .padding(.vertical, Design.s)
         }
         // Explicit, appearance-aware background: without it the pane showed white under light-coloured
         // text in dark mode when the view was not drawn inside a window (and never depends on the host).
         .background(settings.theme.palette.windowBackground)
     }
 
-    private var generatedStrip: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 8) {
-                Label(trn(generatedCopies.count, one: "1 copy ready", other: "%d copies ready"), systemImage: "checkmark.circle")
-                    .foregroundStyle(.green)
-                if !generatedSummary.isEmpty {
-                    Text(generatedSummary)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                }
-                Spacer()
-                Button(tr("Show in Finder")) {
-                    if let generatedFolder { NSWorkspace.shared.open(generatedFolder) }
-                }
-                .buttonStyle(.link)
-                .font(.caption)
-            }
-            HStack(spacing: 10) {
-                Picker(tr("Image placement"), selection: Bindable(settings).printFit) {
-                    ForEach(PrintFit.allCases) { fit in
-                        Text(fit.title).tag(fit)
+    /// The corrected copies on hand: how they were made, where they are, whether they still match.
+    private var copiesBanner: some View {
+        Card(padding: Design.m) {
+            VStack(alignment: .leading, spacing: Design.xs) {
+                HStack(spacing: Design.s) {
+                    if copiesOutdated {
+                        Label(tr("The settings changed after these copies were made: generate them again before printing or saving."),
+                              systemImage: "arrow.triangle.2.circlepath")
+                            .foregroundStyle(.orange)
+                    } else {
+                        Label(trn(generatedCopies.count, one: "1 copy ready", other: "%d copies ready"), systemImage: "checkmark.circle.fill")
+                            .foregroundStyle(.green)
+                        if !generatedSummary.isEmpty {
+                            Text(generatedSummary).foregroundStyle(.secondary).lineLimit(1)
+                        }
                     }
+                    Spacer(minLength: Design.s)
+                    Button(tr("Show in Finder")) {
+                        if let generatedFolder { NSWorkspace.shared.open(generatedFolder) }
+                    }
+                    .buttonStyle(.link)
                 }
-                .labelsHidden()
-                .pickerStyle(.menu)
-                .frame(maxWidth: 230)
-                Spacer()
-                Button(tr("Print…")) { printCopies() }
-                    .disabled(isPrinting)
-                if settings.saveFolderBookmark != nil {
-                    Button(tr("Save to another folder…")) { showingSaveFolderPicker = true }
-                    Button(trf("Save to %@", settings.saveFolderDisplayName)) { saveToRememberedFolder() }
-                        .buttonStyle(.borderedProminent)
-                } else {
-                    Button(tr("Save to a folder…")) { showingSaveFolderPicker = true }
-                        .buttonStyle(.borderedProminent)
-                }
-            }
-            Text(settings.temporaryFolderBookmark == nil
-                 ? tr("These copies are temporary and are removed after 24 hours. To keep them, save them to a folder: existing files are never overwritten or deleted.")
-                 : trf("These copies are temporary (in %@) and are removed after 24 hours. To keep them, save them to a folder: existing files are never overwritten or deleted.", settings.temporaryFolderDisplayName))
-                .font(.caption)
-                .foregroundStyle(.secondary)
-            if settings.saveFolderBookmark != nil {
-                HStack {
-                    Text(trf("Remembered save folder: %@", settings.saveFolderDisplayName))
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                    Button(tr("Forget")) { settings.clearSaveFolder() }
-                        .buttonStyle(.link)
-                        .font(.caption)
-                }
-            }
-            if let savedFolder {
-                HStack {
-                    Label(trf("Saved to %@", savedFolder.lastPathComponent), systemImage: "checkmark.circle")
-                        .font(.caption)
-                        .foregroundStyle(.green)
-                    Button(tr("Open folder")) { NSWorkspace.shared.open(savedFolder) }
-                        .buttonStyle(.link)
-                        .font(.caption)
-                }
-            }
-        }
-        .padding(12)
-        .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 10))
-    }
-
-    private var bottomBar: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(statusMessage)
                 .font(.callout)
-                .foregroundStyle(.secondary)
-                .lineLimit(3)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            HStack(spacing: 10) {
-                Picker(tr("Rendering intent"), selection: Bindable(settings).renderingIntent) {
-                    ForEach(RenderingIntent.allCases) { intent in
-                        Text(intent.title).tag(intent)
+                Text(settings.temporaryFolderBookmark == nil
+                     ? tr("These copies are temporary and are removed after 24 hours. To keep them, save them to a folder: existing files are never overwritten or deleted.")
+                     : trf("These copies are temporary (in %@) and are removed after 24 hours. To keep them, save them to a folder: existing files are never overwritten or deleted.", settings.temporaryFolderDisplayName))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                if let savedFolder {
+                    HStack(spacing: Design.s) {
+                        Label(trf("Saved to %@", savedFolder.lastPathComponent), systemImage: "checkmark.circle")
+                            .foregroundStyle(.green)
+                        Button(tr("Open folder")) { NSWorkspace.shared.open(savedFolder) }
+                            .buttonStyle(.link)
                     }
-                }
-                .pickerStyle(.menu)
-                .frame(maxWidth: 260)
-                .help(settings.renderingIntent.explanation)
-                Picker(tr("Output file format"), selection: Bindable(settings).outputFormat) {
-                    ForEach(OutputFormat.allCases) { format in
-                        Text(format.title).tag(format)
-                    }
-                }
-                .pickerStyle(.menu)
-                .frame(maxWidth: 260)
-                .help(settings.outputFormat.explanation)
-                Spacer()
-                if isPreparing {
-                    ProgressView(value: Double(progress.completed), total: Double(max(1, progress.total)))
-                        .frame(width: 100)
-                    Text("\(progress.completed)/\(progress.total)")
-                        .font(.caption.monospacedDigit())
-                        .foregroundStyle(.secondary)
-                    Button(tr("Cancel")) { conversionWork?.cancel() }
-                        .keyboardShortcut(.cancelAction)
-                } else {
-                    if let reason = generateUnavailableReason {
-                        Text(reason)
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
-                    Button(tr("Generate corrected copies")) { prepareCopies() }
-                        .disabled(generateUnavailableReason != nil)
-                        .keyboardShortcut(.defaultAction)
-                        .help(generateUnavailableReason ?? trn(
-                            selectedPhotos.count,
-                            one: "Converts the photo in the list with the printer profile into a corrected copy to print or save. The original is not changed.",
-                            other: "Converts the %d photos in the list with the printer profile into corrected copies to print or save. The originals are not changed."))
+                    .font(.caption)
                 }
             }
         }
@@ -319,6 +350,7 @@ struct ContentView: View {
             if savedFolder == folder { try? settings.chooseSaveFolder(at: folder) }
         case .failure(let error):
             statusMessage = trf("Folder selection failed: %@", error.localizedDescription)
+            statusKind = .error
         }
     }
 
@@ -343,12 +375,14 @@ struct ContentView: View {
             switch outcome {
             case .sent(let sheets):
                 statusMessage = trn(sheets.count, one: "Sent 1 copy to the printer.", other: "Sent %d copies to the printer.")
+                statusKind = .success
             case .cancelled(let sent):
                 statusMessage = sent.isEmpty
                     ? tr("Printing cancelled.")
                     : trn(sent.count, one: "Printing cancelled after 1 copy.", other: "Printing cancelled after %d copies.")
             case .failed(let error, _):
                 statusMessage = trf("Printing failed: %@", error.localizedDescription)
+                statusKind = .error
             }
             isPrinting = false
             let sent = outcome.sent
@@ -363,12 +397,14 @@ struct ContentView: View {
                 guard case .printing(let explanation) = progress else { return }
                 let line = trf("Printing copy %d of %d…", index + 1, sheets.count)
                 statusMessage = explanation.map { line + " " + $0 } ?? line
+                statusKind = .progress
             }
             switch result {
             case .completed:
                 continue
             case .failed(let reason):
                 statusMessage = trf("Copy %d of %d was not printed: %@", index + 1, sheets.count, reason)
+                statusKind = .error
                 return
             case .printing, .unknown:
                 // Cannot be followed (or no longer followed): the status line keeps "sent".
@@ -376,6 +412,7 @@ struct ContentView: View {
             }
         }
         statusMessage = trn(sheets.count, one: "1 copy printed.", other: "%d copies printed.")
+        statusKind = .success
     }
 
     /// Asks whether to print although the printer reports a problem.
@@ -412,6 +449,7 @@ struct ContentView: View {
             // The folder was moved or deleted: ask again.
             settings.clearSaveFolder()
             statusMessage = tr("The save folder is no longer reachable: choose it again.")
+            statusKind = .warning
             showingSaveFolderPicker = true
         }
     }
@@ -421,8 +459,10 @@ struct ContentView: View {
             let saved = try ExportService.save(copies: generatedCopies, to: folder)
             savedFolder = folder
             statusMessage = trn(saved.count, one: "Saved 1 copy to %@. Originals and existing files were not modified.", other: "Saved %d copies to %@. Originals and existing files were not modified.", folder.lastPathComponent)
+            statusKind = .success
         } catch {
             statusMessage = trf("Saving failed: %@", error.localizedDescription)
+            statusKind = .error
         }
     }
 
@@ -432,6 +472,7 @@ struct ContentView: View {
             addPhotos(urls)
         case .failure(let error):
             statusMessage = trf("Photo selection failed: %@", error.localizedDescription)
+            statusKind = .error
         }
     }
 
@@ -464,6 +505,8 @@ struct ContentView: View {
 
     private func resetGeneratedCopies() {
         generatedCopies.removeAll()
+        generatedSources.removeAll()
+        generatedWith = nil
         generatedFolder = nil
         savedFolder = nil
     }
@@ -500,6 +543,7 @@ struct ContentView: View {
             let intent = settings.renderingIntent
             let bpc = settings.blackPointCompensation
             let format = settings.outputFormat
+            let copySettings = currentCopySettings
             isPreparing = true
             statusMessage = tr("Colour conversion in progress…")
 
@@ -527,6 +571,8 @@ struct ContentView: View {
                     let result = try await work.value
 
                     generatedCopies = result.files
+                    generatedSources = result.files.count == photoURLs.count ? photoURLs : []
+                    generatedWith = copySettings
                     generatedFolder = result.folder
                     savedFolder = nil
                     generatedSummary = trf("%@ · BPC %@ · %@", intent.title, result.effectiveBlackPointCompensation ? tr("yes") : tr("no"), format.title)
@@ -541,10 +587,12 @@ struct ContentView: View {
                         message += trf(" Converted to sRGB first (grey/CMYK/Lab): %@.", result.convertedSources.map(\.lastPathComponent).joined(separator: ", "))
                     }
                     statusMessage = message
+                    statusKind = .success
                 } catch ColorCorrectionService.CorrectionError.cancelled {
                     statusMessage = tr("Conversion cancelled. No files were created.")
                 } catch {
                     statusMessage = trf("Conversion failed: %@", error.localizedDescription)
+                    statusKind = .error
                     conversionError = statusMessage
                 }
                 conversionWork = nil
@@ -552,6 +600,7 @@ struct ContentView: View {
             }
         } catch {
             statusMessage = trf("Unable to access the ICC profile: %@", error.localizedDescription)
+            statusKind = .error
         }
     }
 }
