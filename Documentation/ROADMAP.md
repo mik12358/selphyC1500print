@@ -121,7 +121,7 @@ Correction of an earlier statement: the darkest the printer can print is L* 13.2
 - [x] Visual review in CI: the windows rendered in the three themes and published to the `ui-snapshots` branch on every push of `next`; the interface tests read the whole window, toolbar included.
 - [ ] Check on a real Mac: sidebar selection and vibrancy, toolbar glass, the assistant's selected row (the CI rendering cannot draw them).
 
-### M3.5 - Several photos per sheet, grey surround, scanner profile (owner requests, 2026-12-05)
+### M3.5 - Several photos per sheet, grey surround, scanner profile (owner requests, 2026-12-05; released in 0.0.15)
 - [x] 2 or 4 photos per sheet: equal parts of the printer's raster with a 2 mm white border between and around them; each photo scaled whole (one side fills its part, the other keeps the proportions), turned losslessly if needed, never cropped or stretched. Tested in CI on the raster and on the print operation.
 - [x] The same middle grey (#777777) behind the photo in the main preview in every theme; option on by default.
 - [x] Scanner profile remembered between sessions (security-scoped bookmark in the settings, also chosen in Settings); its SHA-256 kept in the session and written in the report.

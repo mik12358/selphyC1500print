@@ -3,7 +3,9 @@
 Versioning: `0.0.x` pre-releases while verification is incomplete; `1.0.0` only once the
 checklist in `Documentation/RELEASE.md` is fully ticked.
 
-## [Unreleased]
+## [0.0.15] - 2026-12-05
+Fifteenth pre-release: two or four photos per sheet, the neutral grey behind the preview in every
+theme, the scanner profile remembered. Not verified on physical prints.
 
 ### Added
 - **Two or four photos per sheet** (inspector > Printing): the photos of the list go on the sheets
