@@ -58,8 +58,9 @@ int selphy_queue_jobs(const char *queue, selphy_job_info *out, int max) {
     cups_job_t *jobs = NULL;
     int count = cupsGetJobs2(CUPS_HTTP_DEFAULT, &jobs, queue, 1, CUPS_WHICHJOBS_ALL);
     if (count < 0) return -1;
+    /* The list holds the whole job history, oldest first: keep the newest `max`. */
     int written = 0;
-    for (int i = 0; i < count && written < max; i++) {
+    for (int i = count > max ? count - max : 0; i < count; i++) {
         selphy_job_info *job = &out[written++];
         memset(job, 0, sizeof *job);
         job->id = jobs[i].id;

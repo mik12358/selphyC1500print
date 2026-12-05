@@ -537,5 +537,7 @@ enum ItalianStrings {
         "The state of the print job cannot be read from here. Answer when the sheet is out.": "Da qui non si può leggere lo stato del lavoro di stampa. Rispondi quando il foglio è uscito.",
         "Waiting for the print dialog…": "In attesa della finestra di stampa…",
         "Yes, printed": "Sì, stampato",
+        "Already printed another way": "Già stampati in altro modo",
+        "For sheets printed from Preview with an earlier version: marks them all as printed.": "Per i fogli stampati da Anteprima con una versione precedente: li segna tutti come stampati.",
     ]
 }

@@ -29,6 +29,16 @@ extension ValidationModel {
         data.printed = [:]
     }
 
+    /// For sheets printed another way (from Preview with an earlier version): recorded as printed
+    /// on an unknown paper, which the print step then points out.
+    func markAllPrintedElsewhere() {
+        for item in data.plan where data.printed[item.code] == nil {
+            data.printed[item.code] = PrintedSheet(date: Date(), printer: "", paper: Self.printedElsewhere)
+        }
+    }
+
+    nonisolated static let printedElsewhere = "printed elsewhere"
+
     /// The exported file of a sheet in the folder written by `exportPrintSet`.
     nonisolated static func sheetFile(code: String, in folder: URL) -> URL? {
         let files = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
@@ -71,7 +81,7 @@ extension ValidationModel {
             let outcome = await printService.print(files: [file], fit: .fit, remembered: remembered, showsPanel: first, in: NSApp.keyWindow)
             if let last = outcome.sent.last { settings.printChoice = PrintChoice(printer: last.printer, paper: last.paper) }
             guard case .sent(let sheets) = outcome, let sheet = sheets.first else {
-                if case .failed(let error, _) = outcome { errorMessage = error.localizedDescription }
+                if case .failed(let error, _) = outcome { errorMessage = error.localizedDescription } else { message = tr("Printing cancelled.") }
                 return
             }
             first = false

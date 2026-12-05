@@ -149,6 +149,9 @@ extension ValidationAssistantView {
                     }
                     if !model.data.printed.isEmpty && !model.printingSheets {
                         Button(tr("Mark all as not printed")) { model.clearPrinted() }
+                    } else if model.data.printed.isEmpty && !model.printingSheets && model.data.exportedAt != nil && !model.data.plan.isEmpty {
+                        Button(tr("Already printed another way")) { model.markAllPrintedElsewhere() }
+                            .help(tr("For sheets printed from Preview with an earlier version: marks them all as printed."))
                     }
                 }
                 if model.data.exportedAt == nil || model.data.plan.isEmpty {

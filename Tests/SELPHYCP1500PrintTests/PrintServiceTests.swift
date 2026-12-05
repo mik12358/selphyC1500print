@@ -159,4 +159,55 @@ final class PrintServiceTests: XCTestCase {
         XCTAssertEqual(info.verticalPagination, .clip)
         XCTAssertEqual(info.orientation, .portrait)
     }
+
+    // MARK: Queue and sheets
+
+    func testThePrintersReasonsBecomeSentencesOnlyWhenTheyMatter() {
+        XCTAssertEqual(PrintQueue.reasons("none"), [])
+        XCTAssertEqual(PrintQueue.reasons("media-empty-error, paused"), ["media-empty-error", "paused"])
+        XCTAssertNil(PrintQueue.explanation(of: []))
+        XCTAssertNil(PrintQueue.explanation(of: ["cups-waiting-for-job-completed", "com.apple.print.recoverable-warning"]),
+                     "what the user cannot act on is not reported")
+        XCTAssertEqual(PrintQueue.explanation(of: ["media-empty-error"]), tr("No paper: put paper in the cassette."))
+        XCTAssertEqual(PrintQueue.explanation(of: ["paused", "paused"]), PrintQueue.explanation(of: ["paused"]), "each sentence once")
+        XCTAssertEqual(PrintQueue.explanation(of: ["offline-report"]), PrintQueue.explanation(of: ["connecting-to-device"]))
+        XCTAssertNotNil(PrintQueue.explanation(of: ["marker-supply-empty-error"]))
+    }
+
+    func testTheAssistantGoesOnFromTheFirstSheetNotPrinted() throws {
+        let suite = "selphy-printing-\(UUID().uuidString)"
+        addTeardownBlock { UserDefaults().removePersistentDomain(forName: suite) }
+        let model = ValidationModel(settings: AppSettings(defaults: try XCTUnwrap(UserDefaults(suiteName: suite))), storeURL: nil)
+        model.makePlan()
+        let plan = model.data.plan
+        XCTAssertEqual(model.nextSheetToPrint, plan.first)
+        model.data.printed[plan[0].code] = PrintedSheet(date: Date(), printer: "Canon SELPHY CP1500", paper: PrinterSetup.borderlessPostcard)
+        XCTAssertEqual(model.nextSheetToPrint, plan[1])
+        XCTAssertEqual(model.unexpectedPapers, [])
+        model.markAllPrintedElsewhere()
+        XCTAssertNil(model.nextSheetToPrint)
+        XCTAssertEqual(model.unexpectedPapers, [ValidationModel.printedElsewhere], "sheets printed another way are pointed out")
+        // A session saved before sheets were recorded reads back with none printed.
+        let encoded = try JSONEncoder().encode(model.data)
+        var object = try XCTUnwrap(JSONSerialization.jsonObject(with: encoded) as? [String: Any])
+        object.removeValue(forKey: "printed")
+        let old = try JSONDecoder().decode(ValidationSessionData.self, from: JSONSerialization.data(withJSONObject: object))
+        XCTAssertEqual(old.printed, [:])
+        XCTAssertEqual(old.plan, plan)
+        // A new plan forgets what was printed.
+        model.makePlan()
+        XCTAssertEqual(model.data.printed, [:])
+    }
+
+    func testAnExportedSheetIsFoundByItsCode() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("selphy-sheets-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        for name in ["P01.png", "P010.png", "P02.txt", "print-order.csv"] {
+            try Data().write(to: folder.appendingPathComponent(name))
+        }
+        XCTAssertEqual(ValidationModel.sheetFile(code: "P01", in: folder)?.lastPathComponent, "P01.png")
+        XCTAssertNil(ValidationModel.sheetFile(code: "P02", in: folder), "only pictures")
+        XCTAssertNil(ValidationModel.sheetFile(code: "P03", in: folder))
+    }
 }

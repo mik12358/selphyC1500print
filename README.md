@@ -11,7 +11,7 @@ A native macOS utility for experimental pre-correction of images (JPEG, JPEG XL,
 - Pre-correction through the Farbenwerk profile with LittleCMS (16-bit internally), from the photo's embedded profile (sRGB when absent); BPC per the ICC rules. PNG (default, lossless) or JPEG output, tagged sRGB.
 - Soft-proof preview (original, without/with correction, compare, ΔE map, dark zones, out of gamut, postcard layout) and a full-screen view at full resolution on a neutral grey.
 - Statistics window: ΔE00 statistics and histogram, ΔE00 distribution scope (image width/height, lightness, hue), a*-b* gamut plot, intent comparison, CSV/PDF export.
-- Printing through the macOS print dialog (AirPrint).
+- Printing through the macOS print dialog (AirPrint): the SELPHY and its borderless Postcard proposed, each copy sent as the printer's own 300 dpi raster (resampled only if needed, Lanczos in linear light), the queue checked before printing and each copy followed until it has come out.
 - Print validation assistant: test chart, blind print order, scanner check on a ColorChecker (all editions; default: Classic before November 2014), automatic analysis of the chart scans, gates and report.
 - English and Italian; light, dark and neutral grey themes.
 - Inputs: JPEG, JPEG XL, PNG, TIFF (8/16 bit, any embedded RGB profile, greyscale/CMYK converted); EXIF orientation applied; originals never modified.

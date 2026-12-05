@@ -40,8 +40,9 @@ Plus 5 pictures, one sheet each (OFF): the original and the corrected Perceptual
 picture in two halves, top and bottom (left and right for an upright picture), which half is which
 drawn at random and kept in the key. Both halves come out of the same ribbon panel, head pass and
 paper, so only the correction differs, and they are judged side by side. 5 sheets. Total 10. The
-original half is the original converted to sRGB, as printing the file from Preview does; the
-corrected half is the corrected copy unchanged. The app includes a set made for this (`Packaging/TestPhotos`, sources and licences in its `CREDITS.md`):
+original half is the original converted to sRGB, as printing the original file does; the
+corrected half is the corrected copy unchanged. The sheet is the borderless Postcard in printer
+dots (1181 x 1748), so it is printed without any further scaling. The app includes a set made for this (`Packaging/TestPhotos`, sources and licences in its `CREDITS.md`):
 
 | Picture | What it shows on the print |
 |---|---|
@@ -71,9 +72,11 @@ The pattern's neutral ramp, wedge and shadow steps settle the open question on n
    Mean dE00 of a few units is normal for a flatbed; above about 5, suspect that the profile is applied twice
    or not at all, or a profile that cannot reproduce its own patches (see scanning). The assistant in the app does
    this step first, as its own session, with a diagnosis of the settings.
-3. **Native raster.** Confirm the printer's native pixel size for the 100 x 148 mm print and, if
-   it differs from 1181 x 1748, regenerate: `python3 validation/make_chart.py --width <px>`
-   (the manifest and the tests follow). Do not let macOS/AirPrint rescale; if it must, record it.
+3. **Native raster.** Confirmed on the owner's CP1500 (firmware 1.0.7.0 / 1.39, AirPrint printer
+   attributes, December 2026): 300 dpi only, 8-bit sRGB raster (URF / PWG) or JPEG, Postcard
+   100 x 148 mm with a border (2.5 mm sides, 3.7 mm top and bottom) or borderless; the borderless
+   Postcard is **1181 x 1748** dots, the chart's size. The app prints dot for dot (PrintRaster);
+   from another application, do not let macOS/AirPrint rescale, and record it if it must.
 4. **Files from the app** (release 0.0.1 or later): load the chart and the photographs, output
    PNG, generate and save the corrected copies: once with Perceptual (V1) and once with
    Relative colorimetric, BPC off (V2, chart only). Keep the originals untouched.
@@ -83,8 +86,9 @@ The pattern's neutral ramp, wedge and shadow steps settle the open question on n
 ## Print session
 - One paper/ink pack, same room, no sunlight on the sheets; record temperature, pack, printer firmware and macOS versions.
 - **Print route.** The CP1500 has no macOS driver: it is added in System Settings > Printers & Scanners
-  (USB or Wi-Fi) and prints through AirPrint (Canon's macOS guide, see Sources). Use Preview (File > Print) with the
-  Postcard paper size (100 x 148 mm) and record the dialog options.
+  (USB or Wi-Fi) and prints through AirPrint (Canon's macOS guide, see Sources). Print the sheets from the
+  app's assistant (Print session > Print the sheets): it uses the app's own print path, borderless Postcard,
+  one dot per printer dot, so what is measured is what the app prints. Record the dialog options.
 - **Image Optimize** is a setting *on the printer*: Setup > Print settings > Image Optimize (Canon: it "automatically
   corrects brightness and contrast to suit each image", On by default). Canon states that these settings return to
   default when the printer is switched off, so: set Printer Setup > Auto power off to Off, switch Image Optimize to Off, and
@@ -95,7 +99,7 @@ The pattern's neutral ramp, wedge and shadow steps settle the open question on n
   the printer-side optimisation, if any, cannot be switched off from the printer for jobs from the Mac, and the
   question becomes whether AirPrint jobs are optimised at all; optional extra sheet to find out: print the *original* chart
   from an SD card or USB stick with Image Optimize OFF and compare with V0.
-- Same scaling / borderless setting for every sheet, noted down.
+- The same paper (borderless Postcard) for every sheet; the assistant records the paper of each sheet and warns if they differ.
 - Print in the order of the run plan. Note anything odd (jam, colour cast, banding).
 
 ## Scanning

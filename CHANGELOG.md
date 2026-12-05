@@ -3,6 +3,34 @@
 Versioning: `0.0.x` pre-releases while verification is incomplete; `1.0.0` only once the
 checklist in `Documentation/RELEASE.md` is fully ticked.
 
+## [0.0.13] - 2026-12-05
+Thirteenth pre-release. Not verified on physical prints.
+
+### Changed
+- **Printing sends the printer's own raster.** The CP1500 reports a single resolution, 300 dpi,
+  and takes 8-bit sRGB raster: each copy is now made into exactly that before it reaches macOS —
+  1181 × 1748 dots for the borderless Postcard, placed on whole dots from the top-left corner,
+  resampled only when its size differs (once, Lanczos in linear light), turned a quarter turn
+  without resampling when it lies the other way, and tagged with the sRGB profile macOS uses for
+  the printer. The print system has nothing left to scale or convert; a test prints a sheet to PDF
+  and renders it at 300 dpi as the printer's filter does, and every dot is the picture's own.
+- **The SELPHY and its borderless Postcard are proposed** in the print dialog, and the printer and
+  paper chosen there are remembered for the next time.
+- **The queue is checked before printing** (paused queue, no paper, ink cassette, printer not
+  reachable, not accepting jobs; you can print anyway), and **each copy is followed** in the status
+  line until it has come out, or the reason it stopped is shown. If the state cannot be read, printing
+  works as before.
+- **The validation assistant prints the sheets itself** (Print session > Print the sheets), in code
+  order and through the same path as the Print button, so what is measured is what the app prints.
+  Before each sheet it says how to set Image Optimize (and when it changes); it goes on only once
+  the sheet has come out; the print order shows the printed sheets and an interrupted session
+  continues from the first one not printed. Sheets printed another way can be marked as printed.
+- The photograph sheets are made at the Postcard's own size (1181 × 1748) with the same resampler,
+  so they are printed dot for dot.
+
+### Fixed
+- The files step still described the black-and-white photograph retired in 0.0.12.
+
 ## [0.0.12] - 2026-11-29
 Twelfth pre-release. Not verified on physical prints.
 

@@ -79,11 +79,22 @@ All figures are predictions of the profile's model computed on a reduced copy, n
 
 ## 5. Printing
 
-**Print…** opens the macOS print dialog for the corrected copy. Choose the SELPHY, paper size
-**Postcard (100 × 148 mm)**, no extra colour options. On the printer, switch **Image Optimize** off
-(Setup > Print settings): it is on by default and **returns to on when the printer switches off**, so
-consider setting Auto power off to Off. Whether Image Optimize acts on AirPrint jobs at all is one
-of the questions the validation assistant answers.
+**Print…** opens the macOS print dialog for the corrected copies. The app proposes the SELPHY and
+its **borderless Postcard (100 × 148 mm)**, and remembers the printer and paper you choose there
+for the next time; leave scaling and any colour option off. On the printer, switch **Image
+Optimize** off (Setup > Print settings): it is on by default and **returns to on when the printer
+switches off**, so consider setting Auto power off to Off. Whether Image Optimize acts on AirPrint
+jobs at all is one of the questions the validation assistant answers.
+
+What the app sends is the printer's own raster: the SELPHY prints at 300 dpi only, so each copy is
+made into 1181 × 1748 dots for the borderless Postcard (fewer with a border), placed on whole dots,
+and only resampled when its size differs (once, with Lanczos in linear light); a landscape picture
+is turned a quarter turn without resampling. macOS then has nothing left to scale or convert.
+
+Before printing, the app looks at the printer's queue: a paused queue, no paper, an empty ink
+cassette or a printer that cannot be reached are reported, and you can still print anyway. After
+sending, the status line follows each copy until it has come out, or says why it stopped. If the
+state of the queue cannot be read, printing works as before, without these checks.
 
 ## 6. Print validation assistant (Advanced menu)
 
@@ -119,7 +130,11 @@ and the assistant says so.
    ColorChecker patches; one sheet each, with the original and the corrected copy side by side),
    exported
    with blind codes (P01, P02, …) in random order, plus the print order and a sealed key.
-5. **Print session** — checklist and a record of the conditions.
+5. **Print session** — **Print the sheets…** prints them from the assistant, in code order and
+   through the same path as the Print button: before each sheet it says how to set Image Optimize
+   on the printer (and when it changes), and it goes on only once the sheet has come out; the print
+   order shows which sheets are printed, and an interrupted session continues from the first sheet
+   not printed. Then the checklist and a record of the conditions.
 
 *Session 3 · Measuring, at least 24 hours after printing*
 

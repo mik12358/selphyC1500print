@@ -191,9 +191,14 @@ enum PrintRaster {
         var out = [UInt8](repeating: 255, count: targetCount * 4)
         var plane = [Float](repeating: 0, count: sourceCount)
         var scaled = [Float](repeating: 0, count: targetCount)
+        let table = Self.toLinear
         for channel in 0..<3 {
             bitmap.pixels.withUnsafeBufferPointer { src in
-                for index in 0..<sourceCount { plane[index] = toLinear[Int(src[index * 4 + channel])] }
+                table.withUnsafeBufferPointer { lut in
+                    plane.withUnsafeMutableBufferPointer { dst in
+                        for index in 0..<sourceCount { dst[index] = lut[Int(src[index * 4 + channel])] }
+                    }
+                }
             }
             let status: vImage_Error = plane.withUnsafeMutableBytes { planeBytes in
                 scaled.withUnsafeMutableBytes { scaledBytes in
@@ -205,7 +210,11 @@ enum PrintRaster {
                 }
             }
             guard status == kvImageNoError else { throw ColorCorrectionService.CorrectionError.bitmapContext }
-            for index in 0..<targetCount { out[index * 4 + channel] = toSRGB8(scaled[index]) }
+            scaled.withUnsafeBufferPointer { src in
+                out.withUnsafeMutableBufferPointer { dst in
+                    for index in 0..<targetCount { dst[index * 4 + channel] = toSRGB8(src[index]) }
+                }
+            }
         }
         return Bitmap(width: width, height: height, pixels: out)
     }

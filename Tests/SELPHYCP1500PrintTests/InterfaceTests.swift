@@ -721,6 +721,7 @@ final class ObservationTests: XCTestCase {
         XCTAssertTrue(invalidates({ _ = settings.theme }, { settings.theme = .neutralGrey }))
         XCTAssertTrue(invalidates({ _ = settings.language }, { settings.language = .italian }))
         XCTAssertTrue(invalidates({ _ = settings.selectedPrinterName }, { settings.selectedPrinterName = "SELPHY" }))
+        XCTAssertTrue(invalidates({ _ = settings.printChoice }, { settings.printChoice = PrintChoice(printer: "SELPHY", paper: "Postcard.Fullbleed") }))
         // A view reading one setting is not redrawn for another one.
         XCTAssertFalse(invalidates({ _ = settings.theme }, { settings.outputFormat = .png }))
 
@@ -732,6 +733,7 @@ final class ObservationTests: XCTestCase {
         XCTAssertEqual(reloaded.theme, .neutralGrey)
         XCTAssertEqual(reloaded.language, .italian)
         XCTAssertEqual(reloaded.selectedPrinterName, "SELPHY")
+        XCTAssertEqual(reloaded.printChoice, PrintChoice(printer: "SELPHY", paper: "Postcard.Fullbleed"), "printer and paper are remembered")
     }
 
     func testTheProfileAndFolderChoicesAreObserved() throws {
