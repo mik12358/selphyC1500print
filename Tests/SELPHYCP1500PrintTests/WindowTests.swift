@@ -176,6 +176,11 @@ final class WindowTests: XCTestCase {
                          name: name, dark: theme != .light, wait: photos.isEmpty ? 1 : 5, to: out)
         }
 
+        // How a sidebar column keeps its margins with each way of painting it (design probe).
+        for mode in 0..<5 {
+            try snapshot(SidebarProbe(mode: mode), size: CGSize(width: 600, height: 260), name: "00-sidebar-probe-\(mode)", dark: true, wait: 1, to: out)
+        }
+
         // The welcome screen: no profile yet, then no photos yet.
         let freshSuite = "selphy-snapshots-fresh-\(UUID().uuidString)"
         let fresh = AppSettings(defaults: try XCTUnwrap(UserDefaults(suiteName: freshSuite)))
@@ -273,5 +278,32 @@ final class WindowTests: XCTestCase {
 
         let written = try FileManager.default.contentsOfDirectory(atPath: out.path).filter { $0.hasSuffix(".png") }
         XCTAssertGreaterThanOrEqual(written.count, 18)
+    }
+}
+
+/// A bare sidebar painted in five ways: 0 system; 1 hidden list background + background;
+/// 2 hidden + background inside the safe area; 3 hidden, nothing; 4 system list + background.
+private struct SidebarProbe: View {
+    let mode: Int
+
+    var body: some View {
+        NavigationSplitView {
+            let grey = ThemePalette.neutralGrey.panelBackground
+            let column = VStack(alignment: .leading, spacing: 0) {
+                List {
+                    Section { Text("Row one"); Text("Row two") } header: { Text("Header \(mode)") }
+                }
+                .listStyle(.sidebar)
+                .scrollContentBackground(mode == 0 || mode == 4 ? .automatic : .hidden)
+                Text("footer").padding(.horizontal, 12).padding(.vertical, 6)
+            }
+            switch mode {
+            case 1, 4: column.background(grey)
+            case 2: column.background(grey, ignoresSafeAreaEdges: [])
+            default: column
+            }
+        } detail: {
+            Text("detail")
+        }
     }
 }
