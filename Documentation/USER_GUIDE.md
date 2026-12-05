@@ -136,7 +136,7 @@ and the assistant says so.
    order shows which sheets are printed, and an interrupted session continues from the first sheet
    not printed. Then the checklist and a record of the conditions.
 
-*Session 3 · Measuring, at least 24 hours after printing*
+*Session 3 · Measuring, 24 h after printing* (at least 24 hours)
 
 6. **ColorChecker again** — the same chart scanned again before the prints, with the settings you
    will use for them: compared with the scanner check, it shows whether a setting of the scanning

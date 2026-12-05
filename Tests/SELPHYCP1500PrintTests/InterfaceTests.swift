@@ -661,7 +661,7 @@ final class InterfaceTests: XCTestCase {
         // The sidebar groups the steps by session, the scanner first.
         XCTAssertTrue(window.waitUntil { window.shows(trf("Session %d · %@", 1, tr("Scanner, any day"))) }, window.dump())
         XCTAssertTrue(window.shows(trf("Session %d · %@", 2, tr("Printing"))), window.dump())
-        XCTAssertTrue(window.shows(trf("Session %d · %@", 3, tr("Measuring, at least 24 hours after printing"))), window.dump())
+        XCTAssertTrue(window.shows(trf("Session %d · %@", 3, tr("Measuring, 24 h after printing"))), window.dump())
         XCTAssertTrue(window.shows("3. " + tr("Scanner check")), window.dump())
         XCTAssertTrue(window.shows("6. " + tr("ColorChecker again")), window.dump())
         // The help on the scanning software opens on request.

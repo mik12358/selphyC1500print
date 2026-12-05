@@ -426,7 +426,7 @@ enum ItalianStrings {
         "Clipped channels in %d patches (%@): the output colour space is too small for them, or the exposure is off. Choose a wide output colour space such as ProPhoto RGB.": "Canali tagliati in %d campioni (%@): lo spazio colore di uscita è troppo piccolo per loro, oppure l'esposizione è sbagliata. Scegli uno spazio colore di uscita ampio, come ProPhoto RGB.",
         "Color: Color balance None; Curve low 0.25 and Curve high 0.75 (the defaults); Brightness and Brightness red, green, blue 1; Saturation as it was when the scanner was profiled; Scanner color space Built-in; Output color space ProPhoto RGB.": "Color: Color balance None; Curve low 0.25 e Curve high 0.75 (i valori predefiniti); Brightness e Brightness red, green, blue a 1; Saturation com'era quando hai profilato lo scanner; Scanner color space Built-in; Output color space ProPhoto RGB.",
         "ColorChecker again": "Di nuovo il ColorChecker",
-        "Comparing, at least 24 hours after printing": "Confronto, almeno 24 ore dopo la stampa",
+        "Comparing, 24 h after printing": "Confronto, 24 ore dopo la stampa",
         "Do the scanner check first: this scan is compared with it.": "Fai prima il controllo dello scanner: questa scansione viene confrontata con quello.",
         "Every patch": "Tutti i campioni",
         "Filter: every filter off (Infrared clean, Restore colors, Restore fading, Grain reduction, Sharpen).": "Filter: tutti i filtri spenti (Infrared clean, Restore colors, Restore fading, Grain reduction, Sharpen).",
@@ -435,7 +435,7 @@ enum ItalianStrings {
         "It takes three sessions: the scanner check, on any day before printing; printing (about an hour); and measuring, at least 24 hours after printing, when the prints have settled. The assistant remembers where you are, so you can close it in between.": "Servono tre sessioni: il controllo dello scanner, in un giorno qualsiasi prima della stampa; la stampa (circa un'ora); e la misura, almeno 24 ore dopo la stampa, quando le stampe si sono stabilizzate. L'assistente ricorda dove sei arrivato, quindi puoi chiuderlo tra una sessione e l'altra.",
         "It takes two sessions: printing (about an hour), and comparing at least 24 hours later, when the prints have settled. The assistant remembers where you are, so you can close it in between.": "Servono due sessioni: la stampa (circa un'ora) e il confronto almeno 24 ore dopo, quando le stampe si sono stabilizzate. L'assistente ricorda dove sei arrivato, quindi puoi chiuderlo tra una sessione e l'altra.",
         "Measured L* a* b*": "L* a* b* misurati",
-        "Measuring, at least 24 hours after printing": "Misura, almeno 24 ore dopo la stampa",
+        "Measuring, 24 h after printing": "Misura, 24 ore dopo la stampa",
         "Neither a scanner profile nor an embedded profile: the values were read as sRGB. Embed the output profile in the scan or choose the scanner profile.": "Né un profilo dello scanner né un profilo incorporato: i valori sono stati letti come sRGB. Incorpora il profilo di uscita nella scansione oppure scegli il profilo dello scanner.",
         "No scanner profile: embed the output profile in the scan or choose the scanner profile.": "Nessun profilo dello scanner: incorpora il profilo di uscita nella scansione oppure scegli il profilo dello scanner.",
         "Open diag.tif to check that every patch was found, then choose scan.icc as the scanner profile. Use -as (curves and matrix): a matrix-only profile cannot follow the tone curve of a TIFF and misses the colours by several ΔE00. With an IT8 target use it8.cht and the reference file of its batch: the ColorChecker check is then independent of the profile.": "Apri diag.tif per controllare che ogni campione sia stato trovato, poi scegli scan.icc come profilo dello scanner. Usa -as (curve e matrice): un profilo solo matrice non può seguire la curva di tono di un TIFF e sbaglia i colori di diversi ΔE00. Con un target IT8 usa it8.cht e il file di riferimento del suo lotto: il controllo con il ColorChecker diventa così indipendente dal profilo.",
@@ -573,5 +573,6 @@ enum ItalianStrings {
         "1 photo. Check the preview, then generate the corrected copy.": "1 foto. Controlla l'anteprima, poi genera la copia corretta.",
         "Add photos (JPEG, JPEG XL, PNG, TIFF) to see them as they will print.": "Aggiungi le foto (JPEG, JPEG XL, PNG, TIFF) per vederle come verranno stampate.",
         "Choose the printer profile in Settings to start.": "Per iniziare scegli il profilo della stampante nelle Impostazioni.",
+        "ON and OFF: the printer's Image Optimize setting for each sheet.": "ON e OFF: l'impostazione Image Optimize della stampante per ogni foglio.",
     ]
 }

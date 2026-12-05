@@ -25,25 +25,25 @@ struct PhotoSidebar: View {
             if photos.isEmpty {
                 emptyState
             } else {
-                // Rows drawn here rather than a List: the selection keeps the theme's own colour
-                // (a neutral grey in the grey theme, never the blue accent next to a photo).
+                // A List without its own selection: the rows draw the selection in the theme's
+                // colour (a neutral grey in the grey theme, never the blue accent next to a photo),
+                // the List keeps the sidebar's margins and scrolling.
                 ScrollViewReader { scroller in
-                    ScrollView {
-                        LazyVStack(alignment: .leading, spacing: Design.xxs) {
-                            Text(trn(photos.count, one: "1 photo", other: "%d photos"))
-                                .font(.caption.weight(.semibold))
-                                .foregroundStyle(.secondary)
-                                .padding(.horizontal, Design.s)
-                                .padding(.top, Design.s)
-                                .padding(.bottom, Design.xs)
-                                .accessibilityAddTraits(.isHeader)
+                    List {
+                        Section {
                             ForEach(photos, id: \.self) { url in
-                                row(for: url).id(url)
+                                row(for: url)
+                                    .id(url)
+                                    .listRowInsets(EdgeInsets(top: Design.xxs, leading: Design.xs, bottom: Design.xxs, trailing: Design.xs))
+                                    .listRowBackground(Color.clear)
+                                    .listRowSeparator(.hidden)
                             }
+                        } header: {
+                            Text(trn(photos.count, one: "1 photo", other: "%d photos"))
                         }
-                        .padding(.horizontal, Design.s)
-                        .padding(.bottom, Design.s)
                     }
+                    .listStyle(.sidebar)
+                    .scrollContentBackground(palette.paintsBackgrounds ? .hidden : .automatic)
                     .onChange(of: selection) { if let selection { scroller.scrollTo(selection) } }
                 }
                 .focusable()
@@ -85,16 +85,21 @@ struct PhotoSidebar: View {
 
     /// Add and clear, at the foot of the column as in the Finder's and Mail's sidebars.
     private var footer: some View {
-        HStack(spacing: Design.s) {
+        // Icons only, as at the foot of the Finder's and Mail's sidebars: the column stays
+        // narrow in every language; the names are in the help and for VoiceOver.
+        HStack(spacing: Design.m) {
             Button(action: add) {
                 Label(tr("Add images…"), systemImage: "plus")
             }
             .help(tr("Add photos (Command-O)"))
+            Button(role: .destructive, action: clear) {
+                Label(tr("Clear"), systemImage: "trash")
+            }
+            .disabled(photos.isEmpty)
+            .help(tr("Remove every photo from the list (the files are not touched)"))
             Spacer()
-            Button(tr("Clear"), role: .destructive, action: clear)
-                .disabled(photos.isEmpty)
-                .help(tr("Remove every photo from the list (the files are not touched)"))
         }
+        .labelStyle(.iconOnly)
         .buttonStyle(.borderless)
         .controlSize(.regular)
         .padding(.horizontal, Design.m)

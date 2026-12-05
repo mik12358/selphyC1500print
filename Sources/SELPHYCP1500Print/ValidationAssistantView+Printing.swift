@@ -55,19 +55,32 @@ extension ValidationAssistantView {
 
     var printOrder: some View {
         GroupBox(tr("Print order")) {
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), alignment: .leading)], alignment: .leading, spacing: 6) {
-                ForEach(model.data.plan) { item in
-                    HStack(spacing: 6) {
-                        Image(systemName: model.data.printed[item.code] == nil ? "circle" : "checkmark.circle.fill")
-                            .foregroundStyle(model.data.printed[item.code] == nil ? Color.secondary : Color.green)
-                            .help(model.data.printed[item.code] == nil ? tr("Not printed yet") : tr("Printed"))
-                        Text(item.code).font(.body.monospacedDigit().bold())
-                        Text(item.imageOptimizeOn ? tr("Image Optimize ON") : tr("Image Optimize off"))
-                            .foregroundStyle(item.imageOptimizeOn ? Color.orange : Color.secondary)
+            VStack(alignment: .leading, spacing: Design.s) {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 116), alignment: .leading)], alignment: .leading, spacing: Design.s) {
+                    ForEach(model.data.plan) { item in
+                        let printed = model.data.printed[item.code] != nil
+                        HStack(spacing: Design.s) {
+                            Image(systemName: printed ? "checkmark.circle.fill" : "circle")
+                                .symbolRenderingMode(printed ? .multicolor : .monochrome)
+                                .foregroundStyle(printed ? Color.green : Color.secondary)
+                                .help(printed ? tr("Printed") : tr("Not printed yet"))
+                            Text(item.code).font(.body.monospacedDigit().weight(.semibold))
+                            Text(item.imageOptimizeOn ? tr("ON") : tr("OFF"))
+                                .font(.caption.weight(.bold))
+                                .foregroundStyle(item.imageOptimizeOn ? Color.white : Color.secondary)
+                                .padding(.horizontal, Design.s)
+                                .padding(.vertical, Design.xxs)
+                                .background(item.imageOptimizeOn ? Color.orange : Color.secondary.opacity(0.2), in: Capsule())
+                                .help(item.imageOptimizeOn ? tr("Image Optimize ON") : tr("Image Optimize off"))
+                                .accessibilityLabel(item.imageOptimizeOn ? tr("Image Optimize ON") : tr("Image Optimize off"))
+                        }
                     }
                 }
+                Text(tr("ON and OFF: the printer's Image Optimize setting for each sheet."))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
             }
-            .padding(.vertical, 4)
+            .padding(.vertical, Design.xs)
         }
     }
 
@@ -113,6 +126,10 @@ extension ValidationAssistantView {
                     note(tr("Write down what can change the result: it goes into the report."))
                     TextEditor(text: $model.data.record)
                         .font(.body.monospaced())
+                        .scrollContentBackground(.hidden)
+                        .padding(Design.xs)
+                        .background(settings.theme.palette.cardBackground, in: RoundedRectangle(cornerRadius: Design.corner))
+                        .overlay(RoundedRectangle(cornerRadius: Design.corner).strokeBorder(settings.theme.palette.separator, lineWidth: 0.5))
                         .frame(minHeight: 160)
                     if model.data.record.isEmpty {
                         Button(tr("Insert the record template")) { model.data.record = PrintChecklist.recordTemplate }

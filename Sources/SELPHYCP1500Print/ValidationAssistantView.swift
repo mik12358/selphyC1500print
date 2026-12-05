@@ -64,8 +64,8 @@ enum ValidationSessionPart: Int, CaseIterable, Identifiable {
         case .start: ""
         case .scanner: tr("Scanner, any day")
         case .printing: tr("Printing")
-        case .measuring: mode == .scanner ? tr("Measuring, at least 24 hours after printing")
-                                          : tr("Comparing, at least 24 hours after printing")
+        case .measuring: mode == .scanner ? tr("Measuring, 24 h after printing")
+                                          : tr("Comparing, 24 h after printing")
         }
     }
 }
@@ -103,8 +103,7 @@ struct ValidationAssistantView: View {
                             ForEach(items) { stepRow($0) }
                         } header: {
                             Text(trf("Session %d · %@", sessionNumber(part), part.title(in: model.data.mode)))
-                                .lineLimit(2)
-                                .fixedSize(horizontal: false, vertical: true)
+                                .lineLimit(1)
                         }
                     }
                 }
@@ -165,7 +164,9 @@ struct ValidationAssistantView: View {
             Spacer()
             if isDone(item) {
                 // Without a label VoiceOver reads the symbol as "Selected".
-                Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
+                // Multicolour: green with a white tick, whatever the sidebar's vibrancy does to icons.
+                Image(systemName: "checkmark.circle.fill")
+                    .symbolRenderingMode(.multicolor)
                     .accessibilityLabel(tr("Completed"))
             }
         }
