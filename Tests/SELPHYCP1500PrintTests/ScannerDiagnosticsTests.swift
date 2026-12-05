@@ -249,4 +249,28 @@ final class ScannerFirstSessionTests: XCTestCase {
         XCTAssertTrue(text.contains("The scanning settings or the scanner changed"), text)
         XCTAssertTrue(text.contains("- P04: 8 bits per channel instead of 16"), text)
     }
+
+    func testTheScannerProfileIsRememberedBetweenSessions() throws {
+        let suite = "selphy-scanner-\(UUID().uuidString)"
+        addTeardownBlock { UserDefaults().removePersistentDomain(forName: suite) }
+        let settings = AppSettings(defaults: try XCTUnwrap(UserDefaults(suiteName: suite)))
+        let profile = fixtures.appendingPathComponent("scanner-shaper.icc")
+        let model = ValidationModel(settings: settings, storeURL: nil)
+        XCTAssertNil(model.data.scannerProfileName, "nothing remembered yet")
+        model.setScannerProfile(profile)
+        XCTAssertEqual(settings.scannerProfileName, "scanner-shaper.icc", "a profile chosen in a session is remembered")
+        XCTAssertEqual(model.data.scannerProfileDigest, ContentDigest.of(try Data(contentsOf: profile)), "its SHA-256 is kept")
+        model.reset()
+        XCTAssertEqual(model.data.scannerProfileName, "scanner-shaper.icc", "a new session starts with it")
+        model.setScannerProfile(nil)
+        XCTAssertNil(model.data.scannerProfileName)
+        XCTAssertEqual(settings.scannerProfileName, "scanner-shaper.icc", "removing it from a session keeps the remembered one")
+        XCTAssertEqual(ValidationModel(settings: settings, storeURL: nil).data.scannerProfileName, "scanner-shaper.icc")
+        settings.clearScannerProfile()
+        XCTAssertNil(ValidationModel(settings: settings, storeURL: nil).data.scannerProfileName)
+
+        let text = ValidationReport.markdown(results: [:], models: [:], scannerCheck: nil, visual: [], record: "",
+                                             scannerProfile: ("scan.icc", Data([0xab, 0x01])))
+        XCTAssertTrue(text.contains("Scanner profile: scan.icc (SHA-256 ab01)."), text)
+    }
 }

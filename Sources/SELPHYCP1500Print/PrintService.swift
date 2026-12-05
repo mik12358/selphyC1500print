@@ -16,6 +16,23 @@ enum PrintFit: String, CaseIterable, Identifiable, Sendable {
     }
 }
 
+/// How many photos go on one sheet. Each photo keeps its proportions: it is scaled to fit its
+/// part of the sheet (turned a quarter turn if it lies the other way), never cropped or
+/// stretched; what is left of its part stays white.
+enum SheetLayout: Int, CaseIterable, Identifiable, Sendable {
+    case one = 1, two = 2, four = 4
+
+    var id: Int { rawValue }
+
+    var title: String {
+        switch self {
+        case .one: tr("1 photo per sheet")
+        case .two: tr("2 photos per sheet")
+        case .four: tr("4 photos per sheet")
+        }
+    }
+}
+
 enum PrintLayout {
     /// The rectangle, inside `bounds`, the image is drawn into (it may overflow for `.fill`).
     static func imageRect(imageSize: CGSize, in bounds: CGRect, fit: PrintFit) -> CGRect {
@@ -81,15 +98,25 @@ enum PrinterSetup {
 /// sRGB profile macOS uses for the SELPHY. The print system then has nothing left to resample or
 /// convert. No colour adjustment is made: a corrected copy holds the values the printer must get.
 final class PrintImageView: NSView {
-    let image: CGImage
+    /// The photos of the sheet, in order (one, or up to the layout's count).
+    let images: [CGImage]
+    let layout: SheetLayout
     let fit: PrintFit
+    var image: CGImage { images[0] }
     /// The raster made for the current sheet, and the sheet it was made for.
     private(set) var raster: (bitmap: PrintRaster.Bitmap, image: CGImage, area: PrintRaster.PixelRect, paper: CGSize)?
     /// The last error while making the raster (shown by the print service).
     private(set) var rasterError: Error?
 
-    init(image: CGImage, fit: PrintFit, size: CGSize) {
-        self.image = image
+    convenience init(image: CGImage, fit: PrintFit, size: CGSize) {
+        self.init(images: [image], layout: .one, fit: fit, size: size)
+    }
+
+    /// `fit` applies to a sheet of one photo; several photos are always fitted whole.
+    init(images: [CGImage], layout: SheetLayout, fit: PrintFit, size: CGSize) {
+        precondition(!images.isEmpty)
+        self.images = images
+        self.layout = layout
         self.fit = fit
         super.init(frame: CGRect(origin: .zero, size: size))
     }
@@ -114,7 +141,9 @@ final class PrintImageView: NSView {
         let area = PrintRaster.printableArea(paper: paper, imageable: imageable)
         if let raster, raster.area == area, raster.paper == paper { return true }
         do {
-            let bitmap = try PrintRaster.render(try PrintRaster.bitmap(from: image), area: area, fit: fit)
+            let bitmap = layout == .one
+                ? try PrintRaster.render(try PrintRaster.bitmap(from: image), area: area, fit: fit)
+                : try PrintRaster.renderSheet(images.map(PrintRaster.bitmap(from:)), layout: layout, area: area)
             raster = (bitmap, try PrintRaster.image(from: bitmap), area, paper)
             rasterError = nil
             return true
@@ -170,7 +199,9 @@ final class PrintService {
 
     /// A sheet handed to the print system.
     struct SentSheet: Equatable, Sendable {
+        /// The first photo of the sheet, and all of them.
         var file: URL
+        var files: [URL] = []
         var title: String
         var printer: String
         var paper: String
@@ -225,17 +256,25 @@ final class PrintService {
     /// The sheet is always portrait: a landscape picture is turned by the raster, not by the
     /// print system (PrintRaster).
     static func makeOperation(for url: URL, fit: PrintFit, printInfo: NSPrintInfo, showsPanel: Bool) throws -> NSPrintOperation {
-        let image = try loadImage(from: url)
+        try makeOperation(for: [url], layout: .one, fit: fit, printInfo: printInfo, showsPanel: showsPanel)
+    }
+
+    /// One sheet: one photo, or up to `layout`'s count of photos side by side.
+    static func makeOperation(for urls: [URL], layout: SheetLayout, fit: PrintFit, printInfo: NSPrintInfo,
+                              showsPanel: Bool) throws -> NSPrintOperation {
+        let images = try urls.map(loadImage(from:))
+        let url = urls[0]
         let info = (printInfo.copy() as? NSPrintInfo) ?? NSPrintInfo()
         removeMargins(info)
-        let view = PrintImageView(image: image, fit: fit, size: info.paperSize)
+        let view = PrintImageView(images: images, layout: layout, fit: fit, size: info.paperSize)
         // Made now for the proposed sheet, so that a picture that cannot be prepared stops here
         // and not on a blank sheet; made again if another paper is chosen in the panel.
         guard view.prepareRaster(paper: info.paperSize, imageable: info.imageablePageBounds) else {
             throw PrintError.raster(url, view.rasterError ?? PrintError.unreadable(url))
         }
         let operation = NSPrintOperation(view: view, printInfo: info)
-        operation.jobTitle = url.deletingPathExtension().lastPathComponent
+        let title = url.deletingPathExtension().lastPathComponent
+        operation.jobTitle = urls.count > 1 ? "\(title) +\(urls.count - 1)" : title
         operation.showsPrintPanel = showsPanel
         operation.showsProgressPanel = true
         return operation
@@ -255,13 +294,17 @@ final class PrintService {
     /// Prints the files one after the other. The panel is shown for the first sheet only (when
     /// `showsPanel`); the printer, paper and options chosen there are reused for the others and
     /// for the next print.
-    func print(files: [URL], fit: PrintFit, remembered: PrintChoice, showsPanel: Bool = true, in window: NSWindow?) async -> Outcome {
+    func print(files: [URL], fit: PrintFit, layout: SheetLayout = .one, remembered: PrintChoice, showsPanel: Bool = true,
+               in window: NSWindow?) async -> Outcome {
         if !configured { configure(remembered) }
         var sent: [SentSheet] = []
-        for (index, url) in files.enumerated() {
+        let sheets = stride(from: 0, to: files.count, by: layout.rawValue).map { Array(files[$0..<min($0 + layout.rawValue, files.count)]) }
+        for (index, group) in sheets.enumerated() {
+            let url = group[0]
             let operation: NSPrintOperation
             do {
-                operation = try Self.makeOperation(for: url, fit: fit, printInfo: printInfo, showsPanel: showsPanel && index == 0)
+                operation = try Self.makeOperation(for: group, layout: layout, fit: fit, printInfo: printInfo,
+                                                   showsPanel: showsPanel && index == 0)
             } catch {
                 return .failed(error, sent: sent)
             }
@@ -274,7 +317,7 @@ final class PrintService {
             printInfo = operation.printInfo
             Self.removeMargins(printInfo)
             let choice = PrinterSetup.choice(in: operation.printInfo)
-            sent.append(SentSheet(file: url, title: operation.jobTitle ?? url.deletingPathExtension().lastPathComponent,
+            sent.append(SentSheet(file: url, files: group, title: operation.jobTitle ?? url.deletingPathExtension().lastPathComponent,
                                   printer: choice.printer, paper: choice.paper, sentAt: start))
         }
         return .sent(sent)

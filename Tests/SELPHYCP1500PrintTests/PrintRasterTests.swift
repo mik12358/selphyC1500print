@@ -104,6 +104,74 @@ final class PrintRasterTests: XCTestCase {
         XCTAssertNotEqual(try PrintRaster.bitmap(from: p3), source, "Display P3 values are converted to sRGB")
     }
 
+    // MARK: Several photos per sheet
+
+    func testTheSheetIsSharedInEqualPartsWithWhiteBorders() {
+        let width = PrintRaster.postcardWidth, height = PrintRaster.postcardHeight, gap = PrintRaster.sheetGap
+        for layout in [SheetLayout.two, .four] {
+            let cells = PrintRaster.cells(for: layout, width: width, height: height)
+            XCTAssertEqual(cells.count, layout.rawValue)
+            XCTAssertEqual(Set(cells.map(\.width)).count, 1, "\(layout): equal parts")
+            XCTAssertEqual(Set(cells.map(\.height)).count, 1)
+            for cell in cells {
+                XCTAssertGreaterThanOrEqual(cell.x, gap, "\(layout): a white border at the edge of the sheet")
+                XCTAssertGreaterThanOrEqual(cell.y, gap)
+                XCTAssertLessThanOrEqual(cell.x + cell.width, width - gap)
+                XCTAssertLessThanOrEqual(cell.y + cell.height, height - gap)
+            }
+            for (a, b) in zip(cells, cells.dropFirst()) where a.y == b.y {
+                XCTAssertGreaterThanOrEqual(b.x - (a.x + a.width), gap, "\(layout): a white border between photos")
+            }
+        }
+        let two = PrintRaster.cells(for: .two, width: width, height: height)
+        XCTAssertGreaterThan(two[0].width, two[0].height, "two photos: the portrait sheet split across its long side")
+        let four = PrintRaster.cells(for: .four, width: width, height: height)
+        XCTAssertLessThan(four[0].width, four[0].height, "four photos: two by two")
+    }
+
+    /// Every photo whole: one side fills its part, the other keeps the photo's proportions
+    /// (within the rounding to whole dots), centred; nothing outside the parts but white.
+    func testPhotosAreNeverCroppedOrStretched() throws {
+        let colours: [[UInt8]] = [[200, 30, 30], [30, 160, 40], [40, 60, 200], [220, 200, 40]]
+        let sizes = [(1800, 1200), (667, 1000), (1000, 1000), (3000, 1000)]
+        let area = PrintRaster.PixelRect(x: 0, y: 0, width: PrintRaster.postcardWidth, height: PrintRaster.postcardHeight)
+        for layout in [SheetLayout.two, .four] {
+            let sources = zip(colours, sizes).prefix(layout.rawValue).map { flat(width: $0.1.0, height: $0.1.1, $0.0) }
+            let sheet = try PrintRaster.renderSheet(Array(sources), layout: layout, area: area)
+            let cells = PrintRaster.cells(for: layout, width: area.width, height: area.height)
+            for (index, (source, cell)) in zip(sources, cells).enumerated() {
+                let turn = PrintRaster.needsTurn(width: source.width, height: source.height, area: cell)
+                let w = turn ? source.height : source.width, h = turn ? source.width : source.height
+                let placed = PrintRaster.placedSize(width: w, height: h, area: cell, fit: .fit)
+                XCTAssertTrue(placed.width == cell.width || placed.height == cell.height, "\(layout) \(index): one side fills its part")
+                XCTAssertLessThanOrEqual(placed.width, cell.width, "never larger than its part (no cropping)")
+                XCTAssertLessThanOrEqual(placed.height, cell.height)
+                let ratio = Double(placed.width) / Double(placed.height), original = Double(w) / Double(h)
+                XCTAssertEqual(ratio, original, accuracy: original / Double(min(placed.width, placed.height)),
+                               "\(layout) \(index): proportions kept within one dot")
+                XCTAssertEqual(rgb(sheet, x: cell.x + cell.width / 2, y: cell.y + cell.height / 2), colours[index])
+            }
+            // The borders between and around the parts are white.
+            XCTAssertEqual(rgb(sheet, x: 5, y: 5), [255, 255, 255])
+            let first = cells[0], second = cells[1]
+            if first.y == second.y {
+                XCTAssertEqual(rgb(sheet, x: first.x + first.width + PrintRaster.sheetGap / 2, y: first.y + first.height / 2), [255, 255, 255])
+            } else {
+                XCTAssertEqual(rgb(sheet, x: first.x + first.width / 2, y: first.y + first.height + PrintRaster.sheetGap / 2), [255, 255, 255])
+            }
+        }
+    }
+
+    func testAShortLastSheetLeavesItsOtherPartsWhite() throws {
+        let area = PrintRaster.PixelRect(x: 0, y: 0, width: PrintRaster.postcardWidth, height: PrintRaster.postcardHeight)
+        let sheet = try PrintRaster.renderSheet([flat(width: 300, height: 200, [10, 20, 30])], layout: .four, area: area)
+        let cells = PrintRaster.cells(for: .four, width: area.width, height: area.height)
+        XCTAssertEqual(rgb(sheet, x: cells[0].x + cells[0].width / 2, y: cells[0].y + cells[0].height / 2), [10, 20, 30])
+        for cell in cells.dropFirst() {
+            XCTAssertEqual(rgb(sheet, x: cell.x + cell.width / 2, y: cell.y + cell.height / 2), [255, 255, 255])
+        }
+    }
+
     // MARK: The print job
 
     private func writePNG(_ bitmap: PrintRaster.Bitmap) throws -> URL {

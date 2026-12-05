@@ -204,6 +204,13 @@ final class WindowTests: XCTestCase {
                                   select: { _ in }, remove: { _ in }, clear: {}, add: {}, drop: { _ in false })
                         .environment(\.palette, .neutralGrey).background(ThemePalette.neutralGrey.panelBackground),
                      size: CGSize(width: 240, height: 420), name: "06d-sidebar-alone-grey", dark: true, wait: 2, to: out)
+        // Several photos per sheet: the layout view with the photo on screen in the first place.
+        let layoutImage = try XCTUnwrap(CGImageSourceCreateImageAtIndex(try XCTUnwrap(CGImageSourceCreateWithURL(files[0] as CFURL, nil)), 0, nil))
+        for layout in [SheetLayout.two, .four] {
+            try snapshot(PostcardLayoutView(image: layoutImage, fit: .fit, layout: layout).environment(settings)
+                            .background(ThemePalette.middleGrey),
+                         size: CGSize(width: 520, height: 640), name: "06e-sheet-\(layout.rawValue)-photos", dark: true, wait: 1, to: out)
+        }
         settings.language = .italian
         try main("07-photos-it-grey", theme: .neutralGrey)
         try snapshot(SettingsView().environment(settings), size: CGSize(width: 540, height: 680), name: "08-settings-it-grey", dark: true, wait: 1, to: out)

@@ -230,4 +230,54 @@ enum PrintRaster {
         sheet.paste(placed, x: (area.width - placed.width) / 2, y: (area.height - placed.height) / 2)
         return sheet
     }
+
+    // MARK: Several photos per sheet
+
+    /// The white border between the photos of a sheet and around them: 2 mm (24 dots). Around
+    /// them too, because a borderless print loses a little of each edge.
+    static let sheetGap = 24
+
+    /// The parts of the printable area (relative to its top-left corner) the photos go into:
+    /// the whole area for one photo; for two, the area split across its long side; for four, two
+    /// by two. The parts are equal and centred; what does not divide evenly stays white.
+    static func cells(for layout: SheetLayout, width: Int, height: Int, gap: Int = sheetGap) -> [PixelRect] {
+        switch layout {
+        case .one:
+            return [PixelRect(x: 0, y: 0, width: width, height: height)]
+        case .two:
+            if height >= width {
+                let cellWidth = width - 2 * gap, cellHeight = (height - 3 * gap) / 2
+                let x = (width - cellWidth) / 2, y = (height - (2 * cellHeight + gap)) / 2
+                return [PixelRect(x: x, y: y, width: cellWidth, height: cellHeight),
+                        PixelRect(x: x, y: y + cellHeight + gap, width: cellWidth, height: cellHeight)]
+            } else {
+                let cellWidth = (width - 3 * gap) / 2, cellHeight = height - 2 * gap
+                let x = (width - (2 * cellWidth + gap)) / 2, y = (height - cellHeight) / 2
+                return [PixelRect(x: x, y: y, width: cellWidth, height: cellHeight),
+                        PixelRect(x: x + cellWidth + gap, y: y, width: cellWidth, height: cellHeight)]
+            }
+        case .four:
+            let cellWidth = (width - 3 * gap) / 2, cellHeight = (height - 3 * gap) / 2
+            let x = (width - (2 * cellWidth + gap)) / 2, y = (height - (2 * cellHeight + gap)) / 2
+            return [PixelRect(x: x, y: y, width: cellWidth, height: cellHeight),
+                    PixelRect(x: x + cellWidth + gap, y: y, width: cellWidth, height: cellHeight),
+                    PixelRect(x: x, y: y + cellHeight + gap, width: cellWidth, height: cellHeight),
+                    PixelRect(x: x + cellWidth + gap, y: y + cellHeight + gap, width: cellWidth, height: cellHeight)]
+        }
+    }
+
+    /// A sheet of several photos, in list order: each turned to lie like its part if needed, scaled
+    /// whole into it (never cropped, never stretched: one side fills the part, the other keeps the
+    /// photo's proportions), centred; white everywhere else. A sheet with fewer photos than parts
+    /// leaves the remaining parts white.
+    static func renderSheet(_ sources: [Bitmap], layout: SheetLayout, area: PixelRect) throws -> Bitmap {
+        var sheet = Bitmap(white: area.width, area.height)
+        for (source, cell) in zip(sources, cells(for: layout, width: area.width, height: area.height)) {
+            let picture = needsTurn(width: source.width, height: source.height, area: cell) ? turned(source) : source
+            let size = placedSize(width: picture.width, height: picture.height, area: cell, fit: .fit)
+            let placed = try resampled(picture, width: size.width, height: size.height)
+            sheet.paste(placed, x: cell.x + (cell.width - placed.width) / 2, y: cell.y + (cell.height - placed.height) / 2)
+        }
+        return sheet
+    }
 }

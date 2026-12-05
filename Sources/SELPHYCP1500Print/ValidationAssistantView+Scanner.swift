@@ -82,6 +82,7 @@ extension ValidationAssistantView {
                         Button(tr("Choose…")) { chooseScannerProfile() }
                     }
                     if model.data.scannerProfileName != nil, let check = model.scannerProfileCheck { profileFindings(check) }
+                    note(tr("The profile chosen here is remembered for the next sessions (Settings > Scanner profile)."))
                 }
                 .padding(.vertical, 4)
             }

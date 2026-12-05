@@ -62,4 +62,11 @@ final class ThemeTests: XCTestCase {
         XCTAssertEqual(lab[0], 50, accuracy: 0.5, "surround L*")
         XCTAssertEqual(hypot(lab[1], lab[2]), 0, accuracy: 0.5, "surround chroma")
     }
+
+    func testTheSameMiddleGreyIsBehindThePhotoEverywhere() throws {
+        let middle = try grey(ThemePalette.middleGrey)
+        XCTAssertEqual([middle.r, middle.g, middle.b], [0x77, 0x77, 0x77])
+        let surround = try grey(AppTheme.neutralGrey.palette.imageSurround)
+        XCTAssertEqual([surround.r, surround.g, surround.b], [0x77, 0x77, 0x77], "the grey theme and the preview option use one grey")
+    }
 }

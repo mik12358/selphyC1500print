@@ -29,7 +29,7 @@ enum AppTheme: String, CaseIterable, Identifiable, Sendable {
         case .neutralGrey:
             tr("Mid-grey interface with a middle grey (L* 50) around the photo, as in darktable's grey theme: a neutral surround makes colours and brightness easier to judge. Controls are grey too, without the accent colour.")
         default:
-            tr("For judging the colours of the photos, the neutral grey theme is more reliable than a light or dark interface.")
+            tr("The preview keeps a middle grey around the photo, but the light or dark window around it still affects how its colours look: for judging them, the neutral grey theme or the full-screen view is more reliable.")
         }
     }
 
@@ -95,10 +95,14 @@ struct ThemePalette: Sendable {
         return Color(.sRGB, red: v, green: v, blue: v, opacity: 1)
     }
 
+    /// darktable's middle grey (grey_50, L* 50): behind the photo in the preview (in every theme
+    /// unless switched off) and in the full-screen view.
+    static let middleGrey = darktableGrey(0x77)
+
     static let neutralGrey = ThemePalette(
         windowBackground: darktableGrey(0x6A),   // grey_45: bg_color, the general background
         panelBackground: darktableGrey(0x6A),    // grey_45
-        imageSurround: darktableGrey(0x77),      // grey_50: darkroom_bg_color, "middle grey"
+        imageSurround: middleGrey,               // grey_50: darkroom_bg_color, "middle grey"
         selection: darktableGrey(0x84),          // grey_55: selected_bg_color
         highlight: darktableGrey(0xF1),          // grey_95: fg_color
         tint: darktableGrey(0x3B),               // grey_25: neutral, keeps white text readable

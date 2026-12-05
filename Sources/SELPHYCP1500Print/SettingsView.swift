@@ -1,5 +1,6 @@
 import SwiftUI
 import AppKit
+import UniformTypeIdentifiers
 
 /// The Settings window (⌘,): profile, rendering intent and black point compensation, language,
 /// print notice. The rendering intent is the same setting as the picker in the main window.
@@ -11,6 +12,7 @@ struct SettingsView: View {
     @State private var profileFailed = false
     @State private var profileDropTargeted = false
     @State private var temporaryFolderMessage: String?
+    @State private var scannerProfileMessage: String?
 
     /// BPC is mandatory for perceptual/saturation with an ICC v4 printer profile.
     private var blackPointCompensationForced: Bool {
@@ -122,6 +124,31 @@ struct SettingsView: View {
                 }
             }
 
+            Section(tr("Scanner profile (print validation)")) {
+                HStack(spacing: Design.s) {
+                    VStack(alignment: .leading, spacing: Design.xxs) {
+                        Text(settings.scannerProfileName.isEmpty ? tr("None: the profile embedded in the scans is used") : settings.scannerProfileName)
+                            .lineLimit(1)
+                            .truncationMode(.middle)
+                            .foregroundStyle(settings.scannerProfileName.isEmpty ? .secondary : .primary)
+                        Text(tr("The ICC profile of your scanner, used by the print validation assistant to measure the scanned prints. It is proposed in every new session; a session already started keeps its own."))
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    Spacer()
+                    if !settings.scannerProfileName.isEmpty {
+                        Button(tr("Remove"), role: .destructive) { settings.clearScannerProfile() }
+                    }
+                    Button(tr("Choose…")) { chooseScannerProfile() }
+                }
+                if let scannerProfileMessage {
+                    Label(scannerProfileMessage, systemImage: "exclamationmark.triangle")
+                        .foregroundStyle(.orange)
+                        .font(.caption)
+                }
+            }
+
             Section(tr("General")) {
                 Picker(tr("Language"), selection: Bindable(settings).language) {
                     ForEach(AppLanguage.allCases) { language in
@@ -136,6 +163,7 @@ struct SettingsView: View {
                 Text(settings.theme.explanation)
                     .font(.caption)
                     .foregroundStyle(.secondary)
+                Toggle(tr("Neutral grey behind the photo in the preview"), isOn: Bindable(settings).previewNeutralSurround)
                 Toggle(tr("Show the notice before printing"), isOn: Binding(
                     get: { !settings.hidePrintNotice },
                     set: { settings.hidePrintNotice = !$0 }
@@ -155,6 +183,18 @@ struct SettingsView: View {
             allowsMultipleSelection: false,
             onCompletion: handleProfileSelection
         )
+    }
+
+    private func chooseScannerProfile() {
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [UTType(filenameExtension: "icc") ?? .data, UTType(filenameExtension: "icm") ?? .data]
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        do {
+            try settings.chooseScannerProfile(at: url)
+            scannerProfileMessage = nil
+        } catch {
+            scannerProfileMessage = trf("The profile cannot be used: %@", error.localizedDescription)
+        }
     }
 
     private func chooseTemporaryFolder() {

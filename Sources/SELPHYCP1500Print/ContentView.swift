@@ -402,6 +402,7 @@ struct ContentView: View {
         followingPrint?.cancel()
         let files = generatedCopies
         let fit = settings.printFit
+        let layout = settings.photosPerSheet
         Task {
             let printer = printService.proposedPrinter(remembered: settings.printChoice)
             if let problem = await PrintMonitor.problemBeforePrinting(printer), !Self.confirmPrinting(despite: problem) {
@@ -409,11 +410,13 @@ struct ContentView: View {
                 isPrinting = false
                 return
             }
-            let outcome = await printService.print(files: files, fit: fit, remembered: settings.printChoice, in: NSApp.keyWindow)
+            let outcome = await printService.print(files: files, fit: fit, layout: layout, remembered: settings.printChoice, in: NSApp.keyWindow)
             if let last = outcome.sent.last { settings.printChoice = PrintChoice(printer: last.printer, paper: last.paper) }
             switch outcome {
             case .sent(let sheets):
-                statusMessage = trn(sheets.count, one: "Sent 1 copy to the printer.", other: "Sent %d copies to the printer.")
+                statusMessage = layout == .one
+                    ? trn(sheets.count, one: "Sent 1 copy to the printer.", other: "Sent %d copies to the printer.")
+                    : trn(sheets.count, one: "Sent 1 sheet to the printer.", other: "Sent %d sheets to the printer.")
                 statusKind = .success
             case .cancelled(let sent):
                 statusMessage = sent.isEmpty
@@ -434,7 +437,9 @@ struct ContentView: View {
         for (index, sheet) in sheets.enumerated() {
             let result = await PrintMonitor.follow(sheet) { progress in
                 guard case .printing(let explanation) = progress else { return }
-                let line = trf("Printing copy %d of %d…", index + 1, sheets.count)
+                let line = sheets.count > 1 && sheets.contains(where: { $0.files.count > 1 })
+                    ? trf("Printing sheet %d of %d…", index + 1, sheets.count)
+                    : trf("Printing copy %d of %d…", index + 1, sheets.count)
                 statusMessage = explanation.map { line + " " + $0 } ?? line
                 statusKind = .progress
             }
@@ -442,7 +447,9 @@ struct ContentView: View {
             case .completed:
                 continue
             case .failed(let reason):
-                statusMessage = trf("Copy %d of %d was not printed: %@", index + 1, sheets.count, reason)
+                statusMessage = sheet.files.count > 1
+                    ? trf("Sheet %d of %d was not printed: %@", index + 1, sheets.count, reason)
+                    : trf("Copy %d of %d was not printed: %@", index + 1, sheets.count, reason)
                 statusKind = .error
                 return
             case .printing, .unknown:
@@ -450,7 +457,9 @@ struct ContentView: View {
                 return
             }
         }
-        statusMessage = trn(sheets.count, one: "1 copy printed.", other: "%d copies printed.")
+        statusMessage = sheets.contains(where: { $0.files.count > 1 })
+            ? trn(sheets.count, one: "1 sheet printed.", other: "%d sheets printed.")
+            : trn(sheets.count, one: "1 copy printed.", other: "%d copies printed.")
         statusKind = .success
     }
 

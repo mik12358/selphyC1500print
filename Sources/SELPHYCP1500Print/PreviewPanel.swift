@@ -285,7 +285,7 @@ struct PreviewPanel: View {
         ZStack {
             if let preview {
                 if mode == .layout {
-                    PostcardLayoutView(image: preview.corrected, fit: settings.printFit)
+                    PostcardLayoutView(image: preview.corrected, fit: settings.printFit, layout: settings.photosPerSheet)
                 } else {
                     ZoomContainer(
                         imageSize: CGSize(width: preview.original.width, height: preview.original.height),
@@ -309,8 +309,13 @@ struct PreviewPanel: View {
         }
         .frame(maxWidth: .infinity, minHeight: 200, maxHeight: .infinity)
         .clipShape(RoundedRectangle(cornerRadius: Design.corner))
-        // Behind the photo: the window colour, or middle grey (L* 50) in the neutral grey theme.
-        .background(settings.theme.palette.imageSurround)
+        // Behind the photo: the middle grey (L* 50) in every theme, unless switched off; then the
+        // theme's own colour.
+        .background(surround)
+    }
+
+    private var surround: Color {
+        settings.previewNeutralSurround ? ThemePalette.middleGrey : settings.theme.palette.imageSurround
     }
 
     @ViewBuilder
@@ -430,12 +435,75 @@ private struct ZoomContainer<Content: View>: View {
     }
 }
 
-/// The Postcard sheet with the image placed as the print dialog would place it.
-private struct PostcardLayoutView: View {
+/// The Postcard sheet with the image placed as the print dialog would place it; with several
+/// photos per sheet, the photo on screen in the first place and the places of the next photos
+/// of the list, at the sizes the print uses (PrintRaster.cells).
+struct PostcardLayoutView: View {
     let image: CGImage
     let fit: PrintFit
+    var layout: SheetLayout = .one
 
     var body: some View {
+        if layout == .one { single } else { sheet }
+    }
+
+    private var sheet: some View {
+        GeometryReader { geometry in
+            let dots = CGSize(width: PrintRaster.postcardWidth, height: PrintRaster.postcardHeight)
+            let available = CGSize(width: max(1, geometry.size.width - 24), height: max(1, geometry.size.height - 40))
+            let scale = min(available.width / dots.width, available.height / dots.height)
+            let size = CGSize(width: dots.width * scale, height: dots.height * scale)
+            let origin = CGPoint(x: (geometry.size.width - size.width) / 2, y: (geometry.size.height - 16 - size.height) / 2)
+            let cells = PrintRaster.cells(for: layout, width: PrintRaster.postcardWidth, height: PrintRaster.postcardHeight)
+            ZStack(alignment: .topLeading) {
+                Rectangle()
+                    .fill(Color.white)
+                    .frame(width: size.width, height: size.height)
+                    .offset(x: origin.x, y: origin.y)
+                ForEach(cells.indices, id: \.self) { index in
+                    let cell = cells[index]
+                    let rect = CGRect(x: origin.x + CGFloat(cell.x) * scale, y: origin.y + CGFloat(cell.y) * scale,
+                                      width: CGFloat(cell.width) * scale, height: CGFloat(cell.height) * scale)
+                    if index == 0 {
+                        placedPhoto(in: cell, scale: scale)
+                            .frame(width: rect.width, height: rect.height)
+                            .offset(x: rect.minX, y: rect.minY)
+                    } else {
+                        RoundedRectangle(cornerRadius: 3)
+                            .strokeBorder(Color.gray.opacity(0.6), style: StrokeStyle(lineWidth: 1, dash: [4, 3]))
+                            .overlay(Text("\(index + 1)").font(.title3.weight(.semibold)).foregroundStyle(Color.gray))
+                            .frame(width: rect.width, height: rect.height)
+                            .offset(x: rect.minX, y: rect.minY)
+                            .accessibilityLabel(trf("Place of photo %d", index + 1))
+                    }
+                }
+                Rectangle()
+                    .stroke(Color.secondary, lineWidth: 1)
+                    .frame(width: size.width, height: size.height)
+                    .offset(x: origin.x, y: origin.y)
+                Text(trf("Postcard 100 × 148 mm · %d photos per sheet: the next photos of the list fill the other places.", layout.rawValue))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .frame(width: geometry.size.width)
+                    .offset(y: geometry.size.height - 16)
+            }
+        }
+    }
+
+    /// The photo whole in its place, turned if it lies the other way, as PrintRaster places it.
+    private func placedPhoto(in cell: PrintRaster.PixelRect, scale: CGFloat) -> some View {
+        let turn = PrintRaster.needsTurn(width: image.width, height: image.height, area: cell)
+        let width = turn ? image.height : image.width, height = turn ? image.width : image.height
+        let placed = PrintRaster.placedSize(width: width, height: height, area: cell, fit: .fit)
+        let w = CGFloat(placed.width) * scale, h = CGFloat(placed.height) * scale
+        return Image(decorative: image, scale: 1)
+            .resizable()
+            .frame(width: turn ? h : w, height: turn ? w : h)
+            .rotationEffect(.degrees(turn ? -90 : 0))
+            .frame(width: w, height: h)
+    }
+
+    private var single: some View {
         GeometryReader { geometry in
             let landscape = image.width > image.height
             let aspect = landscape ? 148.0 / 100.0 : 100.0 / 148.0    // sheet width / height

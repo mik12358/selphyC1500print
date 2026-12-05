@@ -489,7 +489,7 @@ struct FullScreenView: View {
     @State private var dragBase: CGSize?
     @State private var magnifyBase: CGFloat?
 
-    private static let middleGrey = ThemePalette.darktableGrey(0x77)
+    private static let middleGrey = ThemePalette.middleGrey
 
     var body: some View {
         GeometryReader { geometry in

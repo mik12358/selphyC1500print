@@ -46,16 +46,29 @@ struct MainInspector: View {
                         .multilineTextAlignment(.leading)
                 }
                 section(tr("Printing")) {
-                    field(tr("Image placement")) {
-                        Picker(tr("Image placement"), selection: Bindable(settings).printFit) {
-                            ForEach(PrintFit.allCases) { fit in
-                                Text(fit.title).tag(fit)
+                    field(tr("Photos per sheet")) {
+                        Picker(tr("Photos per sheet"), selection: Bindable(settings).photosPerSheet) {
+                            ForEach(SheetLayout.allCases) { layout in
+                                Text(layout.title).tag(layout)
                             }
                         }
                     }
-                    caption(tr("On the borderless Postcard (100 × 148 mm) that the print dialog proposes. The Postcard layout view shows the result."))
+                    if settings.photosPerSheet == .one {
+                        field(tr("Image placement")) {
+                            Picker(tr("Image placement"), selection: Bindable(settings).printFit) {
+                                ForEach(PrintFit.allCases) { fit in
+                                    Text(fit.title).tag(fit)
+                                }
+                            }
+                        }
+                        caption(tr("On the borderless Postcard (100 × 148 mm) that the print dialog proposes. The Postcard layout view shows the result."))
+                    } else {
+                        caption(tr("The photos of the list in order, each scaled whole into its part of the sheet with a white border around it: never cropped or stretched. The Postcard layout view shows the result."))
+                    }
                 }
                 section(tr("Preview")) {
+                    Toggle(tr("Neutral grey behind the photo"), isOn: Bindable(settings).previewNeutralSurround)
+                        .help(tr("A middle grey (L* 50) around the photo in every theme: a white or black frame makes colours and brightness look different."))
                     Toggle(tr("Simulate paper white"), isOn: Bindable(settings).simulatePaperWhite)
                     Toggle(tr("Monitor black instead of printed black"), isOn: Bindable(settings).previewMonitorBlack)
                         .disabled(settings.simulatePaperWhite)

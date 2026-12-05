@@ -1,5 +1,6 @@
 import AppKit
 import UniformTypeIdentifiers
+import ImageIO
 import XCTest
 @testable import SELPHYCP1500Print
 
@@ -209,5 +210,30 @@ final class PrintServiceTests: XCTestCase {
         XCTAssertEqual(ValidationModel.sheetFile(code: "P01", in: folder)?.lastPathComponent, "P01.png")
         XCTAssertNil(ValidationModel.sheetFile(code: "P02", in: folder), "only pictures")
         XCTAssertNil(ValidationModel.sheetFile(code: "P03", in: folder))
+    }
+
+    func testSeveralPhotosGoOnOneSheet() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("selphy-sheet-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let urls = try (0..<3).map { index -> URL in
+            let url = folder.appendingPathComponent("photo\(index).png")
+            let context = try XCTUnwrap(CGContext(data: nil, width: 60, height: 40, bitsPerComponent: 8, bytesPerRow: 0,
+                                                  space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                                                  bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue))
+            context.setFillColor(CGColor(red: 0.2 * CGFloat(index), green: 0.5, blue: 0.5, alpha: 1))
+            context.fill(CGRect(x: 0, y: 0, width: 60, height: 40))
+            let destination = try XCTUnwrap(CGImageDestinationCreateWithURL(url as CFURL, UTType.png.identifier as CFString, 1, nil))
+            CGImageDestinationAddImage(destination, try XCTUnwrap(context.makeImage()), nil)
+            XCTAssertTrue(CGImageDestinationFinalize(destination))
+            return url
+        }
+        let operation = try PrintService.makeOperation(for: Array(urls.prefix(2)), layout: .two, fit: .fill,
+                                                       printInfo: PrintService.defaultPrintInfo(), showsPanel: false)
+        XCTAssertEqual(operation.jobTitle, "photo0 +1")
+        let view = try XCTUnwrap(operation.view as? PrintImageView)
+        XCTAssertEqual(view.images.count, 2)
+        XCTAssertEqual(view.layout, .two)
+        XCTAssertNotNil(view.raster, "the sheet is prepared before printing")
     }
 }

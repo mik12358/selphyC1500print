@@ -38,6 +38,7 @@ final class ValidationModel {
         self.storeURL = storeURL
         var loaded = ValidationSessionData()
         var warning: String?
+        let fresh = storeURL.map { !FileManager.default.fileExists(atPath: $0.path) } ?? true
         if let storeURL, FileManager.default.fileExists(atPath: storeURL.path) {
             do {
                 loaded = try JSONDecoder().decode(ValidationSessionData.self, from: Data(contentsOf: storeURL))
@@ -59,7 +60,22 @@ final class ValidationModel {
         }
         data = loaded
         storageWarning = warning
+        // The scanner profile is remembered between sessions: a session that has one (chosen
+        // before it was remembered) gives it to the settings; a new session starts with it.
+        if data.scannerProfileBookmark != nil, settings.scannerProfileBookmark == nil {
+            settings.rememberScannerProfile(bookmark: data.scannerProfileBookmark, name: data.scannerProfileName)
+        } else if fresh, data.scannerProfileBookmark == nil {
+            useRememberedScannerProfile()
+        }
         if renewed || retired { save() }
+    }
+
+    /// Starts the session with the scanner profile remembered in the settings, if any.
+    private func useRememberedScannerProfile() {
+        guard let bookmark = settings.scannerProfileBookmark else { return }
+        data.scannerProfileBookmark = bookmark
+        data.scannerProfileName = settings.scannerProfileName
+        data.scannerProfileDigest = nil
     }
 
     /// Moves an unreadable session file next to itself under a dated name; returns that name.
@@ -105,6 +121,7 @@ final class ValidationModel {
         scannerProfileCheck = nil
         data = ValidationSessionData()
         data.visual = PhotoRole.allCases.map { VisualVerdict(photoRole: $0.rawValue) }
+        useRememberedScannerProfile()
         report = ""
         models = [:]
         message = nil
@@ -224,16 +241,29 @@ final class ValidationModel {
 
     // MARK: Scanner check
 
+    /// The scanner profile of this session; a profile chosen here is also remembered for the next
+    /// sessions (removing it here leaves the remembered one alone).
     func setScannerProfile(_ url: URL?) {
         data.scannerProfileName = url?.lastPathComponent
         data.scannerProfileBookmark = url.flatMap { try? Bookmarks.make($0) }
+        data.scannerProfileDigest = nil
         data.clearCheckerResults()
         for code in data.scans.keys { data.scans[code]?.result = nil }
+        if url != nil, let bookmark = data.scannerProfileBookmark {
+            settings.rememberScannerProfile(bookmark: bookmark, name: data.scannerProfileName)
+        }
         scannerProfileCheck = scannerICC().map(ScannerProfileCheck.inspect)
     }
 
+    /// The bytes of the session's scanner profile; their SHA-256 is kept for the report, so that
+    /// it names the very profile the measurements used.
     private func scannerICC() -> Data? {
-        try? Bookmarks.withAccess(data.scannerProfileBookmark) { try Data(contentsOf: $0) }
+        let icc = try? Bookmarks.withAccess(data.scannerProfileBookmark) { try Data(contentsOf: $0) }
+        if let icc {
+            let digest = ContentDigest.of(icc)
+            if data.scannerProfileDigest != digest { data.scannerProfileDigest = digest }
+        }
+        return icc
     }
 
     /// What the chosen scanner profile says about itself (nil without a profile).
@@ -354,7 +384,8 @@ final class ValidationModel {
         report = ValidationReport.markdown(results: results, models: models, scannerCheck: data.scannerCheck,
                                            againCheck: data.againCheck, scanDifferences: data.scanDifferences,
                                            visual: data.visual.filter { $0.choice != .notJudged || !$0.notes.isEmpty },
-                                           record: data.record)
+                                           record: data.record,
+                                           scannerProfile: data.scannerProfileName.map { ($0, data.scannerProfileDigest) })
     }
 
     /// REPORT.md and the per-variant results in the Python tools' format.

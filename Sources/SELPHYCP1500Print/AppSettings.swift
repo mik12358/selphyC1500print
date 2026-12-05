@@ -107,6 +107,25 @@ final class AppSettings {
         didSet { defaults.set(previewMonitorBlack, forKey: Keys.previewMonitorBlack) }
     }
 
+    /// The neutral middle grey (L* 50) around the photo in the preview, whatever the theme.
+    var previewNeutralSurround: Bool {
+        didSet { defaults.set(previewNeutralSurround, forKey: Keys.previewNeutralSurround) }
+    }
+
+    /// Photos per sheet when printing the corrected copies: 1, 2 or 4.
+    var photosPerSheet: SheetLayout {
+        didSet { defaults.set(photosPerSheet.rawValue, forKey: Keys.photosPerSheet) }
+    }
+
+    /// The scanner profile of the print validation, remembered between sessions.
+    private(set) var scannerProfileBookmark: Data? {
+        didSet { defaults.set(scannerProfileBookmark, forKey: Keys.scannerProfileBookmark) }
+    }
+
+    private(set) var scannerProfileName: String {
+        didSet { defaults.set(scannerProfileName, forKey: Keys.scannerProfileName) }
+    }
+
     /// Interface theme: neutral grey by default (for judging colours); light or dark on request.
     var theme: AppTheme {
         didSet { defaults.set(theme.rawValue, forKey: Keys.theme) }
@@ -164,6 +183,10 @@ final class AppSettings {
         static let outputFormat = "outputFormat"
         static let printFit = "printFit"
         static let hidePrintNotice = "hidePrintNotice"
+        static let previewNeutralSurround = "previewNeutralSurround"
+        static let photosPerSheet = "photosPerSheet"
+        static let scannerProfileBookmark = "scannerProfileBookmark"
+        static let scannerProfileName = "scannerProfileName"
         static let profileBookmark = "profileBookmark"
         static let profileDisplayName = "profileDisplayName"
         static let saveFolderBookmark = "saveFolderBookmark"
@@ -187,6 +210,10 @@ final class AppSettings {
         self.theme = AppTheme(stored: defaults.string(forKey: Keys.theme))
         self.simulatePaperWhite = defaults.bool(forKey: Keys.simulatePaperWhite)
         self.previewMonitorBlack = defaults.bool(forKey: Keys.previewMonitorBlack)
+        self.previewNeutralSurround = defaults.object(forKey: Keys.previewNeutralSurround) as? Bool ?? true
+        self.photosPerSheet = SheetLayout(rawValue: defaults.integer(forKey: Keys.photosPerSheet)) ?? .one
+        self.scannerProfileBookmark = defaults.data(forKey: Keys.scannerProfileBookmark)
+        self.scannerProfileName = defaults.string(forKey: Keys.scannerProfileName) ?? ""
         self.profileBookmark = defaults.data(forKey: Keys.profileBookmark)
         self.profileDisplayName = defaults.string(forKey: Keys.profileDisplayName) ?? ""
         self.saveFolderBookmark = defaults.data(forKey: Keys.saveFolderBookmark)
@@ -305,5 +332,28 @@ final class AppSettings {
     func clearProfile() {
         profileBookmark = nil
         profileDisplayName = ""
+    }
+
+    // MARK: Scanner profile (print validation)
+
+    /// Remembers a scanner profile: proposed in every new validation session.
+    func rememberScannerProfile(bookmark: Data?, name: String?) {
+        scannerProfileBookmark = bookmark
+        scannerProfileName = bookmark == nil ? "" : (name ?? "")
+    }
+
+    func chooseScannerProfile(at url: URL) throws {
+        let access = url.startAccessingSecurityScopedResource()
+        defer { if access { url.stopAccessingSecurityScopedResource() } }
+        rememberScannerProfile(bookmark: try Bookmarks.make(url), name: url.lastPathComponent)
+    }
+
+    func clearScannerProfile() {
+        rememberScannerProfile(bookmark: nil, name: nil)
+    }
+
+    /// The remembered scanner profile's file, or nil.
+    func resolveScannerProfileURL() -> URL? {
+        Bookmarks.resolve(scannerProfileBookmark)
     }
 }

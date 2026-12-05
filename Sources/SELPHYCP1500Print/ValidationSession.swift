@@ -238,6 +238,8 @@ struct ValidationSessionData: Codable, Equatable {
     var record: String = ""
     var scannerProfileName: String?
     var scannerProfileBookmark: Data?
+    /// SHA-256 of the scanner profile last used for a measurement, for the report.
+    var scannerProfileDigest: Data?
     var colorCheckerScanName: String?
     var colorCheckerScanBookmark: Data?
     var corners: [[Double]] = []
@@ -272,6 +274,7 @@ struct ValidationSessionData: Codable, Equatable {
         record = try value(.record, defaults.record)
         scannerProfileName = try container.decodeIfPresent(String.self, forKey: .scannerProfileName)
         scannerProfileBookmark = try container.decodeIfPresent(Data.self, forKey: .scannerProfileBookmark)
+        scannerProfileDigest = try container.decodeIfPresent(Data.self, forKey: .scannerProfileDigest)
         colorCheckerScanName = try container.decodeIfPresent(String.self, forKey: .colorCheckerScanName)
         colorCheckerScanBookmark = try container.decodeIfPresent(Data.self, forKey: .colorCheckerScanBookmark)
         corners = try value(.corners, defaults.corners)
