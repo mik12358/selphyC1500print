@@ -121,13 +121,13 @@ extension EnvironmentValues {
 }
 
 extension View {
-    /// Palette and control tint of `theme`, plus its toolbar background, for a window's root view.
+    /// Palette and control tint of `theme`, for a window's root view. The toolbar keeps the
+    /// system's own look over the window's colour: an opaque toolbar background took the sidebar
+    /// out of its floating column, and its content ran under the window's edge.
     func themed(_ theme: AppTheme) -> some View {
         let palette = theme.palette
         return self
             .environment(\.palette, palette)
             .tint(palette.tint)
-            .toolbarBackground(palette.windowBackground, for: .windowToolbar)
-            .toolbarBackground(palette.paintsBackgrounds ? .visible : .automatic, for: .windowToolbar)
     }
 }

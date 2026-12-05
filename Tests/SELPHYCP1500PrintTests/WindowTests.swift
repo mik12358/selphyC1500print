@@ -177,7 +177,7 @@ final class WindowTests: XCTestCase {
         }
 
         // How a sidebar column keeps its margins with each way of painting it (design probe).
-        for mode in 0..<5 {
+        for mode in 0..<6 {
             try snapshot(SidebarProbe(mode: mode), size: CGSize(width: 600, height: 260), name: "00-sidebar-probe-\(mode)", dark: true, wait: 1, to: out)
         }
 
@@ -282,7 +282,8 @@ final class WindowTests: XCTestCase {
 }
 
 /// A bare sidebar painted in five ways: 0 system; 1 hidden list background + background;
-/// 2 hidden + background inside the safe area; 3 hidden, nothing; 4 system list + background.
+/// 2 hidden + background inside the safe area; 3 hidden, nothing; 4 system list + background;
+/// 5 system list with an opaque toolbar background.
 private struct SidebarProbe: View {
     let mode: Int
 
@@ -305,5 +306,7 @@ private struct SidebarProbe: View {
         } detail: {
             Text("detail")
         }
+        .toolbarBackground(mode == 5 ? Color.gray : Color.clear, for: .windowToolbar)
+        .toolbarBackground(mode == 5 ? .visible : .automatic, for: .windowToolbar)
     }
 }
