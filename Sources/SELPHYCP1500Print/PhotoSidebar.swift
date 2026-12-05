@@ -126,17 +126,14 @@ struct PhotoSidebar: View {
                     .truncationMode(.middle)
                 switch state {
                 case .ready:
-                    Label(tr("Corrected copy ready"), systemImage: "checkmark.circle.fill")
-                        .foregroundStyle(.green)
+                    status(tr("Corrected copy ready"), symbol: "checkmark.circle.fill", color: .green)
                 case .outdated:
-                    Label(tr("Settings changed"), systemImage: "arrow.triangle.2.circlepath")
-                        .foregroundStyle(.orange)
+                    status(tr("Settings changed"), symbol: "arrow.triangle.2.circlepath", color: .orange)
                 case .none:
                     EmptyView()
                 }
             }
             .font(.callout)
-            .labelStyle(SmallStatusLabelStyle())
             Spacer(minLength: 0)
         }
         .padding(Design.xs + 2)
@@ -155,14 +152,13 @@ struct PhotoSidebar: View {
         .accessibilityAction { select(url) }
         .accessibilityAction(named: tr("Remove from list")) { remove(url) }
     }
-}
 
-/// A status under a file name: small symbol and caption.
-private struct SmallStatusLabelStyle: LabelStyle {
-    func makeBody(configuration: Configuration) -> some View {
+    /// A status under a file name: the symbol in colour, the words in the secondary text colour
+    /// (coloured words were hard to read on the grey theme).
+    private func status(_ text: String, symbol: String, color: Color) -> some View {
         HStack(spacing: Design.xs) {
-            configuration.icon.font(.caption2)
-            configuration.title.font(.caption).foregroundStyle(.secondary)
+            Image(systemName: symbol).font(.caption2).foregroundStyle(color)
+            Text(text).font(.caption).foregroundStyle(Color.secondary)
         }
     }
 }

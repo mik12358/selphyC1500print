@@ -267,7 +267,7 @@ struct PreviewPanel: View {
                 Text(tr("Shows the sheet as the print dialog would place the image; the dimmed part is cut off."))
                     .font(.caption)
                     .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
+                    .lineLimit(3)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
         default:

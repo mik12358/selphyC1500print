@@ -297,7 +297,6 @@ struct ContentView: View {
             }
             if !generatedCopies.isEmpty {
                 copiesBanner
-                    .fixedSize(horizontal: false, vertical: true)
                     .padding(.horizontal, Design.l)
                     .padding(.bottom, Design.s)
             }
@@ -331,6 +330,7 @@ struct ContentView: View {
                         Label(tr("The settings changed after these copies were made: generate them again before printing or saving."),
                               systemImage: "arrow.triangle.2.circlepath")
                             .foregroundStyle(.orange)
+                            .lineLimit(2)
                     } else {
                         Label(trn(generatedCopies.count, one: "1 copy ready", other: "%d copies ready"), systemImage: "checkmark.circle.fill")
                             .foregroundStyle(.green)
@@ -350,7 +350,9 @@ struct ContentView: View {
                      : trf("These copies are temporary (in %@) and are removed after 24 hours. To keep them, save them to a folder: existing files are never overwritten or deleted.", settings.temporaryFolderDisplayName))
                     .font(.caption)
                     .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
+                    // At most two lines: a text fixed to its full height made the window as tall
+                    // as the text at the narrowest width the split view tries.
+                    .lineLimit(2)
                 HStack(spacing: Design.m) {
                     if let savedFolder {
                         Label(trf("Saved to %@", savedFolder.lastPathComponent), systemImage: "checkmark.circle")

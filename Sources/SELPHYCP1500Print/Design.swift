@@ -16,7 +16,9 @@ enum Design {
     static let largeCorner: CGFloat = 12
 
     /// Column widths of the main window.
-    static let sidebarWidth: (min: CGFloat, ideal: CGFloat, max: CGFloat) = (180, 220, 320)
+    /// The sidebar never narrower than its ideal width: squeezed under it, the list's content ran
+    /// past the column's leading edge.
+    static let sidebarWidth: (min: CGFloat, ideal: CGFloat, max: CGFloat) = (220, 220, 320)
     static let inspectorWidth: (min: CGFloat, ideal: CGFloat, max: CGFloat) = (260, 280, 400)
     static let thumbnail: CGFloat = 44
 }
@@ -63,7 +65,6 @@ struct StatusLine: View {
                 .foregroundStyle(kind == .info ? .secondary : .primary)
                 .lineLimit(2)
                 .truncationMode(.tail)
-                .fixedSize(horizontal: false, vertical: true)
         }
         .font(.callout)
         .frame(maxWidth: .infinity, alignment: .leading)
