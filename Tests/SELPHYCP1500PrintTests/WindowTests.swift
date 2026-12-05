@@ -165,7 +165,8 @@ final class WindowTests: XCTestCase {
            FileManager.default.fileExists(atPath: profile) {
             try settings.chooseProfile(at: URL(fileURLWithPath: profile))
         }
-        let size = CGSize(width: 1240, height: 780)
+        // The runner's screen is 1024 points wide: a larger window would be squeezed to it.
+        let size = CGSize(width: 1024, height: 720)
         let selection = PhotoSelection()
         func main(_ name: String, photos: [URL] = files, theme: AppTheme, sidebar: Bool = true) throws {
             settings.theme = theme
@@ -186,6 +187,9 @@ final class WindowTests: XCTestCase {
         try main("04-photos-light", theme: .light)
         try main("05-photos-dark", theme: .dark)
         try main("06-sidebar-hidden-grey", theme: .neutralGrey, sidebar: false)
+        settings.theme = .neutralGrey
+        try snapshot(ContentView(initialPhotos: files, copiesReady: true).environment(settings).environment(selection), size: size,
+                     name: "06b-copies-ready-grey", dark: true, wait: 5, to: out)
         settings.language = .italian
         try main("07-photos-it-grey", theme: .neutralGrey)
         try snapshot(SettingsView().environment(settings), size: CGSize(width: 540, height: 680), name: "08-settings-it-grey", dark: true, wait: 1, to: out)

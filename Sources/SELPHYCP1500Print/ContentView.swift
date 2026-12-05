@@ -62,9 +62,17 @@ struct ContentView: View {
     }
 
     /// `initialPhotos` is only used to present the window with photos already loaded (snapshots).
-    init(initialPhotos: [URL] = []) {
+    /// `copiesReady` shows them as if their corrected copies had just been made (snapshots of the
+    /// banner and of the list; the photos themselves stand for the copies).
+    init(initialPhotos: [URL] = [], copiesReady: Bool = false) {
         _selectedPhotos = State(initialValue: initialPhotos)
         _previewPhoto = State(initialValue: initialPhotos.first)
+        if copiesReady, let first = initialPhotos.first {
+            _generatedCopies = State(initialValue: initialPhotos)
+            _generatedSources = State(initialValue: initialPhotos)
+            _generatedFolder = State(initialValue: first.deletingLastPathComponent())
+            _generatedSummary = State(initialValue: "Perceptual · BPC yes · PNG (lossless)")
+        }
     }
 
     private var statusMessage: String {
@@ -143,7 +151,9 @@ struct ContentView: View {
             }
             .animation(.easeInOut(duration: 0.18), value: inspectorVisible)
         }
-        .frame(minWidth: 900, minHeight: 560)
+        // Wide enough for the three columns at their ideal widths: below it the sidebar would be
+        // squeezed under its content.
+        .frame(minWidth: 980, minHeight: 600)
         .themed(settings.theme)
         .navigationTitle("SELPHY CP1500 Print")
         .navigationSubtitle(currentPhoto?.lastPathComponent ?? "")

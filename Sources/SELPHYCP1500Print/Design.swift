@@ -16,8 +16,8 @@ enum Design {
     static let largeCorner: CGFloat = 12
 
     /// Column widths of the main window.
-    static let sidebarWidth: (min: CGFloat, ideal: CGFloat, max: CGFloat) = (200, 240, 340)
-    static let inspectorWidth: (min: CGFloat, ideal: CGFloat, max: CGFloat) = (260, 300, 420)
+    static let sidebarWidth: (min: CGFloat, ideal: CGFloat, max: CGFloat) = (180, 220, 320)
+    static let inspectorWidth: (min: CGFloat, ideal: CGFloat, max: CGFloat) = (260, 280, 400)
     static let thumbnail: CGFloat = 44
 }
 

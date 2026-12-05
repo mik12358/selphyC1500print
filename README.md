@@ -13,7 +13,8 @@ A native macOS utility for experimental pre-correction of images (JPEG, JPEG XL,
 - Statistics window: ΔE00 statistics and histogram, ΔE00 distribution scope (image width/height, lightness, hue), a*-b* gamut plot, intent comparison, CSV/PDF export.
 - Printing through the macOS print dialog (AirPrint): the SELPHY and its borderless Postcard proposed, each copy sent as the printer's own 300 dpi raster (resampled only if needed, Lanczos in linear light), the queue checked before printing and each copy followed until it has come out.
 - Print validation assistant: test chart, blind print order, scanner check on a ColorChecker (all editions; default: Classic before November 2014), automatic analysis of the chart scans, gates and report.
-- English and Italian; light, dark and neutral grey themes.
+- A standard Mac window: photo sidebar with the state of each copy, preview, inspector with the settings and the analysis, actions in the toolbar and in the File menu (⌘O, ⌘R, ⌘S, ⌘P); a welcome screen with the three steps.
+- English and Italian; neutral grey theme by default (for judging colours), light and dark on request.
 - Inputs: JPEG, JPEG XL, PNG, TIFF (8/16 bit, any embedded RGB profile, greyscale/CMYK converted); EXIF orientation applied; originals never modified.
 
 ## Color workflow: important caveat
@@ -68,7 +69,7 @@ The plan, milestones and evidence levels are maintained in [`Documentation/ROADM
 
 - Source images are never modified; the app only reads them.
 - **Temporary copies**: "Generate corrected copies" writes the corrected files to a session folder, by default in the system temporary folder. In **Settings > Temporary copies** you can choose another folder (for example on a larger disk): the app then uses a subfolder named "SELPHY CP1500 Print temporary" inside it. Sessions older than 24 hours are removed when new copies are made; only the app's own session folders in that subfolder are removed, never anything else.
-- **Saving**: "Save to a folder…" copies the corrected files to a folder you choose. Files already there are never overwritten or deleted (a number is added to the name). The save folder is remembered between launches.
+- **Saving**: "Save" (toolbar, ⌘S) copies the corrected files to a folder you choose. Files already there are never overwritten or deleted (a number is added to the name). The save folder is remembered between launches.
 - A running conversion shows progress and can be cancelled (no files are left behind).
 - The preview is a model-based soft proof computed from the printer profile's forward model and the display's ColorSync profile: a simulation, not a print proof. It keeps its decoded and corrected data in memory, so changing a display option or going back to a photo is fast.
 - The app does not embed the ICC profile: you select it at runtime (a copy is kept at the repository root for the tests). Profiles, folders and photos are remembered with sandbox security-scoped bookmarks.

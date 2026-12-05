@@ -3,6 +3,33 @@
 Versioning: `0.0.x` pre-releases while verification is incomplete; `1.0.0` only once the
 checklist in `Documentation/RELEASE.md` is fully ticked.
 
+## [Unreleased]
+
+### Changed
+- **Interface redesigned** around the standard Mac layout: a sidebar with the photos (each says
+  whether its corrected copy is ready or must be made again after a change of settings), the
+  preview in the centre and an **inspector** on the right with the conversion, print and preview
+  settings and the analysis of the photo; the actions are in the **toolbar** (Add, Generate,
+  Print, Save, full screen, statistics, inspector).
+- A **welcome screen** with the three steps replaces the empty preview until there is a profile
+  and photos.
+- **Menus and shortcuts**: File > Add Photos (⌘O), Generate Corrected Copies (⌘R), Save (⌘S),
+  Print (⌘P); Help with the user guide, the release notes and a link to report a problem.
+- **Themes**: neutral grey is now the default; Light and Dark are the alternatives ("Follow the
+  system" is retired: a stored choice of it opens in neutral grey).
+- One status line with a symbol for each kind of message (progress, done, warning, error); the
+  conversion progress and Cancel are there, the toolbar stays still.
+- Validation assistant: before each sheet a sheet of the window shows the Image Optimize setting
+  in large type (ON in orange, OFF in grey) and says when it changes; the print order shows ON/OFF
+  badges; shorter session titles; the session record follows the theme.
+- Statistics: the mean and 95th-percentile labels of the histogram no longer overlap; table
+  columns sized to their content. Settings: the profile row no longer squeezes its buttons.
+
+### Maintenance
+- CI renders the windows in the three themes and publishes them to the `ui-snapshots` branch on
+  every push of `next`, for design review; the interface tests read the whole window, toolbar
+  included.
+
 ## [0.0.13] - 2026-12-05
 Thirteenth pre-release. Not verified on physical prints.
 

@@ -23,9 +23,16 @@ it prints through AirPrint (USB or Wi-Fi), without a Canon driver.
 
 ## 2. The main window
 
-- **Photos** (left, can be hidden with ⌃⌘S): add JPEG, JPEG XL, PNG or TIFF files with **Add…** or by
-  dragging them in. Click one to preview it. Originals are never modified.
-- **Preview** (right): choose what to look at in the view menu:
+Until there is something to preview, the window shows the three steps of the work — choose the
+printer profile, add the photos, generate then print or save — with the one to do now in
+evidence. Then it has three columns:
+
+- **Photos** (left; hide or show it with the sidebar button or ⌃⌘S): add JPEG, JPEG XL, PNG or
+  TIFF files with **+**, **File > Add Photos…** (⌘O) or by dragging them in; ↑ and ↓ move through
+  the list, ⌫ removes a photo (the trash button at the foot removes them all). Originals are never
+  modified. Once the copies are made, each photo says *Corrected copy ready*, or *Settings
+  changed* when the rendering intent, the format or the profile changed after they were made.
+- **Preview** (centre): choose what to look at in the view menu:
   - *Original* — the photo with its own colours (wide-gamut files keep their gamut);
   - *Without correction* — the expected print if the photo is sent as it is;
   - *With correction* — the expected print of the corrected copy;
@@ -35,15 +42,27 @@ it prints through AirPrint (USB or Wi-Fi), without a Canon driver.
   - *Out of gamut* — colours the print makes duller;
   - *Postcard layout* — the corrected copy on the 100 × 148 mm sheet.
   Zoom with the zoom control; the line under the image reads the colour under the pointer.
-- **Bottom bar**: the rendering intent (*Perceptual* by default; *Relative colorimetric* keeps
-  in-gamut colours more exactly) and the output format (PNG lossless by default, or JPEG), then
-  **Generate corrected copies**: every photo in the list is converted into a corrected copy (the
-  originals are not touched). The copies appear in the strip above the bar, where you can
-  **Print…** them or save them to a folder (they are temporary otherwise, removed after 24 hours).
+- **Inspector** (right; toolbar button or ⌥⌘I): the rendering intent (*Perceptual* by default;
+  *Relative colorimetric* keeps in-gamut colours more exactly), the output format (PNG lossless by
+  default, or JPEG), the placement on the Postcard, the preview options and what the model
+  predicts for the photo on screen.
+
+The toolbar holds the work: **Generate corrected copies** (⌘R) converts every photo in the list
+(the originals are not touched); **Print…** (⌘P) and **Save** (⌘S) act on the copies. A banner
+under the preview says how the copies were made and that they are temporary (removed after 24
+hours unless saved); Save goes to the remembered folder, and the banner offers another folder or
+forgetting it. The line at the bottom of the window reports what is happening, with the progress
+of a conversion and its **Cancel** button. **Help** opens this guide, the release notes and the
+page to report a problem.
 
 The preview is a soft proof: it uses the printer profile's model and your display's profile.
-*Simulate paper white* and *Monitor black* (view options) make it closer to the look of a print
-on paper; they change only what you see, not the copies.
+*Simulate paper white* and *Monitor black* (inspector) make it closer to the look of a print on
+paper; they change only what you see, not the copies.
+
+**Themes** (Settings > General): *Neutral grey* is the default — mid-grey panels and a middle grey
+(L* 50) around the photo, controls without the accent colour, so that colours and brightness are
+judged against a neutral surround, as in darktable. *Light* and *Dark* follow the system's
+colours; they are fine for everything except judging the colours of a photo.
 
 ## 3. Full-screen view
 
