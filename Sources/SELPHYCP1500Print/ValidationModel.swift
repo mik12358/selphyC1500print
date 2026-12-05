@@ -17,6 +17,11 @@ final class ValidationModel {
     var storageWarning: String?
     var report: String = ""
     var models: [ChartVariant: ScanSummary] = [:]
+    /// Printing the sheets from the assistant (ValidationModel+Printing).
+    var printingSheets = false
+    var printStatus: String?
+    @ObservationIgnored var printTask: Task<Void, Never>?
+    let printService = PrintService()
 
     let settings: AppSettings
     private let storeURL: URL?
@@ -119,7 +124,9 @@ final class ValidationModel {
         case .reference: return true
         case .scannerCheck: return d.scannerCheck != nil
         case .files: return d.exportedAt != nil
-        case .printing: return !d.record.isEmpty && PrintChecklist.items.allSatisfy { d.checklist[$0.key] == true }
+        case .printing:
+            return !d.plan.isEmpty && d.plan.allSatisfy { d.printed[$0.code] != nil }
+                && !d.record.isEmpty && PrintChecklist.items.allSatisfy { d.checklist[$0.key] == true }
         case .scannerAgain: return d.againCheck != nil
         case .scans:
             let charts = d.plan.filter { $0.chartVariant != nil }
@@ -161,6 +168,7 @@ final class ValidationModel {
         }
         data.plan = []
         data.exportedAt = nil
+        data.printed = [:]
     }
 
     /// Fills the five photographs with the test pictures that come with the app.
@@ -171,6 +179,7 @@ final class ValidationModel {
         }
         data.plan = []
         data.exportedAt = nil
+        data.printed = [:]
     }
 
     func makePlan() {
@@ -178,6 +187,7 @@ final class ValidationModel {
         data.plan = ValidationPlan.make(mode: data.mode, photos: roles)
         data.exportedAt = nil
         data.scans = [:]
+        data.printed = [:]
     }
 
     /// Writes the files to print, named by code, plus the print order and the key.
@@ -198,6 +208,8 @@ final class ValidationModel {
             data.exportFolderName = target.path
             data.exportFolderBookmark = try? Bookmarks.make(folder)
             data.exportedAt = Date()
+            // New files: none of them is printed yet.
+            data.printed = [:]
             errorMessage = nil
             message = trf("%d files written to %@.", plan.count, target.lastPathComponent)
             NSWorkspace.shared.activateFileViewerSelecting([target])

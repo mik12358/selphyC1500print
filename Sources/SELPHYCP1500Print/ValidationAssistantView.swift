@@ -271,7 +271,7 @@ enum PrintChecklist {
         [
             Item(key: "autoPowerOff", text: tr("On the printer: Setup > Auto power off set to Off (Image Optimize resets when the printer switches off).")),
             Item(key: "imageOptimize", text: tr("Before every sheet: Setup > Print settings > Image Optimize as the print order says (off, ON only where marked).")),
-            Item(key: "postcard", text: tr("In the print dialog: paper size Postcard (100 x 148 mm), the same scaling and borderless choice for every sheet.")),
+            Item(key: "postcard", text: tr("In the print dialog of the first sheet: the SELPHY and the borderless Postcard (100 x 148 mm), as proposed.")),
             Item(key: "pack", text: tr("One paper and ink pack for all the sheets.")),
             Item(key: "codes", text: tr("The code written on the back of every print, nothing else.")),
             Item(key: "rest", text: tr("The prints left to rest for at least 24 hours before scanning.")),

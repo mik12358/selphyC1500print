@@ -404,7 +404,8 @@ final class BuiltInTestPhotoTests: XCTestCase {
             try PairSheet.write(original: original, corrected: corrected, correctedFirst: true, to: url)
             let sheet = try PairSheet.image(at: url)
             let layout = PairSheet.layout(width: width, height: height)
-            XCTAssertEqual([sheet.width, sheet.height], height > width ? [1800, 1200] : [1200, 1800], "6 x 4 in, turned to fit two copies")
+            XCTAssertEqual([sheet.width, sheet.height], height > width ? [1748, 1181] : [1181, 1748],
+                           "the borderless Postcard in printer dots, turned to fit two copies")
             XCTAssertEqual(layout.sideBySide, height > width)
             XCTAssertFalse(layout.first.intersects(layout.second))
             for rect in [layout.first, layout.second] {

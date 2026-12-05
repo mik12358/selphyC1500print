@@ -34,10 +34,23 @@ final class PrintServiceTests: XCTestCase {
         XCTAssertEqual(PrintLayout.imageRect(imageSize: CGSize(width: 10, height: 10), in: .zero, fit: .fill), .zero)
     }
 
-    func testOrientationFollowsTheImage() {
-        XCTAssertEqual(PrintLayout.orientation(for: CGSize(width: 3000, height: 2000)), .landscape)
-        XCTAssertEqual(PrintLayout.orientation(for: CGSize(width: 2000, height: 3000)), .portrait)
-        XCTAssertEqual(PrintLayout.orientation(for: CGSize(width: 2000, height: 2000)), .portrait)
+    // MARK: Printer and paper
+
+    func testTheSELPHYAndItsBorderlessPostcardAreProposed() {
+        let printers = ["Office Laser", "Canon SELPHY CP1500", "Canon SELPHY CP1500 (2)"]
+        XCTAssertEqual(PrinterSetup.printer(remembered: "", available: printers), "Canon SELPHY CP1500")
+        XCTAssertEqual(PrinterSetup.printer(remembered: "Office Laser", available: printers), "Office Laser", "the printer chosen last time")
+        XCTAssertEqual(PrinterSetup.printer(remembered: "Gone", available: printers), "Canon SELPHY CP1500", "a printer no longer set up")
+        XCTAssertNil(PrinterSetup.printer(remembered: "", available: ["Office Laser"]), "no SELPHY: the system's choice")
+        XCTAssertTrue(PrinterSetup.isSELPHY("Canon_SELPHY_CP1500"))
+        XCTAssertTrue(PrinterSetup.isSELPHY("CP1500f3f310"))
+        XCTAssertFalse(PrinterSetup.isSELPHY("Office Laser"))
+
+        let none = PrintChoice(printer: "", paper: "")
+        XCTAssertEqual(PrinterSetup.paper(for: "Canon SELPHY CP1500", remembered: none), "Postcard.Fullbleed")
+        XCTAssertNil(PrinterSetup.paper(for: "Office Laser", remembered: none), "another printer keeps its own paper")
+        let bordered = PrintChoice(printer: "Canon SELPHY CP1500", paper: "Postcard")
+        XCTAssertEqual(PrinterSetup.paper(for: "Canon SELPHY CP1500", remembered: bordered), "Postcard", "the paper chosen last time")
     }
 
     // MARK: Drawing: the pixels reach the page untouched
@@ -90,8 +103,8 @@ final class PrintServiceTests: XCTestCase {
     func testFitIntoASquareLeavesBlankMargins() throws {
         let view = PrintImageView(image: try makeBandsImage(), fit: .fit, size: CGSize(width: 100, height: 100))
         let context = try render(view, width: 100, height: 100)
-        XCTAssertEqual(try pixel(context, x: 50, yFromTop: 5)[3], 0, "above the image: nothing drawn")
-        XCTAssertEqual(try pixel(context, x: 50, yFromTop: 95)[3], 0, "below the image: nothing drawn")
+        XCTAssertEqual(try pixel(context, x: 50, yFromTop: 5), [255, 255, 255, 255], "above the image: white, no ink")
+        XCTAssertEqual(try pixel(context, x: 50, yFromTop: 95), [255, 255, 255, 255], "below the image: white, no ink")
         assertPixel(try pixel(context, x: 50, yFromTop: 50), [40, 200, 40, 255])
     }
 
@@ -119,7 +132,7 @@ final class PrintServiceTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: url) }
         let operation = try PrintService.makeOperation(for: url, fit: .fit, printInfo: PrintService.defaultPrintInfo(), showsPanel: true)
         XCTAssertEqual(operation.jobTitle, url.deletingPathExtension().lastPathComponent)
-        XCTAssertEqual(operation.printInfo.orientation, .landscape, "a wide image is printed landscape")
+        XCTAssertEqual(operation.printInfo.orientation, .portrait, "the sheet stays portrait: a wide picture is turned by the raster")
         XCTAssertTrue(operation.showsPrintPanel)
         XCTAssertTrue(operation.view is PrintImageView)
         let second = try PrintService.makeOperation(for: url, fit: .fill, printInfo: PrintService.defaultPrintInfo(), showsPanel: false)
@@ -142,6 +155,8 @@ final class PrintServiceTests: XCTestCase {
         XCTAssertEqual(info.topMargin, 0)
         XCTAssertEqual(info.leftMargin, 0)
         XCTAssertEqual(info.scalingFactor, 1)
-        XCTAssertTrue(info.isHorizontallyCentered && info.isVerticallyCentered)
+        XCTAssertEqual(info.horizontalPagination, .clip, "the view covers the sheet exactly: never scaled")
+        XCTAssertEqual(info.verticalPagination, .clip)
+        XCTAssertEqual(info.orientation, .portrait)
     }
 }

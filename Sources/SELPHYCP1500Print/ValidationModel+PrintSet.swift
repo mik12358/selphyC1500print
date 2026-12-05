@@ -71,9 +71,10 @@ extension ValidationModel {
         var lines = [
             "SELPHY CP1500 print validation – files to print",
             "",
-            "Print the files in code order (P01, P02, ...) from Preview: File > Print, paper size Postcard (100 x 148 mm),",
-            "the same scaling and borderless choice for every sheet. Keep Auto Rotate on, so that portrait-oriented pictures",
-            "fill the sheet like the others. Write only the code on the back of each print.",
+            "Print the files in code order (P01, P02, ...) from the assistant (step Print session > Print the sheets):",
+            "it prints them on the borderless Postcard (100 x 148 mm), dot for dot, through the same path as the app's",
+            "Print button, and asks for the printer's Image Optimize setting before each sheet.",
+            "Write only the code on the back of each print.",
             "A photograph sheet holds two versions of the same picture: judge them on the measuring day.",
             "Before every sheet check on the printer: Setup > Print settings > Image Optimize (it resets at power-off).",
             "",

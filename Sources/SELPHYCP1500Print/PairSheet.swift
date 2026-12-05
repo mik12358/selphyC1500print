@@ -8,16 +8,16 @@ import UniformTypeIdentifiers
 /// difference between them is the correction. Which half holds which version is drawn at random
 /// with the plan and kept in the key.
 ///
-/// The sheet is 6 x 4 in at 300 ppi: a landscape-oriented photograph goes twice on a portrait
-/// sheet (top and bottom halves), a portrait-oriented one twice on a landscape sheet (left and
-/// right). The sheet is tagged sRGB like every corrected copy, so the printing path sends its
-/// values unchanged:
+/// The sheet is the borderless Postcard in printer dots (1181 x 1748 at 300 dpi, PrintRaster), so
+/// it is printed dot for dot: a landscape-oriented photograph goes twice on a portrait sheet (top
+/// and bottom halves), a portrait-oriented one twice on a landscape sheet (left and right). The
+/// sheet is tagged sRGB like every corrected copy, so the printing path sends its values unchanged:
 /// - the corrected half is the corrected copy, drawn without any colour conversion;
 /// - the original half is the original converted to sRGB by ColorSync (relative colorimetric for
-///   matrix profiles), which is what printing the original file from Preview does on this route.
+///   matrix profiles), which is what printing the original file does on this route.
 enum PairSheet {
-    static let longSide = 1800
-    static let shortSide = 1200
+    static let longSide = PrintRaster.postcardHeight
+    static let shortSide = PrintRaster.postcardWidth
     /// White border and gap between the halves (4 mm), so a borderless print crops nothing.
     static let margin = 48
 
@@ -62,33 +62,22 @@ enum PairSheet {
         return image
     }
 
-    /// Draws the sheet and writes it as an sRGB PNG at 300 ppi.
+    /// Makes the sheet and writes it as an sRGB PNG at 300 ppi. Both halves already hold sRGB
+    /// values: they are read without any colour conversion and only scaled (Lanczos in linear
+    /// light, PrintRaster).
     static func write(original: CGImage, corrected: CGImage, correctedFirst: Bool, to url: URL) throws {
         let layout = layout(width: original.width, height: original.height)
-        let sRGB = CGColorSpace(name: CGColorSpace.sRGB)!
-        guard let context = CGContext(
-            data: nil, width: layout.width, height: layout.height, bitsPerComponent: 8, bytesPerRow: layout.width * 4,
-            space: sRGB, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue | CGBitmapInfo.byteOrder32Big.rawValue) else {
-            throw ColorCorrectionService.CorrectionError.bitmapContext
+        var sheet = PrintRaster.Bitmap(white: layout.width, layout.height)
+        let halves = correctedFirst ? [corrected, original] : [original, corrected]
+        for (image, rect) in zip(halves, [layout.first, layout.second]) {
+            let half = try PrintRaster.resampled(try PrintRaster.bitmap(from: image), width: Int(rect.width), height: Int(rect.height))
+            sheet.paste(half, x: Int(rect.minX), y: Int(rect.minY))
         }
-        context.setFillColor(CGColor(colorSpace: sRGB, components: [1, 1, 1, 1])!)
-        context.fill(CGRect(x: 0, y: 0, width: layout.width, height: layout.height))
-        context.interpolationQuality = .high
-        // Core Graphics counts y from the bottom.
-        func flipped(_ rect: CGRect) -> CGRect {
-            CGRect(x: rect.minX, y: CGFloat(layout.height) - rect.maxY, width: rect.width, height: rect.height)
-        }
-        // Both halves already hold sRGB values: tagged with the context's own colour space, they
-        // are drawn without any colour conversion (only scaled).
-        let originalHalf = original.copy(colorSpace: sRGB) ?? original
-        let correctedHalf = corrected.copy(colorSpace: sRGB) ?? corrected
-        context.draw(correctedFirst ? correctedHalf : originalHalf, in: flipped(layout.first))
-        context.draw(correctedFirst ? originalHalf : correctedHalf, in: flipped(layout.second))
-        guard let sheet = context.makeImage(),
-              let destination = CGImageDestinationCreateWithURL(url as CFURL, UTType.png.identifier as CFString, 1, nil) else {
+        let image = try PrintRaster.image(from: sheet, space: CGColorSpace(name: CGColorSpace.sRGB)!)
+        guard let destination = CGImageDestinationCreateWithURL(url as CFURL, UTType.png.identifier as CFString, 1, nil) else {
             throw ColorCorrectionService.CorrectionError.imageEncoding(url)
         }
-        CGImageDestinationAddImage(destination, sheet, [kCGImagePropertyDPIWidth: 300, kCGImagePropertyDPIHeight: 300] as CFDictionary)
+        CGImageDestinationAddImage(destination, image, [kCGImagePropertyDPIWidth: 300, kCGImagePropertyDPIHeight: 300] as CFDictionary)
         guard CGImageDestinationFinalize(destination) else {
             throw ColorCorrectionService.CorrectionError.imageEncoding(url)
         }

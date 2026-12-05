@@ -175,9 +175,14 @@ final class ScannerFirstSessionTests: XCTestCase {
         XCTAssertEqual(model.resumeStep(profileChosen: true), .scannerCheck, "the scanner comes first")
         model.data.scannerCheck = check()
         XCTAssertEqual(model.resumeStep(profileChosen: true), .files)
+        model.makePlan()
         model.data.exportedAt = Date()
         model.data.record = "Date: today"
         for item in PrintChecklist.items { model.data.checklist[item.key] = true }
+        XCTAssertEqual(model.resumeStep(profileChosen: true), .printing, "every sheet is printed from the assistant first")
+        for item in model.data.plan {
+            model.data.printed[item.code] = PrintedSheet(date: Date(), printer: "Canon SELPHY CP1500", paper: PrinterSetup.borderlessPostcard)
+        }
         XCTAssertEqual(model.resumeStep(profileChosen: true), .scannerAgain, "measuring day starts with the ColorChecker again")
         model.data.againCheck = check()
         XCTAssertEqual(model.resumeStep(profileChosen: true), .scans)

@@ -35,7 +35,7 @@ extension ValidationAssistantView {
                         }
                         note(tr("Four free photographs (a portrait among leaves, a portrait with flowers, a Tuscan landscape, a market stall) and a pattern made for this test (hue ramps up to the most saturated colours, greys, shadow and highlight steps, the ColorChecker). Sources and licences are in TestPhotos/CREDITS.md inside the app. Your own photographs show the problems on the pictures you print."))
                     }
-                    note(tr("The black-and-white photograph settles how neutral greys print; skin tones, foliage and dark pictures show the typical problems."))
+                    note(tr("The pattern settles how neutral greys and the most saturated colours print; the photographs show skin tones, foliage, sky and strong colours on real pictures."))
                 }
                 .padding(.vertical, 4)
             }
@@ -46,7 +46,7 @@ extension ValidationAssistantView {
             }
             if !model.data.plan.isEmpty { printOrder }
             if let exported = model.data.exportedAt {
-                note(trf("Exported on %@ to %@. Open the files with Preview to print them.",
+                note(trf("Exported on %@ to %@. They are printed from the next step.",
                          exported.formatted(date: .abbreviated, time: .shortened), model.data.exportFolderName ?? ""))
             }
             note(tr("The files are named only by code (P01, P02, ...) in random order, so that you do not know which is which while printing and scanning. The key is written to a separate folder: open it only after scanning."))
@@ -58,6 +58,9 @@ extension ValidationAssistantView {
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), alignment: .leading)], alignment: .leading, spacing: 6) {
                 ForEach(model.data.plan) { item in
                     HStack(spacing: 6) {
+                        Image(systemName: model.data.printed[item.code] == nil ? "circle" : "checkmark.circle.fill")
+                            .foregroundStyle(model.data.printed[item.code] == nil ? Color.secondary : Color.green)
+                            .help(model.data.printed[item.code] == nil ? tr("Not printed yet") : tr("Printed"))
                         Text(item.code).font(.body.monospacedDigit().bold())
                         Text(item.imageOptimizeOn ? tr("Image Optimize ON") : tr("Image Optimize off"))
                             .foregroundStyle(item.imageOptimizeOn ? Color.orange : Color.secondary)
@@ -92,7 +95,8 @@ extension ValidationAssistantView {
 
     var printing: some View {
         VStack(alignment: .leading, spacing: 12) {
-            paragraph(tr("Print every sheet in code order, from Preview (File > Print), with the same paper and ink pack, in the same room and away from sunlight."))
+            paragraph(tr("Print the sheets from here, in code order: before each sheet the assistant tells you the printer's Image Optimize setting, and it goes on to the next only once the sheet has come out. The sheets go through the same path as the Print button of the main window. Use one paper and ink pack, in the same room and away from sunlight."))
+            printSheetsBox
             GroupBox(tr("Checklist")) {
                 VStack(alignment: .leading, spacing: 6) {
                     ForEach(PrintChecklist.items, id: \.key) { item in
@@ -104,7 +108,6 @@ extension ValidationAssistantView {
                 .padding(.vertical, 4)
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
-            if !model.data.plan.isEmpty { printOrder }
             GroupBox(tr("Session record")) {
                 VStack(alignment: .leading, spacing: 6) {
                     note(tr("Write down what can change the result: it goes into the report."))
@@ -117,6 +120,52 @@ extension ValidationAssistantView {
                 }
                 .padding(.vertical, 4)
             }
+        }
+    }
+
+    var printSheetsBox: some View {
+        GroupBox(tr("Print the sheets")) {
+            VStack(alignment: .leading, spacing: 8) {
+                HStack {
+                    if model.printingSheets {
+                        ProgressView().controlSize(.small)
+                        Text(model.printStatus ?? tr("Waiting for the print dialog…"))
+                            .fixedSize(horizontal: false, vertical: true)
+                        Spacer()
+                        Button(tr("Stop")) { model.stopPrintingSheets() }
+                    } else if model.data.exportedAt == nil || model.data.plan.isEmpty {
+                        Button(tr("Print the sheets…")) {}
+                            .disabled(true)
+                        Spacer()
+                    } else if let next = model.nextSheetToPrint {
+                        Button(model.data.printed.isEmpty ? tr("Print the sheets…") : trf("Continue from %@…", next.code)) {
+                            model.startPrintingSheets()
+                        }
+                        .buttonStyle(.borderedProminent)
+                        Spacer()
+                    } else {
+                        Label(tr("All the sheets are printed."), systemImage: "checkmark.circle").foregroundStyle(.green)
+                        Spacer()
+                    }
+                    if !model.data.printed.isEmpty && !model.printingSheets {
+                        Button(tr("Mark all as not printed")) { model.clearPrinted() }
+                    }
+                }
+                if model.data.exportedAt == nil || model.data.plan.isEmpty {
+                    note(tr("Export the files to print first (step Files to print)."))
+                } else {
+                    note(tr("The first sheet opens the print dialog: keep the SELPHY and the borderless Postcard proposed there; the other sheets use the same choice."))
+                }
+                if !model.unexpectedPapers.isEmpty {
+                    Label(trf("Some sheets were printed on another paper (%@): print every sheet on the borderless Postcard, or note it in the record.", model.unexpectedPapers.joined(separator: ", ")),
+                          systemImage: "exclamationmark.triangle")
+                        .foregroundStyle(.orange)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                if !model.data.plan.isEmpty { printOrder }
+            }
+            .padding(.vertical, 4)
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 }

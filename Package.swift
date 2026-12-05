@@ -31,9 +31,16 @@ let package = Package(
             path: "Sources/SELPHYColorCore",
             publicHeadersPath: "include"
         ),
+        // Read-only state of the printer queue and of the user's jobs (CUPS, macOS only).
+        .target(
+            name: "CPrintQueue",
+            path: "Sources/CPrintQueue",
+            publicHeadersPath: "include",
+            linkerSettings: [.linkedLibrary("cups")]
+        ),
         .executableTarget(
             name: "SELPHYCP1500Print",
-            dependencies: ["SELPHYColorCore"],
+            dependencies: ["SELPHYColorCore", "CPrintQueue"],
             path: "Sources/SELPHYCP1500Print"
         ),
         .testTarget(

@@ -1,0 +1,117 @@
+import CPrintQueue
+import Foundation
+
+/// The state of a printer queue and of the user's print jobs, read from the local print system
+/// (CUPS). Read-only. When the print system cannot be asked (nil results), printing still works:
+/// only the checks before and after sending are skipped.
+enum PrintQueue {
+    struct Status: Equatable, Sendable {
+        enum State: Equatable, Sendable { case idle, processing, stopped, unknown }
+        var queue: String
+        var state: State
+        var accepting: Bool?
+        /// IPP printer-state-reasons, without "none".
+        var reasons: [String]
+        var makeAndModel: String
+
+        var isPaused: Bool { state == .stopped || reasons.contains("paused") }
+    }
+
+    struct Job: Equatable, Sendable {
+        enum State: Equatable, Sendable {
+            case pending, held, processing, stopped, cancelled, aborted, completed, unknown
+            var isFinished: Bool { self == .cancelled || self == .aborted || self == .completed }
+        }
+        var id: Int
+        var state: State
+        var title: String
+        var created: Date
+    }
+
+    /// nil: the print system could not be asked. `.some(nil)`: there is no such queue.
+    static func status(of printer: String) -> Status?? {
+        var info = selphy_queue_info()
+        guard selphy_queue_status(printer, &info) == 1 else { return nil }
+        guard info.found == 1 else { return .some(nil) }
+        let state: Status.State = switch info.state {
+        case 3: .idle
+        case 4: .processing
+        case 5: .stopped
+        default: .unknown
+        }
+        return Status(queue: text(info.queue), state: state,
+                      accepting: info.accepting < 0 ? nil : info.accepting == 1,
+                      reasons: reasons(text(info.reasons)), makeAndModel: text(info.make_and_model))
+    }
+
+    /// The user's jobs on a queue, newest first; nil when the print system could not be asked.
+    static func jobs(on queue: String) -> [Job]? {
+        var buffer = [selphy_job_info](repeating: selphy_job_info(), count: 200)
+        let count = buffer.withUnsafeMutableBufferPointer { selphy_queue_jobs(queue, $0.baseAddress, Int32($0.count)) }
+        guard count >= 0 else { return nil }
+        return buffer.prefix(Int(count)).map { job in
+            let state: Job.State = switch job.state {
+            case 3: .pending
+            case 4: .held
+            case 5: .processing
+            case 6: .stopped
+            case 7: .cancelled
+            case 8: .aborted
+            case 9: .completed
+            default: .unknown
+            }
+            return Job(id: Int(job.id), state: state, title: text(job.title),
+                       created: Date(timeIntervalSince1970: TimeInterval(job.creation_time)))
+        }
+        .sorted { $0.id > $1.id }
+    }
+
+    /// The job made by printing `title` at `sent` (the newest with that title, not older than the sending).
+    static func job(titled title: String, on queue: String, sentAt sent: Date) -> Job?? {
+        guard let jobs = jobs(on: queue) else { return nil }
+        return .some(jobs.first { $0.title == title && $0.created >= sent.addingTimeInterval(-5) })
+    }
+
+    /// Splits printer-state-reasons; "none" means no reason.
+    static func reasons(_ text: String) -> [String] {
+        text.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty && $0 != "none" }
+    }
+
+    /// A sentence for the reasons a user can act on; nil when none of them matters.
+    static func explanation(of reasons: [String]) -> String? {
+        var sentences: [String] = []
+        func add(_ sentence: String) { if !sentences.contains(sentence) { sentences.append(sentence) } }
+        for reason in reasons {
+            // IPP adds a severity to a reason ("media-empty-error"); "offline-report" is a reason of its own.
+            var base = reason
+            for suffix in ["-error", "-warning", "-report"] where base.hasSuffix(suffix) && base != "offline-report" {
+                base.removeLast(suffix.count)
+            }
+            switch base {
+            case "paused":
+                add(tr("The printer's queue is paused: open it in System Settings > Printers & Scanners and resume it."))
+            case "media-empty", "media-needed":
+                add(tr("No paper: put paper in the cassette."))
+            case "media-jam":
+                add(tr("Paper jam: follow the instructions on the printer's screen."))
+            case "marker-supply-empty", "marker-supply-missing", "toner-empty":
+                add(tr("The ink cassette is used up or missing."))
+            case "media-size-mismatch", "media-type-mismatch", "media-mismatch":
+                add(tr("The paper or ink cassette in the printer does not match the paper size chosen."))
+            case "door-open", "cover-open", "interlock-open":
+                add(tr("A cover of the printer is open."))
+            case "offline", "offline-report", "connecting-to-device", "timed-out", "shutdown":
+                add(tr("The printer cannot be reached: check that it is on, awake and on the same network as the Mac."))
+            default:
+                continue
+            }
+        }
+        return sentences.isEmpty ? nil : sentences.joined(separator: " ")
+    }
+
+    private static func text<T>(_ tuple: T) -> String {
+        withUnsafeBytes(of: tuple) { raw in
+            String(decoding: raw.prefix { $0 != 0 }, as: UTF8.self)
+        }
+    }
+}

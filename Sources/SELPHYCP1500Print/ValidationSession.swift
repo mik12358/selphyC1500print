@@ -203,6 +203,13 @@ struct PhotoSlot: Codable, Equatable, Sendable {
     }
 }
 
+/// A sheet printed from the assistant: when, and on which printer and paper.
+struct PrintedSheet: Codable, Equatable, Sendable {
+    var date: Date
+    var printer: String
+    var paper: String
+}
+
 struct ScanEntry: Codable, Equatable, Sendable {
     var name: String
     var bookmark: Data
@@ -242,6 +249,8 @@ struct ValidationSessionData: Codable, Equatable {
     var scans: [String: ScanEntry] = [:]
     var visual: [VisualVerdict] = []
     var printerProfileDigest: Data?
+    /// The sheets printed from the assistant, by code.
+    var printed: [String: PrintedSheet] = [:]
 
     /// Reads a session written by this or an older version: a field the file does not have (an
     /// older version did not know it) keeps its default instead of making the whole file unreadable.
@@ -274,6 +283,7 @@ struct ValidationSessionData: Codable, Equatable {
         scans = try value(.scans, defaults.scans)
         visual = try value(.visual, defaults.visual)
         printerProfileDigest = try container.decodeIfPresent(Data.self, forKey: .printerProfileDigest)
+        printed = try value(.printed, defaults.printed)
     }
 
     init() {}
@@ -313,6 +323,7 @@ struct ValidationSessionData: Codable, Equatable {
         }
         plan = []
         scans = [:]
+        printed = [:]
         visual.removeAll { PhotoRole(rawValue: $0.photoRole)?.isRetired ?? false }
         return true
     }

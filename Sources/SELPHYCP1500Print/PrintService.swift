@@ -27,18 +27,66 @@ enum PrintLayout {
         let height = imageSize.height * scale
         return CGRect(x: bounds.midX - width / 2, y: bounds.midY - height / 2, width: width, height: height)
     }
+}
 
-    static func orientation(for imageSize: CGSize) -> NSPrintInfo.PaperOrientation {
-        imageSize.width > imageSize.height ? .landscape : .portrait
+/// The printer and paper used for printing, remembered between launches.
+struct PrintChoice: Equatable, Sendable {
+    var printer: String
+    var paper: String
+}
+
+/// Which printer and paper are proposed in the print dialog.
+@MainActor
+enum PrinterSetup {
+    /// The SELPHY's borderless Postcard (100 x 148 mm), as its AirPrint description names it.
+    nonisolated static let borderlessPostcard = "Postcard.Fullbleed"
+
+    nonisolated static func isSELPHY(_ name: String) -> Bool {
+        let lower = name.lowercased()
+        return lower.contains("selphy") || lower.contains("cp1500")
+    }
+
+    /// The remembered printer if it is still set up, else the first SELPHY; nil leaves the system's choice.
+    nonisolated static func printer(remembered: String, available: [String]) -> String? {
+        if !remembered.isEmpty, available.contains(remembered) { return remembered }
+        return available.first { isSELPHY($0) }
+    }
+
+    /// The paper to propose: the remembered one on the remembered printer, else the borderless
+    /// Postcard on a SELPHY.
+    nonisolated static func paper(for printer: String, remembered: PrintChoice) -> String? {
+        if printer == remembered.printer, !remembered.paper.isEmpty { return remembered.paper }
+        return isSELPHY(printer) ? borderlessPostcard : nil
+    }
+
+    /// Selects the printer and paper in `info`; what the system does not accept stays as it was.
+    static func apply(_ choice: PrintChoice, to info: NSPrintInfo) {
+        guard let printerName = printer(remembered: choice.printer, available: NSPrinter.printerNames),
+              let printer = NSPrinter(name: printerName) else { return }
+        info.printer = printer
+        if let paper = paper(for: printerName, remembered: choice) {
+            info.paperName = NSPrinter.PaperName(rawValue: paper)
+        }
+        PrintService.removeMargins(info)
+    }
+
+    /// What `info` now holds, to be remembered.
+    static func choice(in info: NSPrintInfo) -> PrintChoice {
+        PrintChoice(printer: info.printer.name, paper: info.paperName?.rawValue ?? "")
     }
 }
 
-/// Draws one image on one page. The image is drawn untouched: no resampling to a fixed size, no
-/// colour adjustment. Colour matching to the printer is whatever the system print path does with
-/// an sRGB-tagged image; this is what the physical validation (route equivalence) checks.
+/// Draws one image on one page. The picture is first made into the printer's own raster
+/// (PrintRaster): at 300 dpi, on whole printer dots from the top-left corner of the sheet, in the
+/// sRGB profile macOS uses for the SELPHY. The print system then has nothing left to resample or
+/// convert. No colour adjustment is made: a corrected copy holds the values the printer must get.
 final class PrintImageView: NSView {
     let image: CGImage
     let fit: PrintFit
+    /// The raster made for the current sheet, and the sheet it was made for.
+    private(set) var raster: (bitmap: PrintRaster.Bitmap, image: CGImage, area: PrintRaster.PixelRect, paper: CGSize)?
+    /// The last error while making the raster (shown by the print service).
+    private(set) var rasterError: Error?
 
     init(image: CGImage, fit: PrintFit, size: CGSize) {
         self.image = image
@@ -51,14 +99,40 @@ final class PrintImageView: NSView {
 
     override var isFlipped: Bool { false }
 
+    /// The sheet this view prints on: the paper and imageable area of the running operation, or
+    /// the view's own bounds (whole sheet printable) outside one.
+    private var sheet: (paper: CGSize, imageable: CGRect) {
+        if let info = NSPrintOperation.current?.printInfo, info.paperSize.width > 0, info.paperSize.height > 0 {
+            return (info.paperSize, info.imageablePageBounds)
+        }
+        return (bounds.size, bounds)
+    }
+
+    /// Makes the raster for a sheet (again only if the sheet changed).
+    @discardableResult
+    func prepareRaster(paper: CGSize, imageable: CGRect) -> Bool {
+        let area = PrintRaster.printableArea(paper: paper, imageable: imageable)
+        if let raster, raster.area == area, raster.paper == paper { return true }
+        do {
+            let bitmap = try PrintRaster.render(try PrintRaster.bitmap(from: image), area: area, fit: fit)
+            raster = (bitmap, try PrintRaster.image(from: bitmap), area, paper)
+            rasterError = nil
+            return true
+        } catch {
+            raster = nil
+            rasterError = error
+            return false
+        }
+    }
+
     override func draw(_ dirtyRect: NSRect) {
         guard let context = NSGraphicsContext.current?.cgContext else { return }
+        let sheet = self.sheet
+        guard prepareRaster(paper: sheet.paper, imageable: sheet.imageable), let raster else { return }
         context.saveGState()
-        context.clip(to: bounds)
-        context.interpolationQuality = .high
-        let rect = PrintLayout.imageRect(
-            imageSize: CGSize(width: image.width, height: image.height), in: bounds, fit: fit)
-        context.draw(image, in: rect)
+        // Dot for dot: no interpolation, the raster's pixels are the printer's dots.
+        context.interpolationQuality = .none
+        context.draw(raster.image, in: PrintRaster.pointRect(of: raster.area, paper: sheet.paper))
         context.restoreGState()
     }
 
@@ -69,10 +143,12 @@ final class PrintImageView: NSView {
 
     override func rectForPage(_ page: Int) -> NSRect { bounds }
 
-    /// The paper and orientation are chosen in the print panel: size the page after the choice.
+    /// The paper and orientation are chosen in the print panel: the view covers the whole sheet
+    /// chosen there, so that its coordinates are the sheet's.
     override func beginDocument() {
         if let info = NSPrintOperation.current?.printInfo {
-            setFrameSize(info.imageablePageBounds.size)
+            setFrameSize(info.paperSize)
+            prepareRaster(paper: info.paperSize, imageable: info.imageablePageBounds)
         }
         super.beginDocument()
     }
@@ -82,35 +158,59 @@ final class PrintImageView: NSView {
 final class PrintService {
     enum PrintError: LocalizedError {
         case unreadable(URL)
+        case raster(URL, Error)
 
         var errorDescription: String? {
             switch self {
             case .unreadable(let url): return trf("Cannot open %@ for printing.", url.lastPathComponent)
+            case .raster(let url, let error): return trf("Cannot prepare %@ for printing: %@", url.lastPathComponent, error.localizedDescription)
             }
         }
     }
 
+    /// A sheet handed to the print system.
+    struct SentSheet: Equatable, Sendable {
+        var file: URL
+        var title: String
+        var printer: String
+        var paper: String
+        var sentAt: Date
+    }
+
     enum Outcome {
-        case sent(Int)
-        case cancelled(sentBefore: Int)
-        case failed(Error)
+        case sent([SentSheet])
+        case cancelled(sent: [SentSheet])
+        case failed(Error, sent: [SentSheet])
+
+        var sent: [SentSheet] {
+            switch self {
+            case .sent(let sheets), .cancelled(let sheets), .failed(_, let sheets): sheets
+            }
+        }
     }
 
     /// Settings chosen in the panel are kept for the following sheets and the next print.
     private var printInfo = PrintService.defaultPrintInfo()
+    private var configured = false
     private var runDelegate: RunDelegate?
 
-    static func defaultPrintInfo() -> NSPrintInfo {
-        let info = (NSPrintInfo.shared.copy() as? NSPrintInfo) ?? NSPrintInfo()
+    /// No margins and no scaling: the view covers the sheet exactly.
+    static func removeMargins(_ info: NSPrintInfo) {
         info.topMargin = 0
         info.bottomMargin = 0
         info.leftMargin = 0
         info.rightMargin = 0
-        info.isHorizontallyCentered = true
-        info.isVerticallyCentered = true
-        info.horizontalPagination = .fit
-        info.verticalPagination = .fit
+        info.isHorizontallyCentered = false
+        info.isVerticallyCentered = false
+        info.horizontalPagination = .clip
+        info.verticalPagination = .clip
         info.scalingFactor = 1
+        info.orientation = .portrait
+    }
+
+    static func defaultPrintInfo() -> NSPrintInfo {
+        let info = (NSPrintInfo.shared.copy() as? NSPrintInfo) ?? NSPrintInfo()
+        removeMargins(info)
         return info
     }
 
@@ -122,11 +222,18 @@ final class PrintService {
         return image
     }
 
+    /// The sheet is always portrait: a landscape picture is turned by the raster, not by the
+    /// print system (PrintRaster).
     static func makeOperation(for url: URL, fit: PrintFit, printInfo: NSPrintInfo, showsPanel: Bool) throws -> NSPrintOperation {
         let image = try loadImage(from: url)
         let info = (printInfo.copy() as? NSPrintInfo) ?? NSPrintInfo()
-        info.orientation = PrintLayout.orientation(for: CGSize(width: image.width, height: image.height))
-        let view = PrintImageView(image: image, fit: fit, size: info.imageablePageBounds.size)
+        removeMargins(info)
+        let view = PrintImageView(image: image, fit: fit, size: info.paperSize)
+        // Made now for the proposed sheet, so that a picture that cannot be prepared stops here
+        // and not on a blank sheet; made again if another paper is chosen in the panel.
+        guard view.prepareRaster(paper: info.paperSize, imageable: info.imageablePageBounds) else {
+            throw PrintError.raster(url, view.rasterError ?? PrintError.unreadable(url))
+        }
         let operation = NSPrintOperation(view: view, printInfo: info)
         operation.jobTitle = url.deletingPathExtension().lastPathComponent
         operation.showsPrintPanel = showsPanel
@@ -134,21 +241,41 @@ final class PrintService {
         return operation
     }
 
-    /// Prints the files one after the other. The panel is shown for the first sheet only; the
-    /// paper size and options chosen there are reused for the others.
-    func print(files: [URL], fit: PrintFit, in window: NSWindow?) async -> Outcome {
-        var sent = 0
+    /// The printer the next print goes to unless changed in the panel (for the checks before printing).
+    func proposedPrinter(remembered: PrintChoice) -> String {
+        if !configured { configure(remembered) }
+        return printInfo.printer.name
+    }
+
+    private func configure(_ remembered: PrintChoice) {
+        PrinterSetup.apply(remembered, to: printInfo)
+        configured = true
+    }
+
+    /// Prints the files one after the other. The panel is shown for the first sheet only (when
+    /// `showsPanel`); the printer, paper and options chosen there are reused for the others and
+    /// for the next print.
+    func print(files: [URL], fit: PrintFit, remembered: PrintChoice, showsPanel: Bool = true, in window: NSWindow?) async -> Outcome {
+        if !configured { configure(remembered) }
+        var sent: [SentSheet] = []
         for (index, url) in files.enumerated() {
             let operation: NSPrintOperation
             do {
-                operation = try Self.makeOperation(for: url, fit: fit, printInfo: printInfo, showsPanel: index == 0)
+                operation = try Self.makeOperation(for: url, fit: fit, printInfo: printInfo, showsPanel: showsPanel && index == 0)
             } catch {
-                return .failed(error)
+                return .failed(error, sent: sent)
             }
+            let start = Date()
             let succeeded = await run(operation, in: window)
-            guard succeeded else { return .cancelled(sentBefore: sent) }
+            if let view = operation.view as? PrintImageView, let error = view.rasterError {
+                return .failed(PrintError.raster(url, error), sent: sent)
+            }
+            guard succeeded else { return .cancelled(sent: sent) }
             printInfo = operation.printInfo
-            sent += 1
+            Self.removeMargins(printInfo)
+            let choice = PrinterSetup.choice(in: operation.printInfo)
+            sent.append(SentSheet(file: url, title: operation.jobTitle ?? url.deletingPathExtension().lastPathComponent,
+                                  printer: choice.printer, paper: choice.paper, sentAt: start))
         }
         return .sent(sent)
     }

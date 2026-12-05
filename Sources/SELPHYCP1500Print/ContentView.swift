@@ -32,6 +32,8 @@ struct ContentView: View {
     @State private var generatedCopies: [URL] = []
     @State private var printService = PrintService()
     @State private var isPrinting = false
+    /// Follows the copies last sent until they are printed (cancelled by the next print).
+    @State private var followingPrint: Task<Void, Never>?
     @State private var generatedFolder: URL?
     @State private var generatedSummary = ""
     @State private var showingSaveFolderPicker = false
@@ -320,33 +322,76 @@ struct ContentView: View {
         }
     }
 
-    /// Sends the generated copies to the macOS print dialog (AirPrint is the only path for the CP1500).
+    /// Sends the generated copies to the macOS print dialog (AirPrint is the only path for the
+    /// CP1500), then follows them until they are printed.
     private func printCopies() {
         guard !generatedCopies.isEmpty, !isPrinting else { return }
         if !settings.hidePrintNotice, !confirmPrintNotice() { return }
         isPrinting = true
+        followingPrint?.cancel()
         let files = generatedCopies
         let fit = settings.printFit
         Task {
-            let outcome = await printService.print(files: files, fit: fit, in: NSApp.keyWindow)
+            let printer = printService.proposedPrinter(remembered: settings.printChoice)
+            if let problem = await PrintMonitor.problemBeforePrinting(printer), !Self.confirmPrinting(despite: problem) {
+                statusMessage = tr("Printing cancelled.")
+                isPrinting = false
+                return
+            }
+            let outcome = await printService.print(files: files, fit: fit, remembered: settings.printChoice, in: NSApp.keyWindow)
+            if let last = outcome.sent.last { settings.printChoice = PrintChoice(printer: last.printer, paper: last.paper) }
             switch outcome {
-            case .sent(let count):
-                statusMessage = trn(count, one: "Sent 1 copy to the printer.", other: "Sent %d copies to the printer.")
+            case .sent(let sheets):
+                statusMessage = trn(sheets.count, one: "Sent 1 copy to the printer.", other: "Sent %d copies to the printer.")
             case .cancelled(let sent):
-                statusMessage = sent == 0
+                statusMessage = sent.isEmpty
                     ? tr("Printing cancelled.")
-                    : trn(sent, one: "Printing cancelled after 1 copy.", other: "Printing cancelled after %d copies.")
-            case .failed(let error):
+                    : trn(sent.count, one: "Printing cancelled after 1 copy.", other: "Printing cancelled after %d copies.")
+            case .failed(let error, _):
                 statusMessage = trf("Printing failed: %@", error.localizedDescription)
             }
             isPrinting = false
+            let sent = outcome.sent
+            if !sent.isEmpty { followingPrint = Task { await follow(sent) } }
         }
+    }
+
+    /// Reports in the status line how the sent copies print, until the last one is out.
+    private func follow(_ sheets: [PrintService.SentSheet]) async {
+        for (index, sheet) in sheets.enumerated() {
+            let result = await PrintMonitor.follow(sheet) { progress in
+                guard case .printing(let explanation) = progress else { return }
+                let line = trf("Printing copy %d of %d…", index + 1, sheets.count)
+                statusMessage = explanation.map { line + " " + $0 } ?? line
+            }
+            switch result {
+            case .completed:
+                continue
+            case .failed(let reason):
+                statusMessage = trf("Copy %d of %d was not printed: %@", index + 1, sheets.count, reason)
+                return
+            case .printing, .unknown:
+                // Cannot be followed (or no longer followed): the status line keeps "sent".
+                return
+            }
+        }
+        statusMessage = trn(sheets.count, one: "1 copy printed.", other: "%d copies printed.")
+    }
+
+    /// Asks whether to print although the printer reports a problem.
+    private static func confirmPrinting(despite problem: String) -> Bool {
+        let alert = NSAlert()
+        alert.messageText = tr("The printer reports a problem")
+        alert.informativeText = problem
+        alert.addButton(withTitle: tr("Print anyway"))
+        alert.addButton(withTitle: tr("Cancel"))
+        return alert.runModal() == .alertFirstButtonReturn
     }
 
     private func confirmPrintNotice() -> Bool {
         let alert = NSAlert()
         alert.messageText = tr("Before printing")
-        alert.informativeText = tr("On the printer, switch Image Optimize off (Setup > Print settings): it would correct brightness and contrast again after this correction, and it resets when the printer is turned off. In the print dialog choose the Postcard paper size and leave scaling and any colour adjustment off. Printing is experimental and has not been validated with physical prints.")
+        alert.informativeText = tr("On the printer, switch Image Optimize off (Setup > Print settings): it would correct brightness and contrast again after this correction, and it resets when the printer is turned off. In the print dialog keep the SELPHY and the borderless Postcard the app proposes, and leave scaling and any colour adjustment off. Printing is experimental and has not been validated with physical prints.")
         alert.addButton(withTitle: tr("Continue"))
         alert.addButton(withTitle: tr("Cancel"))
         alert.showsSuppressionButton = true

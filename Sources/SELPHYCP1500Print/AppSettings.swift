@@ -57,8 +57,21 @@ enum OutputFormat: String, CaseIterable, Identifiable, Sendable, Hashable {
 @MainActor
 @Observable
 final class AppSettings {
+    /// The printer and paper last used in the print dialog (proposed again next time).
     var selectedPrinterName: String {
         didSet { defaults.set(selectedPrinterName, forKey: Keys.printerName) }
+    }
+
+    var selectedPaperName: String {
+        didSet { defaults.set(selectedPaperName, forKey: Keys.paperName) }
+    }
+
+    var printChoice: PrintChoice {
+        get { PrintChoice(printer: selectedPrinterName, paper: selectedPaperName) }
+        set {
+            if selectedPrinterName != newValue.printer { selectedPrinterName = newValue.printer }
+            if selectedPaperName != newValue.paper { selectedPaperName = newValue.paper }
+        }
     }
 
     var renderingIntent: RenderingIntent {
@@ -145,6 +158,7 @@ final class AppSettings {
         static let simulatePaperWhite = "previewSimulatePaperWhite"
         static let previewMonitorBlack = "previewMonitorBlack"
         static let printerName = "selectedPrinterName"
+        static let paperName = "selectedPaperName"
         static let renderingIntent = "renderingIntent"
         static let blackPointCompensation = "blackPointCompensation"
         static let outputFormat = "outputFormat"
@@ -164,6 +178,7 @@ final class AppSettings {
         self.language = language
         Localizer.shared.language = language
         self.selectedPrinterName = defaults.string(forKey: Keys.printerName) ?? ""
+        self.selectedPaperName = defaults.string(forKey: Keys.paperName) ?? ""
         self.renderingIntent = RenderingIntent(rawValue: defaults.string(forKey: Keys.renderingIntent) ?? "") ?? .perceptual
         self.blackPointCompensation = defaults.object(forKey: Keys.blackPointCompensation) as? Bool ?? false
         self.outputFormat = OutputFormat(rawValue: defaults.string(forKey: Keys.outputFormat) ?? "") ?? .png
