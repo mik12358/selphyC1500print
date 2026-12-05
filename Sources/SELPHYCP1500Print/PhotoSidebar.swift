@@ -126,7 +126,7 @@ struct PhotoSidebar: View {
                     .truncationMode(.middle)
                 switch state {
                 case .ready:
-                    status(tr("Copy ready"), symbol: "checkmark.circle.fill", color: .green)
+                    status(tr("Copy ready"), symbol: "checkmark", color: .green)
                 case .outdated:
                     status(tr("Settings changed"), symbol: "arrow.triangle.2.circlepath", color: .orange)
                 case .none:
@@ -157,7 +157,13 @@ struct PhotoSidebar: View {
     /// (coloured words were hard to read on the grey theme).
     private func status(_ text: String, symbol: String, color: Color) -> some View {
         HStack(spacing: Design.xs) {
-            Image(systemName: symbol).font(.caption2).foregroundStyle(color)
+            // A coloured disc drawn as a shape: the sidebar list draws row symbols in a colour
+            // of its own.
+            Circle()
+                .fill(color)
+                .frame(width: 11, height: 11)
+                .overlay(Image(systemName: symbol).font(.system(size: 6, weight: .heavy)).foregroundStyle(.white))
+                .accessibilityHidden(true)
             Text(text).font(.caption).foregroundStyle(Color.secondary)
         }
     }
