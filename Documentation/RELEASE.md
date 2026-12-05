@@ -42,10 +42,14 @@ every release's notes.
   checks nothing twice; a push that changes only documentation (`README.md`, `CHANGELOG.md`,
   `VALIDATION_PLAN.md`, `Documentation/`) runs the Linux checks (consistency, translations)
   without the macOS jobs.
-- On macOS, `test` (the Swift tests) and `package` (the .app and the window snapshots) run side
-  by side. The tests that compute run in parallel; those that open windows run one after another;
-  a last step checks that every listed test ran exactly once. Timings and model checks printed
-  by the tests are collected through `SELPHY_TEST_DIAGNOSTICS` into the summary annotation.
+- Three macOS jobs run side by side: `test` (the Swift tests that compute, in parallel, one
+  process per test), `windows` (the tests that open windows, one after another as before, then the
+  window snapshots) and `package` (the .app). The classes that open windows are named once, in the
+  workflow's `WINDOW_TESTS`; each job checks that every test it owns ran exactly once, so no test
+  can be lost between the two. Timings and model checks printed by the tests are collected through
+  `SELPHY_TEST_DIAGNOSTICS` into the summary annotation.
+- Tests that run in parallel must not share state: each uses its own temporary folders and
+  settings suite.
 
 ## Checklist for 1.0.0 (proposed; the owner confirms or edits it)
 - [ ] The owner has run the app on a real Mac: file pickers and bookmarks in the sandbox,

@@ -864,7 +864,11 @@ final class ColorCorrectionIntegrationTests: XCTestCase {
         let urls = try (0..<3).map { _ in try makeRGBJPEG() }
         defer { urls.forEach { try? FileManager.default.removeItem(at: $0) } }
         let originals = try urls.map { try Data(contentsOf: $0) }
-        let root = FileManager.default.temporaryDirectory.appendingPathComponent("SELPHYCP1500Print", isDirectory: true)
+        // A folder of its own: other tests, running at the same time, make sessions in the system one.
+        let parent = FileManager.default.temporaryDirectory.appendingPathComponent("selphy-cancel-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: parent, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: parent) }
+        let root = ColorCorrectionService.sessionRoot(in: parent)
         func sessions() -> Set<String> {
             Set((try? FileManager.default.contentsOfDirectory(atPath: root.path)) ?? [])
         }
@@ -873,7 +877,7 @@ final class ColorCorrectionIntegrationTests: XCTestCase {
         var reported: [[Int]] = []
         let complete = try ColorCorrectionService.prepareCopies(
             from: urls, printerProfileURL: profileURL,
-            intent: .relativeColorimetric, blackPointCompensation: false,
+            intent: .relativeColorimetric, blackPointCompensation: false, temporaryParent: parent,
             progress: { reported.append([$0, $1]) }
         )
         defer { try? FileManager.default.removeItem(at: complete.folder) }
@@ -884,7 +888,7 @@ final class ColorCorrectionIntegrationTests: XCTestCase {
         var done = 0
         XCTAssertThrowsError(try ColorCorrectionService.prepareCopies(
             from: urls, printerProfileURL: profileURL,
-            intent: .relativeColorimetric, blackPointCompensation: false,
+            intent: .relativeColorimetric, blackPointCompensation: false, temporaryParent: parent,
             progress: { completed, _ in done = completed },
             shouldCancel: { done >= 1 }
         )) { error in
@@ -896,7 +900,7 @@ final class ColorCorrectionIntegrationTests: XCTestCase {
         // Cancelled before the first photo: no work at all.
         XCTAssertThrowsError(try ColorCorrectionService.prepareCopies(
             from: urls, printerProfileURL: profileURL,
-            intent: .relativeColorimetric, blackPointCompensation: false,
+            intent: .relativeColorimetric, blackPointCompensation: false, temporaryParent: parent,
             shouldCancel: { true }
         ))
         XCTAssertEqual(sessions(), before)

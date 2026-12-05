@@ -19,6 +19,11 @@ on:
         type: boolean
         default: false
 
+env:
+  # The test classes that open windows: run one after another in the job "windows"; every other
+  # test runs in parallel in the job "test". One definition for both, so that no test is lost.
+  WINDOW_TESTS: '^SELPHYCP1500PrintTests\.(AppLifecycleTests|InterfaceDrawingTests|InterfaceTests|WindowTests)/'
+
 jobs:
   plan:
     # Decides what this run has to do, so that nothing is checked twice:
@@ -50,10 +55,10 @@ jobs:
             for id in $runs; do
               [ "$id" = "$GITHUB_RUN_ID" ] && continue
               jobs=$(gh api "repos/$repo/actions/runs/$id/jobs" \
-                       -q '[.jobs[] | select(.name == "core-linux" or .name == "test" or .name == "package") | select(.conclusion == "success")] | length' || echo 0)
+                       -q '[.jobs[] | select(.name == "core-linux" or .name == "test" or .name == "windows" or .name == "package") | select(.conclusion == "success")] | length' || echo 0)
               app=$(gh api "repos/$repo/actions/runs/$id/artifacts" \
                       -q '[.artifacts[] | select(.name == "SELPHY-CP1500-Print-app" and .expired == false)] | length' || echo 0)
-              if [ "$jobs" = 3 ] && [ "$app" = 1 ]; then reuse=$id; build=false; break; fi
+              if [ "$jobs" = 4 ] && [ "$app" = 1 ]; then reuse=$id; build=false; break; fi
             done
           fi
           if [ -n "$reuse" ]; then
@@ -99,9 +104,9 @@ jobs:
           python3 scripts/check-translations.py
 
   test:
-    # The build and every Swift test. The tests that compute run in parallel (one process per
-    # test); the tests that open windows run one after another, as before, so that they cannot
-    # disturb each other. A last step checks that every listed test ran exactly once.
+    # The build and the Swift tests that compute, in parallel (one process per test). The tests
+    # that open windows run in the job "windows", one after another as before, so that they cannot
+    # disturb each other. Each job checks that every test it owns ran exactly once.
     needs: plan
     if: needs.plan.outputs.build == 'true'
     runs-on: xcode-27
@@ -112,7 +117,6 @@ jobs:
       SELPHY_TEST_PRINTER_PROFILE: ${{ github.workspace }}/ICC-Profile165-CP1500.icc
       # Timings and model checks printed by the tests (the parallel runner shows only failures).
       SELPHY_TEST_DIAGNOSTICS: ${{ github.workspace }}/.test-diagnostics.txt
-      WINDOW_TESTS: '^SELPHYCP1500PrintTests\.(AppLifecycleTests|InterfaceDrawingTests|InterfaceTests|WindowTests)/'
     steps:
       - name: Check out repository
         uses: actions/checkout@v7
@@ -141,27 +145,19 @@ jobs:
           swift test list --skip-build > "$RUNNER_TEMP/tests.txt"
           total=$(grep -c . "$RUNNER_TEMP/tests.txt")
           windows=$(grep -cE "$WINDOW_TESTS" "$RUNNER_TEMP/tests.txt")
-          echo "$total tests, $windows of them with windows"
+          echo "$total tests, $windows of them with windows (job windows)"
           [ "$total" -gt 0 ] && [ "$windows" -gt 0 ] || { echo "::error::no tests listed"; exit 1; }
       - name: Run the computing tests (in parallel)
         run: |
           set -o pipefail
           swift test --skip-build --parallel --skip "$WINDOW_TESTS" --xunit-output "$RUNNER_TEMP/parallel.xml" 2>&1 | tee "$RUNNER_TEMP/parallel.log"
-      - name: Run the window tests (one after another)
+      - name: Every computing test ran exactly once
         if: ${{ !cancelled() }}
         run: |
-          set -o pipefail
-          swift test --skip-build --filter "$WINDOW_TESTS" 2>&1 | tee "$RUNNER_TEMP/windows.log"
-      - name: Every test ran exactly once
-        if: ${{ !cancelled() }}
-        run: |
-          total=$(grep -c . "$RUNNER_TEMP/tests.txt")
-          windows=$(grep -cE "$WINDOW_TESTS" "$RUNNER_TEMP/tests.txt")
-          ran_parallel=$(grep -o '<testcase ' "$RUNNER_TEMP/parallel.xml" 2>/dev/null | wc -l | tr -d ' ')
-          ran_windows=$(grep -oE 'Executed [0-9]+ tests' "$RUNNER_TEMP/windows.log" 2>/dev/null | tail -1 | grep -oE '[0-9]+' || echo 0)
-          echo "listed $total; ran $ran_parallel in parallel + $ran_windows with windows (listed $windows)"
-          [ "$ran_parallel" -eq $((total - windows)) ] && [ "$ran_windows" -eq "$windows" ] || {
-            echo "::error::tests listed and tests run differ: $total listed, $ran_parallel + $ran_windows run"; exit 1; }
+          listed=$(grep -cvE "$WINDOW_TESTS" "$RUNNER_TEMP/tests.txt")
+          ran=$(grep -o '<testcase ' "$RUNNER_TEMP/parallel.xml" 2>/dev/null | wc -l | tr -d ' ')
+          echo "computing tests: $listed listed, $ran run"
+          [ "$ran" -eq "$listed" ] || { echo "::error::computing tests: $listed listed, $ran run"; exit 1; }
       - name: Publish test diagnostics as annotations
         if: always()
         run: |
@@ -169,23 +165,19 @@ jobs:
           # Annotations are truncated at 4096 characters: put the verdict first.
           body=$( {
             grep -oE '<testsuite [^>]*' "$RUNNER_TEMP/parallel.xml" 2>/dev/null | head -1 | sed 's/^/parallel: /'
-            grep -E "Executed [0-9]+ tests" "$RUNNER_TEMP/windows.log" 2>/dev/null | tail -1 | sed 's/^/windows: /'
-            cat "$RUNNER_TEMP/parallel.log" "$RUNNER_TEMP/windows.log" 2>/dev/null | grep -E "error:|Test Case .* failed" | head -30
+            grep -E "error:|Test Case .* failed" "$RUNNER_TEMP/parallel.log" 2>/dev/null | head -30
             grep -E "End-to-end|JPEG penalty|Preview check" "$SELPHY_TEST_DIAGNOSTICS" 2>/dev/null | head -25
           } | cut -c1-300 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')
-          echo "::notice title=swift test summary::${body}"
+          echo "::notice title=swift test summary (computing tests)::${body}"
 
   package:
-    # The .app (release build, ad-hoc signature) and the window snapshots for design review, in
-    # parallel with the tests. A release publishes only an app whose commit passed every job.
+    # The .app (release build, ad-hoc signature), in parallel with the tests. A release publishes
+    # only an app whose commit passed every job.
     needs: plan
     if: needs.plan.outputs.build == 'true'
     runs-on: xcode-27
     permissions:
-      # contents: write only for the ui-snapshots branch (step "Publish window snapshots").
-      contents: write
-    env:
-      SELPHY_TEST_PRINTER_PROFILE: ${{ github.workspace }}/ICC-Profile165-CP1500.icc
+      contents: read
     steps:
       - name: Check out repository
         uses: actions/checkout@v7
@@ -214,8 +206,54 @@ jobs:
           path: |
             ${{ runner.temp }}/${{ env.ZIP_NAME }}
             ${{ runner.temp }}/${{ env.ZIP_NAME }}.sha256
+
+  windows:
+    # The tests that open windows, one after another (they drive the real windows through the
+    # accessibility API), then the window snapshots for design review.
+    needs: plan
+    if: needs.plan.outputs.build == 'true'
+    runs-on: xcode-27
+    permissions:
+      # contents: write only for the ui-snapshots branch (step "Publish window snapshots").
+      contents: write
+    env:
+      SELPHY_TEST_PRINTER_PROFILE: ${{ github.workspace }}/ICC-Profile165-CP1500.icc
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+      - name: Select the newest Xcode
+        run: |
+          newest=$(ls -d /Applications/Xcode_*.app 2>/dev/null | grep -v -i beta | sort -V | tail -1)
+          if [ -n "$newest" ]; then sudo xcode-select -s "$newest/Contents/Developer"; fi
+      - name: Build package and tests
+        run: swift build --build-tests
+      - name: List the window tests
+        run: |
+          swift test list --skip-build | grep -E "$WINDOW_TESTS" > "$RUNNER_TEMP/window-tests.txt" || true
+          echo "$(grep -c . "$RUNNER_TEMP/window-tests.txt") window tests"
+      - name: Run the window tests (one after another)
+        if: ${{ !cancelled() }}
+        run: |
+          set -o pipefail
+          swift test --skip-build --filter "$WINDOW_TESTS" 2>&1 | tee "$RUNNER_TEMP/windows.log"
+      - name: Every window test ran exactly once
+        if: ${{ !cancelled() }}
+        run: |
+          listed=$(grep -c . "$RUNNER_TEMP/window-tests.txt")
+          ran=$(grep -oE 'Executed [0-9]+ tests' "$RUNNER_TEMP/windows.log" 2>/dev/null | tail -1 | grep -oE '[0-9]+' || echo 0)
+          echo "window tests: $listed listed, $ran run"
+          [ "$listed" -gt 0 ] && [ "$ran" -eq "$listed" ] || { echo "::error::window tests: $listed listed, $ran run"; exit 1; }
+      - name: Publish the window test summary as an annotation
+        if: always()
+        run: |
+          body=$( {
+            grep -E "Executed [0-9]+ tests" "$RUNNER_TEMP/windows.log" 2>/dev/null | tail -1
+            grep -E "error:|Test Case .* failed" "$RUNNER_TEMP/windows.log" 2>/dev/null | head -30
+          } | cut -c1-300 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')
+          echo "::notice title=swift test summary (window tests)::${body}"
       - name: Render window snapshots (for design review; never fails the build)
-        if: ${{ github.ref == 'refs/heads/next' || github.event_name == 'pull_request' }}
+        # Also after failed tests: the snapshots help to see what went wrong.
+        if: ${{ !cancelled() && (github.ref == 'refs/heads/next' || github.event_name == 'pull_request') }}
         continue-on-error: true
         run: |
           mkdir -p "$RUNNER_TEMP/snapshots"
@@ -223,7 +261,7 @@ jobs:
           body=$( { tail -25 "$RUNNER_TEMP/snap.log"; ls -la "$RUNNER_TEMP/snapshots"; } | cut -c1-240 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')
           echo "::notice title=window snapshots::${body}"
       - name: Upload window snapshots
-        if: ${{ github.ref == 'refs/heads/next' || github.event_name == 'pull_request' }}
+        if: ${{ !cancelled() && (github.ref == 'refs/heads/next' || github.event_name == 'pull_request') }}
         uses: actions/upload-artifact@v7
         with:
           name: window-snapshots
@@ -232,7 +270,7 @@ jobs:
       - name: Publish window snapshots to the ui-snapshots branch (design review of next)
         # The artifact storage is not reachable from every review environment; the branch is.
         # One commit, replaced on every push of next: the branch never grows.
-        if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/next' }}
+        if: ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/next' }}
         continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
@@ -258,8 +296,9 @@ jobs:
       always() && needs.plan.result == 'success' &&
       (startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.release && github.ref == 'refs/heads/main')) &&
       (needs.plan.outputs.reuse_run != '' ||
-       (needs.core-linux.result == 'success' && needs.test.result == 'success' && needs.package.result == 'success'))
-    needs: [plan, core-linux, test, package]
+       (needs.core-linux.result == 'success' && needs.test.result == 'success' &&
+        needs.windows.result == 'success' && needs.package.result == 'success'))
+    needs: [plan, core-linux, test, windows, package]
     runs-on: ubuntu-latest
     permissions:
       contents: write
