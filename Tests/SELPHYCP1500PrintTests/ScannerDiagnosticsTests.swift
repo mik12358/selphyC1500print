@@ -254,7 +254,8 @@ final class ScannerFirstSessionTests: XCTestCase {
         let suite = "selphy-scanner-\(UUID().uuidString)"
         addTeardownBlock { UserDefaults().removePersistentDomain(forName: suite) }
         let settings = AppSettings(defaults: try XCTUnwrap(UserDefaults(suiteName: suite)))
-        let profile = fixtures.appendingPathComponent("scanner-shaper.icc")
+        let profile = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Fixtures/scanner-shaper.icc")
         let model = ValidationModel(settings: settings, storeURL: nil)
         XCTAssertNil(model.data.scannerProfileName, "nothing remembered yet")
         model.setScannerProfile(profile)
