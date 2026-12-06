@@ -99,12 +99,19 @@ struct SheetsLayoutView: View {
 
     var body: some View {
         GeometryReader { geometry in
-            content(sheetHeight: Self.sheetHeight(for: geometry.size, sheets: arrangement.sheets.count))
+            let height = Self.sheetHeight(for: geometry.size, sheets: arrangement.sheets.count)
+            content(sheetHeight: height, columns: Self.columns(for: geometry.size.width, sheetHeight: height))
         }
         .task(id: arrangement.photos) { await loadThumbnails() }
     }
 
-    private func content(sheetHeight: CGFloat) -> some View {
+    /// How many sheets fit side by side.
+    static func columns(for width: CGFloat, sheetHeight: CGFloat) -> Int {
+        let column = sheetHeight * CGFloat(PrintRaster.postcardWidth) / CGFloat(PrintRaster.postcardHeight) + 24
+        return max(1, Int((width - 2 * Design.m - 2 * Design.s + Design.l) / (column + Design.l)))
+    }
+
+    private func content(sheetHeight: CGFloat, columns: Int) -> some View {
         VStack(alignment: .leading, spacing: Design.s) {
             HStack(spacing: Design.m) {
                 Text(trf("%d photos on %d sheets · %d per sheet", arrangement.photos.count, arrangement.sheets.count, layout.rawValue))
@@ -114,7 +121,8 @@ struct SheetsLayoutView: View {
                     .disabled(arrangement.isListOrder(of: listPhotos))
             }
             ScrollView {
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: sheetHeight * 0.68 + 24), spacing: Design.l, alignment: .top)],
+                LazyVGrid(columns: Array(repeating: GridItem(.fixed(sheetHeight * CGFloat(PrintRaster.postcardWidth) / CGFloat(PrintRaster.postcardHeight) + 24),
+                                                             spacing: Design.l, alignment: .top), count: columns),
                           alignment: .leading, spacing: Design.l) {
                     ForEach(Array(arrangement.sheets.enumerated()), id: \.offset) { sheetIndex, places in
                         VStack(spacing: Design.xs) {
