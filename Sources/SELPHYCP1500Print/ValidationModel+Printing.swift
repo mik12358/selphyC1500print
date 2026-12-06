@@ -16,9 +16,14 @@ extension ValidationModel {
         Array(Set(data.printed.values.map(\.paper)).subtracting([PrinterSetup.borderlessPostcard])).sorted()
     }
 
-    /// The paper the sheets of this session are printed on: the borderless Postcard, or the one
-    /// the user chose to go on with.
-    var sessionPaper: String { data.acceptedPaper ?? PrinterSetup.borderlessPostcard }
+    /// The paper the sheets of this session are printed on: the one the user chose to go on with;
+    /// else the one every sheet printed so far is on (a sheet printed again matches the others,
+    /// also in a session printed with an earlier version); else the borderless Postcard.
+    var sessionPaper: String {
+        if let accepted = data.acceptedPaper { return accepted }
+        let papers = papersUsed
+        return papers.count == 1 ? papers[0].paper : PrinterSetup.borderlessPostcard
+    }
 
     /// The known papers of the printed sheets, each with its sheets in code order.
     var papersUsed: [(paper: String, codes: [String])] {

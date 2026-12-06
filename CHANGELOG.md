@@ -3,6 +3,14 @@
 Versioning: `0.0.x` pre-releases while verification is incomplete; `1.0.0` only once the
 checklist in `Documentation/RELEASE.md` is fully ticked.
 
+## [Unreleased]
+
+### Fixed
+- **A sheet printed again matches the others**: the print dialog now proposes the paper every
+  sheet printed so far is on — the Postcard with a border too, also for sheets printed with an
+  earlier version — instead of always the borderless Postcard, which mixed papers and stopped the
+  printing.
+
 ## [0.0.17] - 2026-12-06
 Seventeenth pre-release: a clearer print validation assistant (what is printed and why, steps in
 order, no checklist to tick, paper handling, sheets printed again). Not verified on physical prints.

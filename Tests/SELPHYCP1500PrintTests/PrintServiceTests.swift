@@ -194,13 +194,18 @@ final class PrintServiceTests: XCTestCase {
         XCTAssertFalse(model.hasMixedPapers)
         XCTAssertTrue(model.isDone(.printing, profileChosen: true), "every sheet on the same paper")
         XCTAssertTrue(model.paperForReport?.hasPrefix("Postcard for every sheet") ?? false)
+        XCTAssertEqual(model.sessionPaper, "Postcard", "a sheet printed again is proposed on the paper of the others")
+        model.data.printed[plan[0].code] = nil
+        XCTAssertEqual(model.sessionPaper, "Postcard", "also with one sheet to print again")
         XCTAssertEqual(PrinterSetup.paperTitle("Postcard"), "Postcard (with border)")
         XCTAssertEqual(PrinterSetup.paperTitle(PrinterSetup.borderlessPostcard), "Postcard (borderless)")
+        model.data.printed[plan[0].code] = PrintedSheet(date: Date(), printer: "Canon SELPHY CP1500", paper: "Postcard")
         // One sheet on the borderless Postcard among them: mixed, and that one is the odd one out.
         model.data.printed[plan[2].code] = PrintedSheet(date: Date(), printer: "Canon SELPHY CP1500", paper: PrinterSetup.borderlessPostcard)
         XCTAssertTrue(model.hasMixedPapers)
         XCTAssertFalse(model.isDone(.printing, profileChosen: true), "mixed papers: not done")
         XCTAssertEqual(model.sheetsOffTheMainPaper, [plan[2].code])
+        XCTAssertEqual(model.sessionPaper, PrinterSetup.borderlessPostcard, "mixed: the borderless Postcard is proposed")
         XCTAssertTrue(model.paperForReport?.hasPrefix("mixed") ?? false)
         // As many on each paper: the borderless Postcard is the one kept.
         let two = Array(plan.prefix(2))
