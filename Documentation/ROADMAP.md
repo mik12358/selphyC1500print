@@ -121,7 +121,7 @@ Correction of an earlier statement: the darkest the printer can print is L* 13.2
 - [x] Visual review in CI: the windows rendered in the three themes and published to the `ui-snapshots` branch on every push of `next`; the interface tests read the whole window, toolbar included.
 - [ ] Check on a real Mac: sidebar selection and vibrancy, toolbar glass, the assistant's selected row (the CI rendering cannot draw them).
 
-### M3.6 - Gamut slice and selection on the preview (owner request, 2026-12-06)
+### M3.6 - Gamut slice and selection on the preview (owner request, 2026-12-06; released in 0.0.16)
 - [x] Lightness-chroma slice of the printer's and sRGB's gamuts at a chosen hue, with the photo's colours of that hue.
 - [x] Hue sector and lightness-chroma region selected in the Statistics window, highlighted on the main preview (the rest dimmed).
 - [x] Arrows from the photo's colours to the predicted print, with and without correction (per-pixel uncorrected prediction in the analysis maps).

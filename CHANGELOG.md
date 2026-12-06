@@ -3,7 +3,9 @@
 Versioning: `0.0.x` pre-releases while verification is incomplete; `1.0.0` only once the
 checklist in `Documentation/RELEASE.md` is fully ticked.
 
-## [Unreleased]
+## [0.0.16] - 2026-12-06
+Sixteenth pre-release: the gamut slice at a hue with the selection shown on the preview and the
+arrows to the predicted print; a faster CI with the same checks. Not verified on physical prints.
 
 ### Added
 - **Gamut slice at a hue** (Statistics window): click a hue in the a*-b* plot, or choose it with
