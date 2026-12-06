@@ -294,6 +294,11 @@ struct PreviewPanel: View {
                     ) {
                         ZStack {
                             imageContent(for: preview)
+                            // The colours selected in the Statistics window's gamut plots (the rest dimmed).
+                            GamutMaskOverlay(
+                                photo: photo,
+                                aspect: CGFloat(preview.original.width) / CGFloat(max(1, preview.original.height))
+                            )
                             // The strip under the pointer in the Statistics window's ΔE distribution.
                             ScopeMarkerOverlay(
                                 photo: photo,
@@ -308,6 +313,9 @@ struct PreviewPanel: View {
             }
         }
         .frame(maxWidth: .infinity, minHeight: 200, maxHeight: .infinity)
+        .overlay(alignment: .topLeading) {
+            if mode != .layout { GamutSelectionBadge(photo: photo) }
+        }
         .clipShape(RoundedRectangle(cornerRadius: Design.corner))
         // Behind the photo: the middle grey (L* 50) in every theme, unless switched off; then the
         // theme's own colour.
@@ -569,7 +577,7 @@ private struct HeatLegend: View {
 
 /// An image scaled to fit, keeping its aspect ratio. The image carries its own colour space,
 /// so the system shows it correctly on the display.
-private struct ImageFit: View {
+struct ImageFit: View {
     let image: CGImage
 
     var body: some View {

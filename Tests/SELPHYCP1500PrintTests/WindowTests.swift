@@ -255,6 +255,38 @@ final class WindowTests: XCTestCase {
             .padding(16)
             .background(Color(nsColor: .windowBackgroundColor))
             try snapshot(scopes, size: CGSize(width: 900, height: 1260), name: "14-scope-en", wait: 1, to: out)
+
+            // The gamut plots with a hue selected (the photo's most common saturated hue): the slice
+            // with the arrows to the print with and without correction, and the photo with the rest dimmed.
+            let surface = try XCTUnwrap(GamutSurface.printer(icc: profile))
+            let hues = (0..<maps.count).map { maps.intended(at: $0) }.filter { $0.chroma > 15 }.map { Double($0.hue) }.sorted()
+            let hue = hues.isEmpty ? 40 : hues[hues.count / 2].rounded()
+            var selection = GamutSelection(hue: hue)
+            let points = SlicePoint.sample(maps, selection: selection)
+            let printerSlice = HueSlice(surface: surface, hue: hue), sRGBSlice = HueSlice(surface: .sRGB, hue: hue)
+            selection.region = GamutSelection.Region(lightness: 35...75, chroma: 15...60)
+            for shift in [PrintShift.corrected, .uncorrected] {
+                let plots = HStack(alignment: .top, spacing: 14) {
+                    GamutPlotView(printer: surface.outline, points: GamutPoint.sample(maps), selection: selection, onSelectHue: { _ in })
+                    HueSlicePlotView(printer: printerSlice, sRGB: sRGBSlice, points: points, shift: shift,
+                                     region: selection.region, onRegion: { _ in })
+                }
+                .padding(16)
+                .background(Color(nsColor: .windowBackgroundColor))
+                try snapshot(plots, size: CGSize(width: 880, height: 480), name: "14b-gamut-slice-\(shift.rawValue)", wait: 1, to: out)
+            }
+            let (mask, share) = GamutSelectionMask.make(maps, selection: selection)
+            GamutHighlight.shared.mask = GamutHighlight.Mask(photo: files[0], image: try XCTUnwrap(mask), share: share, summary: selection.summary)
+            let photoImage = try XCTUnwrap(CGImageSourceCreateImageAtIndex(try XCTUnwrap(CGImageSourceCreateWithURL(files[0] as CFURL, nil)), 0, nil))
+            let masked = ZStack {
+                ImageFit(image: photoImage)
+                GamutMaskOverlay(photo: files[0], aspect: CGFloat(photoImage.width) / CGFloat(photoImage.height))
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .overlay(alignment: .topLeading) { GamutSelectionBadge(photo: files[0]) }
+            .background(ThemePalette.middleGrey)
+            try snapshot(masked, size: CGSize(width: 720, height: 520), name: "14c-gamut-selection-on-photo", dark: true, wait: 1, to: out)
+            GamutHighlight.shared.clear()
         }
 
         // The print validation assistant: introduction and choice of the ColorChecker edition.

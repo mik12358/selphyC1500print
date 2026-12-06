@@ -15,7 +15,19 @@ final class StatisticsModel {
     private(set) var scope: DeltaEScope?
     private(set) var gamutPoints: [GamutPoint] = []
     private(set) var printerOutline: GamutOutline?
+    @ObservationIgnored private var printerSurface: GamutSurface?
     @ObservationIgnored private var outlineDigest: Data?
+
+    /// The lightness-chroma slice at the selected hue, with the photo's colours of that hue.
+    struct SliceData {
+        let printer: HueSlice
+        let sRGB: HueSlice
+        let points: [SlicePoint]
+    }
+    private(set) var slice: SliceData?
+    /// Changes whenever new analysis maps arrive (another photo, intent or profile).
+    private(set) var mapsVersion = 0
+    @ObservationIgnored private var scopeMapsPhoto: URL?
 
     /// The analysis maps of the photo in the scope, kept so that changing the axis is immediate.
     @ObservationIgnored private var scopeMaps: PixelMaps?
@@ -97,6 +109,8 @@ final class StatisticsModel {
             if Task.isCancelled { return }
             scopeMaps = maps
             scopeMapsKey = maps == nil ? nil : key
+            scopeMapsPhoto = maps == nil ? nil : photo
+            mapsVersion += 1
         }
         guard let maps else {
             scope = nil
@@ -104,13 +118,35 @@ final class StatisticsModel {
             return
         }
         if outlineDigest != profileDigest {
-            printerOutline = await Task.detached(priority: .utility) { GamutOutline.printer(icc: printerICC) }.value
+            let surface = await Task.detached(priority: .utility) { GamutSurface.printer(icc: printerICC) }.value
+            printerSurface = surface
+            printerOutline = surface?.outline
             outlineDigest = profileDigest
+            mapsVersion += 1
         }
         let made = await Task.detached(priority: .utility) { (DeltaEScope.make(maps: maps, axis: axis), GamutPoint.sample(maps)) }.value
         if Task.isCancelled { return }
         scope = made.0
         gamutPoints = made.1
+    }
+
+    /// The slice and the mask on the preview for the gamut selection, from the photo's maps.
+    func updateGamutSelection(_ selection: GamutSelection?, photo: URL?, highlight: GamutHighlight = .shared) async {
+        guard let selection, let photo, let maps = scopeMaps, scopeMapsPhoto == photo, let surface = printerSurface else {
+            slice = nil
+            highlight.mask = nil
+            return
+        }
+        let made = await Task.detached(priority: .userInitiated) {
+            (SliceData(printer: HueSlice(surface: surface, hue: selection.hue), sRGB: HueSlice(surface: .sRGB, hue: selection.hue),
+                       points: SlicePoint.sample(maps, selection: selection)),
+             GamutSelectionMask.make(maps, selection: selection))
+        }.value
+        if Task.isCancelled { return }
+        slice = made.0
+        highlight.mask = made.1.image.map {
+            GamutHighlight.Mask(photo: photo, image: $0, share: made.1.share, summary: selection.summary)
+        }
     }
 
     func loadIntents(photo: URL?, printerICC: Data, profileDigest: Data, blackPointCompensation: Bool) async {
@@ -140,6 +176,8 @@ struct StatisticsView: View {
     @State private var errorMessage: String?
     @State private var sortOrder = [KeyPathComparator(\PhotoAnalysisRow.sortMean, order: .reverse)]
     @AppStorage("scopeAxis") private var scopeAxis: ScopeAxis = .width
+    @AppStorage("gamutPrintShift") private var printShift: PrintShift = .corrected
+    private let highlight = GamutHighlight.shared
 
     private struct RowsKey: Equatable {
         var photos: [URL]
@@ -154,6 +192,12 @@ struct StatisticsView: View {
         var bpc: Bool
         var profile: Data?
         var axis: ScopeAxis
+    }
+
+    private struct SliceKey: Equatable {
+        var selection: GamutSelection?
+        var photo: URL?
+        var maps: Int
     }
 
     private struct IntentsKey: Equatable {
@@ -220,7 +264,14 @@ struct StatisticsView: View {
                                   axis: scopeAxis)
         }
         .onChange(of: scopeAxis) { ScopeHighlight.shared.marker = nil }
-        .onDisappear { ScopeHighlight.shared.marker = nil }
+        .onDisappear {
+            ScopeHighlight.shared.marker = nil
+            // The dimmed preview would make no sense without this window to explain it.
+            highlight.clear()
+        }
+        .task(id: SliceKey(selection: highlight.selection, photo: selected, maps: model.mapsVersion)) {
+            await model.updateGamutSelection(highlight.selection, photo: selected)
+        }
         .task(id: IntentsKey(photo: selected, bpc: settings.blackPointCompensation, profile: profileDigest)) {
             guard let printerICC, let profileDigest else { return }
             await model.loadIntents(photo: selected, printerICC: printerICC, profileDigest: profileDigest,
@@ -411,14 +462,36 @@ struct StatisticsView: View {
     }
 
     private var gamutSection: some View {
-        GroupBox(tr("Colours and printer gamut (a*-b*, selected photo)")) {
+        GroupBox(tr("Colours and printer gamut (selected photo)")) {
             VStack(alignment: .leading, spacing: 8) {
                 if let outline = model.printerOutline {
-                    GamutPlotView(printer: outline, points: model.gamutPoints)
+                    HStack(alignment: .top, spacing: 14) {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(tr("Seen from above (a*-b*)")).font(.callout.weight(.medium))
+                            GamutPlotView(printer: outline, points: model.gamutPoints, selection: highlight.selection,
+                                          onSelectHue: { selectHue($0) })
+                        }
+                        .frame(maxWidth: 400, alignment: .topLeading)
+                        VStack(alignment: .leading, spacing: 4) {
+                            if let selection = highlight.selection, let slice = model.slice {
+                                Text(trf("Lightness and chroma at hue %.0f°", selection.hue)).font(.callout.weight(.medium))
+                                HueSlicePlotView(printer: slice.printer, sRGB: slice.sRGB, points: slice.points, shift: printShift,
+                                                 region: selection.region, onRegion: { selectRegion($0) })
+                            } else {
+                                Text(tr("Lightness and chroma at one hue")).font(.callout.weight(.medium))
+                                Text(tr("Click a hue in the plot on the left, or choose it below: here you see, at that hue, how light and how saturated the printer can go, and where the photo's colours of that hue lie."))
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                        }
+                        .frame(maxWidth: 400, alignment: .topLeading)
+                    }
+                    gamutControls
                 } else {
                     Text(tr("Computing…")).foregroundStyle(.secondary)
                 }
-                Text(tr("Seen from above (lightness flattened): for each hue the most saturated colour the printer reaches at any lightness, against sRGB, with a sample of the photo's colours. A colour inside the outline may still be out of reach at its own lightness: the Out of gamut view and the dull-colour marks take lightness into account."))
+                Text(tr("Seen from above, lightness is flattened: for each hue the most saturated colour the printer reaches at any lightness, against sRGB, with a sample of the photo's colours, so a colour inside the outline may still be out of reach at its own lightness. The slice at one hue shows that: a colour outside the printer's boundary there is out of reach. Drag over the slice to select a region of lightness and chroma; the selected colours stay bright on the preview in the main window and the rest is dimmed. The arrows lead from a colour of the photo to the colour the model predicts in print (lightness and chroma; a small change of hue is not shown)."))
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -426,6 +499,43 @@ struct StatisticsView: View {
             .padding(.vertical, 4)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
+    }
+
+    private var gamutControls: some View {
+        HStack(spacing: 12) {
+            Text(highlight.selection.map { trf("Hue %.0f°", $0.hue) } ?? tr("Hue"))
+                .font(.callout.monospacedDigit())
+                .frame(minWidth: 64, alignment: .leading)
+            Slider(value: Binding(get: { highlight.selection?.hue ?? 0 }, set: { selectHue($0.rounded()) }), in: 0...359)
+                .frame(minWidth: 120, maxWidth: 220)
+                .accessibilityLabel(tr("Hue of the slice"))
+            Picker(tr("Arrows"), selection: $printShift) {
+                ForEach(PrintShift.allCases) { Text($0.title).tag($0) }
+            }
+            .fixedSize()
+            Spacer(minLength: 0)
+            if let mask = highlight.mask, mask.photo == selected {
+                Text(trf("%.0f%% of the photo selected", mask.share * 100))
+                    .font(.caption.monospacedDigit())
+                    .foregroundStyle(.secondary)
+            }
+            Button(tr("Clear selection")) { highlight.clear() }
+                .disabled(highlight.selection == nil)
+        }
+    }
+
+    private func selectHue(_ hue: Double?) {
+        guard let hue else { return highlight.clear() }
+        var selection = highlight.selection ?? GamutSelection(hue: hue)
+        if selection.hue != hue { selection.region = nil }
+        selection.hue = hue
+        highlight.selection = selection
+    }
+
+    private func selectRegion(_ region: GamutSelection.Region?) {
+        guard var selection = highlight.selection else { return }
+        selection.region = region
+        highlight.selection = selection
     }
 
     private var scopeExplanation: String {

@@ -7,6 +7,12 @@ struct Lab3: Equatable, Sendable {
     var b: Float
 
     var chroma: Float { (a * a + b * b).squareRoot() }
+
+    /// Hue angle h_ab in degrees, 0 ..< 360 (0 for a neutral grey).
+    var hue: Float {
+        let h = atan2(b, a) * 180 / .pi
+        return h < 0 ? h + 360 : h
+    }
 }
 
 /// Per-pixel results of the model, at the analysis resolution (a reduced copy of the oriented
@@ -19,6 +25,9 @@ struct PixelMaps: Sendable {
     /// L*, a*, b* per pixel (D50), three values per pixel.
     let intendedLab: [Float]
     let predictedLab: [Float]
+    /// The appearance predicted for the photo's sRGB numbers sent as they are (without the
+    /// correction), three values per pixel; empty when not computed.
+    var uncorrectedLab: [Float] = []
 
     var count: Int { width * height }
 
@@ -28,6 +37,12 @@ struct PixelMaps: Sendable {
 
     func predicted(at index: Int) -> Lab3 {
         Lab3(l: predictedLab[3 * index], a: predictedLab[3 * index + 1], b: predictedLab[3 * index + 2])
+    }
+
+    /// The print without the correction, when computed.
+    func uncorrected(at index: Int) -> Lab3? {
+        guard uncorrectedLab.count == 3 * count else { return nil }
+        return Lab3(l: uncorrectedLab[3 * index], a: uncorrectedLab[3 * index + 1], b: uncorrectedLab[3 * index + 2])
     }
 
     /// How much chroma (C*) the print loses compared with the intended colour; positive = duller.

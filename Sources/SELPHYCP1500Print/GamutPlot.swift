@@ -98,6 +98,10 @@ struct GamutPlotView: View {
     var sRGB: GamutOutline = .sRGB
     /// Half-width of the plot in a*/b* units.
     var extent: Double = 100
+    /// The hue sector selected, drawn as a wedge.
+    var selection: GamutSelection?
+    /// A click picks the hue under the pointer; a click near the centre (greys) clears it.
+    var onSelectHue: ((Double?) -> Void)?
 
     private static let labSpace = CGColorSpace(labWhitePoint: [0.9642, 1.0, 0.8249], blackPoint: [0, 0, 0], range: [-128, 127, -128, 127])
 
@@ -107,6 +111,15 @@ struct GamutPlotView: View {
                 .aspectRatio(1, contentMode: .fit)
                 .frame(maxWidth: 420)
                 .background(Color(.sRGB, red: 0.5, green: 0.5, blue: 0.5, opacity: 1))
+                .overlay {
+                    if let onSelectHue {
+                        GeometryReader { geometry in
+                            Color.clear
+                                .contentShape(Rectangle())
+                                .onTapGesture { location in onSelectHue(Self.hue(at: location, size: geometry.size, extent: extent)) }
+                        }
+                    }
+                }
                 .clipShape(RoundedRectangle(cornerRadius: 4))
             HStack(spacing: 14) {
                 legend(tr("printer (profile model)"), solid: true)
@@ -119,6 +132,16 @@ struct GamutPlotView: View {
             Text(trf("%.0f%% of the sampled colours lie outside the printer's gamut outline.", outsideShare * 100))
                 .font(.caption).foregroundStyle(.secondary)
         }
+    }
+
+    /// The hue at a point of the plot, nil near the centre (chroma below 5: greys).
+    static func hue(at location: CGPoint, size: CGSize, extent: Double) -> Double? {
+        let scale = min(size.width, size.height) / 2 / extent
+        guard scale > 0 else { return nil }
+        let a = Double(location.x - size.width / 2) / scale, b = Double(size.height / 2 - location.y) / scale
+        guard (a * a + b * b).squareRoot() >= 5 else { return nil }
+        let h = atan2(b, a) * 180 / .pi
+        return h < 0 ? h + 360 : h
     }
 
     private var outsideShare: Double {
@@ -147,6 +170,19 @@ struct GamutPlotView: View {
         }
         context.draw(Text("+a*").font(.system(size: 9)).foregroundColor(.white.opacity(0.7)), at: CGPoint(x: size.width - 14, y: centre.y - 8))
         context.draw(Text("+b*").font(.system(size: 9)).foregroundColor(.white.opacity(0.7)), at: CGPoint(x: centre.x + 14, y: 8))
+
+        // The hue sector selected.
+        if let selection {
+            var wedge = Path()
+            wedge.move(to: centre)
+            for step in 0...20 {
+                let h = (selection.hue - selection.halfWidth + Double(step) / 20 * 2 * selection.halfWidth) * .pi / 180
+                wedge.addLine(to: point(extent * cos(h), extent * sin(h)))
+            }
+            wedge.closeSubpath()
+            context.fill(wedge, with: .color(.white.opacity(0.14)))
+            context.stroke(wedge, with: .color(.white.opacity(0.8)), lineWidth: 1)
+        }
 
         // The photo's colours, each in its own colour (the system converts Lab for the display).
         for p in points {

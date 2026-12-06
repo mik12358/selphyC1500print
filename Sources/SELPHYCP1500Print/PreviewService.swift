@@ -296,6 +296,14 @@ enum PreviewService {
         guard status == SELPHY_OK else {
             throw ColorCorrectionService.CorrectionError.transformCreation(String(cString: selphy_status_message(status)))
         }
+        // The print of the same sRGB numbers sent without the correction (the gamut plots show
+        // where each colour goes, with and without it).
+        var uncorrectedRGB = source.rgb.map { UInt16($0) * 257 }
+        var uncorrectedLab = [Double](repeating: 0, count: pixelCount * 3)
+        let uncorrectedStatus = printerICC.withUnsafeBytes { printerBytes in
+            selphy_printer_predict_lab(printerBytes.bindMemory(to: UInt8.self).baseAddress, printerBytes.count,
+                                       SELPHY_INTENT_RELATIVE_COLORIMETRIC, &uncorrectedRGB, &uncorrectedLab, pixelCount)
+        }
         return Analysis(
             stats: PhotoStats(
                 meanDeltaE: raw.mean_de, p95DeltaE: raw.p95_de, maxDeltaE: raw.max_de,
@@ -307,7 +315,8 @@ enum PreviewService {
             deltaEMap: map, width: source.width, height: source.height,
             maps: PixelMaps(
                 width: source.width, height: source.height, deltaE: map,
-                intendedLab: intended, predictedLab: predicted
+                intendedLab: intended, predictedLab: predicted,
+                uncorrectedLab: uncorrectedStatus == SELPHY_OK ? uncorrectedLab.map { Float($0) } : []
             )
         )
     }
