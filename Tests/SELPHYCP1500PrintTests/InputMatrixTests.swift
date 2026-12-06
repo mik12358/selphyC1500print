@@ -152,7 +152,7 @@ final class InputMatrixTests: XCTestCase {
     // MARK: Very large image
 
     func testVeryLargeImageTiming() throws {
-        let width = 6000, height = 4000
+        let (width, height) = largeTestImage
         let sRGB = try XCTUnwrap(CGColorSpace(name: CGColorSpace.sRGB))
         let context = try XCTUnwrap(CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0, space: sRGB,
                                               bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue))
@@ -174,6 +174,6 @@ final class InputMatrixTests: XCTestCase {
         let properties = try XCTUnwrap(CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any])
         XCTAssertEqual(properties[kCGImagePropertyPixelWidth] as? Int, width)
         XCTAssertEqual(properties[kCGImagePropertyPixelHeight] as? Int, height)
-        diagnostic(String(format: "Preview check timing export 6000x4000 (PNG): %.2f s; %d cores", elapsed, ProcessInfo.processInfo.activeProcessorCount))
+        diagnostic(String(format: "Preview check timing export %dx%d (PNG): %.2f s; %d cores", width, height, elapsed, ProcessInfo.processInfo.activeProcessorCount))
     }
 }

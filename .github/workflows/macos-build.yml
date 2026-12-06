@@ -117,6 +117,9 @@ jobs:
       SELPHY_TEST_PRINTER_PROFILE: ${{ github.workspace }}/ICC-Profile165-CP1500.icc
       # Timings and model checks printed by the tests (the parallel runner shows only failures).
       SELPHY_TEST_DIAGNOSTICS: ${{ github.workspace }}/.test-diagnostics.txt
+      # The very large image tests at 2400 x 1600 here: the same full-resolution path for a sixth
+      # of the work. At full camera size (24 MP) they run in the job "large-images".
+      SELPHY_LARGE_IMAGES: reduced
     steps:
       - name: Check out repository
         uses: actions/checkout@v7
@@ -303,17 +306,59 @@ jobs:
             commit -q -m "Window snapshots of ${GITHUB_SHA::7}"
           git push -q -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" HEAD:refs/heads/ui-snapshots
 
+  large-images:
+    # The very large image tests at full camera size (6000 x 4000, 24 MP): before every release,
+    # also when the release reuses the app verified on next, and on main when it is built.
+    needs: plan
+    if: >-
+      needs.plan.result == 'success' &&
+      (startsWith(github.ref, 'refs/tags/v') ||
+       (github.ref == 'refs/heads/main' && (needs.plan.outputs.build == 'true' || (github.event_name == 'workflow_dispatch' && inputs.release))))
+    runs-on: xcode-27
+    permissions:
+      contents: read
+    env:
+      SELPHY_TEST_PRINTER_PROFILE: ${{ github.workspace }}/ICC-Profile165-CP1500.icc
+      SELPHY_TEST_DIAGNOSTICS: ${{ github.workspace }}/.test-diagnostics.txt
+      SELPHY_LARGE_IMAGES: full
+      LARGE_IMAGE_TESTS: '^SELPHYCP1500PrintTests\.(FullScreenTests/testFullResolutionTimingOf24Megapixels|InputMatrixTests/testVeryLargeImageTiming)$'
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+      - name: Select the newest Xcode
+        run: |
+          newest=$(ls -d /Applications/Xcode_*.app 2>/dev/null | grep -v -i beta | sort -V | tail -1)
+          if [ -n "$newest" ]; then sudo xcode-select -s "$newest/Contents/Developer"; fi
+      - name: Build package and tests
+        run: swift build --build-tests
+      - name: Run the very large image tests at 24 MP
+        run: |
+          set -o pipefail
+          swift test --skip-build --filter "$LARGE_IMAGE_TESTS" 2>&1 | tee "$RUNNER_TEMP/large.log"
+          ran=$(grep -oE 'Executed [0-9]+ tests' "$RUNNER_TEMP/large.log" | tail -1 | grep -oE '[0-9]+')
+          [ "$ran" -eq 2 ] || { echo "::error::expected 2 very large image tests, ran $ran"; exit 1; }
+      - name: Publish the timings as an annotation
+        if: always()
+        run: |
+          body=$( {
+            grep -E "Executed [0-9]+ tests" "$RUNNER_TEMP/large.log" 2>/dev/null | tail -1
+            grep -E "error:|Test Case .* failed" "$RUNNER_TEMP/large.log" 2>/dev/null | head -10
+            grep -E "Preview check timing" "$SELPHY_TEST_DIAGNOSTICS" 2>/dev/null
+          } | cut -c1-300 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')
+          echo "::notice title=very large images (24 MP)::${body}"
+
   release:
     # Publishes a GitHub release from main (manual) or when a v* tag is pushed. The app is the one
     # built and verified for this very commit: by this run, or by the run on next or main that
-    # already passed every job (checked by the plan job), so it is never built twice.
+    # already passed every job (checked by the plan job), so it is never built twice. The very
+    # large image tests at 24 MP always run in this run first.
     if: >-
-      always() && needs.plan.result == 'success' &&
+      always() && needs.plan.result == 'success' && needs['large-images'].result == 'success' &&
       (startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.release && github.ref == 'refs/heads/main')) &&
       (needs.plan.outputs.reuse_run != '' ||
        (needs.core-linux.result == 'success' && needs.test.result == 'success' &&
         needs.windows.result == 'success' && needs.package.result == 'success'))
-    needs: [plan, core-linux, test, windows, package]
+    needs: [plan, core-linux, test, windows, package, large-images]
     runs-on: ubuntu-latest
     permissions:
       contents: write

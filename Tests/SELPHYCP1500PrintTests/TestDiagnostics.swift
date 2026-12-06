@@ -13,3 +13,10 @@ func diagnostic(_ text: String) {
     let line = Array((text + "\n").utf8)
     _ = line.withUnsafeBytes { write(descriptor, $0.baseAddress, $0.count) }
 }
+
+/// The size of the very large image tests: 6000 × 4000 (24 MP, a camera photo) by default and in
+/// the checks before a release; 2400 × 1600 with SELPHY_LARGE_IMAGES=reduced (the checks on
+/// next), which takes the same full-resolution path for a sixth of the work.
+var largeTestImage: (width: Int, height: Int) {
+    ProcessInfo.processInfo.environment["SELPHY_LARGE_IMAGES"] == "reduced" ? (2400, 1600) : (6000, 4000)
+}

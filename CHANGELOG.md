@@ -10,7 +10,8 @@ checklist in `Documentation/RELEASE.md` is fully ticked.
   open windows still one after another, in a job of their own, and every listed test must have
   run exactly once); the app and the window snapshots are built in two more macOS jobs beside them; a commit already
   green on `next` is not built again on `main`, and its release publishes the app that was built
-  and verified for it; documentation-only pushes run the Linux checks only. The heaviest new
+  and verified for it; documentation-only pushes run the Linux checks only. The very large image
+  tests run at 2400 × 1600 on `next` and at full camera size (24 MP) before every release. The heaviest new
   sheet test renders a quarter-size sheet (same code, same checks).
 
 ## [0.0.15] - 2026-12-05

@@ -49,6 +49,11 @@ every release's notes.
   workflow's `WINDOW_TESTS`; each job checks that every test it owns ran exactly once, so no test
   can be lost between the two. Timings and model checks printed by the tests are collected through
   `SELPHY_TEST_DIAGNOSTICS` into the summary annotation.
+- The very large image tests (preview, full-screen layers and export of a camera-size photo) run
+  at 2400 × 1600 in `test`: the same full-resolution path for a sixth of the work. At full size,
+  6000 × 4000 (24 MP), they run in `large-images` before every release, even when the release
+  reuses the app verified on `next`, and on `main` when it is built; their timings are in its
+  annotation. Without `SELPHY_LARGE_IMAGES` (on your Mac) they run at full size.
 - Tests that run in parallel must not share state: each uses its own temporary folders and
   settings suite.
 

@@ -240,7 +240,8 @@ final class FullScreenTests: XCTestCase {
             throw XCTSkip("Set SELPHY_TEST_PRINTER_PROFILE to run real-profile tests.")
         }
         let profile = try Data(contentsOf: URL(fileURLWithPath: path))
-        let url = try writeImage(width: 6000, height: 4000, type: .jpeg)
+        let (width, height) = largeTestImage
+        let url = try writeImage(width: width, height: height, type: .jpeg)
         defer { try? FileManager.default.removeItem(at: url) }
         var options = PreviewService.Options(intent: .perceptual, blackPointCompensation: false)
         options.maxDimension = Int.max
@@ -248,10 +249,10 @@ final class FullScreenTests: XCTestCase {
         let start = Date()
         let full = try session.makePreview(sourceURL: url, printerICC: profile, display: nil, options: options)
         let elapsed = Date().timeIntervalSince(start)
-        XCTAssertEqual(full.corrected.width, 6000)
+        XCTAssertEqual(full.corrected.width, width)
         let stages = session.timings.sorted { $0.key < $1.key }.map { String(format: "%@=%.2f", $0.key, $0.value) }.joined(separator: " ")
-        diagnostic(String(format: "Preview check timing full-res 6000x4000: %.2f s; stages %@; %d cores",
-                     elapsed, stages, ProcessInfo.processInfo.activeProcessorCount))
+        diagnostic(String(format: "Preview check timing full-res %dx%d: %.2f s; stages %@; %d cores",
+                     width, height, elapsed, stages, ProcessInfo.processInfo.activeProcessorCount))
 
         // The path of the full-screen view: one layer at a time, the needed one first.
         let screen = PreviewSession(corrections: 2, transforms: 2, renders: 2)
@@ -259,12 +260,12 @@ final class FullScreenTests: XCTestCase {
         let layersStart = Date()
         try screen.fullResolutionLayers(sourceURL: url, printerICC: profile, display: nil, options: options,
                                         order: [.corrected, .uncorrected, .original]) { layer, image in
-            XCTAssertEqual(image.width, 6000)
+            XCTAssertEqual(image.width, width)
             delivered.append((layer, Date().timeIntervalSince(layersStart)))
         }
         XCTAssertEqual(delivered.map(\.0), [.corrected, .uncorrected, .original])
         let layerStages = screen.timings.sorted { $0.key < $1.key }.map { String(format: "%@=%.2f", $0.key, $0.value) }.joined(separator: " ")
-        diagnostic(String(format: "Preview check timing full-screen layers 6000x4000: corrected after %.2f s, uncorrected %.2f s, original %.2f s; stages %@",
-                     delivered[0].1, delivered[1].1, delivered[2].1, layerStages))
+        diagnostic(String(format: "Preview check timing full-screen layers %dx%d: corrected after %.2f s, uncorrected %.2f s, original %.2f s; stages %@",
+                     width, height, delivered[0].1, delivered[1].1, delivered[2].1, layerStages))
     }
 }
