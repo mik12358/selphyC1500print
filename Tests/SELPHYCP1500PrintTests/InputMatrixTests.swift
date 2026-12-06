@@ -146,7 +146,10 @@ final class InputMatrixTests: XCTestCase {
             throw XCTSkip("This Mac cannot write HEIC files.")
         }
         CGImageDestinationAddImage(destination, image, [kCGImageDestinationLossyCompressionQuality: 0.95] as CFDictionary)
-        guard CGImageDestinationFinalize(destination) else { throw XCTSkip("This Mac cannot write HEIC files.") }
+        guard CGImageDestinationFinalize(destination) else {
+            diagnostic("HEIC check: skipped, this Mac cannot write HEIC files")
+            throw XCTSkip("This Mac cannot write HEIC files.")
+        }
 
         XCTAssertTrue(PhotoFiles.isSupported(heic))
         XCTAssertTrue(PhotoFiles.isSupported(URL(fileURLWithPath: "/p/IMG_0001.HEIF")), "upper case, and the .heif extension")
@@ -155,6 +158,7 @@ final class InputMatrixTests: XCTestCase {
         XCTAssertNotNil(Thumbnail.make(url: heic, maxPixel: 64), "a thumbnail for the list")
         let fromPNG = centre(try corrected(png)), fromHEIC = centre(try corrected(heic))
         XCTAssertLessThanOrEqual(maxDifference(fromPNG, fromHEIC), 4, "the same colour as from a lossless file: \(fromPNG) \(fromHEIC)")
+        diagnostic("HEIC check: corrected from PNG \(fromPNG), from HEIC \(fromHEIC)")
     }
 
     func testPreviewOriginalKeepsAWideGamut() throws {
