@@ -62,8 +62,6 @@ history: `CHANGELOG.md`; versions and releases: `Documentation/RELEASE.md`.
 - A refused network, permission or folder access is an answer, not an obstacle to get around.
 
 ## Open items (see the ROADMAP)
-- Physical validation of the correction with the Print validation assistant (M3).
+- Physical validation of the correction with the Print validation assistant (track P).
 - Check on a real printer that the 2 mm border of 2 or 4 photos per sheet survives the
   borderless trim.
-- Idea, not planned: in the validation assistant, the scanner target's patches against the
-  printer's gamut.

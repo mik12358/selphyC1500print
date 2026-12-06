@@ -3,6 +3,16 @@
 Versioning: `0.0.x` pre-releases while verification is incomplete; `1.0.0` only once the
 checklist in `Documentation/RELEASE.md` is fully ticked.
 
+## [Unreleased]
+
+### Maintenance
+- **Roadmap tidied up**: the project's state brought up to date, a summary of the open items
+  (checks on a Mac, print day, input from the owner), the milestones in order (the second
+  "M3.4" is now M3.3b), the printer's native raster marked as done.
+- **Dropped by the owner**: raising the minimum to macOS 27.2 (the minimum stays macOS 27.0;
+  the README, the user guide and the CI notice no longer announce it) and the idea of showing
+  the scanner target's patches against the printer's gamut.
+
 ## [0.0.21] - 2026-12-06
 Twenty-first pre-release: the working rules of the project written down for Claude sessions; no
 change to the app. Not verified on physical prints.

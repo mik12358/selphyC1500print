@@ -134,13 +134,7 @@ jobs:
           echo "cores: $(sysctl -n hw.ncpu)"
           xcodebuild -version || true
           swift --version
-          os=$(sw_vers -productVersion)
-          # The owner's target is macOS 27.2; the minimum stays 27.0 until the runner can run it.
-          if [ "$(printf '%s\n' "27.2" "$os" | sort -V | head -1)" = "27.2" ]; then
-            echo "::notice title=macOS 27.2 available::The runner is on macOS $os: the minimum can now be raised to 27.2 (Package.swift, Info.plist)."
-          else
-            echo "::notice title=macOS minimum::Runner on macOS $os, $(xcodebuild -version | head -1): the minimum stays 27.0 until the runner reaches 27.2."
-          fi
+          echo "::notice title=Toolchain::Runner on macOS $(sw_vers -productVersion), $(xcodebuild -version | head -1)."
       - name: Build package and tests
         run: swift build --build-tests
       - name: List the tests
