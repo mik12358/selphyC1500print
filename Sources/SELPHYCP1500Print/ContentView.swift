@@ -1,6 +1,7 @@
 import SwiftUI
 import UniformTypeIdentifiers
 import AppKit
+import PhotoImport
 
 /// Progress of a conversion batch, updated from a background thread through the main queue.
 @MainActor
@@ -94,9 +95,8 @@ struct ContentView: View {
         return selectedPhotos.first
     }
 
-    /// JPEG XL needs a recent ImageIO (macOS 14+); it is skipped if the type is unknown.
-    private static let supportedImageTypes: [UTType] =
-        [.jpeg, .png, .tiff, .heic, .heif, .webP] + [UTType("public.jpeg-xl"), UTType("public.avif")].compactMap { $0 }
+    /// The formats the app reads (shared with the Share extension and the Info.plist).
+    private static let supportedImageTypes = PhotoImport.contentTypes
 
     /// The settings the copies were made with: when they change, the copies no longer match.
     struct CopySettings: Equatable {
@@ -188,6 +188,10 @@ struct ContentView: View {
         // follow a photo chosen there.
         .onAppear { publishSelection() }
         .onChange(of: selectedPhotos) { publishSelection() }
+        // Photos opened from the Finder, AirDrop or another app's Share menu (see IncomingPhotos):
+        // those received while the window was not there yet, then each new delivery.
+        .onAppear { takeIncomingPhotos() }
+        .onChange(of: IncomingPhotos.shared.deliveries) { takeIncomingPhotos() }
         .onChange(of: currentPhoto) { publishSelection() }
         .onChange(of: selection.selected) { followSelection() }
     }
@@ -554,6 +558,27 @@ struct ContentView: View {
         statusOverride = nil   // the default status says how many photos there are and what is next
         resetGeneratedCopies()
         return true
+    }
+
+    /// Adds the photos received from outside the window, shows the first of them and says what
+    /// happened.
+    private func takeIncomingPhotos() {
+        let (photos, ignored) = IncomingPhotos.shared.take()
+        guard !photos.isEmpty || ignored > 0 else { return }
+        let before = selectedPhotos.count
+        addPhotos(photos)
+        let added = selectedPhotos.count - before
+        if let first = photos.first(where: { selectedPhotos.contains($0) }) { previewPhoto = first }
+        if ignored > 0 {
+            statusMessage = trn(ignored, one: "1 file received is not a photo the app can read (JPEG, JPEG XL, HEIC, AVIF, WebP, PNG, TIFF).",
+                                other: "%d files received are not photos the app can read (JPEG, JPEG XL, HEIC, AVIF, WebP, PNG, TIFF).")
+            statusKind = .warning
+        } else if added > 0 {
+            statusMessage = trn(added, one: "1 photo received was added to the list.", other: "%d photos received were added to the list.")
+            statusKind = .success
+        } else {
+            statusMessage = tr("The photos received are already in the list.")
+        }
     }
 
     private func removePhoto(_ url: URL) {

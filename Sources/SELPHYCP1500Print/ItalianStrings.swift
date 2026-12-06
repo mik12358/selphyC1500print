@@ -3,6 +3,11 @@
 // the placeholders match.
 enum ItalianStrings {
     static let table: [String: String] = [
+        "1 file received is not a photo the app can read (JPEG, JPEG XL, HEIC, AVIF, WebP, PNG, TIFF).": "1 file ricevuto non è una foto che l'app sa leggere (JPEG, JPEG XL, HEIC, AVIF, WebP, PNG, TIFF).",
+        "%d files received are not photos the app can read (JPEG, JPEG XL, HEIC, AVIF, WebP, PNG, TIFF).": "%d file ricevuti non sono foto che l'app sa leggere (JPEG, JPEG XL, HEIC, AVIF, WebP, PNG, TIFF).",
+        "1 photo received was added to the list.": "1 foto ricevuta è stata aggiunta all'elenco.",
+        "%d photos received were added to the list.": "%d foto ricevute sono state aggiunte all'elenco.",
+        "The photos received are already in the list.": "Le foto ricevute sono già nell'elenco.",
         "Use the built-in test pictures": "Usa le immagini di prova incluse",
         "Four free photographs (a portrait among leaves, a portrait with flowers, a Tuscan landscape, a market stall) and a pattern made for this test (hue ramps up to the most saturated colours, greys, shadow and highlight steps, the ColorChecker). Sources and licences are in TestPhotos/CREDITS.md inside the app. Your own photographs show the problems on the pictures you print.": "Quattro fotografie libere (un ritratto tra le foglie, un ritratto con fiori, un paesaggio toscano, un banco del mercato) e un pattern creato per questa prova (rampe di tinta fino ai colori più saturi, grigi, gradini nei neri e nei bianchi, il ColorChecker). Fonti e licenze sono in TestPhotos/CREDITS.md dentro l'app. Le tue fotografie mostrano i problemi sulle immagini che stampi davvero.",
         "Completed": "Completato",

@@ -22,6 +22,7 @@ The plan beyond the pre-releases (1.0, 1.1, 1.2 and the non-goals) is under "Fut
 - Sidebar selection and vibrancy, toolbar glass, the assistant's selected row (M3.4); window size, Italian fit, Statistics window size and position, grey theme contrast, full screen on large files and second screens (M5, M5c).
 - The assistant's whole flow and its scanner-first steps (M3.3, M3.3b); thumbnails that stayed on the placeholder (M5b).
 - Sandbox: bookmarks and the read-only CUPS bridge (M3.2, M4).
+- Photos from other apps (1.1, feature branch): Share menu, Open With, Dock icon, AirDrop via Downloads ("1.1" under Future releases).
 
 **On print day (track P)**
 - Image Optimize: off, and whether it affects AirPrint jobs at all.
@@ -244,10 +245,11 @@ The `0.0.x` pre-releases end here. 1.0 is published once **every physical check 
 - [ ] README reviewed for a first-time reader, with **screenshots** of the main steps (add photos, preview and analysis, sheet layout, print, validation assistant), taken from the app on the owner's Mac with his permission. **Short screen recordings** of the same steps are added if they can be made (on the owner's Mac; the CI cannot record a real session); otherwise screenshots only.
 
 ### 1.1 - Photos from other apps and from the iPhone
-Get photos into the app without first saving them as files.
-- [ ] **Share extension** (macOS Share menu): "SELPHY CP1500 Print" appears in the Share menu of Photos, Finder, Safari, Preview and other apps; the shared photos are added to the app's list as if dropped on it. Agreed by the owner (2026-12-06).
-- [ ] **AirDrop** from the iPhone: photos received on the Mac open in the app (the app is offered for the received files, through the same file types it already reads, HEIC included).
-- [ ] Originals stay read-only, whatever the route; the app works on its own copy when the sharing app only lends the file for a moment.
+Get photos into the app without first saving them as files. Implemented on a feature branch started from `next` while the 1.0 checks are under way (owner, 2026-12-06), tested in CI, merged into `next` only after 1.0 is published.
+- [x] **Share extension** (macOS Share menu): "SELPHY CP1500 Print" appears in the Share menu of Photos, Finder, Safari, Preview and other apps; the shared photos are added to the app's list as if dropped on it. Agreed by the owner (2026-12-06). Built by SwiftPM (`SELPHYShareExtension`, entry point `NSExtensionMain`) and packed by `make-app.sh`; the bundle is checked by `verify-app.sh`.
+- [x] **AirDrop** from the iPhone: macOS always saves what AirDrop receives in Downloads, so the route is the same file types the app reads, declared in its Info.plist (viewer, rank Alternate): Open With, the Dock icon, or a drag into the window. There is no way for an app to receive AirDrop directly on the Mac.
+- [x] Originals stay read-only, whatever the route; the app works on its own copy when the sharing app only lends the file for a moment (temporary folders, other apps' containers), in a folder of its own emptied at every launch.
+- [ ] **On a real Mac (owner):** (1) after installing in Applications and opening once, the entry appears in the Share menu of Photos, Finder, Preview and Safari (or can be turned on in System Settings > General > Login Items & Extensions > Sharing), also with the ad-hoc signature; (2) sharing 1 and several photos from Photos (HEIC and JPEG) opens the app with them in the list, with the app closed and open; (3) the sandboxed extension can open the app with its copies (`NSWorkspace.open`): if not, the fallback to study is an App Group; (4) Open With and the Dock icon add photos to the open window and do not open a second window; (5) photos AirDropped from the iPhone, opened from Downloads, print as the same photos added with **+**; (6) a text file or a PDF opened with the app is left out with the message.
 
 ### 1.2 - Captions, dates, frames, print queue and history
 Text and borders *around* the photo, plus bookkeeping of what was printed. Details of the frames are defined later, before 1.2 starts.

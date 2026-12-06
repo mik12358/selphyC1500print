@@ -5,6 +5,23 @@ checklist in `Documentation/RELEASE.md` is fully ticked.
 
 ## [Unreleased]
 
+### Added (1.1, feature branch: merged after 1.0)
+- **Share menu**: a Share extension, *SELPHY CP1500 Print* in the Share menu of Photos, the
+  Finder, Preview, Safari and the other apps that share images. The shared photos, copied byte
+  for byte, open in the app and join the list as if dropped on it.
+- **Open With, Dock icon and AirDrop**: the app declares the photo formats it reads (as a viewer,
+  rank *Alternate*: it never becomes their default app), so it is offered in the Finder's Open
+  With menu and takes photos dropped on its Dock icon, also those AirDrop received from an iPhone
+  (in Downloads).
+- Photos that another app only lends (temporary files, other apps' containers) are copied into
+  the app's own folder of received photos, emptied at every launch; the originals are only read.
+  The status line says how many photos were added and how many files were left out.
+- Tests: formats agreed between the app, the extension and the Info.plist; copies never
+  overwrite and the same photo is not copied twice; which files are lent; the app's inbox.
+  `scripts/verify-app.sh` checks the extension in the bundle (extension point, version,
+  executable, entry point, principal class, signature, sandbox). The colour pipeline is not
+  touched.
+
 ### Maintenance
 - **Roadmap tidied up**: the project's state brought up to date, a summary of the open items
   (checks on a Mac, print day, input from the owner), the milestones in order (the second
