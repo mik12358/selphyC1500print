@@ -3,7 +3,9 @@
 Versioning: `0.0.x` pre-releases while verification is incomplete; `1.0.0` only once the
 checklist in `Documentation/RELEASE.md` is fully ticked.
 
-## [Unreleased]
+## [0.0.18] - 2026-12-06
+Eighteenth pre-release: a sheet printed again matches the paper of the others. Not verified on
+physical prints.
 
 ### Fixed
 - **A sheet printed again matches the others**: the print dialog now proposes the paper every
