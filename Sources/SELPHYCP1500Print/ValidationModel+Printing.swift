@@ -16,6 +16,20 @@ extension ValidationModel {
         Array(Set(data.printed.values.map(\.paper)).subtracting([PrinterSetup.borderlessPostcard])).sorted()
     }
 
+    /// The sheets printed on a known paper other than the borderless Postcard, in code order.
+    var sheetsOnOtherPaper: [(code: String, paper: String)] {
+        data.plan.compactMap { item in
+            guard let sheet = data.printed[item.code], sheet.paper != PrinterSetup.borderlessPostcard,
+                  sheet.paper != Self.printedElsewhere else { return nil }
+            return (item.code, sheet.paper)
+        }
+    }
+
+    /// Marks the sheets printed on another paper as not printed, to print them again.
+    func reprintSheetsOnOtherPaper() {
+        for sheet in sheetsOnOtherPaper { data.printed[sheet.code] = nil }
+    }
+
     func startPrintingSheets() {
         guard !printingSheets else { return }
         printTask = Task { await printSheets() }
@@ -77,7 +91,8 @@ extension ValidationModel {
                 return
             }
             guard await confirmSheet(item) else { return }
-            let remembered = settings.printChoice
+            // The test needs the borderless Postcard: proposed whatever paper was used last.
+            let remembered = PrintChoice(printer: settings.printChoice.printer, paper: PrinterSetup.borderlessPostcard)
             if first, let problem = await PrintMonitor.problemBeforePrinting(printService.proposedPrinter(remembered: remembered)) {
                 let alert = NSAlert()
                 alert.messageText = tr("The printer reports a problem")
@@ -102,6 +117,12 @@ extension ValidationModel {
             switch result {
             case .completed:
                 markPrinted(item.code, sheet: sheet)
+                if sheet.paper != PrinterSetup.borderlessPostcard {
+                    // Every following sheet would use the same paper: stop at once.
+                    errorMessage = trf("%@ was printed on “%@”, not on the borderless Postcard. Printing stopped: print it again choosing “Postcard (borderless)” in the print dialog.",
+                                       item.code, PrinterSetup.paperTitle(sheet.paper))
+                    return
+                }
             case .failed(let reason):
                 errorMessage = trf("%@ was not printed: %@ Print it again.", item.code, reason)
                 return

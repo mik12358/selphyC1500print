@@ -58,6 +58,16 @@ enum PrinterSetup {
     /// The SELPHY's borderless Postcard (100 x 148 mm), as its AirPrint description names it.
     nonisolated static let borderlessPostcard = "Postcard.Fullbleed"
 
+    /// A paper as the print dialog names it: the Postcard sizes in words, any other as macOS reports it.
+    nonisolated static func paperTitle(_ paper: String) -> String {
+        switch paper {
+        case borderlessPostcard: tr("Postcard (borderless)")
+        case "Postcard": tr("Postcard (with border)")
+        case "": tr("unknown paper")
+        default: paper
+        }
+    }
+
     nonisolated static func isSELPHY(_ name: String) -> Bool {
         let lower = name.lowercased()
         return lower.contains("selphy") || lower.contains("cp1500")

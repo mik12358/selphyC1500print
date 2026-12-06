@@ -671,6 +671,15 @@ final class InterfaceTests: XCTestCase {
         // Next leads to the printing.
         window.press(tr("Next"))
         XCTAssertTrue(window.waitUntil { window.control(tr("Export the files to print…")) != nil }, window.dump())
+        // The files to print: Next only once the print order is made and the files are exported.
+        XCTAssertTrue(window.shows(tr("Make the print order first (step 2).")), window.dump())
+        XCTAssertEqual(window.control(tr("Next"))?.enabled, false)
+        XCTAssertEqual(window.control(tr("Export the files to print…"))?.enabled, false, "no order yet")
+        model.makePlan()
+        XCTAssertTrue(window.waitUntil { window.shows(tr("Export the files first (step 3).")) }, window.dump())
+        XCTAssertEqual(window.control(tr("Export the files to print…"))?.enabled, true)
+        model.data.exportedAt = Date()
+        XCTAssertTrue(window.waitUntil { window.control(tr("Next"))?.enabled == true }, window.dump())
     }
 
     func testTheAssistantModeMenuChangesTheSession() throws {

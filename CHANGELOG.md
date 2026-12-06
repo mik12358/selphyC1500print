@@ -10,7 +10,13 @@ checklist in `Documentation/RELEASE.md` is fully ticked.
   and what each one is for — a table of the test chart's sheets (V0 … V4: what is printed, the
   Image Optimize setting, what it is for) and of the photographs (one sheet each, original and
   corrected side by side, half drawn at random), with column headings for the photographs' roles
-  and clearer buttons (**Replace…**, **Don't print**).
+  and clearer buttons (**Replace…**, **Don't print**). Below them, what to do in three numbered
+  steps (check the photographs, make the print order, export the files), each ticked when done;
+  **Next** is available only once the files are exported.
+- **Print session**: clearer explanation and checklist wording. The test needs the borderless
+  Postcard, so the assistant now always proposes it, whatever paper was used last; a sheet that
+  comes out on another paper (such as the Postcard with a border) stops the printing at once and
+  says so in words, with **Print them again on the borderless Postcard** to print those sheets again.
 
 ## [0.0.16] - 2026-12-06
 Sixteenth pre-release: the gamut slice at a hue with the selection shown on the preview and the

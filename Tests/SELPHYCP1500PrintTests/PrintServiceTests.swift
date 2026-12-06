@@ -188,6 +188,16 @@ final class PrintServiceTests: XCTestCase {
         model.markAllPrintedElsewhere()
         XCTAssertNil(model.nextSheetToPrint)
         XCTAssertEqual(model.unexpectedPapers, [ValidationModel.printedElsewhere], "sheets printed another way are pointed out")
+        XCTAssertTrue(model.sheetsOnOtherPaper.isEmpty, "printed another way: the paper is not known, nothing to print again")
+        // A sheet printed on the Postcard with a border: pointed out, and marked for printing again.
+        model.data.printed[plan[2].code] = PrintedSheet(date: Date(), printer: "Canon SELPHY CP1500", paper: "Postcard")
+        XCTAssertEqual(model.sheetsOnOtherPaper.map(\.code), [plan[2].code])
+        XCTAssertEqual(PrinterSetup.paperTitle("Postcard"), "Postcard (with border)")
+        XCTAssertEqual(PrinterSetup.paperTitle(PrinterSetup.borderlessPostcard), "Postcard (borderless)")
+        model.reprintSheetsOnOtherPaper()
+        XCTAssertNil(model.data.printed[plan[2].code])
+        XCTAssertEqual(model.nextSheetToPrint, plan[2])
+        model.markAllPrintedElsewhere()
         // A session saved before sheets were recorded reads back with none printed.
         let encoded = try JSONEncoder().encode(model.data)
         var object = try XCTUnwrap(JSONSerialization.jsonObject(with: encoded) as? [String: Any])

@@ -207,11 +207,23 @@ struct ValidationAssistantView: View {
             }
             Spacer()
             if let index = steps.firstIndex(of: step ?? .intro), index < steps.count - 1 {
+                if let reason = nextBlockedReason {
+                    Text(reason).font(.callout).foregroundStyle(.secondary).multilineTextAlignment(.trailing)
+                }
                 Button(tr("Next")) { self.step = steps[index + 1] }
                     .keyboardShortcut(.defaultAction)
+                    .disabled(nextBlockedReason != nil)
             }
         }
         .padding(.top, 8)
+    }
+
+    /// Why Next is not available yet on this step (nil: it is).
+    var nextBlockedReason: String? {
+        guard step == .files else { return nil }
+        if model.data.plan.isEmpty { return tr("Make the print order first (step 2).") }
+        if model.data.exportedAt == nil { return tr("Export the files first (step 3).") }
+        return nil
     }
 
     @ViewBuilder
@@ -289,9 +301,9 @@ enum PrintChecklist {
         [
             Item(key: "autoPowerOff", text: tr("On the printer: Setup > Auto power off set to Off (Image Optimize resets when the printer switches off).")),
             Item(key: "imageOptimize", text: tr("Before every sheet: Setup > Print settings > Image Optimize as the print order says (off, ON only where marked).")),
-            Item(key: "postcard", text: tr("In the print dialog of the first sheet: the SELPHY and the borderless Postcard (100 x 148 mm), as proposed.")),
-            Item(key: "pack", text: tr("One paper and ink pack for all the sheets.")),
-            Item(key: "codes", text: tr("The code written on the back of every print, nothing else.")),
+            Item(key: "postcard", text: tr("When the print dialog opens for the first sheet: the printer is the SELPHY and the paper is the borderless Postcard (100 x 148 mm), as the app proposes; the other sheets use the same choice without asking.")),
+            Item(key: "pack", text: tr("All the sheets from the same paper and ink pack: another pack can print slightly different colours.")),
+            Item(key: "codes", text: tr("As each sheet comes out, its code (P01, P02, …) written on the back, and nothing else: the print must not tell which version it is.")),
             Item(key: "rest", text: tr("The prints left to rest for at least 24 hours before scanning.")),
         ]
     }

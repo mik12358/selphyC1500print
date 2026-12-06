@@ -21,17 +21,55 @@ extension ValidationAssistantView {
                 .fixedSize(horizontal: false, vertical: true)
             chartSheetsBox
             photoSheetsBox
-            HStack {
-                Button(model.data.plan.isEmpty ? tr("Make the print order") : tr("Shuffle the print order again")) { model.makePlan() }
-                Button(tr("Export the files to print…")) { exportPrintSet() }
-                    .disabled(settings.profileBookmark == nil)
+            GroupBox(tr("What to do here")) {
+                VStack(alignment: .leading, spacing: 10) {
+                    filesStepRow(1, done: photoSheetCount > 0 || model.data.plan.isEmpty == false,
+                                 title: tr("Check the photographs"),
+                                 detail: tr("The test pictures of the app are already in place; replace them with yours, or leave some out, in the table above."))
+                    filesStepRow(2, done: !model.data.plan.isEmpty, title: tr("Make the print order"),
+                                 detail: tr("Draws the random order of the sheets and gives each one its code. Changing the photographs afterwards makes it again.")) {
+                        Button(model.data.plan.isEmpty ? tr("Make the print order") : tr("Shuffle the print order again")) { model.makePlan() }
+                    }
+                    if !model.data.plan.isEmpty { printOrder.padding(.leading, 30) }
+                    filesStepRow(3, done: model.data.exportedAt != nil, title: tr("Export the files to print"),
+                                 detail: tr("Writes one file per sheet, named only by its code, into a folder you choose, with the key in a separate folder: open it only after scanning.")) {
+                        Button(tr("Export the files to print…")) { exportPrintSet() }
+                            .disabled(model.data.plan.isEmpty || settings.profileBookmark == nil)
+                    }
+                    if let exported = model.data.exportedAt {
+                        note(trf("Exported on %@ to %@. Go on with Next: the sheets are printed in the next step.",
+                                 exported.formatted(date: .abbreviated, time: .shortened), model.data.exportFolderName ?? ""))
+                            .padding(.leading, 30)
+                    }
+                }
+                .padding(.vertical, 4)
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
-            if !model.data.plan.isEmpty { printOrder }
-            if let exported = model.data.exportedAt {
-                note(trf("Exported on %@ to %@. They are printed from the next step.",
-                         exported.formatted(date: .abbreviated, time: .shortened), model.data.exportFolderName ?? ""))
+        }
+    }
+
+    private func filesStepRow(_ number: Int, done: Bool, title: String, detail: String) -> some View {
+        filesStepRow(number, done: done, title: title, detail: detail) { EmptyView() }
+    }
+
+    private func filesStepRow<Action: View>(_ number: Int, done: Bool, title: String, detail: String,
+                                            @ViewBuilder action: () -> Action) -> some View {
+        HStack(alignment: .top, spacing: 10) {
+            ZStack {
+                Circle().fill(done ? Color.green : Color.secondary.opacity(0.25)).frame(width: 22, height: 22)
+                if done {
+                    Image(systemName: "checkmark").font(.caption.weight(.bold)).foregroundStyle(.white)
+                } else {
+                    Text("\(number)").font(.caption.weight(.bold).monospacedDigit())
+                }
             }
-            note(tr("The files are named only by code (P01, P02, ...) in random order, so that you do not know which is which while printing and scanning. The key is written to a separate folder: open it only after scanning."))
+            .accessibilityLabel(done ? trf("Step %d, done", number) : trf("Step %d", number))
+            VStack(alignment: .leading, spacing: 3) {
+                Text(title).font(.body.weight(.semibold))
+                note(detail)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            action()
         }
     }
 
@@ -176,7 +214,8 @@ extension ValidationAssistantView {
 
     var printing: some View {
         VStack(alignment: .leading, spacing: 12) {
-            paragraph(tr("Print the sheets from here, in code order: before each sheet the assistant tells you the printer's Image Optimize setting, and it goes on to the next only once the sheet has come out. The sheets go through the same path as the Print button of the main window. Use one paper and ink pack, in the same room and away from sunlight."))
+            paragraph(tr("Print the sheets with the button below. The assistant prints them one at a time, in the order of their codes: P01 first, then P02, and so on. Before each sheet it tells you whether the printer's Image Optimize must be on or off, and it goes on only once the sheet has come out."))
+            note(tr("Each sheet is prepared and sent exactly as the Print button of the main window prints a photo (same conversion, same 300 dpi raster), so the test measures what the app really prints. Print all the sheets in one go, in the same room and away from sunlight."))
             printSheetsBox
             GroupBox(tr("Checklist")) {
                 VStack(alignment: .leading, spacing: 6) {
@@ -242,13 +281,26 @@ extension ValidationAssistantView {
                 if model.data.exportedAt == nil || model.data.plan.isEmpty {
                     note(tr("Export the files to print first (step Files to print)."))
                 } else {
-                    note(tr("The first sheet opens the print dialog: keep the SELPHY and the borderless Postcard proposed there; the other sheets use the same choice."))
+                    note(tr("The first sheet opens the print dialog: the app proposes the SELPHY and the paper “Postcard (borderless)”. Keep them and press Print; the other sheets use the same choice without asking."))
                 }
-                if !model.unexpectedPapers.isEmpty {
-                    Label(trf("Some sheets were printed on another paper (%@): print every sheet on the borderless Postcard, or note it in the record.", model.unexpectedPapers.joined(separator: ", ")),
-                          systemImage: "exclamationmark.triangle")
-                        .foregroundStyle(.orange)
-                        .fixedSize(horizontal: false, vertical: true)
+                if !model.sheetsOnOtherPaper.isEmpty {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Label(trf("%@ printed on “%@” instead of the borderless Postcard: the sheet is reduced to fit inside the border, so it is not printed dot for dot as the test needs.",
+                                  model.sheetsOnOtherPaper.map(\.code).joined(separator: ", "),
+                                  Set(model.sheetsOnOtherPaper.map { PrinterSetup.paperTitle($0.paper) }).sorted().joined(separator: ", ")),
+                              systemImage: "exclamationmark.triangle")
+                            .foregroundStyle(.orange)
+                            .fixedSize(horizontal: false, vertical: true)
+                        if !model.printingSheets {
+                            HStack {
+                                Button(tr("Print them again on the borderless Postcard")) { model.reprintSheetsOnOtherPaper() }
+                                note(tr("In the print dialog choose the paper “Postcard (borderless)”."))
+                            }
+                        }
+                    }
+                }
+                if model.data.printed.values.contains(where: { $0.paper == ValidationModel.printedElsewhere }) {
+                    note(tr("Some sheets are marked as printed another way: the paper they were printed on is not known."))
                 }
                 if !model.data.plan.isEmpty { printOrder }
             }
