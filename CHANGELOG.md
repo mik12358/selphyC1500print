@@ -3,7 +3,9 @@
 Versioning: `0.0.x` pre-releases while verification is incomplete; `1.0.0` only once the
 checklist in `Documentation/RELEASE.md` is fully ticked.
 
-## [Unreleased]
+## [0.0.20] - 2026-12-06
+Twentieth pre-release: HEIC/HEIF, AVIF and WebP photos; HDR images refused with a message. Not
+verified on physical prints.
 
 ### Added
 - **HEIC and HEIF photos** (as an iPhone takes them): added to the list, previewed, corrected and
