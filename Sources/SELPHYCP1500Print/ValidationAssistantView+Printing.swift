@@ -269,8 +269,9 @@ extension ValidationAssistantView {
                 }
                 if model.data.exportedAt == nil || model.data.plan.isEmpty {
                     note(tr("Export the files to print first (step Files to print)."))
-                } else {
-                    note(tr("The first sheet opens the print dialog: the app proposes the SELPHY and the paper “Postcard (borderless)”. Keep them and press Print; the other sheets use the same choice without asking."))
+                } else if model.nextSheetToPrint != nil {
+                    note(trf("The first sheet opens the print dialog: the app proposes the SELPHY and the paper “%@”. Keep them and press Print; the other sheets use the same choice without asking.",
+                             PrinterSetup.paperTitle(model.sessionPaper)))
                 }
                 paperNotes
                 if model.data.printed.values.contains(where: { $0.paper == ValidationModel.printedElsewhere }) {

@@ -640,7 +640,6 @@ enum ItalianStrings {
         "Some sheets are marked as printed another way: the paper they were printed on is not known.": "Alcuni fogli sono segnati come stampati in un altro modo: la carta su cui sono stati stampati non è nota.",
         "Step %d": "Passo %d",
         "Step %d, done": "Passo %d, fatto",
-        "The first sheet opens the print dialog: the app proposes the SELPHY and the paper “Postcard (borderless)”. Keep them and press Print; the other sheets use the same choice without asking.": "Il primo foglio apre la finestra di stampa: l'app propone la SELPHY e la carta “Postcard (senza bordi)”. Lasciale così e premi Stampa; gli altri fogli usano la stessa scelta senza chiedere.",
         "The test pictures of the app are already in place; replace them with yours, or leave some out, in the table above.": "Le foto di prova dell'app sono già al loro posto; nella tabella qui sopra puoi sostituirle con le tue o escluderne alcune.",
         "What to do here": "Cosa fare qui",
         "Writes one file per sheet, named only by its code, into a folder you choose, with the key in a separate folder: open it only after scanning.": "Scrive un file per foglio, chiamato solo con il suo codice, in una cartella che scegli tu, con la chiave in una cartella a parte: aprila solo dopo le scansioni.",
@@ -666,5 +665,6 @@ enum ItalianStrings {
         "The sheets are printed on “%@” instead of the borderless Postcard: the measurements are not affected as long as every sheet is on it, and the report says so.": "I fogli sono stampati su “%@” invece che sulla Postcard senza bordi: le misure non ne risentono finché tutti i fogli sono su quella carta, e il rapporto lo indica.",
         "The test is designed for the borderless Postcard. On another paper each sheet is only slightly reduced and the patches are measured in their centre, so the measurements are not affected as long as every sheet is printed on the same paper: what matters is not to mix papers. The report notes the paper.": "Il test è pensato per la Postcard senza bordi. Su un'altra carta ogni foglio è solo leggermente ridotto e i tasselli vengono misurati al centro, quindi le misure non ne risentono finché tutti i fogli sono stampati sulla stessa carta: quello che conta è non mescolare le carte. Il rapporto indica la carta.",
         "Write %@ on the back of the sheet that has just come out, and nothing else.": "Scrivi %@ sul retro del foglio appena uscito, e nient'altro.",
+        "The first sheet opens the print dialog: the app proposes the SELPHY and the paper “%@”. Keep them and press Print; the other sheets use the same choice without asking.": "Il primo foglio apre la finestra di stampa: l'app propone la SELPHY e la carta “%@”. Lasciale così e premi Stampa; gli altri fogli usano la stessa scelta senza chiedere.",
     ]
 }
