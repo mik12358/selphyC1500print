@@ -417,6 +417,8 @@ final class InterfaceTests: XCTestCase {
         window.press(tr("Generate corrected copies"))
         let ready = trn(2, one: "1 copy ready", other: "%d copies ready")
         XCTAssertTrue(window.waitUntil(timeout: 30) { window.shows(ready) }, window.dump())
+        // The preview turns to the Postcard layout, to see the copies on the sheet.
+        XCTAssertTrue(window.waitUntil { window.shows(tr("Postcard 100 × 148 mm")) }, window.dump())
         XCTAssertEqual(window.control(tr("Print…"))?.enabled, true, window.dump())
         XCTAssertEqual(window.control(tr("Save"))?.enabled, true, window.dump())
         XCTAssertNotNil(window.control(tr("Save to a folder…")), window.dump())

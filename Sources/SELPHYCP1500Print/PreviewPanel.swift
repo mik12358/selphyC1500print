@@ -13,6 +13,8 @@ struct PreviewPanel: View {
     var analysis: PreviewAnalysis? = nil
     /// Several photos per sheet: the arrangement shown (and changed) in the Postcard layout view.
     var sheets: Sheets? = nil
+    /// Changes when the corrected copies have been generated: the preview then shows the Postcard layout.
+    var showLayout: Int = 0
 
     struct Sheets {
         let arrangement: SheetArrangement
@@ -137,6 +139,7 @@ struct PreviewPanel: View {
         .onChange(of: overlayKey) { recomputeOverlay() }
         .onChange(of: photo) { pointer.reading = nil }
         .onChange(of: mode, initial: true) { analysis?.mode = mode }
+        .onChange(of: showLayout) { mode = .layout }
     }
 
     /// Under the image: the colour under the pointer, and how to read the view on screen.

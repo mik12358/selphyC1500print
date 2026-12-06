@@ -12,6 +12,10 @@ checklist in `Documentation/RELEASE.md` is fully ticked.
   sheets, or onto an empty place; the sheets print as shown, in that order. **Back to the list
   order** undoes it. A click on a photo shows it in the preview.
 
+### Changed
+- **After generating the corrected copies** the preview turns to the Postcard layout view, to see
+  how the copies go on the sheets before printing.
+
 ## [0.0.18] - 2026-12-06
 Eighteenth pre-release: a sheet printed again matches the paper of the others. Not verified on
 physical prints.

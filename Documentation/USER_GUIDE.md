@@ -128,7 +128,7 @@ proportions differ from the paper's; *Fill the paper* covers the sheet by croppi
 
 **Photos per sheet** (inspector): 1, 2 or 4. With two or four, the photos of the list go on the
 sheets in order (a last sheet with fewer photos leaves its other places white). The **Postcard
-layout** view then shows every sheet as it will print; drag a photo onto another place to swap
+layout** view (shown by itself once the corrected copies are generated) then shows every sheet as it will print; drag a photo onto another place to swap
 them, also between sheets, or onto an empty place to move it there — the sheets print as shown,
 in that order. **Back to the list order** undoes it; a photo removed from the list leaves its
 place empty, and a photo added takes the first empty place. Each is scaled whole

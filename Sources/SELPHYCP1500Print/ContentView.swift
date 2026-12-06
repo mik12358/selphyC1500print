@@ -35,6 +35,8 @@ struct ContentView: View {
     @State private var previewPhoto: URL?
     /// Where each photo goes when several share a sheet (set in the Postcard layout view).
     @State private var sheetArrangement = SheetArrangement()
+    /// Counts the copies generated: each time the preview turns to the Postcard layout.
+    @State private var copiesGeneratedCount = 0
     @State private var access = PhotoAccess()
     @State private var showingPhotoPicker = false
     @State private var generatedCopies: [URL] = []
@@ -295,7 +297,8 @@ struct ContentView: View {
             } else {
                 PreviewPanel(photo: currentPhoto, hasPhotos: true, analysis: analysis,
                              sheets: PreviewPanel.Sheets(arrangement: arrangement, photos: selectedPhotos,
-                                                         change: { sheetArrangement = $0 }, select: { previewPhoto = $0 }))
+                                                         change: { sheetArrangement = $0 }, select: { previewPhoto = $0 }),
+                             showLayout: copiesGeneratedCount)
                     .padding(Design.l)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .layoutPriority(1)
@@ -636,6 +639,8 @@ struct ContentView: View {
                     let result = try await work.value
 
                     generatedCopies = result.files
+                    // The copies are ready to print: show how they go on the sheets.
+                    copiesGeneratedCount += 1
                     generatedSources = result.files.count == photoURLs.count ? photoURLs : []
                     generatedWith = copySettings
                     generatedFolder = result.folder
