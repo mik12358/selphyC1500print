@@ -1,0 +1,69 @@
+# Working on SELPHY CP1500 Print
+
+A native macOS app (Swift 6, SwiftUI, macOS 27) that pre-corrects photos for the Canon SELPHY
+CP1500 with the printer's Farbenwerk ICC profile and prints them as the printer's own 300 dpi
+raster. The colour conversion is a portable C core on LittleCMS (`Sources/SELPHYColorCore`,
+vendored LittleCMS in `Sources/CLittleCMS`). What the app does and how: `README.md`; for users:
+`Documentation/USER_GUIDE.md`; plan, open items and evidence levels: `Documentation/ROADMAP.md`;
+history: `CHANGELOG.md`; versions and releases: `Documentation/RELEASE.md`.
+
+## The owner
+- The owner is Michele (GitHub `mspinolo`). Talk to him in **Italian**; code, comments, commit
+  messages and documentation are in **English**.
+- He decides what is built. For a large or ambiguous change, propose first and wait; for a clear
+  request, do it.
+- **Never release unless he asks for a release.** Finishing a change means: CI green on `next`,
+  `main` fast-forwarded, no release.
+
+## Branches and checks
+1. Work on `next` (CI runs on every push there).
+2. Before pushing: `scripts/check-local.sh` (colour core and its tests, translations, facts kept
+   in more than one place, Python validation tools). It needs CMake, a C compiler and Python 3
+   with numpy, pillow, scipy and tifffile; choose the interpreter with `PYTHON=/path/to/python`.
+3. Push `next`, wait for the run "macOS build" to be green, then fast-forward `main`:
+   `git push origin next:main`. `main` only ever receives commits that passed on `next`.
+4. The Swift app cannot be built on Linux: the CI on macOS is the compiler and the test runner.
+   Read failures with `gh run view <id> --log-failed`; the summary annotations (test counts,
+   timings, model checks) are readable through the REST API.
+
+## Releases (only when asked)
+1. Bump `CFBundleShortVersionString` in `Packaging/Info.plist` and turn `## [Unreleased]` in
+   `CHANGELOG.md` into `## [x.y.z] - date` with a one-line summary (it becomes the release notes).
+2. Commit on `next`, CI green, `git push origin next:main`.
+3. `gh workflow run "macOS build" --repo mspinolo/selphyC1500print --ref main -f release=true`.
+   The workflow reuses the app built and verified on `next` for the same commit, runs the 24 MP
+   image tests, creates the tag and publishes the zip and its SHA-256.
+4. Versions are `0.0.x` pre-releases, ad-hoc signed, not notarised, until the owner decides otherwise.
+
+## Conventions
+- **Interface in English, Italian selectable.** Every user-facing string goes through `tr(...)` /
+  `trf(...)` / `trn(...)` and needs its Italian entry in `Sources/SELPHYCP1500Print/ItalianStrings.swift`;
+  `scripts/check-translations.py` must report 0 problems (it also flags unused entries).
+- **Colour first.** The neutral grey theme is the default (for judging colours); the preview keeps
+  a middle grey (#777777) behind the photo. Never change the colour pipeline without tests and an
+  entry in the CHANGELOG.
+- **Scaling never changes a photo's proportions** (no stretching; whole photos with white margins
+  unless the owner chose *Fill* for one photo per sheet).
+- Keep `README.md`, `Documentation/USER_GUIDE.md`, `CHANGELOG.md` and `Documentation/ROADMAP.md`
+  in step with every user-visible change. Describe only what the app really does.
+- Tests: XCTest in `Tests/SELPHYCP1500PrintTests`. In CI the tests that compute run in parallel
+  (one process per test), so they must not share state (own temporary folders, own settings
+  suites); the classes that open windows are listed once in the workflow's `WINDOW_TESTS`.
+- Visual review: on every push of `next` the CI publishes the window snapshots (`WindowTests`)
+  to the branch `ui-snapshots`. Look at them after UI changes:
+  `git fetch origin +ui-snapshots:refs/remotes/origin/ui-snapshots && git archive origin/ui-snapshots | tar -x -C /tmp/snap`.
+- Commit messages end with the attribution lines the session asks for (Co-Authored-By and the
+  session link).
+
+## Limits of Claude's cloud sessions (do not work around them)
+- Pushing tags and deleting branches are refused: releases create their tag in the workflow.
+- The GitHub GraphQL API may be blocked: use the REST API (`gh api repos/...`).
+- Installing Python packages system-wide is refused: use a virtual environment.
+- A refused network, permission or folder access is an answer, not an obstacle to get around.
+
+## Open items (see the ROADMAP)
+- Physical validation of the correction with the Print validation assistant (M3).
+- Check on a real printer that the 2 mm border of 2 or 4 photos per sheet survives the
+  borderless trim.
+- Idea, not planned: in the validation assistant, the scanner target's patches against the
+  printer's gamut.

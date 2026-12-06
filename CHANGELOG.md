@@ -3,6 +3,16 @@
 Versioning: `0.0.x` pre-releases while verification is incomplete; `1.0.0` only once the
 checklist in `Documentation/RELEASE.md` is fully ticked.
 
+## [0.0.21] - 2026-12-06
+Twenty-first pre-release: the working rules of the project written down for Claude sessions; no
+change to the app. Not verified on physical prints.
+
+### Maintenance
+- **`CLAUDE.md`**: how the project is worked on — branches, local checks, CI, releases only on
+  request, conventions (languages, translations, colour, scaling, documentation, tests, visual
+  review) and the limits of Claude's cloud sessions — so that any Claude session that opens the
+  repository, such as one in a Claude project, follows the same rules.
+
 ## [0.0.20] - 2026-12-06
 Twentieth pre-release: HEIC/HEIF, AVIF and WebP photos; HDR images refused with a message. Not
 verified on physical prints.

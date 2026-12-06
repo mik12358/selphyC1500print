@@ -41,7 +41,7 @@ every release's notes.
 - A `plan` job decides what each run does. A push of `main` to a commit already green on `next`
   checks nothing twice; a push that changes only documentation (`README.md`, `CHANGELOG.md`,
   `VALIDATION_PLAN.md`, `Documentation/`) runs the Linux checks (consistency, translations)
-  without the macOS jobs.
+  without the macOS jobs (`CLAUDE.md`, the working rules for Claude sessions, counts as documentation).
 - The macOS jobs run side by side: `test` (the Swift tests that compute, in parallel, one
   process per test), `windows` (the tests that open windows, one after another as before),
   `package` (the .app) and, on `next` and pull requests, `snapshots` (the windows rendered for

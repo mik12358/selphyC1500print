@@ -65,7 +65,7 @@ jobs:
             echo "::notice title=Already verified::$GITHUB_SHA passed every job in run $reuse: its app is used, nothing is built again."
           elif [[ "$GITHUB_EVENT_NAME" == push && "$GITHUB_REF" == refs/heads/* && -n "$BEFORE" && "$BEFORE" != 0000000000000000000000000000000000000000 ]]; then
             if files=$(gh api "repos/$repo/compare/$BEFORE...$GITHUB_SHA" -q 'if (.files | length) < 300 then .files[].filename else "too-many" end'); then
-              if [ -n "$files" ] && ! grep -qvE '^(README\.md|CHANGELOG\.md|VALIDATION_PLAN\.md|Documentation/.*)$' <<< "$files"; then
+              if [ -n "$files" ] && ! grep -qvE '^(README\.md|CHANGELOG\.md|CLAUDE\.md|VALIDATION_PLAN\.md|Documentation/.*)$' <<< "$files"; then
                 build=false
                 echo "::notice title=Documentation only::No file of the app changed: the Linux checks run, the macOS jobs do not."
               fi
