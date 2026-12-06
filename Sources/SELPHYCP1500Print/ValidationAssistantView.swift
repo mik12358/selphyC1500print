@@ -218,6 +218,25 @@ struct ValidationAssistantView: View {
         .padding(.top, 8)
     }
 
+    /// Session 3: how long the prints have still to rest (24 hours after the last sheet).
+    @ViewBuilder
+    var restNotice: some View {
+        if let rest = model.restUntil {
+            if rest > Date() {
+                Label(trf("The last sheet was printed on %@: scan the prints from %@, 24 hours after, when their colours have settled.",
+                          (model.lastPrinted ?? Date()).formatted(date: .abbreviated, time: .shortened),
+                          rest.formatted(date: .abbreviated, time: .shortened)), systemImage: "clock")
+                    .foregroundStyle(.orange)
+                    .fixedSize(horizontal: false, vertical: true)
+            } else {
+                Label(trf("The prints have rested for 24 hours (the last sheet was printed on %@): they can be scanned.",
+                          (model.lastPrinted ?? Date()).formatted(date: .abbreviated, time: .shortened)), systemImage: "checkmark.circle")
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+
     /// Why Next is not available yet on this step (nil: it is).
     var nextBlockedReason: String? {
         guard step == .files else { return nil }
@@ -291,23 +310,8 @@ struct ValidationAssistantView: View {
 }
 
 /// The printing checklist (Documentation/PHYSICAL_VALIDATION.md, Print session).
+/// The record of the print session (the conditions that can change the result).
 enum PrintChecklist {
-    struct Item {
-        let key: String
-        let text: String
-    }
-
-    static var items: [Item] {
-        [
-            Item(key: "autoPowerOff", text: tr("On the printer: Setup > Auto power off set to Off (Image Optimize resets when the printer switches off).")),
-            Item(key: "imageOptimize", text: tr("Before every sheet: Setup > Print settings > Image Optimize as the print order says (off, ON only where marked).")),
-            Item(key: "postcard", text: tr("When the print dialog opens for the first sheet: the printer is the SELPHY and the paper is the borderless Postcard (100 x 148 mm), as the app proposes; the other sheets use the same choice without asking.")),
-            Item(key: "pack", text: tr("All the sheets from the same paper and ink pack: another pack can print slightly different colours.")),
-            Item(key: "codes", text: tr("As each sheet comes out, its code (P01, P02, …) written on the back, and nothing else: the print must not tell which version it is.")),
-            Item(key: "rest", text: tr("The prints left to rest for at least 24 hours before scanning.")),
-        ]
-    }
-
     static var recordTemplate: String {
         [tr("Date:"), tr("Room temperature:"), tr("Paper and ink pack:"), tr("Printer firmware:"), tr("macOS version:"),
          tr("Print dialog options:"), tr("Notes (jams, colour casts, banding):")].joined(separator: "\n")

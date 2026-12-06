@@ -19,6 +19,8 @@ final class ValidationModel {
     var models: [ChartVariant: ScanSummary] = [:]
     /// Printing the sheets from the assistant (ValidationModel+Printing).
     var printingSheets = false
+    /// The printed sheets selected to be printed again (Print session step).
+    var reprintSelection: Set<String> = []
     var printStatus: String?
     @ObservationIgnored var printTask: Task<Void, Never>?
     /// The sheet about to be printed, shown with the Image Optimize setting it needs (a sheet of
@@ -146,8 +148,8 @@ final class ValidationModel {
         case .scannerCheck: return d.scannerCheck != nil
         case .files: return d.exportedAt != nil
         case .printing:
-            return !d.plan.isEmpty && d.plan.allSatisfy { d.printed[$0.code] != nil }
-                && !d.record.isEmpty && PrintChecklist.items.allSatisfy { d.checklist[$0.key] == true }
+            // Every sheet printed, all on the same paper.
+            return !d.plan.isEmpty && d.plan.allSatisfy { d.printed[$0.code] != nil } && !hasMixedPapers
         case .scannerAgain: return d.againCheck != nil
         case .scans:
             let charts = d.plan.filter { $0.chartVariant != nil }
@@ -190,6 +192,7 @@ final class ValidationModel {
         data.plan = []
         data.exportedAt = nil
         data.printed = [:]
+        data.acceptedPaper = nil
     }
 
     /// Fills the five photographs with the test pictures that come with the app.
@@ -201,6 +204,7 @@ final class ValidationModel {
         data.plan = []
         data.exportedAt = nil
         data.printed = [:]
+        data.acceptedPaper = nil
     }
 
     func makePlan() {
@@ -209,6 +213,7 @@ final class ValidationModel {
         data.exportedAt = nil
         data.scans = [:]
         data.printed = [:]
+        data.acceptedPaper = nil
     }
 
     /// Writes the files to print, named by code, plus the print order and the key.
@@ -231,6 +236,8 @@ final class ValidationModel {
             data.exportedAt = Date()
             // New files: none of them is printed yet.
             data.printed = [:]
+            data.acceptedPaper = nil
+        data.acceptedPaper = nil
             errorMessage = nil
             message = trf("%d files written to %@.", plan.count, target.lastPathComponent)
             NSWorkspace.shared.activateFileViewerSelecting([target])
@@ -385,7 +392,8 @@ final class ValidationModel {
                                            againCheck: data.againCheck, scanDifferences: data.scanDifferences,
                                            visual: data.visual.filter { $0.choice != .notJudged || !$0.notes.isEmpty },
                                            record: data.record,
-                                           scannerProfile: data.scannerProfileName.map { ($0, data.scannerProfileDigest) })
+                                           scannerProfile: data.scannerProfileName.map { ($0, data.scannerProfileDigest) },
+                                           paper: paperForReport)
     }
 
     /// REPORT.md and the per-variant results in the Python tools' format.

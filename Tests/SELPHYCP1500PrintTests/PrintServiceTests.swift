@@ -188,15 +188,27 @@ final class PrintServiceTests: XCTestCase {
         model.markAllPrintedElsewhere()
         XCTAssertNil(model.nextSheetToPrint)
         XCTAssertEqual(model.unexpectedPapers, [ValidationModel.printedElsewhere], "sheets printed another way are pointed out")
-        XCTAssertTrue(model.sheetsOnOtherPaper.isEmpty, "printed another way: the paper is not known, nothing to print again")
-        // A sheet printed on the Postcard with a border: pointed out, and marked for printing again.
-        model.data.printed[plan[2].code] = PrintedSheet(date: Date(), printer: "Canon SELPHY CP1500", paper: "Postcard")
-        XCTAssertEqual(model.sheetsOnOtherPaper.map(\.code), [plan[2].code])
+        XCTAssertFalse(model.hasMixedPapers, "printed another way: the paper is not known, nothing mixed")
+        // All on the Postcard with a border: allowed, and written in the report.
+        for item in plan { model.data.printed[item.code] = PrintedSheet(date: Date(), printer: "Canon SELPHY CP1500", paper: "Postcard") }
+        XCTAssertFalse(model.hasMixedPapers)
+        XCTAssertTrue(model.isDone(.printing, profileChosen: true), "every sheet on the same paper")
+        XCTAssertTrue(model.paperForReport?.hasPrefix("Postcard for every sheet") ?? false)
         XCTAssertEqual(PrinterSetup.paperTitle("Postcard"), "Postcard (with border)")
         XCTAssertEqual(PrinterSetup.paperTitle(PrinterSetup.borderlessPostcard), "Postcard (borderless)")
-        model.reprintSheetsOnOtherPaper()
-        XCTAssertNil(model.data.printed[plan[2].code])
-        XCTAssertEqual(model.nextSheetToPrint, plan[2])
+        // One sheet on the borderless Postcard among them: mixed, and that one is the odd one out.
+        model.data.printed[plan[2].code] = PrintedSheet(date: Date(), printer: "Canon SELPHY CP1500", paper: PrinterSetup.borderlessPostcard)
+        XCTAssertTrue(model.hasMixedPapers)
+        XCTAssertFalse(model.isDone(.printing, profileChosen: true), "mixed papers: not done")
+        XCTAssertEqual(model.sheetsOffTheMainPaper, [plan[2].code])
+        XCTAssertTrue(model.paperForReport?.hasPrefix("mixed") ?? false)
+        // As many on each paper: the borderless Postcard is the one kept.
+        let two = Array(plan.prefix(2))
+        model.data.printed = [two[0].code: PrintedSheet(date: Date(), printer: "", paper: "Postcard"),
+                              two[1].code: PrintedSheet(date: Date(), printer: "", paper: PrinterSetup.borderlessPostcard)]
+        XCTAssertEqual(model.sheetsOffTheMainPaper, [two[0].code])
+        XCTAssertNil(model.restUntil, "not all printed: no rest time yet")
+        model.data.printed = [:]
         model.markAllPrintedElsewhere()
         // A session saved before sheets were recorded reads back with none printed.
         let encoded = try JSONEncoder().encode(model.data)

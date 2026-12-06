@@ -256,6 +256,7 @@ extension ValidationAssistantView {
     var scannerAgain: some View {
         VStack(alignment: .leading, spacing: 12) {
             paragraph(tr("Before scanning the prints, scan the ColorChecker again with the settings you will use for them. Compared with the scan of the scanner check, it shows whether a setting of the scanning software, or the scanner itself, has changed since."))
+            restNotice
             if model.data.scannerCheck == nil {
                 note(tr("Do the scanner check first: this scan is compared with it."))
             }

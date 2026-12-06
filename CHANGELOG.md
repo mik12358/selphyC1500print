@@ -13,10 +13,17 @@ checklist in `Documentation/RELEASE.md` is fully ticked.
   and clearer buttons (**Replace…**, **Don't print**). Below them, what to do in three numbered
   steps (check the photographs, make the print order, export the files), each ticked when done;
   **Next** is available only once the files are exported.
-- **Print session**: clearer explanation and checklist wording. The test needs the borderless
-  Postcard, so the assistant now always proposes it, whatever paper was used last; a sheet that
-  comes out on another paper (such as the Postcard with a border) stops the printing at once and
-  says so in words, with **Print them again on the borderless Postcard** to print those sheets again.
+- **Print session without a checklist to tick**: each instruction now comes when it is needed —
+  Auto power off and the single paper and ink pack before the first sheet, the code to write on
+  the back after each sheet, and the time until which the prints must rest (24 hours after the
+  last sheet) in the print step and on measuring day. The step is done when every sheet is
+  printed on the same paper.
+- **Paper**: the assistant always proposes the borderless Postcard. A sheet that comes out on
+  another paper asks whether to go on with that paper (the measurements are not affected as long
+  as every sheet is on it; the report notes the paper) or to print it again on the borderless
+  Postcard; sheets on different papers stop the printing and are pointed out.
+- **Print sheets again**: once printed, any sheet that came out wrong can be selected and printed
+  again, with the same prompts.
 
 ## [0.0.16] - 2026-12-06
 Sixteenth pre-release: the gamut slice at a hue with the selection shown on the preview and the

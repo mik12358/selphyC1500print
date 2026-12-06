@@ -349,15 +349,25 @@ final class WindowTests: XCTestCase {
         }
         try snapshot(ValidationAssistantView(model: printing, initialStep: .printing).environment(settings),
                      size: CGSize(width: 1040, height: 900), name: "17-validation-printing-grey", dark: true, wait: 1, to: out)
+        // All printed, one sheet on another paper: the warning and the sheets to print again.
+        for (index, item) in printing.data.plan.enumerated() {
+            printing.data.printed[item.code] = PrintedSheet(date: Date(), printer: "Canon SELPHY CP1500",
+                                                            paper: index == 2 ? "Postcard" : PrinterSetup.borderlessPostcard)
+        }
+        printing.reprintSelection = Set(printing.sheetsOffTheMainPaper)
+        try snapshot(ValidationAssistantView(model: printing, initialStep: .printing).environment(settings),
+                     size: CGSize(width: 1040, height: 760), name: "17b-validation-printed-mixed-grey", dark: true, wait: 1, to: out)
         settings.theme = .light
         try snapshot(ValidationAssistantView(model: ValidationModel(settings: settings, storeURL: store), initialStep: .intro).environment(settings),
                      size: CGSize(width: 1040, height: 760), name: "18-validation-intro-light", wait: 1, to: out)
         settings.theme = .neutralGrey
         for (index, on) in [false, true].enumerated() {
-            let prompt = SheetPrompt(code: "P0\(index + 3)", position: index + 3, count: 10, imageOptimizeOn: on, changes: on)
+            // The first sheet (printer and pack checked first), then a sheet after another (its code on the back).
+            let prompt = SheetPrompt(code: "P0\(index + 1)", position: index + 1, count: 10, imageOptimizeOn: on, changes: on,
+                                     firstOfSession: !on, justPrinted: on ? "P01" : nil)
             try snapshot(SheetPromptView(prompt: prompt, print: {}, stop: {}).themed(.neutralGrey).environment(settings)
                             .background(ThemePalette.neutralGrey.windowBackground),
-                         size: CGSize(width: 380, height: 420), name: "19-sheet-prompt-\(on ? "on" : "off")", dark: true, wait: 1, to: out)
+                         size: CGSize(width: 380, height: 560), name: "19-sheet-prompt-\(on ? "on" : "off")", dark: true, wait: 1, to: out)
         }
         try? FileManager.default.removeItem(at: store)
 

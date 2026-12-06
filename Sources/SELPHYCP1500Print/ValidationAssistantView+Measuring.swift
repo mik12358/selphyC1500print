@@ -10,6 +10,7 @@ extension ValidationAssistantView {
     var scans: some View {
         VStack(alignment: .leading, spacing: 12) {
             paragraph(tr("Scan every chart print at least 24 hours after printing, flat under the lid, glossy side down, always the same way, with the same settings as the ColorChecker. The whole print with its four corner marks must be in the scan; the orientation does not matter. Name the files by code (P05.tif or P05.png)."))
+            restNotice
             if model.data.scannerCheck != nil, model.data.againCheck == nil {
                 note(tr("Scan the ColorChecker again first (previous step): it shows whether the settings are still those of the scanner check."))
             }

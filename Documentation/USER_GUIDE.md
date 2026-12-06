@@ -177,11 +177,19 @@ and the assistant says so.
    each has a role — what it tests — and is either the test picture that comes with the app or
    one of yours (**Replace…**); **Don't print** leaves a sheet out. The sheets are exported with
    blind codes (P01, P02, …) in random order, plus the print order and a sealed key.
-5. **Print session** — **Print the sheets…** prints them from the assistant, in code order and
-   through the same path as the Print button: before each sheet it says how to set Image Optimize
-   on the printer (and when it changes), and it goes on only once the sheet has come out; the print
-   order shows which sheets are printed, and an interrupted session continues from the first sheet
-   not printed. Then the checklist and a record of the conditions.
+5. **Print session** — **Print the sheets…** prints them from the assistant one at a time, P01
+   first, each prepared exactly as the Print button of the main window prints a photo. Before each
+   sheet a prompt says how to set Image Optimize on the printer (and when it changes); before the
+   first one it also asks to set Auto power off to Off and to use one paper and ink pack; after
+   each one it tells you to write its code, and nothing else, on its back. It goes on only once
+   the sheet has come out; an interrupted session continues from the first sheet not printed.
+   The borderless Postcard is always proposed. If a sheet comes out on another paper (such as the
+   Postcard with a border), you choose to go on with that paper — the measurements are not
+   affected as long as every sheet is on the same paper, and the report notes it — or to print it
+   again on the borderless Postcard; sheets on different papers stop the printing. When the sheets
+   are printed, **Print the selected sheets again** reprints any that came out wrong (streaks, a
+   jam, Image Optimize set wrong). The step also says until when the prints must rest before
+   scanning, and keeps a free record of the conditions for the report.
 
 *Session 3 · Measuring, 24 h after printing* (at least 24 hours)
 

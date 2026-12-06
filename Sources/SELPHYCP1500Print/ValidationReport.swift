@@ -149,10 +149,11 @@ enum ValidationReport {
     static func markdown(results: [ChartVariant: ChartScanResult], models: [ChartVariant: ScanSummary],
                          scannerCheck: ScannerCheckResult?, againCheck: ScannerCheckResult? = nil,
                          scanDifferences: [String: [String]] = [:], visual: [VisualVerdict], record: String,
-                         scannerProfile: (name: String, digest: Data?)? = nil) -> String {
+                         scannerProfile: (name: String, digest: Data?)? = nil, paper: String? = nil) -> String {
         var lines = ["# Physical validation report", "",
                      "Evidence level: scanner-estimated colorimetry (flatbed scanner + ICC profile), not a spectrophotometer. "
                      + "dE00 against the intended appearance of the sRGB source, paper-relative.", ""]
+        if let paper { lines += ["Paper: " + paper + ".", ""] }
         if let scannerProfile {
             let digest = scannerProfile.digest.map { " (SHA-256 " + $0.map { String(format: "%02x", $0) }.joined() + ")" } ?? ""
             lines += ["Scanner profile: " + scannerProfile.name + digest + ".", ""]

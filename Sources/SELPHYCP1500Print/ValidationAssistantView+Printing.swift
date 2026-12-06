@@ -217,17 +217,6 @@ extension ValidationAssistantView {
             paragraph(tr("Print the sheets with the button below. The assistant prints them one at a time, in the order of their codes: P01 first, then P02, and so on. Before each sheet it tells you whether the printer's Image Optimize must be on or off, and it goes on only once the sheet has come out."))
             note(tr("Each sheet is prepared and sent exactly as the Print button of the main window prints a photo (same conversion, same 300 dpi raster), so the test measures what the app really prints. Print all the sheets in one go, in the same room and away from sunlight."))
             printSheetsBox
-            GroupBox(tr("Checklist")) {
-                VStack(alignment: .leading, spacing: 6) {
-                    ForEach(PrintChecklist.items, id: \.key) { item in
-                        Toggle(item.text, isOn: Binding(
-                            get: { model.data.checklist[item.key] ?? false },
-                            set: { model.data.checklist[item.key] = $0 }))
-                    }
-                }
-                .padding(.vertical, 4)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            }
             GroupBox(tr("Session record")) {
                 VStack(alignment: .leading, spacing: 6) {
                     note(tr("Write down what can change the result: it goes into the report."))
@@ -283,30 +272,76 @@ extension ValidationAssistantView {
                 } else {
                     note(tr("The first sheet opens the print dialog: the app proposes the SELPHY and the paper “Postcard (borderless)”. Keep them and press Print; the other sheets use the same choice without asking."))
                 }
-                if !model.sheetsOnOtherPaper.isEmpty {
-                    VStack(alignment: .leading, spacing: 6) {
-                        Label(trf("%@ printed on “%@” instead of the borderless Postcard: the sheet is reduced to fit inside the border, so it is not printed dot for dot as the test needs.",
-                                  model.sheetsOnOtherPaper.map(\.code).joined(separator: ", "),
-                                  Set(model.sheetsOnOtherPaper.map { PrinterSetup.paperTitle($0.paper) }).sorted().joined(separator: ", ")),
-                              systemImage: "exclamationmark.triangle")
-                            .foregroundStyle(.orange)
-                            .fixedSize(horizontal: false, vertical: true)
-                        if !model.printingSheets {
-                            HStack {
-                                Button(tr("Print them again on the borderless Postcard")) { model.reprintSheetsOnOtherPaper() }
-                                note(tr("In the print dialog choose the paper “Postcard (borderless)”."))
-                            }
-                        }
-                    }
-                }
+                paperNotes
                 if model.data.printed.values.contains(where: { $0.paper == ValidationModel.printedElsewhere }) {
                     note(tr("Some sheets are marked as printed another way: the paper they were printed on is not known."))
                 }
                 if !model.data.plan.isEmpty { printOrder }
+                if !model.printingSheets && !model.data.printed.isEmpty { reprintPanel }
+                if let rest = model.restUntil, rest > Date() {
+                    Label(trf("Let the prints rest until %@ before scanning: the colours of a dye-sublimation print settle during the first day.",
+                              rest.formatted(date: .abbreviated, time: .shortened)), systemImage: "clock")
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
             .padding(.vertical, 4)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
+    }
+
+    /// Which paper the sheets came out on: a note when they are all on another paper than the
+    /// borderless Postcard, a warning when papers are mixed.
+    @ViewBuilder
+    var paperNotes: some View {
+        let papers = model.papersUsed
+        if papers.count > 1 {
+            Label(trf("The sheets are on different papers (%@). Every sheet must be on the same paper: print the ones on the other paper again (selected below).",
+                      papers.map { "\(PrinterSetup.paperTitle($0.paper)): \($0.codes.joined(separator: ", "))" }.joined(separator: "; ")),
+                  systemImage: "exclamationmark.triangle")
+                .foregroundStyle(.orange)
+                .fixedSize(horizontal: false, vertical: true)
+        } else if let only = papers.first, only.paper != PrinterSetup.borderlessPostcard {
+            note(trf("The sheets are printed on “%@” instead of the borderless Postcard: the measurements are not affected as long as every sheet is on it, and the report says so.",
+                     PrinterSetup.paperTitle(only.paper)))
+        }
+    }
+
+    /// After printing: any sheet can be printed again (a streak, a jam, Image Optimize set wrong).
+    var reprintPanel: some View {
+        let printed = model.data.plan.filter { model.data.printed[$0.code] != nil }
+        let all = printed.count == model.data.plan.count
+        return VStack(alignment: .leading, spacing: Design.s) {
+            Text(all ? tr("All the sheets are printed. Did one come out wrong?") : tr("Print a sheet again?"))
+                .font(.headline)
+            note(tr("If a sheet has a problem — streaks, a paper jam, Image Optimize set wrong, another paper — select it and print it again: it is printed with the same prompts, and replaces the earlier one in the session."))
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 116), alignment: .leading)], alignment: .leading, spacing: Design.s) {
+                ForEach(printed) { item in
+                    Toggle(isOn: Binding(
+                        get: { model.reprintSelection.contains(item.code) },
+                        set: { if $0 { model.reprintSelection.insert(item.code) } else { model.reprintSelection.remove(item.code) } })) {
+                        HStack(spacing: Design.s) {
+                            Text(item.code).font(.body.monospacedDigit().weight(.semibold))
+                            optimizeBadge(on: item.imageOptimizeOn)
+                        }
+                    }
+                    .toggleStyle(.checkbox)
+                }
+            }
+            HStack {
+                Button(model.reprintSelection.count == 1 ? tr("Print the selected sheet again")
+                                                          : trf("Print the %d selected sheets again", model.reprintSelection.count)) {
+                    model.printAgain(model.reprintSelection)
+                }
+                .disabled(model.reprintSelection.isEmpty)
+                if !model.reprintSelection.isEmpty {
+                    Button(tr("Clear the selection")) { model.reprintSelection = [] }
+                }
+            }
+        }
+        .padding(Design.m)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(.quaternary.opacity(0.35), in: RoundedRectangle(cornerRadius: Design.corner))
     }
 }
 
@@ -319,6 +354,25 @@ struct SheetPromptView: View {
 
     var body: some View {
         VStack(spacing: Design.l) {
+            if let done = prompt.justPrinted {
+                Label(trf("Write %@ on the back of the sheet that has just come out, and nothing else.", done), systemImage: "pencil")
+                    .font(.callout.weight(.medium))
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            if prompt.firstOfSession {
+                VStack(alignment: .leading, spacing: Design.xs) {
+                    Text(tr("Before the first sheet")).font(.headline)
+                    Label(tr("On the printer, Setup > Auto power off set to Off: Image Optimize returns to on when the printer switches off."),
+                          systemImage: "power")
+                        .fixedSize(horizontal: false, vertical: true)
+                    Label(tr("One paper and ink pack for all the sheets: another pack can print slightly different colours."),
+                          systemImage: "shippingbox")
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .font(.callout)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
             VStack(spacing: Design.xs) {
                 Text(trf("Sheet %@", prompt.code))
                     .font(.title.weight(.semibold).monospacedDigit())

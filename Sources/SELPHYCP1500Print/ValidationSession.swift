@@ -253,6 +253,9 @@ struct ValidationSessionData: Codable, Equatable {
     var printerProfileDigest: Data?
     /// The sheets printed from the assistant, by code.
     var printed: [String: PrintedSheet] = [:]
+    /// A paper other than the borderless Postcard that the user chose to go on with: the sheets
+    /// must then all be on it (nil: the borderless Postcard).
+    var acceptedPaper: String?
 
     /// Reads a session written by this or an older version: a field the file does not have (an
     /// older version did not know it) keeps its default instead of making the whole file unreadable.
@@ -287,6 +290,7 @@ struct ValidationSessionData: Codable, Equatable {
         visual = try value(.visual, defaults.visual)
         printerProfileDigest = try container.decodeIfPresent(Data.self, forKey: .printerProfileDigest)
         printed = try value(.printed, defaults.printed)
+        acceptedPaper = try container.decodeIfPresent(String.self, forKey: .acceptedPaper)
     }
 
     init() {}
