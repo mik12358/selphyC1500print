@@ -3,7 +3,9 @@
 Versioning: `0.0.x` pre-releases while verification is incomplete; `1.0.0` only once the
 checklist in `Documentation/RELEASE.md` is fully ticked.
 
-## [Unreleased]
+## [0.0.17] - 2026-12-06
+Seventeenth pre-release: a clearer print validation assistant (what is printed and why, steps in
+order, no checklist to tick, paper handling, sheets printed again). Not verified on physical prints.
 
 ### Changed
 - **Print validation assistant, Files to print**: the step now says how many sheets you will print
