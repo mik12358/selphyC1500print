@@ -87,9 +87,17 @@ struct SheetsLayoutView: View {
     @State private var thumbnails: [URL: CGImage] = [:]
     @State private var target: Int?
 
-    private static let sheetHeight: CGFloat = 250
+    /// The height of a sheet on screen: as large as the area allows, within limits.
+    private static func sheetHeight(for available: CGFloat) -> CGFloat { min(420, max(180, available - 110)) }
 
     var body: some View {
+        GeometryReader { geometry in
+            content(sheetHeight: Self.sheetHeight(for: geometry.size.height))
+        }
+        .task(id: arrangement.photos) { await loadThumbnails() }
+    }
+
+    private func content(sheetHeight: CGFloat) -> some View {
         VStack(alignment: .leading, spacing: Design.s) {
             HStack(spacing: Design.m) {
                 Text(trf("%d photos on %d sheets · %d per sheet", arrangement.photos.count, arrangement.sheets.count, layout.rawValue))
@@ -99,11 +107,11 @@ struct SheetsLayoutView: View {
                     .disabled(arrangement.isListOrder(of: listPhotos))
             }
             ScrollView {
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: Self.sheetHeight * 0.68 + 24), spacing: Design.l, alignment: .top)],
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: sheetHeight * 0.68 + 24), spacing: Design.l, alignment: .top)],
                           alignment: .leading, spacing: Design.l) {
                     ForEach(Array(arrangement.sheets.enumerated()), id: \.offset) { sheetIndex, places in
                         VStack(spacing: Design.xs) {
-                            sheet(places, first: sheetIndex * layout.rawValue)
+                            sheet(places, first: sheetIndex * layout.rawValue, height: sheetHeight)
                             Text(trf("Sheet %d", sheetIndex + 1)).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
                         }
                     }
@@ -113,16 +121,15 @@ struct SheetsLayoutView: View {
             Text(tr("Drag a photo onto another place to swap them, also between sheets; an empty place stays white. The sheets print in this order. Thumbnails of the originals: the corrected copies are printed."))
                 .font(.caption)
                 .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
+                .lineLimit(3)
         }
         .padding(Design.m)
-        .task(id: arrangement.photos) { await loadThumbnails() }
     }
 
-    private func sheet(_ places: [URL?], first: Int) -> some View {
+    private func sheet(_ places: [URL?], first: Int, height: CGFloat) -> some View {
         let dots = CGSize(width: PrintRaster.postcardWidth, height: PrintRaster.postcardHeight)
-        let scale = Self.sheetHeight / dots.height
-        let size = CGSize(width: dots.width * scale, height: Self.sheetHeight)
+        let scale = height / dots.height
+        let size = CGSize(width: dots.width * scale, height: height)
         let cells = PrintRaster.cells(for: layout, width: PrintRaster.postcardWidth, height: PrintRaster.postcardHeight)
         return ZStack(alignment: .topLeading) {
             Rectangle().fill(Color.white)
