@@ -43,6 +43,16 @@ final class GamutSliceTests: XCTestCase {
         XCTAssertEqual(HueSlice(surface: synthetic, hue: 359).maximumChroma, 60, "the window wraps around 0°")
     }
 
+    func testTheEdgesOfTheCubeAreSampledDensely() {
+        let edges = GamutOutline.cubeEdges(steps: 9)
+        XCTAssertEqual(edges.count, 9 * 4 * 3 * 3, "twelve edges (each corner pair counted per axis)")
+        XCTAssertTrue(stride(from: 0, to: edges.count, by: 3).allSatisfy { i in
+            [edges[i], edges[i + 1], edges[i + 2]].filter { $0 == 0 || $0 == 65535 }.count >= 2
+        }, "every point has two channels at 0 or full")
+        XCTAssertEqual(GamutSurface.samples().count, GamutOutline.cubeSurface(steps: GamutSurface.steps).count
+                       + GamutOutline.cubeEdges(steps: 513).count)
+    }
+
     func testTheSRGBSliceReachesItsPrimaries() {
         // sRGB red near h 40 (C* about 104 at L* 54), blue near h 306 (C* about 131 at L* 29).
         let red = HueSlice(surface: .sRGB, hue: 40)

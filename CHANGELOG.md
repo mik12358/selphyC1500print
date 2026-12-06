@@ -5,6 +5,22 @@ checklist in `Documentation/RELEASE.md` is fully ticked.
 
 ## [Unreleased]
 
+### Added
+- **Gamut slice at a hue** (Statistics window): click a hue in the a*-b* plot, or choose it with
+  the slider, to see lightness against chroma at that hue, with the printer's and sRGB's
+  boundaries and the photo's colours of that hue, and the share of them out of reach at their own
+  lightness.
+- **The selection on the preview**: the selected hue sector — and a region of lightness and
+  chroma dragged over the slice — stays bright on the main window's preview while the rest of the
+  photo is dimmed; a badge on the preview shows it and clears it.
+- **Where the print puts each colour**: arrows from a sample of the photo's colours to the
+  colours the model predicts in print, with or without the correction. The analysis now also
+  predicts the print of the uncorrected sRGB numbers for every analysed pixel.
+
+### Changed
+- The a*-b* outlines come from a denser sampling (the cube's edges, where the most saturated
+  colours are, at 513 points each): no more jagged sRGB outline in the cyans and blues.
+
 ### Maintenance
 - **Faster CI with the same checks**: the Swift tests that compute run in parallel (those that
   open windows still one after another, in a job of their own, and every listed test must have

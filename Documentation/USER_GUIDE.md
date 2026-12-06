@@ -95,7 +95,16 @@ Toolbar button with the bar chart. A separate window that follows the photo in t
   or against lightness L* (which tones print worst) or hue (which colours); hovering a strip in
   the width/height plots marks it on the preview;
 - **colours and printer gamut** — the a*-b* outline of what the printer can reach against sRGB,
-  with the photo's colours and the ones the print makes duller;
+  with the photo's colours and the ones the print makes duller. Seen from above, lightness is
+  flattened; **click a hue** (or choose it with the slider) to see the **slice at that hue**:
+  lightness against chroma, with the printer's and sRGB's boundaries and the photo's colours of
+  that hue, so that you see whether a colour is out of reach because it is too saturated, too
+  light or too dark. **Arrows** lead from a colour to the one the model predicts in print, with
+  or without the correction: with the Perceptual intent the colours move a little everywhere,
+  with Relative colorimetric only the ones outside. The selected hue — and, if you **drag over
+  the slice**, a region of lightness and chroma — stays bright on the main window's preview while
+  the rest is dimmed; the badge on the preview, **Clear selection** or closing the Statistics
+  window clears it;
 - the three rendering intents compared on the selected photo, with a suggestion and **Use**;
 - a sortable table of all loaded photos (click a row to preview it) and CSV / PDF export.
 

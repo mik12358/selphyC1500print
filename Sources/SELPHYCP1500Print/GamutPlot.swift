@@ -52,6 +52,22 @@ struct GamutOutline: Equatable, Sendable {
         return out
     }
 
+    /// Device RGB values on the twelve edges of the cube, n per edge.
+    static func cubeEdges(steps n: Int) -> [UInt16] {
+        var out: [UInt16] = []
+        func v(_ i: Int) -> UInt16 { UInt16((Double(i) / Double(n - 1) * 65535).rounded()) }
+        for i in 0..<n {
+            for p: UInt16 in [0, 65535] {
+                for q: UInt16 in [0, 65535] {
+                    out += [v(i), p, q]
+                    out += [p, v(i), q]
+                    out += [p, q, v(i)]
+                }
+            }
+        }
+        return out
+    }
+
     /// The sRGB gamut (D50, relative colorimetric), from the same dense sampling as the slices.
     static let sRGB: GamutOutline = GamutSurface.sRGB.outline
 
@@ -120,7 +136,7 @@ struct GamutPlotView: View {
                 legend(tr("printer (profile model)"), solid: true)
                 legend(tr("sRGB"), solid: false)
                 HStack(spacing: 4) {
-                    Circle().stroke(Color.white, lineWidth: 1.5).frame(width: 8, height: 8)
+                    Circle().stroke(Color.primary, lineWidth: 1.5).frame(width: 8, height: 8)
                     Text(tr("colours the print dulls")).font(.caption).foregroundStyle(.secondary)
                 }
             }

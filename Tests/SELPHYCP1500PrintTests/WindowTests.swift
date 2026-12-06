@@ -295,14 +295,17 @@ final class WindowTests: XCTestCase {
             }
             for (shift, theme) in [(PrintShift.corrected, AppTheme.neutralGrey), (.uncorrected, .light)] {
                 settings.theme = theme
-                let section = GamutSectionView(outline: surface.outline, points: GamutPoint.sample(maps), slice: slice,
-                                               selectedPhoto: files[0], printShift: .constant(shift), highlight: highlight)
-                    .padding(16)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                // In a scroll view, as in the window: on its own the section's long captions would set
+                // the window's minimum height.
+                let section = ScrollView {
+                    GamutSectionView(outline: surface.outline, points: GamutPoint.sample(maps), slice: slice,
+                                     selectedPhoto: files[0], printShift: .constant(shift), highlight: highlight)
+                        .padding(16)
+                }
                     .background(theme.palette.windowBackground)
                     .themed(theme)
                     .environment(settings)
-                try snapshot(section, size: CGSize(width: 900, height: 640), name: "14b-gamut-section-\(shift.rawValue)",
+                try snapshot(section, size: CGSize(width: 900, height: 660), name: "14b-gamut-section-\(shift.rawValue)",
                              dark: theme != .light, wait: 1, to: out)
             }
             settings.theme = .neutralGrey

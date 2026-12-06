@@ -12,12 +12,18 @@ struct GamutSurface: Sendable {
 
     init(labs: [Float]) { self.labs = labs }
 
-    /// Points per edge of the cube: about 10 000 points, enough for a slice every few degrees.
+    /// Points per edge of the cube faces: about 10 000 points, enough for a slice every few degrees.
     static let steps = 41
+
+    /// The faces of the cube, and its twelve edges much more densely: the most saturated colours
+    /// lie on the edges, where a small step of RGB moves the hue by several degrees.
+    static func samples() -> [UInt16] {
+        GamutOutline.cubeSurface(steps: steps) + GamutOutline.cubeEdges(steps: 513)
+    }
 
     /// The sRGB gamut (D50, relative colorimetric).
     static let sRGB: GamutSurface = {
-        var rgb = GamutOutline.cubeSurface(steps: steps)
+        var rgb = samples()
         var lab = [Double](repeating: 0, count: rgb.count)
         _ = selphy_source_to_lab(nil, 0, &rgb, &lab, rgb.count / 3)
         return GamutSurface(labs: lab.map { Float($0) })
@@ -25,7 +31,7 @@ struct GamutSurface: Sendable {
 
     /// The printer's gamut from the profile's A2B model (paper-relative).
     static func printer(icc: Data) -> GamutSurface? {
-        var rgb = GamutOutline.cubeSurface(steps: steps)
+        var rgb = samples()
         var lab = [Double](repeating: 0, count: rgb.count)
         let status = icc.withUnsafeBytes {
             selphy_printer_predict_lab($0.bindMemory(to: UInt8.self).baseAddress, icc.count, SELPHY_INTENT_RELATIVE_COLORIMETRIC,
