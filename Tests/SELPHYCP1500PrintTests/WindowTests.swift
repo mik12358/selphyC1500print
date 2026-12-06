@@ -112,7 +112,8 @@ final class WindowTests: XCTestCase {
 
     // MARK: Snapshots (design review; only when SELPHY_SNAPSHOT_DIR is set, i.e. in CI)
 
-    private func snapshot<V: View>(_ view: V, size: CGSize, name: String, dark: Bool = false, wait: TimeInterval = 4, to folder: URL) throws {
+    private func snapshot<V: View>(_ view: V, size: CGSize, name: String, dark: Bool = false, wait: TimeInterval = 4,
+                                   scrolledToEnd: Bool = false, to folder: URL) throws {
         _ = NSApplication.shared
         let host = NSHostingView(rootView: view)
         // The window's title bar and toolbar are part of the design: let SwiftUI install them.
@@ -129,6 +130,20 @@ final class WindowTests: XCTestCase {
         let end = Date().addingTimeInterval(wait)
         while Date() < end { RunLoop.current.run(until: Date().addingTimeInterval(0.1)) }
         host.layoutSubtreeIfNeeded()
+        if scrolledToEnd {
+            // The end of a page taller than the screen: the largest scroll view scrolled to its bottom.
+            func scrollViews(in view: NSView) -> [NSScrollView] {
+                (view as? NSScrollView).map { [$0] } ?? [] + view.subviews.flatMap(scrollViews)
+            }
+            if let scroll = scrollViews(in: host).max(by: { ($0.documentView?.frame.height ?? 0) < ($1.documentView?.frame.height ?? 0) }),
+               let document = scroll.documentView {
+                let bottom = document.isFlipped ? max(0, document.frame.height - scroll.contentView.bounds.height) : 0
+                scroll.contentView.scroll(to: NSPoint(x: 0, y: bottom))
+                scroll.reflectScrolledClipView(scroll.contentView)
+                RunLoop.current.run(until: Date().addingTimeInterval(0.5))
+                host.layoutSubtreeIfNeeded()
+            }
+        }
         // The whole window (frame view: title bar, toolbar and content), else the content alone.
         let frameView = window.contentView?.superview ?? host
         frameView.layoutSubtreeIfNeeded()
@@ -322,6 +337,10 @@ final class WindowTests: XCTestCase {
         filesStep.useBuiltInPhotos()
         try snapshot(ValidationAssistantView(model: filesStep, initialStep: .files).environment(settings),
                      size: CGSize(width: 1040, height: 1100), name: "16b-validation-files-grey", dark: true, wait: 1, to: out)
+        filesStep.makePlan()
+        try snapshot(ValidationAssistantView(model: filesStep, initialStep: .files).environment(settings),
+                     size: CGSize(width: 1040, height: 760), name: "16c-validation-files-steps-grey", dark: true, wait: 1,
+                     scrolledToEnd: true, to: out)
         let printing = ValidationModel(settings: settings, storeURL: store)
         printing.makePlan()
         printing.data.exportedAt = Date()
