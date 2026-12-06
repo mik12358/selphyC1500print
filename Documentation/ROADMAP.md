@@ -8,7 +8,7 @@ A native macOS utility that pre-corrects photos for the Canon SELPHY CP1500 usin
 
 ## Where the project stands (2026-12-06, release 0.0.21)
 
-The plan beyond the pre-releases (1.0, 2.0, 3.0 and the non-goals) is under "Future releases", after the milestones.
+The plan beyond the pre-releases (1.0, 1.1, 1.2 and the non-goals) is under "Future releases", after the milestones.
 
 - Implemented and tested in CI: the whole software path. Correction in the portable LittleCMS core (16-bit, result tagged sRGB); soft-proof preview and analysis tools (dE00 maps, statistics, gamut plots); saving the corrected copies without touching the originals; printing as the printer's own 300 dpi raster through the macOS print dialog, one, two or four photos per sheet; the print validation assistant; inputs JPEG, JPEG XL, PNG, TIFF, HEIC/HEIF, AVIF and WebP. Last CI on `next`: 204 macOS tests, 0 failures, plus the Linux core suite.
 - Validated: nothing yet. The colour model is trusted per vendor (Farbenwerk profile and printer-setting instructions); the premise "pre-corrected sRGB-tagged output prints better" is *accepted on trust*, and every release note says so.
@@ -235,7 +235,7 @@ Owner feedback (2026-11-24, screenshot of release 0.0.1): the window is unattrac
 
 ## Future releases (owner plan, 2026-12-06)
 
-Three major releases, in this order. Each starts only when the previous one is published; details are proposed to the owner before work begins.
+Three releases, in this order (named 1.0, 1.1 and 1.2 by the owner). Each starts only when the previous one is published; details are proposed to the owner before work begins.
 
 ### 1.0 - Official release, after the physical checks
 The `0.0.x` pre-releases end here. 1.0 is published once **every physical check on test prints is done** (track P, the checks on a real Mac and printer listed under "Open items at a glance") and the results are written in this file. Checklist: `Documentation/RELEASE.md`.
@@ -243,14 +243,14 @@ The `0.0.x` pre-releases end here. 1.0 is published once **every physical check 
 - [ ] Checks on a real Mac completed and their fixes released.
 - [ ] README reviewed for a first-time reader, with **screenshots** of the main steps (add photos, preview and analysis, sheet layout, print, validation assistant), taken from the app on the owner's Mac with his permission. **Short screen recordings** of the same steps are added if they can be made (on the owner's Mac; the CI cannot record a real session); otherwise screenshots only.
 
-### 2.0 - Photos from other apps and from the iPhone
+### 1.1 - Photos from other apps and from the iPhone
 Get photos into the app without first saving them as files.
 - [ ] **Share extension** (macOS Share menu): "SELPHY CP1500 Print" appears in the Share menu of Photos, Finder, Safari, Preview and other apps; the shared photos are added to the app's list as if dropped on it. Agreed by the owner (2026-12-06).
 - [ ] **AirDrop** from the iPhone: photos received on the Mac open in the app (the app is offered for the received files, through the same file types it already reads, HEIC included).
 - [ ] Originals stay read-only, whatever the route; the app works on its own copy when the sharing app only lends the file for a moment.
 
-### 3.0 - Captions, dates, frames, print queue and history
-Text and borders *around* the photo, plus bookkeeping of what was printed. Details of the frames are defined later, before 3.0 starts.
+### 1.2 - Captions, dates, frames, print queue and history
+Text and borders *around* the photo, plus bookkeeping of what was printed. Details of the frames are defined later, before 1.2 starts.
 - [ ] **Captions**: a line of text in the white margin of the sheet (font, size, position).
 - [ ] **Dates**: the date the photo was taken (from its metadata) or a chosen date, in the margin.
 - [ ] **Stamp frame**: a perforated postage-stamp edge drawn in the white margin.
