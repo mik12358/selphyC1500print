@@ -3,6 +3,15 @@
 Versioning: `0.0.x` pre-releases while verification is incomplete; `1.0.0` only once the
 checklist in `Documentation/RELEASE.md` is fully ticked.
 
+## [Unreleased]
+
+### Changed
+- **Print validation assistant, Files to print**: the step now says how many sheets you will print
+  and what each one is for — a table of the test chart's sheets (V0 … V4: what is printed, the
+  Image Optimize setting, what it is for) and of the photographs (one sheet each, original and
+  corrected side by side, half drawn at random), with column headings for the photographs' roles
+  and clearer buttons (**Replace…**, **Don't print**).
+
 ## [0.0.16] - 2026-12-06
 Sixteenth pre-release: the gamut slice at a hue with the selection shown on the preview and the
 arrows to the predicted print; a faster CI with the same checks. Not verified on physical prints.

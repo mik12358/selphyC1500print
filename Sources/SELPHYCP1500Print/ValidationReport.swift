@@ -39,6 +39,26 @@ enum ChartVariant: String, Codable, CaseIterable, Identifiable, Sendable {
         }
     }
 
+    /// What is on the sheet (the Files to print step).
+    var sheetContent: String {
+        switch self {
+        case .v0, .v4: tr("The chart as it is, not corrected")
+        case .v1, .v3: tr("The chart corrected, Perceptual intent")
+        case .v2: tr("The chart corrected, Relative colorimetric intent")
+        }
+    }
+
+    /// What the sheet is for (the Files to print step).
+    var purpose: String {
+        switch self {
+        case .v0: tr("The starting point: how the printer prints without the correction.")
+        case .v1: tr("The main result: does the correction come closer to the right colours than V0?")
+        case .v2: tr("Which of the two rendering intents works better on your printer.")
+        case .v3: tr("Whether the printer's Image Optimize still acts on a print sent from the Mac.")
+        case .v4: tr("The control for V3: the uncorrected chart with Image Optimize on.")
+        }
+    }
+
     /// The variant whose file and model V3 / V4 reuse.
     var modelVariant: ChartVariant { self == .v3 ? .v1 : (self == .v4 ? .v0 : self) }
 }

@@ -6,39 +6,21 @@ import UniformTypeIdentifiers
 extension ValidationAssistantView {
     // MARK: Files to print
 
+    /// The chart sheets of this mode.
+    var chartVariants: [ChartVariant] { model.data.mode == .scanner ? ChartVariant.allCases : [.v0, .v1] }
+
+    /// The photographs that will be printed (one sheet each).
+    var photoSheetCount: Int { PhotoRole.allCases.filter { role in model.data.photos.contains { $0.role == role } }.count }
+
     var files: some View {
         VStack(alignment: .leading, spacing: 12) {
-            paragraph(model.data.mode == .scanner
-                      ? tr("The chart is printed five times: original and corrected, with the printer's Image Optimize off and on, and corrected with the other rendering intent. Five photographs (optional: your own, or the test pictures that come with the app) are printed one sheet each, with the original and the corrected copy side by side: 10 sheets in all.")
-                      : tr("The chart is printed as original and corrected; each of your photographs on one sheet, with the original and the corrected copy side by side."))
-            GroupBox(tr("Photographs")) {
-                VStack(alignment: .leading, spacing: 8) {
-                    ForEach(PhotoRole.allCases) { role in
-                        HStack {
-                            Text(role.title).fixedSize(horizontal: false, vertical: true).frame(width: 220, alignment: .leading)
-                            if let slot = model.data.photos.first(where: { $0.role == role }) {
-                                Text(slot.name).lineLimit(1).truncationMode(.middle)
-                                if slot.builtIn == true { Text(tr("built-in")).font(.caption).foregroundStyle(.secondary) }
-                                Spacer()
-                                Button(tr("Remove")) { model.setPhoto(nil, for: role) }
-                            } else {
-                                Text(tr("none")).foregroundStyle(.secondary)
-                                Spacer()
-                            }
-                            Button(tr("Choose…")) { choosePhoto(role) }
-                        }
-                    }
-                    if BuiltInTestPhotos.available {
-                        HStack {
-                            Button(tr("Use the built-in test pictures")) { model.useBuiltInPhotos() }
-                            Spacer()
-                        }
-                        note(tr("Four free photographs (a portrait among leaves, a portrait with flowers, a Tuscan landscape, a market stall) and a pattern made for this test (hue ramps up to the most saturated colours, greys, shadow and highlight steps, the ColorChecker). Sources and licences are in TestPhotos/CREDITS.md inside the app. Your own photographs show the problems on the pictures you print."))
-                    }
-                    note(tr("The pattern settles how neutral greys and the most saturated colours print; the photographs show skin tones, foliage, sky and strong colours on real pictures."))
-                }
-                .padding(.vertical, 4)
-            }
+            paragraph(tr("Here you prepare the sheets of the test. Each sheet is printed under a code (P01, P02, …) in random order, so that while printing and scanning you do not know what it holds; the key is opened only at the end."))
+            Text(trf("You will print %d sheets: %d with the test chart and %d with photographs.",
+                     chartVariants.count + photoSheetCount, chartVariants.count, photoSheetCount))
+                .font(.headline)
+                .fixedSize(horizontal: false, vertical: true)
+            chartSheetsBox
+            photoSheetsBox
             HStack {
                 Button(model.data.plan.isEmpty ? tr("Make the print order") : tr("Shuffle the print order again")) { model.makePlan() }
                 Button(tr("Export the files to print…")) { exportPrintSet() }
@@ -53,6 +35,99 @@ extension ValidationAssistantView {
         }
     }
 
+    private var chartSheetsBox: some View {
+        GroupBox(model.data.mode == .scanner
+                 ? trf("%d sheets with the test chart — measured from the scans", chartVariants.count)
+                 : trf("%d sheets with the test chart — compared by eye", chartVariants.count)) {
+            VStack(alignment: .leading, spacing: 8) {
+                note(model.data.mode == .scanner
+                     ? tr("The same chart of colour patches, printed in five ways. Scanned afterwards, the patches are measured and compared with the colours they should have.")
+                     : tr("The same chart of colour patches, printed as it is and corrected, to compare side by side."))
+                Grid(alignment: .leading, horizontalSpacing: 14, verticalSpacing: 8) {
+                    GridRow {
+                        Text(tr("Sheet")).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                        Text(tr("What is printed")).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                        Text(tr("Image Optimize")).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                        Text(tr("What it is for")).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                    }
+                    ForEach(chartVariants) { variant in
+                        GridRow(alignment: .firstTextBaseline) {
+                            Text(variant.rawValue).font(.body.monospacedDigit().weight(.semibold))
+                            Text(variant.sheetContent).fixedSize(horizontal: false, vertical: true)
+                                .frame(minWidth: 180, maxWidth: 280, alignment: .leading)
+                            optimizeBadge(on: variant.imageOptimizeOn)
+                            Text(variant.purpose).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                    }
+                }
+                note(trf("%@: the names used in the report. On the sheets you only see the codes P01, P02, …",
+                         chartVariants.map(\.rawValue).joined(separator: ", ")))
+            }
+            .padding(.vertical, 4)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    private var photoSheetsBox: some View {
+        GroupBox(trf("%d sheets with photographs — compared by eye", photoSheetCount)) {
+            VStack(alignment: .leading, spacing: 8) {
+                note(tr("One sheet per photograph: the same picture twice side by side, the original and the copy corrected with the Perceptual intent, with Image Optimize off. Which half is the corrected one is drawn at random and written only in the key, so that you judge them without knowing. Each photograph has a role: it tests different colours."))
+                Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 8) {
+                    GridRow {
+                        Text(tr("Role (what it tests)")).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                        Text(tr("Photograph printed")).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                        Text("")
+                    }
+                    ForEach(PhotoRole.allCases) { role in
+                        GridRow(alignment: .center) {
+                            Text(role.title).fixedSize(horizontal: false, vertical: true).frame(width: 220, alignment: .leading)
+                            if let slot = model.data.photos.first(where: { $0.role == role }) {
+                                HStack(spacing: 6) {
+                                    Text(slot.name).lineLimit(1).truncationMode(.middle)
+                                    if slot.builtIn == true { Text(tr("test picture of the app")).font(.caption).foregroundStyle(.secondary) }
+                                }
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                HStack {
+                                    Button(tr("Replace…")) { choosePhoto(role) }
+                                        .help(tr("Print one of your photographs in this role instead."))
+                                    Button(tr("Don't print")) { model.setPhoto(nil, for: role) }
+                                        .help(tr("Leave this sheet out of the test."))
+                                }
+                            } else {
+                                Text(tr("not printed")).foregroundStyle(.secondary)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                Button(tr("Choose…")) { choosePhoto(role) }
+                                    .help(tr("Print one of your photographs in this role."))
+                            }
+                        }
+                    }
+                }
+                if BuiltInTestPhotos.available {
+                    HStack {
+                        Button(tr("Use the built-in test pictures")) { model.useBuiltInPhotos() }
+                        Spacer()
+                    }
+                    note(tr("Four free photographs (a portrait among leaves, a portrait with flowers, a Tuscan landscape, a market stall) and a pattern made for this test (hue ramps up to the most saturated colours, greys, shadow and highlight steps, the ColorChecker). Sources and licences are in TestPhotos/CREDITS.md inside the app. Your own photographs show the problems on the pictures you print."))
+                }
+                note(tr("The pattern settles how neutral greys and the most saturated colours print; the photographs show skin tones, foliage, sky and strong colours on real pictures."))
+            }
+            .padding(.vertical, 4)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    func optimizeBadge(on: Bool) -> some View {
+        Text(on ? tr("ON") : tr("OFF"))
+            .font(.caption.weight(.bold))
+            .foregroundStyle(on ? Color.white : Color.secondary)
+            .padding(.horizontal, Design.s)
+            .padding(.vertical, Design.xxs)
+            .background(on ? Color.orange : Color.secondary.opacity(0.2), in: Capsule())
+            .help(on ? tr("Image Optimize ON") : tr("Image Optimize off"))
+            .accessibilityLabel(on ? tr("Image Optimize ON") : tr("Image Optimize off"))
+    }
+
     var printOrder: some View {
         GroupBox(tr("Print order")) {
             VStack(alignment: .leading, spacing: Design.s) {
@@ -65,14 +140,7 @@ extension ValidationAssistantView {
                                 .foregroundStyle(printed ? Color.white : Color.secondary, printed ? Color.green : Color.secondary)
                                 .help(printed ? tr("Printed") : tr("Not printed yet"))
                             Text(item.code).font(.body.monospacedDigit().weight(.semibold))
-                            Text(item.imageOptimizeOn ? tr("ON") : tr("OFF"))
-                                .font(.caption.weight(.bold))
-                                .foregroundStyle(item.imageOptimizeOn ? Color.white : Color.secondary)
-                                .padding(.horizontal, Design.s)
-                                .padding(.vertical, Design.xxs)
-                                .background(item.imageOptimizeOn ? Color.orange : Color.secondary.opacity(0.2), in: Capsule())
-                                .help(item.imageOptimizeOn ? tr("Image Optimize ON") : tr("Image Optimize off"))
-                                .accessibilityLabel(item.imageOptimizeOn ? tr("Image Optimize ON") : tr("Image Optimize off"))
+                            optimizeBadge(on: item.imageOptimizeOn)
                         }
                     }
                 }

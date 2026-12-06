@@ -167,13 +167,16 @@ and the assistant says so.
 
 *Session 2 · Printing*
 
-4. **Files to print** — the test chart (original, corrected Perceptual, corrected Relative
-   colorimetric; with Image Optimize off and on) and up to five photographs (yours, or the five test
-   pictures that come with the app: **Use the built-in test pictures**: a portrait among leaves, a
-   portrait with flowers, a Tuscan landscape, a market stall and a pattern of ramps, greys and
-   ColorChecker patches; one sheet each, with the original and the corrected copy side by side),
-   exported
-   with blind codes (P01, P02, …) in random order, plus the print order and a sealed key.
+4. **Files to print** — the step says how many sheets you will print and what each is for.
+   The **test chart**, measured from the scans: V0 as it is (the starting point), V1 corrected
+   Perceptual (the main result), V2 corrected Relative colorimetric (which intent works better),
+   V3 corrected Perceptual with Image Optimize ON (whether the printer's own processing still acts)
+   and V4 as it is with Image Optimize ON (the control for V3); without a scanner only V0 and V1,
+   compared by eye. Then up to five **photographs**, one sheet each, with the original and the copy
+   corrected Perceptual side by side (which half is which is drawn at random and kept in the key):
+   each has a role — what it tests — and is either the test picture that comes with the app or
+   one of yours (**Replace…**); **Don't print** leaves a sheet out. The sheets are exported with
+   blind codes (P01, P02, …) in random order, plus the print order and a sealed key.
 5. **Print session** — **Print the sheets…** prints them from the assistant, in code order and
    through the same path as the Print button: before each sheet it says how to set Image Optimize
    on the printer (and when it changes), and it goes on only once the sheet has come out; the print

@@ -317,6 +317,11 @@ final class WindowTests: XCTestCase {
                      size: CGSize(width: 1040, height: 760), name: "15-validation-intro-grey", dark: true, wait: 1, to: out)
         try snapshot(ValidationAssistantView(model: ValidationModel(settings: settings, storeURL: store), initialStep: .reference).environment(settings),
                      size: CGSize(width: 1040, height: 900), name: "16-validation-reference-grey", dark: true, wait: 1, to: out)
+        // The files to print: what each sheet holds and what it is for.
+        let files = ValidationModel(settings: settings, storeURL: store)
+        files.useBuiltInPhotos()
+        try snapshot(ValidationAssistantView(model: files, initialStep: .files).environment(settings),
+                     size: CGSize(width: 1040, height: 1100), name: "16b-validation-files-grey", dark: true, wait: 1, to: out)
         let printing = ValidationModel(settings: settings, storeURL: store)
         printing.makePlan()
         printing.data.exportedAt = Date()
