@@ -4,9 +4,11 @@ Working plan for `selphyC1500print`. The repository is the source of truth; upda
 
 ## Goal
 
-A native macOS utility that pre-corrects photos for the Canon SELPHY CP1500 using the Farbenwerk CP1500 ICC profile, with a transparent, reproducible colour pipeline and safe handling of originals. The colour model is **trusted per vendor** (Farbenwerk profile plus the vendor's printer-setting instructions), not yet validated on physical prints; the app stays labelled experimental until the optional physical track (P) is done.
+A native macOS utility that pre-corrects photos for the Canon SELPHY CP1500 using the Farbenwerk CP1500 ICC profile, with a transparent, reproducible colour pipeline and safe handling of originals. The colour model is **trusted per vendor** (Farbenwerk profile plus the vendor's printer-setting instructions), not yet validated on physical prints; the app stays labelled experimental until the physical track (P) is done, which is also the condition for 1.0.
 
 ## Where the project stands (2026-12-06, release 0.0.21)
+
+The plan beyond the pre-releases (1.0, 2.0, 3.0 and the non-goals) is under "Future releases", after the milestones.
 
 - Implemented and tested in CI: the whole software path. Correction in the portable LittleCMS core (16-bit, result tagged sRGB); soft-proof preview and analysis tools (dE00 maps, statistics, gamut plots); saving the corrected copies without touching the originals; printing as the printer's own 300 dpi raster through the macOS print dialog, one, two or four photos per sheet; the print validation assistant; inputs JPEG, JPEG XL, PNG, TIFF, HEIC/HEIF, AVIF and WebP. Last CI on `next`: 204 macOS tests, 0 failures, plus the Linux core suite.
 - Validated: nothing yet. The colour model is trusted per vendor (Farbenwerk profile and printer-setting instructions); the premise "pre-corrected sRGB-tagged output prints better" is *accepted on trust*, and every release note says so.
@@ -231,13 +233,44 @@ Owner feedback (2026-11-24, screenshot of release 0.0.1): the window is unattrac
 - [x] User documentation with limitations: `Documentation/USER_GUIDE.md` (0.0.7); release checklist and versioned releases exist.
 - [ ] Keep the "experimental" label until track P has produced evidence.
 
-## Track P - Physical validation (optional, owner-scheduled)
+## Future releases (owner plan, 2026-12-06)
+
+Three major releases, in this order. Each starts only when the previous one is published; details are proposed to the owner before work begins.
+
+### 1.0 - Official release, after the physical checks
+The `0.0.x` pre-releases end here. 1.0 is published once **every physical check on test prints is done** (track P, the checks on a real Mac and printer listed under "Open items at a glance") and the results are written in this file. Checklist: `Documentation/RELEASE.md`.
+- [ ] Track P completed: Image Optimize, route equivalence, the 2 mm border of two and four photos per sheet, black-and-white recommendation, physical validation of the correction; the "experimental" wording revised from the evidence.
+- [ ] Checks on a real Mac completed and their fixes released.
+- [ ] README reviewed for a first-time reader, with **screenshots** of the main steps (add photos, preview and analysis, sheet layout, print, validation assistant), taken from the app on the owner's Mac with his permission. **Short screen recordings** of the same steps are added if they can be made (on the owner's Mac; the CI cannot record a real session); otherwise screenshots only.
+
+### 2.0 - Photos from other apps and from the iPhone
+Get photos into the app without first saving them as files.
+- [ ] **Share extension** (macOS Share menu): "SELPHY CP1500 Print" appears in the Share menu of Photos, Finder, Safari, Preview and other apps; the shared photos are added to the app's list as if dropped on it. Agreed by the owner (2026-12-06).
+- [ ] **AirDrop** from the iPhone: photos received on the Mac open in the app (the app is offered for the received files, through the same file types it already reads, HEIC included).
+- [ ] Originals stay read-only, whatever the route; the app works on its own copy when the sharing app only lends the file for a moment.
+
+### 3.0 - Captions, dates, frames, print queue and history
+Text and borders *around* the photo, plus bookkeeping of what was printed. Details of the frames are defined later, before 3.0 starts.
+- [ ] **Captions**: a line of text in the white margin of the sheet (font, size, position).
+- [ ] **Dates**: the date the photo was taken (from its metadata) or a chosen date, in the margin.
+- [ ] **Stamp frame**: a perforated postage-stamp edge drawn in the white margin.
+- [ ] **Christmas frames**: seasonal borders drawn in the white margin.
+- [ ] **Print queue and history**: sheets waiting to be printed, a record of what was printed and when, reprint with the same settings.
+- [ ] **Paper and ink left**: count the sheets printed since a new pack and ink cassette were loaded (and read what the printer itself reports, if it reports anything over AirPrint: to be checked on the owner's printer).
+- Captions, dates and frames are drawn only in the margins, on top of the white: the photo keeps its colours, its whole picture and its proportions, and is corrected exactly as without them.
+
+### Non-goals (owner decision, 2026-12-06)
+- No corrections or edits of any kind to the photos (exposure, colour, filters, retouching): the only change is the colour pre-correction for the printer.
+- Nothing that changes a photo's colours, crop or aspect ratio.
+- No collages and no passport-photo format.
+
+## Track P - Physical validation (owner-scheduled; required for 1.0)
 - [ ] **To check at the first physical print:** whether the printer's **Image Optimize** (printer menu, On by default, resets at power-off) really is off and whether it affects AirPrint jobs from the Mac at all (V3 vs V1). Owner's earlier note: it is the only setting that can be changed. If it has no effect on this route, find out (optional SD-card/USB-stick sheet) whether AirPrint jobs are optimised; the corrected file must not be converted or enhanced a second time.
 - [x] ColorChecker Classic made before 2014 (owner, 2026-11-27): the before-November-2014 values are the default in the app and in `check_scanner.py`.
 - [x] How VueScan outputs the scan (owner, 2026-11-28): Built-in scanner colour space, ProPhoto RGB embedded, 48-bit TIFF at 300 dpi; scanner profile `cc.icc` (ArgyllCMS, shaper+matrix, from the ColorChecker) applied in the app. Scanner check: 2.82 dE00 mean.
 - [x] The printer's native raster (2026-12-05): read from the AirPrint attributes of the owner's CP1500 (300 dpi, 8-bit sRGB, 1181 x 1748 dots for the borderless Postcard); the app prints it since 0.0.13 (M4, 4c).
 
-Not blocking. Procedure and tools: `Documentation/PHYSICAL_VALIDATION.md` (`validation/`: chart generator, scan analysis, scanner check, report, self-tested with synthetic scans). First session planned for the owner's physical prints (10 sheets, ColorChecker-checked scanner chain, no repeats). Original sketch: matched uncorrected/corrected chart set (ramps, shadow steps, skin tones, primaries, gradient, one photograph) at the printer's native raster, 3 repeats, same paper pack and settings, randomised order, neutral light, measured patches if an instrument is available; results in `Documentation/validation/`. Use it to confirm or revise the default intent/BPC and the print-path identity assumption.
+Not blocking for the `0.0.x` pre-releases; required for 1.0. Procedure and tools: `Documentation/PHYSICAL_VALIDATION.md` (`validation/`: chart generator, scan analysis, scanner check, report, self-tested with synthetic scans). First session planned for the owner's physical prints (10 sheets, ColorChecker-checked scanner chain, no repeats). Original sketch: matched uncorrected/corrected chart set (ramps, shadow steps, skin tones, primaries, gradient, one photograph) at the printer's native raster, 3 repeats, same paper pack and settings, randomised order, neutral light, measured patches if an instrument is available; results in `Documentation/validation/`. Use it to confirm or revise the default intent/BPC and the print-path identity assumption.
 
 ## Working rules
 1. Never modify user source images.

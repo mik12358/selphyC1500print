@@ -57,7 +57,7 @@ every release's notes.
 - Tests that run in parallel must not share state: each uses its own temporary folders and
   settings suite.
 
-## Checklist for 1.0.0 (proposed; the owner confirms or edits it)
+## Checklist for 1.0.0 (owner plan, 2026-12-06: 1.0 follows the physical checks)
 - [ ] The owner has run the app on a real Mac: file pickers and bookmarks in the sandbox,
       remembered save folder after a restart, preview on the real display, performance.
 - [x] Remaining M2 validation-matrix gaps closed (16-bit/linear inputs, very large image
@@ -66,9 +66,11 @@ every release's notes.
       (`Documentation/PRINT_SETTINGS.md`).
 - [x] ColorChecker version known (Classic, before November 2014) and its reference values used in the scanner check.
 - [ ] Printer-side "Image Optimize" confirmed off for the print route used by the app (it is a printer-menu setting that resets at power-off) and checked on a physical print.
-- [ ] Track P: at least a first physical print comparison, or the "experimental, model-based"
-      notice is kept in the app and README and 1.0.0 is explicitly declared without it.
+- [ ] Track P completed: every physical check on test prints done and its results written in
+      `Documentation/ROADMAP.md`; the "experimental, model-based" wording revised from the evidence.
 - [x] README/user documentation with limitations (`Documentation/USER_GUIDE.md`); app icon.
+- [ ] README reviewed with screenshots of the main steps, taken on the owner's Mac, and short
+      screen recordings if they can be made.
 
 ## Not present
-- Notarisation and Developer ID signing; app icon.
+- Notarisation and Developer ID signing.

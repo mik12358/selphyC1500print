@@ -12,6 +12,11 @@ checklist in `Documentation/RELEASE.md` is fully ticked.
 - **Dropped by the owner**: raising the minimum to macOS 27.2 (the minimum stays macOS 27.0;
   the README, the user guide and the CI notice no longer announce it) and the idea of showing
   the scanner target's patches against the printer's gamut.
+- **Future releases planned** in the roadmap: 1.0 after the physical checks (README with
+  screenshots), 2.0 photos from other apps and the iPhone (Share menu, AirDrop), 3.0 captions,
+  dates, stamp and Christmas frames, print queue and history, paper and ink left; non-goals
+  written down (no photo corrections, collages or passport format, nothing that changes colours,
+  crop or proportions).
 
 ## [0.0.21] - 2026-12-06
 Twenty-first pre-release: the working rules of the project written down for Claude sessions; no
