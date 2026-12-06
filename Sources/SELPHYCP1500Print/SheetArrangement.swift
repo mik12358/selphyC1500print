@@ -87,12 +87,19 @@ struct SheetsLayoutView: View {
     @State private var thumbnails: [URL: CGImage] = [:]
     @State private var target: Int?
 
-    /// The height of a sheet on screen: as large as the area allows, within limits.
-    private static func sheetHeight(for available: CGFloat) -> CGFloat { min(420, max(180, available - 110)) }
+    /// The height of a sheet on screen: every sheet side by side when the area allows it, as large
+    /// as the area's height allows, within limits (more sheets scroll).
+    static func sheetHeight(for available: CGSize, sheets: Int) -> CGFloat {
+        let aspect = CGFloat(PrintRaster.postcardWidth) / CGFloat(PrintRaster.postcardHeight)
+        let n = CGFloat(max(1, sheets))
+        let byWidth = (available.width - 2 * Design.m - 2 * Design.s - (n - 1) * Design.l - n * 24) / n / aspect
+        let byHeight = available.height - 130
+        return min(420, max(180, min(byWidth, byHeight)))
+    }
 
     var body: some View {
         GeometryReader { geometry in
-            content(sheetHeight: Self.sheetHeight(for: geometry.size.height))
+            content(sheetHeight: Self.sheetHeight(for: geometry.size, sheets: arrangement.sheets.count))
         }
         .task(id: arrangement.photos) { await loadThumbnails() }
     }
