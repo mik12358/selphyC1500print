@@ -61,7 +61,8 @@ final class PrintRecordsTests: XCTestCase {
         supplies.loadPaper(sheets: 18)
         XCTAssertNil(supplies.shortage(for: 18))
         XCTAssertNotNil(supplies.shortage(for: 19), "19 sheets do not fit in an 18-sheet cassette")
-        XCTAssertEqual(supplies.printedSinceReset, 3 + 2 - 1 - 1 + 50, "every sheet sent counts, given back ones do not")
+        // 3 + 2 sent, 1 then 5 given back (never below zero: 0), then 50 sent.
+        XCTAssertEqual(supplies.printedSinceReset, 50, "every sheet sent counts, given back ones do not")
         supplies.resetCount(at: Date(timeIntervalSince1970: 0))
         XCTAssertEqual(supplies.printedSinceReset, 0)
         XCTAssertEqual(supplies.resetDate, Date(timeIntervalSince1970: 0))
