@@ -46,9 +46,11 @@ final class GamutSliceTests: XCTestCase {
     func testTheEdgesOfTheCubeAreSampledDensely() {
         let edges = GamutOutline.cubeEdges(steps: 9)
         XCTAssertEqual(edges.count, 9 * 4 * 3 * 3, "twelve edges (each corner pair counted per axis)")
-        XCTAssertTrue(stride(from: 0, to: edges.count, by: 3).allSatisfy { i in
-            [edges[i], edges[i + 1], edges[i + 2]].filter { $0 == 0 || $0 == 65535 }.count >= 2
-        }, "every point has two channels at 0 or full")
+        for i in stride(from: 0, to: edges.count, by: 3) {
+            let point: [UInt16] = [edges[i], edges[i + 1], edges[i + 2]]
+            let atLimit = point.filter { $0 == 0 || $0 == 65535 }.count
+            XCTAssertGreaterThanOrEqual(atLimit, 2, "every point has two channels at 0 or full")
+        }
         XCTAssertEqual(GamutSurface.samples().count, GamutOutline.cubeSurface(steps: GamutSurface.steps).count
                        + GamutOutline.cubeEdges(steps: 513).count)
     }
