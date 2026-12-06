@@ -61,7 +61,7 @@ enum PrintRaster {
     }
 
     /// A rectangle of whole printer dots, from the top-left corner of the sheet.
-    struct PixelRect: Equatable, Sendable {
+    struct PixelRect: Equatable, Sendable, Codable {
         var x: Int, y: Int, width: Int, height: Int
     }
 

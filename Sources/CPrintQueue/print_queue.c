@@ -48,6 +48,10 @@ int selphy_queue_status(const char *name, selphy_queue_info *out) {
                   cupsGetOption("printer-state-reasons", dest->num_options, dest->options));
         copy_text(out->make_and_model, sizeof out->make_and_model,
                   cupsGetOption("printer-make-and-model", dest->num_options, dest->options));
+        copy_text(out->marker_names, sizeof out->marker_names,
+                  cupsGetOption("marker-names", dest->num_options, dest->options));
+        copy_text(out->marker_levels, sizeof out->marker_levels,
+                  cupsGetOption("marker-levels", dest->num_options, dest->options));
     }
     cupsFreeDests(count, dests);
     return 1;

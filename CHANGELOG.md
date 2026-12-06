@@ -5,6 +5,22 @@ checklist in `Documentation/RELEASE.md` is fully ticked.
 
 ## [Unreleased]
 
+### Added (release 1.2 branch, not merged before 1.0)
+- **Print queue**: *File > Add to Print Queue* (⌥⌘P) keeps the sheets of the corrected copies
+  as the printer's own raster, made with the current settings for the proposed printer and
+  paper; they wait across launches in *Window > Print Queue and History* (⇧⌘P), can be
+  reordered, removed, printed one by one or all in order.
+- **History**: every sheet printed from the main window or the queue is recorded with its
+  photos, settings, printer, paper and time and whether it came out; *Print again* sends the
+  same raster, dot for dot (on another paper the whole sheet is fitted into it). The 50 most
+  recent sheets are kept for printing again, 500 lines in all.
+- **Ink and paper left**: the app counts the prints left in the ink cassette (36, 54 or 18 when
+  loaded) and the sheets in the paper cassette (up to 18), gives back sheets that did not print,
+  warns before printing more than is left; validation sheets count too. The window also shows
+  the levels the printer reports over AirPrint (`marker-levels`), if it reports any.
+- Colour pipeline unchanged: a queued or reprinted sheet is the raster the print path already
+  made; nothing is converted, corrected, cropped or rescaled again.
+
 ### Maintenance
 - **Roadmap tidied up**: the project's state brought up to date, a summary of the open items
   (checks on a Mac, print day, input from the owner), the milestones in order (the second

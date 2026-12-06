@@ -24,6 +24,8 @@ struct ContentView: View {
     @Environment(PhotoSelection.self) private var selection
     @Environment(\.openSettings) private var openSettings
     @Environment(\.openWindow) private var openWindow
+    /// The print queue and history (absent where the window is shown on its own, in the tests).
+    @Environment(PrintRecordStore.self) private var records: PrintRecordStore?
     @AppStorage("sidebarVisible") private var sidebarVisible = true
     @AppStorage("inspectorVisible") private var inspectorVisible = true
     @State private var analysis = PreviewAnalysis()
@@ -198,7 +200,8 @@ struct ContentView: View {
             addPhotos: { showingPhotoPicker = true },
             generate: generateUnavailableReason == nil && !isPreparing ? { prepareCopies() } : nil,
             save: generatedCopies.isEmpty || copiesOutdated ? nil : { saveCopies() },
-            print: generatedCopies.isEmpty || isPrinting || copiesOutdated ? nil : { printCopies() }
+            print: generatedCopies.isEmpty || isPrinting || copiesOutdated ? nil : { printCopies() },
+            addToQueue: generatedCopies.isEmpty || isPrinting || copiesOutdated || records == nil ? nil : { addToQueue() }
         )
     }
 
@@ -245,6 +248,10 @@ struct ContentView: View {
             }
             .help(tr("Colour deviation statistics, intent comparison and export"))
             .disabled(selectedPhotos.isEmpty || settings.profileBookmark == nil)
+            Button { openWindow(id: PrintQueueView.windowID) } label: {
+                Label(tr("Print queue"), systemImage: "tray.full")
+            }
+            .help(tr("Print queue and history, ink and paper left (Shift-Command-P)"))
             Button { inspectorVisible.toggle() } label: {
                 Label(tr("Show or hide the inspector"), systemImage: "sidebar.trailing")
             }
@@ -349,6 +356,12 @@ struct ContentView: View {
                         }
                     }
                     Spacer(minLength: Design.s)
+                    if records != nil {
+                        Button(tr("Add to print queue")) { addToQueue() }
+                            .buttonStyle(.link)
+                            .disabled(copiesOutdated || isPrinting)
+                            .help(tr("Keeps the sheets, exactly as they would print now, in the print queue (Option-Command-P)"))
+                    }
                     Button(tr("Show in Finder")) {
                         if let generatedFolder { NSWorkspace.shared.open(generatedFolder) }
                     }
@@ -400,37 +413,75 @@ struct ContentView: View {
         }
     }
 
-    /// Sends the generated copies to the macOS print dialog (AirPrint is the only path for the
-    /// CP1500), then follows them until they are printed.
     /// The sheets of several photos: the arrangement chosen, kept in step with the list.
     private var arrangement: SheetArrangement {
         sheetArrangement.reconciled(with: selectedPhotos, layout: settings.photosPerSheet)
     }
 
+    /// The sheets of the copies on hand: the places chosen in the Postcard layout view for several
+    /// photos per sheet, else the copies in list order.
+    private var copySheets: [[URL?]] {
+        let layout = settings.photosPerSheet
+        if layout != .one, generatedSources.count == generatedCopies.count {
+            return arrangement.mapped(Dictionary(zip(generatedSources, generatedCopies), uniquingKeysWith: { first, _ in first }))
+        }
+        return stride(from: 0, to: generatedCopies.count, by: layout.rawValue).map {
+            generatedCopies[$0..<min($0 + layout.rawValue, generatedCopies.count)].map { Optional($0) }
+        }
+    }
+
+    /// The original photo of a corrected copy (for the names kept in the history).
+    private func originalName(of copy: URL) -> String {
+        if let index = generatedCopies.firstIndex(of: copy), generatedSources.indices.contains(index) {
+            return generatedSources[index].lastPathComponent
+        }
+        return copy.lastPathComponent
+    }
+
+    /// A record of the history or of the queue for a sheet of the copies on hand.
+    private func record(title: String, files: [URL], printer: String, paper: String, area: PrintRaster.PixelRect,
+                        state: PrintRecord.State, sent: Date?) -> PrintRecord {
+        let made = generatedWith ?? currentCopySettings
+        return PrintRecord(title: title, photos: files.map(originalName(of:)), intent: made.intent.rawValue,
+                           blackPointCompensation: made.blackPointCompensation, profile: settings.profileDisplayName,
+                           layout: settings.photosPerSheet.rawValue, fit: settings.printFit.rawValue,
+                           printer: printer, paper: paper, area: area, created: sent ?? Date(), state: state, sent: sent)
+    }
+
+    /// Sends the generated copies to the macOS print dialog (AirPrint is the only path for the
+    /// CP1500), keeps each sheet sent in the history, then follows them until they are printed.
     private func printCopies() {
         guard !generatedCopies.isEmpty, !isPrinting else { return }
-        if !settings.hidePrintNotice, !confirmPrintNotice() { return }
+        if !PrintAlerts.confirmNotice(settings: settings) { return }
         isPrinting = true
         followingPrint?.cancel()
-        let files = generatedCopies
         let fit = settings.printFit
         let layout = settings.photosPerSheet
-        // Several photos per sheet: the places chosen in the Postcard layout view, with the copies.
-        let sheets: [[URL?]]? = layout == .one || generatedSources.count != generatedCopies.count ? nil
-            : arrangement.mapped(Dictionary(zip(generatedSources, generatedCopies), uniquingKeysWith: { first, _ in first }))
+        let sheets = copySheets.filter { $0.contains { $0 != nil } }
         Task {
             let printer = printService.proposedPrinter(remembered: settings.printChoice)
-            if let problem = await PrintMonitor.problemBeforePrinting(printer), !Self.confirmPrinting(despite: problem) {
+            if let problem = await PrintAlerts.problems(printer: printer, sheets: sheets.count, supplies: records?.supplies),
+               !PrintAlerts.confirmPrinting(despite: problem) {
                 statusMessage = tr("Printing cancelled.")
                 isPrinting = false
                 return
             }
-            let outcome = if let sheets {
-                await printService.print(sheets: sheets, fit: fit, layout: layout, remembered: settings.printChoice, in: NSApp.keyWindow)
-            } else {
-                await printService.print(files: files, fit: fit, layout: layout, remembered: settings.printChoice, in: NSApp.keyWindow)
-            }
+            let outcome = await printService.print(sheets: sheets, fit: fit, layout: layout, remembered: settings.printChoice, in: NSApp.keyWindow)
             if let last = outcome.sent.last { settings.printChoice = PrintChoice(printer: last.printer, paper: last.paper) }
+            // Every sheet sent goes in the history, as the printer received it.
+            var recorded: [PrintRecord.ID?] = []
+            var historyProblem: String?
+            for sheet in outcome.sent {
+                guard let records, let raster = sheet.raster, let area = sheet.area else { recorded.append(nil); continue }
+                do {
+                    let entry = try records.add(record(title: sheet.title, files: sheet.files, printer: sheet.printer, paper: sheet.paper,
+                                                       area: area, state: .sent, sent: sheet.sentAt), sheet: raster)
+                    recorded.append(entry.id)
+                } catch {
+                    recorded.append(nil)
+                    historyProblem = error.localizedDescription
+                }
+            }
             switch outcome {
             case .sent(let sheets):
                 statusMessage = layout == .one
@@ -445,15 +496,42 @@ struct ContentView: View {
                 statusMessage = trf("Printing failed: %@", error.localizedDescription)
                 statusKind = .error
             }
+            if let historyProblem {
+                statusMessage = statusMessage + " " + trf("Not kept in the history: %@", historyProblem)
+                if statusKind == .success { statusKind = .warning }
+            }
             isPrinting = false
             let sent = outcome.sent
-            if !sent.isEmpty { followingPrint = Task { await follow(sent) } }
+            if !sent.isEmpty { followingPrint = Task { await follow(sent, records: recorded) } }
         }
     }
 
-    /// Reports in the status line how the sent copies print, until the last one is out.
-    private func follow(_ sheets: [PrintService.SentSheet]) async {
+    /// Keeps the sheets of the copies on hand in the print queue, made now exactly as printing
+    /// them now would make them (for the printer and paper the print dialog would propose).
+    private func addToQueue() {
+        guard let records, !generatedCopies.isEmpty, !isPrinting, !copiesOutdated else { return }
+        let sheets = copySheets
+        do {
+            let prepared = try printService.prepareSheets(sheets, fit: settings.printFit, layout: settings.photosPerSheet,
+                                                          remembered: settings.printChoice)
+            for sheet in prepared {
+                try records.add(record(title: sheet.title, files: sheet.files, printer: sheet.printer, paper: sheet.paper,
+                                       area: sheet.area, state: .queued, sent: nil), sheet: sheet.raster)
+            }
+            statusMessage = trn(prepared.count, one: "Added 1 sheet to the print queue (Window > Print Queue and History).",
+                                other: "Added %d sheets to the print queue (Window > Print Queue and History).")
+            statusKind = .success
+        } catch {
+            statusMessage = trf("The sheets could not be added to the print queue: %@", error.localizedDescription)
+            statusKind = .error
+        }
+    }
+
+    /// Reports in the status line how the sent copies print, until the last one is out, and
+    /// records in the history how each ended.
+    private func follow(_ sheets: [PrintService.SentSheet], records ids: [PrintRecord.ID?]) async {
         for (index, sheet) in sheets.enumerated() {
+            let id = index < ids.count ? ids[index] : nil
             let result = await PrintMonitor.follow(sheet) { progress in
                 guard case .printing(let explanation) = progress else { return }
                 let line = sheets.count > 1 && sheets.contains(where: { $0.files.count > 1 })
@@ -464,8 +542,10 @@ struct ContentView: View {
             }
             switch result {
             case .completed:
+                if let id { records?.markFinished(id, printed: true) }
                 continue
             case .failed(let reason):
+                if let id { records?.markFinished(id, printed: false, problem: reason) }
                 statusMessage = sheet.files.count > 1
                     ? trf("Sheet %d of %d was not printed: %@", index + 1, sheets.count, reason)
                     : trf("Copy %d of %d was not printed: %@", index + 1, sheets.count, reason)
@@ -480,29 +560,6 @@ struct ContentView: View {
             ? trn(sheets.count, one: "1 sheet printed.", other: "%d sheets printed.")
             : trn(sheets.count, one: "1 copy printed.", other: "%d copies printed.")
         statusKind = .success
-    }
-
-    /// Asks whether to print although the printer reports a problem.
-    private static func confirmPrinting(despite problem: String) -> Bool {
-        let alert = NSAlert()
-        alert.messageText = tr("The printer reports a problem")
-        alert.informativeText = problem
-        alert.addButton(withTitle: tr("Print anyway"))
-        alert.addButton(withTitle: tr("Cancel"))
-        return alert.runModal() == .alertFirstButtonReturn
-    }
-
-    private func confirmPrintNotice() -> Bool {
-        let alert = NSAlert()
-        alert.messageText = tr("Before printing")
-        alert.informativeText = tr("On the printer, switch Image Optimize off (Setup > Print settings): it would correct brightness and contrast again after this correction, and it resets when the printer is turned off. In the print dialog keep the SELPHY and the borderless Postcard the app proposes, and leave scaling and any colour adjustment off. Printing is experimental and has not been validated with physical prints.")
-        alert.addButton(withTitle: tr("Continue"))
-        alert.addButton(withTitle: tr("Cancel"))
-        alert.showsSuppressionButton = true
-        alert.suppressionButton?.title = tr("Don't show this again")
-        let proceed = alert.runModal() == .alertFirstButtonReturn
-        if proceed, alert.suppressionButton?.state == .on { settings.hidePrintNotice = true }
-        return proceed
     }
 
     private func saveToRememberedFolder() {

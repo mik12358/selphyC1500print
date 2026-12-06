@@ -598,6 +598,38 @@ final class InterfaceTests: XCTestCase {
         }
     }
 
+    // MARK: Print queue window
+
+    func testThePrintQueueListsTheSheetsAndCountsTheSupplies() throws {
+        let settings = try interfaceSettings(profile: false)
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("selphy-queue-\(UUID().uuidString)", isDirectory: true)
+        addTeardownBlock { try? FileManager.default.removeItem(at: folder) }
+        let store = PrintRecordStore(folder: folder)
+        let area = PrintRaster.PixelRect(x: 0, y: 0, width: 30, height: 44)
+        func entry(_ title: String, _ state: PrintRecord.State) -> PrintRecord {
+            PrintRecord(title: title, photos: ["\(title).jpg"], intent: RenderingIntent.perceptual.rawValue, blackPointCompensation: true,
+                        profile: "", layout: 1, fit: PrintFit.fit.rawValue, printer: "Canon SELPHY CP1500",
+                        paper: PrinterSetup.borderlessPostcard, area: area, created: Date(), state: state,
+                        sent: state == .queued ? nil : Date())
+        }
+        let white = PrintRaster.Bitmap(white: 30, 44)
+        try store.add(entry("Waiting-A", .queued), sheet: white)
+        try store.add(entry("Waiting-B", .queued), sheet: white)
+        try store.add(entry("Done-C", .sent), sheet: white)
+        let window = HostedView(PrintQueueView(model: PrintQueueModel(store: store)).environment(settings), size: CGSize(width: 760, height: 900))
+        defer { window.close() }
+        XCTAssertTrue(window.waitUntil { ["Waiting-A", "Waiting-B", "Done-C"].allSatisfy(window.shows) }, window.dump())
+        XCTAssertEqual(window.control(trn(2, one: "Print 1 sheet…", other: "Print %d sheets…"))?.enabled, true, window.dump())
+        XCTAssertTrue(window.shows(tr("Ink cassette: not counted (choose New ink cassette when you load one)")), window.dump())
+
+        // Loading a cassette (as the menu does) shows the count; the sheet sent already counts from now on.
+        store.updateSupplies { $0.loadInk(prints: 36) }
+        XCTAssertTrue(window.waitUntil { window.shows(trf("Ink cassette: %d of %d prints left", 36, 36)) }, window.dump())
+        store.remove([try XCTUnwrap(store.queue.first).id])
+        XCTAssertTrue(window.waitUntil { !window.shows("Waiting-A") }, window.dump())
+        XCTAssertEqual(window.control(trn(1, one: "Print 1 sheet…", other: "Print %d sheets…"))?.enabled, true, window.dump())
+    }
+
     func testTheStatisticsWithoutPhotosSayWhatToDo() throws {
         let settings = try interfaceSettings(profile: true)
         let window = HostedView(StatisticsView().environment(settings).environment(PhotoSelection()), size: CGSize(width: 920, height: 760))

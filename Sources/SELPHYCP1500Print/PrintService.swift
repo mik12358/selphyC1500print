@@ -224,6 +224,26 @@ final class PrintService {
         var printer: String
         var paper: String
         var sentAt: Date
+        /// The raster sent, dot for dot, and its place on the sheet (kept in the history).
+        var raster: PrintRaster.Bitmap? = nil
+        var area: PrintRaster.PixelRect? = nil
+    }
+
+    /// What goes on one sheet: photos place by place (nil: an empty place), or a sheet already
+    /// made (the printer's raster of a queued or printed sheet, sent as it is).
+    enum SheetContent {
+        case photos([URL?])
+        case stored(PrintRaster.Bitmap, title: String)
+    }
+
+    /// A sheet made for the queue: the raster for the printer and paper proposed now.
+    struct PreparedSheet: Sendable {
+        var raster: PrintRaster.Bitmap
+        var area: PrintRaster.PixelRect
+        var title: String
+        var files: [URL]
+        var printer: String
+        var paper: String
     }
 
     enum Outcome {
@@ -298,11 +318,54 @@ final class PrintService {
             throw PrintError.raster(url, view.rasterError ?? PrintError.unreadable(url))
         }
         let operation = NSPrintOperation(view: view, printInfo: info)
-        let title = url.deletingPathExtension().lastPathComponent
-        operation.jobTitle = urls.count > 1 ? "\(title) +\(urls.count - 1)" : title
+        operation.jobTitle = jobTitle(for: urls)
         operation.showsPrintPanel = showsPanel
         operation.showsProgressPanel = true
         return operation
+    }
+
+    /// One sheet already made (a stored raster): printed as one picture, fitted whole; on the
+    /// paper it was made for it fills the printable area exactly and goes out dot for dot.
+    static func makeOperation(stored bitmap: PrintRaster.Bitmap, title: String, printInfo: NSPrintInfo,
+                              showsPanel: Bool) throws -> NSPrintOperation {
+        let image = try PrintRaster.image(from: bitmap)
+        let info = (printInfo.copy() as? NSPrintInfo) ?? NSPrintInfo()
+        removeMargins(info)
+        let view = PrintImageView(places: [image], layout: .one, fit: .fit, size: info.paperSize)
+        guard view.prepareRaster(paper: info.paperSize, imageable: info.imageablePageBounds) else {
+            throw PrintError.raster(URL(fileURLWithPath: title), view.rasterError ?? PrintError.noPhotos)
+        }
+        let operation = NSPrintOperation(view: view, printInfo: info)
+        operation.jobTitle = title
+        operation.showsPrintPanel = showsPanel
+        operation.showsProgressPanel = true
+        return operation
+    }
+
+    /// The sheets made now for the printer and paper the next print would propose, without
+    /// printing them (the print queue keeps them). Each sheet is made exactly as printing would.
+    func prepareSheets(_ sheets: [[URL?]], fit: PrintFit, layout: SheetLayout, remembered: PrintChoice) throws -> [PreparedSheet] {
+        if !configured { configure(remembered) }
+        let info = (printInfo.copy() as? NSPrintInfo) ?? NSPrintInfo()
+        Self.removeMargins(info)
+        let choice = PrinterSetup.choice(in: info)
+        return try sheets.filter { $0.contains { $0 != nil } }.map { places in
+            let urls = places.compactMap { $0 }
+            let images = try places.map { try $0.map(Self.loadImage(from:)) }
+            let view = PrintImageView(places: images, layout: layout, fit: fit, size: info.paperSize)
+            guard view.prepareRaster(paper: info.paperSize, imageable: info.imageablePageBounds), let raster = view.raster else {
+                throw PrintError.raster(urls[0], view.rasterError ?? PrintError.unreadable(urls[0]))
+            }
+            return PreparedSheet(raster: raster.bitmap, area: raster.area, title: Self.jobTitle(for: urls), files: urls,
+                                 printer: choice.printer, paper: choice.paper)
+        }
+    }
+
+    /// The job title of a sheet: the first photo's name, "+n" for the others.
+    static func jobTitle(for urls: [URL]) -> String {
+        guard let url = urls.first else { return "" }
+        let title = url.deletingPathExtension().lastPathComponent
+        return urls.count > 1 ? "\(title) +\(urls.count - 1)" : title
     }
 
     /// The printer the next print goes to unless changed in the panel (for the checks before printing).
@@ -330,29 +393,55 @@ final class PrintService {
     /// Prints the sheets given place by place (nil: an empty place); sheets with no photo are skipped.
     func print(sheets: [[URL?]], fit: PrintFit, layout: SheetLayout, remembered: PrintChoice, showsPanel: Bool = true,
                in window: NSWindow?) async -> Outcome {
+        await print(contents: sheets.filter { $0.contains { $0 != nil } }.map { SheetContent.photos($0) },
+                    fit: fit, layout: layout, remembered: remembered, showsPanel: showsPanel, in: window)
+    }
+
+    /// Prints sheets already made (stored rasters), one after the other.
+    func print(stored sheets: [(raster: PrintRaster.Bitmap, title: String)], remembered: PrintChoice, showsPanel: Bool = true,
+               in window: NSWindow?) async -> Outcome {
+        await print(contents: sheets.map { SheetContent.stored($0.raster, title: $0.title) },
+                    fit: .fit, layout: .one, remembered: remembered, showsPanel: showsPanel, in: window)
+    }
+
+    private func print(contents: [SheetContent], fit: PrintFit, layout: SheetLayout, remembered: PrintChoice, showsPanel: Bool,
+                       in window: NSWindow?) async -> Outcome {
         if !configured { configure(remembered) }
         var sent: [SentSheet] = []
-        for (index, places) in sheets.filter({ $0.contains { $0 != nil } }).enumerated() {
-            let group = places.compactMap { $0 }
-            let url = group[0]
+        for (index, content) in contents.enumerated() {
             let operation: NSPrintOperation
+            let group: [URL]
+            let fallbackTitle: String
             do {
-                operation = try Self.makeOperation(places: places, layout: layout, fit: fit, printInfo: printInfo,
-                                                   showsPanel: showsPanel && index == 0)
+                switch content {
+                case .photos(let places):
+                    group = places.compactMap { $0 }
+                    fallbackTitle = Self.jobTitle(for: group)
+                    operation = try Self.makeOperation(places: places, layout: layout, fit: fit, printInfo: printInfo,
+                                                       showsPanel: showsPanel && index == 0)
+                case .stored(let bitmap, let title):
+                    group = []
+                    fallbackTitle = title
+                    operation = try Self.makeOperation(stored: bitmap, title: title, printInfo: printInfo,
+                                                       showsPanel: showsPanel && index == 0)
+                }
             } catch {
                 return .failed(error, sent: sent)
             }
             let start = Date()
             let succeeded = await run(operation, in: window)
-            if let view = operation.view as? PrintImageView, let error = view.rasterError {
-                return .failed(PrintError.raster(url, error), sent: sent)
+            let view = operation.view as? PrintImageView
+            if let error = view?.rasterError {
+                return .failed(PrintError.raster(group.first ?? URL(fileURLWithPath: fallbackTitle), error), sent: sent)
             }
             guard succeeded else { return .cancelled(sent: sent) }
             printInfo = operation.printInfo
             Self.removeMargins(printInfo)
             let choice = PrinterSetup.choice(in: operation.printInfo)
-            sent.append(SentSheet(file: url, files: group, title: operation.jobTitle ?? url.deletingPathExtension().lastPathComponent,
-                                  printer: choice.printer, paper: choice.paper, sentAt: start))
+            sent.append(SentSheet(file: group.first ?? URL(fileURLWithPath: fallbackTitle), files: group,
+                                  title: operation.jobTitle ?? fallbackTitle,
+                                  printer: choice.printer, paper: choice.paper, sentAt: start,
+                                  raster: view?.raster?.bitmap, area: view?.raster?.area))
         }
         return .sent(sent)
     }

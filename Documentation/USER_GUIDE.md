@@ -142,6 +142,40 @@ cassette or a printer that cannot be reached are reported, and you can still pri
 sending, the status line follows each copy until it has come out, or says why it stopped. If the
 state of the queue cannot be read, printing works as before, without these checks.
 
+### Print queue, history, ink and paper
+
+**Window > Print Queue and History** (⇧⌘P, or the tray button in the toolbar) keeps what you
+print and what you want to print later.
+
+- **Queue.** With the corrected copies ready, **File > Add to Print Queue** (⌥⌘P, or *Add to print
+  queue* in the banner of the copies) keeps the sheets as they would print now: the printer's own
+  raster, made with the current settings (intent, BPC, photos per sheet, placement) for the
+  printer and paper the print dialog would propose. They stay in the queue across launches, also
+  after the temporary copies are removed. Change their order with the arrows, print one, or
+  **Print n sheets…** to print them all in order.
+- **History.** Every sheet printed from the main window or from the queue is listed with its
+  photos, settings, printer, paper and time, and whether it came out (*Printed*), did not
+  (*Not printed*, with the reason) or could not be followed (*Sent*). **Print again…** sends the
+  same sheet again, dot for dot: nothing is converted, corrected, cropped or rescaled again. The
+  50 most recent sheets are kept for printing again (about 3–5 MB each); older ones stay listed.
+  *Add to the queue again* puts a copy of a sheet back in the queue.
+- **On another paper.** A kept sheet is made for one paper (normally the borderless Postcard).
+  If you choose another paper in the print dialog, the whole sheet is fitted into it, proportions
+  kept, and the status line says so.
+- **Ink and paper left.** Tell the app when you load a **new ink cassette** (36 prints for
+  KP-36IP and KP-108IN, 54 for RP-54 and RP-108, 18 for the Card-size label sets) and how many
+  sheets you put in the **paper cassette** (up to 18). The app then counts one print and one sheet
+  for every sheet it sends, gives them back when the print system reports that a sheet did not
+  print, and warns before printing more sheets than are left. Sheets printed from other apps or
+  from the printer itself are not counted: correct the count with the small arrows. Validation
+  sheets printed by the assistant are counted too.
+- **What the printer reports.** The window also shows the ink and paper levels the printer
+  itself reports over AirPrint, if it reports any (many photo printers do not).
+
+The queue and the history are kept in the app's own folder (Application Support); deleting a
+line or clearing the history deletes only the sheets kept there, never the originals or the
+copies you saved.
+
 ## 6. Print validation assistant (Advanced menu)
 
 A guided version of [`PHYSICAL_VALIDATION.md`](PHYSICAL_VALIDATION.md), for anyone who wants to
@@ -233,6 +267,8 @@ dark), the neutral grey behind the photo in the preview, and the reminder shown 
 - The preview depends on your display's profile; an uncalibrated screen limits what it can show.
 - Copies are 8-bit files (the printer receives 8 bits); conversions run at 16 bits.
 - Very large photos take a few seconds at full resolution (full-screen view, export).
+- The ink and paper count is the app's own: it does not know about sheets printed elsewhere,
+  and a sheet that jams may have used its print anyway.
 
 ## 9. Troubleshooting
 

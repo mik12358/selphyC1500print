@@ -13,7 +13,7 @@ A native macOS app that prepares photos for the Canon SELPHY CP1500 with the pri
 3. **Photos.** Add JPEG, JPEG XL, HEIC, AVIF, WebP, PNG or TIFF files (8 to 16 bits per channel; HDR images are refused). The originals are only read, never modified.
 4. **Soft proof.** The preview shows the expected print without and with the correction, where the corrected print still deviates (ΔE map), shadows darker than the printer's deepest black, colours the print makes duller, and the sheet as it will be printed. The **Statistics** window measures the same predictions and compares the rendering intents. Choose the intent in the inspector.
 5. **Corrected copies.** **Generate corrected copies** (⌘R) converts every photo in the list.
-6. **Print or save.** **Print…** (⌘P) prints the copies, one, two or four per sheet; **Save** (⌘S) copies them to a folder.
+6. **Print or save.** **Print…** (⌘P) prints the copies, one, two or four per sheet; **Save** (⌘S) copies them to a folder. **Add to Print Queue** (⌥⌘P) keeps the sheets to print later; every sheet printed is kept in the history and can be printed again exactly as it was (Window > Print Queue and History, ⇧⌘P), which also counts the ink and paper left.
 7. **Check on your printer (optional).** The **Print validation assistant** (Advanced menu) prints a test chart and photos in a blind order, measures the chart prints from scans and tells whether the correction helps on your printer.
 
 ## The best quality: what the app does, and what you can do
@@ -56,6 +56,7 @@ What you can do:
 - Soft-proof preview (original, without/with correction, compare, ΔE map, dark zones, out of gamut, postcard layout) on a middle grey in every theme, and a full-screen view at full resolution on the same grey.
 - Statistics window: ΔE00 statistics and histogram, ΔE00 distribution scope (image width/height, lightness, hue), a*-b* gamut plot, intent comparison, CSV/PDF export.
 - Printing through the macOS print dialog (AirPrint): the SELPHY and its borderless Postcard proposed, one, two or four photos per sheet, each sheet sent as the printer's own 300 dpi raster (resampled only if needed, Lanczos in linear light; never stretched), the queue checked before printing and each sheet followed until it has come out.
+- Print queue and history: sheets kept as the printer's raster to print later, or to print again dot for dot with the same settings; ink and paper left counted by the app (cassette sizes 36/54/18 prints, paper cassette up to 18 sheets), plus the levels the printer reports over AirPrint, if any.
 - Print validation assistant: test chart, blind print order, scanner check on a ColorChecker (all editions; default: Classic before November 2014), scanner profile remembered between sessions (and its SHA-256 in the report), automatic analysis of the chart scans, gates and report.
 - A standard Mac window: photo sidebar with the state of each copy, preview, inspector with the settings and the analysis, actions in the toolbar and in the File menu (⌘O, ⌘R, ⌘S, ⌘P); a welcome screen with the three steps.
 - English and Italian; neutral grey theme by default (for judging colours), light and dark on request.
@@ -118,6 +119,7 @@ The plan, milestones and evidence levels are maintained in [`Documentation/ROADM
 - The preview is a model-based soft proof computed from the printer profile's forward model and the display's ColorSync profile: a simulation, not a print proof. It keeps its decoded and corrected data in memory, so changing a display option or going back to a photo is fast.
 - The app does not embed the ICC profile: you select it at runtime (a copy is kept at the repository root for the tests). Profiles, folders and photos are remembered with sandbox security-scoped bookmarks.
 - The print validation assistant keeps its session (choices, results, notes) in the app's Application Support folder; scans and photos stay where you keep them. The scanner profile is remembered in the app's settings (Settings > Scanner profile) with a security-scoped bookmark.
+- **Print queue and history** are kept in the app's Application Support folder (`Print records`: a list and one PNG per sheet, the printer's raster). The 50 most recent printed sheets are kept for printing again; deleting lines or clearing the history removes only those files.
 - Nothing is sent over the network.
 - App bundle: `scripts/make-app.sh` builds a sandboxed, ad-hoc signed `.app` (CI publishes it as an artifact); see `Documentation/RELEASE.md`.
 

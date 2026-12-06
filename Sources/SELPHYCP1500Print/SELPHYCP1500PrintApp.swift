@@ -15,11 +15,17 @@ struct SELPHYCP1500PrintApp: App {
     @State private var settings: AppSettings
     @State private var selection = PhotoSelection()
     @State private var validation: ValidationModel
+    @State private var printQueue: PrintQueueModel
 
     init() {
         let settings = AppSettings()
         _settings = State(initialValue: settings)
-        _validation = State(initialValue: ValidationModel(settings: settings))
+        let records = PrintRecordStore()
+        let validation = ValidationModel(settings: settings)
+        // The validation sheets use ink and paper too.
+        validation.sheetPrinted = { records.updateSupplies { $0.consume() } }
+        _validation = State(initialValue: validation)
+        _printQueue = State(initialValue: PrintQueueModel(store: records))
     }
 
     var body: some Scene {
@@ -27,6 +33,7 @@ struct SELPHYCP1500PrintApp: App {
             ContentView()
                 .environment(settings)
                 .environment(selection)
+                .environment(printQueue.store)
                 .onAppear { AppTheme.apply(settings.theme) }
                 .onChange(of: settings.theme) { AppTheme.apply(settings.theme) }
         }
@@ -34,6 +41,7 @@ struct SELPHYCP1500PrintApp: App {
         .commands {
             FileCommands()
             HelpCommands()
+            PrintQueueCommands()
             CommandGroup(after: .toolbar) {
                 Button(tr("Full-screen view")) {
                     FullScreenController.shared.toggle(settings: settings, selection: selection)
@@ -59,6 +67,13 @@ struct SELPHYCP1500PrintApp: App {
         .defaultSize(width: 1040, height: 760)
         .windowResizability(.contentMinSize)
         .commands { AdvancedCommands() }
+        // Window > Print Queue and History: sheets waiting, sheets printed, ink and paper left.
+        Window(tr("Print Queue and History"), id: PrintQueueView.windowID) {
+            PrintQueueView(model: printQueue)
+                .environment(settings)
+        }
+        .defaultSize(width: 760, height: 720)
+        .windowResizability(.contentMinSize)
         Settings {
             SettingsView()
                 .environment(settings)
@@ -72,6 +87,7 @@ struct MainWindowActions {
     var generate: (() -> Void)?
     var save: (() -> Void)?
     var print: (() -> Void)?
+    var addToQueue: (() -> Void)?
 }
 
 extension FocusedValues {
@@ -100,6 +116,22 @@ struct FileCommands: Commands {
             Button(tr("Print Corrected Copies…")) { actions?.print?() }
                 .keyboardShortcut("p")
                 .disabled(actions?.print == nil)
+            Button(tr("Add to Print Queue")) { actions?.addToQueue?() }
+                .keyboardShortcut("p", modifiers: [.command, .option])
+                .disabled(actions?.addToQueue == nil)
+        }
+    }
+}
+
+/// Window > Print Queue and History.
+struct PrintQueueCommands: Commands {
+    @Environment(\.openWindow) private var openWindow
+
+    var body: some Commands {
+        CommandGroup(before: .windowList) {
+            Button(tr("Print Queue and History")) { openWindow(id: PrintQueueView.windowID) }
+                .keyboardShortcut("p", modifiers: [.command, .shift])
+            Divider()
         }
     }
 }

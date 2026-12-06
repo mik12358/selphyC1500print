@@ -18,6 +18,11 @@ typedef struct {
     char queue[256];
     char reasons[1024];
     char make_and_model[256];
+    /* marker-names and marker-levels (comma-separated), as the queue reports its supplies; empty
+       when it reports none. Levels are percentages; -1, -2 and -3 are IPP's "no level",
+       "unknown" and "some left". */
+    char marker_names[512];
+    char marker_levels[256];
 } selphy_queue_info;
 
 typedef struct {

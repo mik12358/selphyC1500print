@@ -249,6 +249,39 @@ final class WindowTests: XCTestCase {
                      size: CGSize(width: 920, height: 760), name: "11-statistics-light", wait: 4, to: out)
         settings.theme = .neutralGrey
 
+        // The print queue and history window, with sheets waiting and printed, and the supplies counted.
+        let recordsFolder = try makeFolder()
+        defer { try? FileManager.default.removeItem(at: recordsFolder) }
+        let records = PrintRecordStore(folder: recordsFolder)
+        records.updateSupplies { $0.loadInk(prints: 36); $0.loadPaper(sheets: 18) }
+        let area = PrintRaster.PixelRect(x: 0, y: 0, width: PrintRaster.postcardWidth, height: PrintRaster.postcardHeight)
+        let states: [PrintRecord.State] = [.queued, .queued, .printed, .failed]
+        for (index, file) in files.enumerated() {
+            let photo = try PrintRaster.bitmap(from: try XCTUnwrap(CGImageSourceCreateImageAtIndex(
+                try XCTUnwrap(CGImageSourceCreateWithURL(file as CFURL, nil)), 0, nil)))
+            let sheet = try PrintRaster.render(photo, area: area, fit: .fit)
+            let state = states[index]
+            let sent: Date? = state == .queued ? nil : Date(timeIntervalSinceNow: Double(-3600 * (index + 1)))
+            let entry = try records.add(PrintRecord(
+                title: file.deletingPathExtension().lastPathComponent, photos: [file.lastPathComponent],
+                intent: RenderingIntent.perceptual.rawValue, blackPointCompensation: true, profile: "ICC-Profile165-CP1500.icc",
+                layout: 1, fit: PrintFit.fit.rawValue, printer: "Canon SELPHY CP1500", paper: PrinterSetup.borderlessPostcard,
+                area: area, created: sent ?? Date(), state: state == .queued ? .queued : .sent, sent: sent), sheet: sheet)
+            if state == .printed { records.markFinished(entry.id, printed: true) }
+            if state == .failed { records.markFinished(entry.id, printed: false, problem: "No paper: put paper in the cassette.") }
+        }
+        let queueModel = PrintQueueModel(store: records)
+        try snapshot(PrintQueueView(model: queueModel).environment(settings), size: CGSize(width: 760, height: 720),
+                     name: "11b-print-queue-grey", dark: true, wait: 2, to: out)
+        settings.theme = .light
+        try snapshot(PrintQueueView(model: queueModel).environment(settings), size: CGSize(width: 760, height: 720),
+                     name: "11c-print-queue-light", wait: 2, to: out)
+        settings.theme = .neutralGrey
+        settings.language = .italian
+        try snapshot(PrintQueueView(model: queueModel).environment(settings), size: CGSize(width: 760, height: 720),
+                     name: "11d-print-queue-it-grey", dark: true, wait: 2, to: out)
+        settings.language = .english
+
         // Full-screen view (darktable middle grey), with the indications and thumbnails, then side by side.
         let full = FullScreenModel(photos: files, current: files[0], settings: settings, selection: nil)
         full.autoHidesHUD = false

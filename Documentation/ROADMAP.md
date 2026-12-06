@@ -255,8 +255,9 @@ Text and borders *around* the photo, plus bookkeeping of what was printed. Detai
 - [ ] **Dates**: the date the photo was taken (from its metadata) or a chosen date, in the margin.
 - [ ] **Stamp frame**: a perforated postage-stamp edge drawn in the white margin.
 - [ ] **Christmas frames**: seasonal borders drawn in the white margin.
-- [ ] **Print queue and history**: sheets waiting to be printed, a record of what was printed and when, reprint with the same settings.
-- [ ] **Paper and ink left**: count the sheets printed since a new pack and ink cassette were loaded (and read what the printer itself reports, if it reports anything over AirPrint: to be checked on the owner's printer).
+- [x] **Print queue and history** (built ahead on branch `claude/project-thread-px5mqg`, owner's go-ahead 2026-12-06; merged only after 1.0): sheets kept as the printer's raster in Application Support, queued across launches (reorder, remove, print one or all), a history of every sheet printed from the main window or the queue (photos, settings, printer, paper, time, outcome), *Print again* dot for dot. Tested in CI: storage round trip, dot-for-dot reprint, keeping limits (50 sheets, 500 lines), sheets for the queue identical to the print path's.
+- [x] **Paper and ink left** (same branch): counted by the app from the cassette loaded (36/54/18 prints) and the sheets put in the paper cassette (up to 18); sheets that did not print are given back; warning before printing more than is left; validation sheets counted. The printer's own `marker-names`/`marker-levels` are shown when the queue reports them.
+- [ ] Check on a real Mac and printer (owner): the queue window, a print from the queue and a reprint (same sheet as the first time), the count after a few sheets, and whether the CP1500 reports any ink or paper level over AirPrint.
 - Captions, dates and frames are drawn only in the margins, on top of the white: the photo keeps its colours, its whole picture and its proportions, and is corrected exactly as without them.
 
 ### Non-goals (owner decision, 2026-12-06)
