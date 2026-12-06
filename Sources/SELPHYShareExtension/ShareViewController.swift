@@ -76,10 +76,9 @@ enum SharedPhotoLoader {
             }
         }
         // Some apps offer only the file's address (a file URL): the photo is copied from there.
-        if provider.hasItemConformingToTypeIdentifier(UTType.fileURL.identifier) {
+        if provider.canLoadObject(ofClass: URL.self) {
             return try await withCheckedThrowingContinuation { continuation in
-                provider.loadItem(forTypeIdentifier: UTType.fileURL.identifier, options: nil,
-                                  completionHandler: urlHandler(continuation, folder: folder))
+                _ = provider.loadObject(ofClass: URL.self, completionHandler: urlHandler(continuation, folder: folder))
             }
         }
         throw CocoaError(.fileReadUnsupportedScheme)
@@ -100,10 +99,8 @@ enum SharedPhotoLoader {
 
     nonisolated private static func urlHandler(
         _ continuation: CheckedContinuation<URL, Error>, folder: URL
-    ) -> NSItemProvider.CompletionHandler {
-        { item, error in
-            var url = item as? URL
-            if url == nil, let data = item as? Data { url = URL(dataRepresentation: data, relativeTo: nil) }
+    ) -> @Sendable (URL?, Error?) -> Void {
+        { url, error in
             guard let url, url.isFileURL, PhotoImport.isSupported(url) else {
                 continuation.resume(throwing: error ?? CocoaError(.fileReadUnsupportedScheme))
                 return

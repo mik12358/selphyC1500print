@@ -3,6 +3,7 @@ import SwiftUI
 
 /// A single-window utility: closing the last window quits the app. Without this the process stayed
 /// alive with no window (the "New Window" command is removed), and could not be reopened.
+@MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Where photos opened from outside go (tests give their own).
     var incoming: IncomingPhotos = .shared

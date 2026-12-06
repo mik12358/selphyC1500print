@@ -76,7 +76,7 @@ public enum PhotoImport {
         let own = ownFolder.standardizedFileURL.resolvingSymlinksInPath().path
         if path.hasPrefix(own.hasSuffix("/") ? own : own + "/") { return false }
         let temporary = ["/private/var/folders/", "/var/folders/", "/private/tmp/", "/tmp/"]
-        if temporary.contains { path.hasPrefix($0) } { return true }
+        if temporary.contains(where: { path.hasPrefix($0) }) { return true }
         return path.contains("/Library/Containers/") || path.contains("/Library/Group Containers/")
     }
 }
