@@ -271,8 +271,14 @@ enum PrintRaster {
     /// photo's proportions), centred; white everywhere else. A sheet with fewer photos than parts
     /// leaves the remaining parts white.
     static func renderSheet(_ sources: [Bitmap], layout: SheetLayout, area: PixelRect) throws -> Bitmap {
+        try renderSheet(places: sources.map { Optional($0) }, layout: layout, area: area)
+    }
+
+    /// The same with the photo of each place given (nil: the place stays white).
+    static func renderSheet(places sources: [Bitmap?], layout: SheetLayout, area: PixelRect) throws -> Bitmap {
         var sheet = Bitmap(white: area.width, area.height)
-        for (source, cell) in zip(sources, cells(for: layout, width: area.width, height: area.height)) {
+        for (place, cell) in zip(sources, cells(for: layout, width: area.width, height: area.height)) {
+            guard let source = place else { continue }
             let picture = needsTurn(width: source.width, height: source.height, area: cell) ? turned(source) : source
             let size = placedSize(width: picture.width, height: picture.height, area: cell, fit: .fit)
             let placed = try resampled(picture, width: size.width, height: size.height)

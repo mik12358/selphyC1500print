@@ -574,7 +574,6 @@ enum ItalianStrings {
         "Sent 1 sheet to the printer.": "Inviato 1 foglio alla stampante.",
         "Sheet %d of %d was not printed: %@": "Il foglio %d di %d non è stato stampato: %@",
         "The ICC profile of your scanner, used by the print validation assistant to measure the scanned prints. It is proposed in every new session; a session already started keeps its own.": "Il profilo ICC del tuo scanner, usato dall'assistente di validazione per misurare le stampe scansionate. Viene proposto in ogni nuova sessione; una sessione già iniziata tiene il proprio.",
-        "The photos of the list in order, each scaled whole into its part of the sheet with a white border around it: never cropped or stretched. The Postcard layout view shows the result.": "Le foto dell'elenco in ordine, ciascuna ridimensionata intera nella sua parte del foglio con un bordo bianco intorno: mai ritagliata né deformata. La vista Impaginazione Postcard mostra il risultato.",
         "The preview keeps a middle grey around the photo, but the light or dark window around it still affects how its colours look: for judging them, the neutral grey theme or the full-screen view is more reliable.": "L'anteprima tiene un grigio medio intorno alla foto, ma la finestra chiara o scura intorno influisce comunque su come appaiono i colori: per giudicarli sono più affidabili il tema grigio neutro o la vista a schermo intero.",
         "The profile cannot be used: %@": "Il profilo non può essere usato: %@",
         "The profile chosen here is remembered for the next sessions (Settings > Scanner profile).": "Il profilo scelto qui viene ricordato per le sessioni successive (Impostazioni > Profilo dello scanner).",
@@ -666,5 +665,15 @@ enum ItalianStrings {
         "The test is designed for the borderless Postcard. On another paper each sheet is only slightly reduced and the patches are measured in their centre, so the measurements are not affected as long as every sheet is printed on the same paper: what matters is not to mix papers. The report notes the paper.": "Il test è pensato per la Postcard senza bordi. Su un'altra carta ogni foglio è solo leggermente ridotto e i tasselli vengono misurati al centro, quindi le misure non ne risentono finché tutti i fogli sono stampati sulla stessa carta: quello che conta è non mescolare le carte. Il rapporto indica la carta.",
         "Write %@ on the back of the sheet that has just come out, and nothing else.": "Scrivi %@ sul retro del foglio appena uscito, e nient'altro.",
         "The first sheet opens the print dialog: the app proposes the SELPHY and the paper “%@”. Keep them and press Print; the other sheets use the same choice without asking.": "Il primo foglio apre la finestra di stampa: l'app propone la SELPHY e la carta “%@”. Lasciale così e premi Stampa; gli altri fogli usano la stessa scelta senza chiedere.",
+        "%d photos on %d sheets · %d per sheet": "%d foto su %d fogli · %d per foglio",
+        "Back to the list order": "Torna all'ordine dell'elenco",
+        "Drag a photo onto another place to swap them, also between sheets; an empty place stays white. The sheets print in this order. Thumbnails of the originals: the corrected copies are printed.": "Trascina una foto su un altro posto per scambiarle, anche fra fogli diversi; un posto vuoto resta bianco. I fogli vengono stampati in quest'ordine. Miniature degli originali: si stampano le copie corrette.",
+        "Each photo scaled whole into its part of the sheet with a white border around it: never cropped or stretched. By default the photos of the list in order; in the Postcard layout view you see every sheet and can move the photos between places and sheets.": "Ogni foto ridimensionata intera nella sua parte del foglio con un bordo bianco intorno: mai ritagliata né deformata. Di base le foto dell'elenco in ordine; nella vista Impaginazione Postcard vedi tutti i fogli e puoi spostare le foto fra posti e fogli.",
+        "Every sheet as it will print, each photo whole in its place.": "Ogni foglio come verrà stampato, ogni foto intera al suo posto.",
+        "Place %d: %@": "Posto %d: %@",
+        "Place %d: empty": "Posto %d: vuoto",
+        "Sheet %d": "Foglio %d",
+        "The sheet has no photo.": "Il foglio non ha foto.",
+        "empty": "vuoto",
     ]
 }

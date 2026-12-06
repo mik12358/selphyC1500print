@@ -1,0 +1,213 @@
+import CoreGraphics
+import Foundation
+import SwiftUI
+
+/// Which photo goes in which place of which sheet when two or four photos share a sheet. By default
+/// the photos of the list in order; the user can move them between places and sheets.
+struct SheetArrangement: Equatable, Sendable {
+    /// The places, sheet after sheet (`perSheet` each); nil: an empty place, left white.
+    private(set) var places: [URL?] = []
+    private(set) var perSheet: Int = 1
+
+    init() {}
+
+    init(places: [URL?], perSheet: Int) {
+        self.places = places
+        self.perSheet = max(1, perSheet)
+    }
+
+    /// The photos in list order, sheet after sheet.
+    static func listOrder(_ photos: [URL], layout: SheetLayout) -> SheetArrangement {
+        SheetArrangement().reconciled(with: photos, layout: layout)
+    }
+
+    /// The arrangement for `photos` and `layout`. With the same number of photos per sheet, every
+    /// photo still in the list keeps its place and a removed one leaves its place empty; a photo
+    /// added goes in the first empty place, else on a new place at the end. With another number of
+    /// photos per sheet the photos are laid out again in the order of their places. Sheets left
+    /// with no photo at the end are dropped.
+    func reconciled(with photos: [URL], layout: SheetLayout) -> SheetArrangement {
+        let n = layout.rawValue
+        let inList = Set(photos)
+        var seen = Set<URL>()
+        var result: [URL?]
+        if n == perSheet {
+            result = places.map { place in
+                guard let url = place, inList.contains(url), seen.insert(url).inserted else { return nil }
+                return url
+            }
+        } else {
+            result = places.compactMap { $0 }.filter { inList.contains($0) && seen.insert($0).inserted }
+        }
+        for photo in photos where !seen.contains(photo) {
+            seen.insert(photo)
+            if let empty = result.firstIndex(where: { $0 == nil }) { result[empty] = photo } else { result.append(photo) }
+        }
+        while result.count % n != 0 { result.append(nil) }
+        while result.count >= n, result.suffix(n).allSatisfy({ $0 == nil }) { result.removeLast(n) }
+        return SheetArrangement(places: result, perSheet: n)
+    }
+
+    /// The sheets, place by place.
+    var sheets: [[URL?]] {
+        stride(from: 0, to: places.count, by: perSheet).map { Array(places[$0..<min($0 + perSheet, places.count)]) }
+    }
+
+    /// The photos in the order they are printed.
+    var photos: [URL] { places.compactMap { $0 } }
+
+    /// Whether this is the plain list order (no empty place before the last photo).
+    func isListOrder(of photos: [URL]) -> Bool {
+        self == Self.listOrder(photos, layout: SheetLayout(rawValue: perSheet) ?? .one)
+    }
+
+    /// Swaps the contents of two places (a photo moved onto an empty place leaves its own empty).
+    mutating func swapPlaces(_ a: Int, _ b: Int) {
+        guard places.indices.contains(a), places.indices.contains(b), a != b else { return }
+        places.swapAt(a, b)
+    }
+
+    /// The same with each photo replaced by its copy (a photo without a copy leaves its place empty).
+    func mapped(_ copies: [URL: URL]) -> [[URL?]] {
+        sheets.map { $0.map { $0.flatMap { copies[$0] } } }
+    }
+}
+
+/// The sheets of two or four photos as they will print: every sheet, each photo whole in its
+/// place. A photo dragged onto another place swaps with it, also between sheets; a click shows it
+/// in the preview.
+struct SheetsLayoutView: View {
+    let arrangement: SheetArrangement
+    let layout: SheetLayout
+    let listPhotos: [URL]
+    let current: URL?
+    let onChange: (SheetArrangement) -> Void
+    var select: (URL) -> Void = { _ in }
+
+    @State private var thumbnails: [URL: CGImage] = [:]
+    @State private var target: Int?
+
+    private static let sheetHeight: CGFloat = 250
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Design.s) {
+            HStack(spacing: Design.m) {
+                Text(trf("%d photos on %d sheets · %d per sheet", arrangement.photos.count, arrangement.sheets.count, layout.rawValue))
+                    .font(.callout.weight(.medium))
+                Spacer()
+                Button(tr("Back to the list order")) { onChange(.listOrder(listPhotos, layout: layout)) }
+                    .disabled(arrangement.isListOrder(of: listPhotos))
+            }
+            ScrollView {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: Self.sheetHeight * 0.68 + 24), spacing: Design.l, alignment: .top)],
+                          alignment: .leading, spacing: Design.l) {
+                    ForEach(Array(arrangement.sheets.enumerated()), id: \.offset) { sheetIndex, places in
+                        VStack(spacing: Design.xs) {
+                            sheet(places, first: sheetIndex * layout.rawValue)
+                            Text(trf("Sheet %d", sheetIndex + 1)).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                        }
+                    }
+                }
+                .padding(Design.s)
+            }
+            Text(tr("Drag a photo onto another place to swap them, also between sheets; an empty place stays white. The sheets print in this order. Thumbnails of the originals: the corrected copies are printed."))
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(Design.m)
+        .task(id: arrangement.photos) { await loadThumbnails() }
+    }
+
+    private func sheet(_ places: [URL?], first: Int) -> some View {
+        let dots = CGSize(width: PrintRaster.postcardWidth, height: PrintRaster.postcardHeight)
+        let scale = Self.sheetHeight / dots.height
+        let size = CGSize(width: dots.width * scale, height: Self.sheetHeight)
+        let cells = PrintRaster.cells(for: layout, width: PrintRaster.postcardWidth, height: PrintRaster.postcardHeight)
+        return ZStack(alignment: .topLeading) {
+            Rectangle().fill(Color.white)
+            ForEach(cells.indices, id: \.self) { index in
+                let cell = cells[index]
+                let rect = CGRect(x: CGFloat(cell.x) * scale, y: CGFloat(cell.y) * scale,
+                                  width: CGFloat(cell.width) * scale, height: CGFloat(cell.height) * scale)
+                place(index < places.count ? places[index] : nil, number: first + index, cell: cell, scale: scale)
+                    .frame(width: rect.width, height: rect.height)
+                    .offset(x: rect.minX, y: rect.minY)
+            }
+        }
+        .frame(width: size.width, height: size.height)
+        .overlay(Rectangle().stroke(Color.secondary, lineWidth: 1))
+    }
+
+    @ViewBuilder
+    private func place(_ photo: URL?, number: Int, cell: PrintRaster.PixelRect, scale: CGFloat) -> some View {
+        let targeted = target == number
+        ZStack {
+            if let photo {
+                Group {
+                    if let image = thumbnails[photo] {
+                        placed(image, in: cell, scale: scale)
+                    } else {
+                        Rectangle().fill(Color.gray.opacity(0.25))
+                    }
+                }
+                .overlay {
+                    if photo == current {
+                        Rectangle().strokeBorder(Color.accentColor, lineWidth: 2)
+                    }
+                }
+                .contentShape(Rectangle())
+                .onTapGesture { select(photo) }
+                .draggable(String(number)) {
+                    if let image = thumbnails[photo] {
+                        Image(decorative: image, scale: 1).resizable().aspectRatio(contentMode: .fit).frame(width: 80)
+                    }
+                }
+                .accessibilityElement()
+                .accessibilityLabel(trf("Place %d: %@", number % layout.rawValue + 1, photo.lastPathComponent))
+            } else {
+                RoundedRectangle(cornerRadius: 3)
+                    .strokeBorder(Color.gray.opacity(0.6), style: StrokeStyle(lineWidth: 1, dash: [4, 3]))
+                    .overlay(Text(tr("empty")).font(.caption2).foregroundStyle(Color.gray))
+                    .accessibilityLabel(trf("Place %d: empty", number % layout.rawValue + 1))
+            }
+            if targeted {
+                RoundedRectangle(cornerRadius: 3).fill(Color.accentColor.opacity(0.25))
+                RoundedRectangle(cornerRadius: 3).strokeBorder(Color.accentColor, lineWidth: 2)
+            }
+        }
+        .dropDestination(for: String.self) { items, _ in
+            guard let from = items.first.flatMap(Int.init) else { return false }
+            var changed = arrangement
+            changed.swapPlaces(from, number)
+            onChange(changed)
+            return true
+        } isTargeted: { inside in
+            if inside { target = number } else if target == number { target = nil }
+        }
+    }
+
+    /// The photo whole in its place, turned if it lies the other way, as PrintRaster places it.
+    private func placed(_ image: CGImage, in cell: PrintRaster.PixelRect, scale: CGFloat) -> some View {
+        let turn = PrintRaster.needsTurn(width: image.width, height: image.height, area: cell)
+        let width = turn ? image.height : image.width, height = turn ? image.width : image.height
+        let placed = PrintRaster.placedSize(width: width, height: height, area: cell, fit: .fit)
+        let w = CGFloat(placed.width) * scale, h = CGFloat(placed.height) * scale
+        return Image(decorative: image, scale: 1)
+            .resizable()
+            .interpolation(.medium)
+            .frame(width: turn ? h : w, height: turn ? w : h)
+            .rotationEffect(.degrees(turn ? -90 : 0))
+            .frame(width: w, height: h)
+    }
+
+    private func loadThumbnails() async {
+        for photo in arrangement.photos where thumbnails[photo] == nil {
+            let made = await Task.detached(priority: .utility) {
+                ThumbnailCache.shared.thumbnail(url: photo, maxPixel: 400)
+            }.value
+            if Task.isCancelled { return }
+            if let made { thumbnails[photo] = made }
+        }
+    }
+}

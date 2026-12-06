@@ -11,6 +11,15 @@ struct PreviewPanel: View {
     let hasPhotos: Bool
     /// Shared with the inspector, which shows the analysis of the photo on screen.
     var analysis: PreviewAnalysis? = nil
+    /// Several photos per sheet: the arrangement shown (and changed) in the Postcard layout view.
+    var sheets: Sheets? = nil
+
+    struct Sheets {
+        let arrangement: SheetArrangement
+        let photos: [URL]
+        let change: (SheetArrangement) -> Void
+        let select: (URL) -> Void
+    }
 
     enum Mode: String, CaseIterable, Identifiable {
         case original, uncorrected, corrected, compare, heatMap, shadows, gamut, layout
@@ -255,6 +264,20 @@ struct PreviewPanel: View {
                         .foregroundStyle(.secondary)
                 }
             }
+        case .layout where settings.photosPerSheet != .one:
+            HStack(spacing: 10) {
+                Picker(tr("Photos per sheet"), selection: Bindable(settings).photosPerSheet) {
+                    ForEach(SheetLayout.allCases) { Text($0.title).tag($0) }
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .fixedSize()
+                Text(tr("Every sheet as it will print, each photo whole in its place."))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(3)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
         case .layout:
             HStack(spacing: 10) {
                 Picker(tr("Image placement"), selection: Bindable(settings).printFit) {
@@ -285,7 +308,12 @@ struct PreviewPanel: View {
         ZStack {
             if let preview {
                 if mode == .layout {
-                    PostcardLayoutView(image: preview.corrected, fit: settings.printFit, layout: settings.photosPerSheet)
+                    if settings.photosPerSheet != .one, let sheets {
+                        SheetsLayoutView(arrangement: sheets.arrangement, layout: settings.photosPerSheet, listPhotos: sheets.photos,
+                                         current: photo, onChange: sheets.change, select: sheets.select)
+                    } else {
+                        PostcardLayoutView(image: preview.corrected, fit: settings.printFit, layout: settings.photosPerSheet)
+                    }
                 } else {
                     ZoomContainer(
                         imageSize: CGSize(width: preview.original.width, height: preview.original.height),

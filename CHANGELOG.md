@@ -3,6 +3,15 @@
 Versioning: `0.0.x` pre-releases while verification is incomplete; `1.0.0` only once the
 checklist in `Documentation/RELEASE.md` is fully ticked.
 
+## [Unreleased]
+
+### Added
+- **Every sheet in the Postcard layout view** with two or four photos per sheet: all the sheets as
+  they will print, each photo whole in its place (thumbnails of the originals).
+- **Choose where each photo goes**: drag a photo onto another place to swap them, also between
+  sheets, or onto an empty place; the sheets print as shown, in that order. **Back to the list
+  order** undoes it. A click on a photo shows it in the preview.
+
 ## [0.0.18] - 2026-12-06
 Eighteenth pre-release: a sheet printed again matches the paper of the others. Not verified on
 physical prints.

@@ -63,7 +63,7 @@ struct MainInspector: View {
                         }
                         caption(tr("On the borderless Postcard (100 × 148 mm) that the print dialog proposes. The Postcard layout view shows the result."))
                     } else {
-                        caption(tr("The photos of the list in order, each scaled whole into its part of the sheet with a white border around it: never cropped or stretched. The Postcard layout view shows the result."))
+                        caption(tr("Each photo scaled whole into its part of the sheet with a white border around it: never cropped or stretched. By default the photos of the list in order; in the Postcard layout view you see every sheet and can move the photos between places and sheets."))
                     }
                 }
                 section(tr("Preview")) {

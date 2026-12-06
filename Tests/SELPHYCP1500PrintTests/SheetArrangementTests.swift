@@ -1,0 +1,46 @@
+import XCTest
+@testable import SELPHYCP1500Print
+
+final class SheetArrangementTests: XCTestCase {
+    private let a = URL(fileURLWithPath: "/p/a.jpg"), b = URL(fileURLWithPath: "/p/b.jpg"), c = URL(fileURLWithPath: "/p/c.jpg")
+    private let d = URL(fileURLWithPath: "/p/d.jpg"), e = URL(fileURLWithPath: "/p/e.jpg"), f = URL(fileURLWithPath: "/p/f.jpg")
+
+    func testByDefaultThePhotosOfTheListInOrder() {
+        let arrangement = SheetArrangement.listOrder([a, b, c, d, e], layout: .four)
+        XCTAssertEqual(arrangement.sheets, [[a, b, c, d], [e, nil, nil, nil]], "the last sheet filled with empty places")
+        XCTAssertEqual(arrangement.photos, [a, b, c, d, e])
+        XCTAssertTrue(arrangement.isListOrder(of: [a, b, c, d, e]))
+        XCTAssertEqual(SheetArrangement.listOrder([a, b, c], layout: .two).sheets, [[a, b], [c, nil]])
+        XCTAssertEqual(SheetArrangement.listOrder([], layout: .two).sheets, [])
+    }
+
+    func testPhotosCanBeSwappedAndMovedToAnEmptyPlace() {
+        var arrangement = SheetArrangement.listOrder([a, b, c, d, e], layout: .four)
+        arrangement.swapPlaces(0, 4)
+        XCTAssertEqual(arrangement.sheets, [[e, b, c, d], [a, nil, nil, nil]], "swapped between sheets")
+        arrangement.swapPlaces(3, 6)
+        XCTAssertEqual(arrangement.sheets, [[e, b, c, nil], [a, nil, d, nil]], "moved onto an empty place")
+        XCTAssertFalse(arrangement.isListOrder(of: [a, b, c, d, e]))
+        arrangement.swapPlaces(0, 99)
+        XCTAssertEqual(arrangement.sheets, [[e, b, c, nil], [a, nil, d, nil]], "a place that does not exist changes nothing")
+    }
+
+    func testTheChosenPlacesFollowTheList() {
+        var arrangement = SheetArrangement.listOrder([a, b, c, d, e], layout: .four)
+        arrangement.swapPlaces(0, 4)                                       // [e b c d] [a - - -]
+        let removed = arrangement.reconciled(with: [a, c, d, e], layout: .four)
+        XCTAssertEqual(removed.sheets, [[e, nil, c, d], [a, nil, nil, nil]], "a removed photo leaves its place empty; the others stay")
+        let added = removed.reconciled(with: [a, c, d, e, f], layout: .four)
+        XCTAssertEqual(added.sheets, [[e, f, c, d], [a, nil, nil, nil]], "a new photo takes the first empty place")
+        let onlyFirst = added.reconciled(with: [e, c, d, f], layout: .four)
+        XCTAssertEqual(onlyFirst.sheets, [[e, f, c, d]], "a sheet left with no photo is dropped")
+        XCTAssertEqual(added.reconciled(with: [a, c, d, e, f], layout: .two).sheets, [[e, f], [c, d], [a, nil]],
+                       "another number per sheet: laid out again in the order of the places")
+    }
+
+    func testEachPhotoIsReplacedByItsCopy() {
+        let arrangement = SheetArrangement.listOrder([a, b, c], layout: .two)
+        let copyA = URL(fileURLWithPath: "/t/a.png"), copyC = URL(fileURLWithPath: "/t/c.png")
+        XCTAssertEqual(arrangement.mapped([a: copyA, c: copyC]), [[copyA, nil], [copyC, nil]], "a photo without a copy leaves its place empty")
+    }
+}

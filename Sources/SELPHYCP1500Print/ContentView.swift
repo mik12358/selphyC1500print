@@ -33,6 +33,8 @@ struct ContentView: View {
     @State private var statusKind: MessageKind = .info
     @State private var selectedPhotos: [URL]
     @State private var previewPhoto: URL?
+    /// Where each photo goes when several share a sheet (set in the Postcard layout view).
+    @State private var sheetArrangement = SheetArrangement()
     @State private var access = PhotoAccess()
     @State private var showingPhotoPicker = false
     @State private var generatedCopies: [URL] = []
@@ -291,7 +293,9 @@ struct ContentView: View {
                     addPhotos: { showingPhotoPicker = true },
                     drop: { addPhotos($0) })
             } else {
-                PreviewPanel(photo: currentPhoto, hasPhotos: true, analysis: analysis)
+                PreviewPanel(photo: currentPhoto, hasPhotos: true, analysis: analysis,
+                             sheets: PreviewPanel.Sheets(arrangement: arrangement, photos: selectedPhotos,
+                                                         change: { sheetArrangement = $0 }, select: { previewPhoto = $0 }))
                     .padding(Design.l)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .layoutPriority(1)
@@ -395,6 +399,11 @@ struct ContentView: View {
 
     /// Sends the generated copies to the macOS print dialog (AirPrint is the only path for the
     /// CP1500), then follows them until they are printed.
+    /// The sheets of several photos: the arrangement chosen, kept in step with the list.
+    private var arrangement: SheetArrangement {
+        sheetArrangement.reconciled(with: selectedPhotos, layout: settings.photosPerSheet)
+    }
+
     private func printCopies() {
         guard !generatedCopies.isEmpty, !isPrinting else { return }
         if !settings.hidePrintNotice, !confirmPrintNotice() { return }
@@ -403,6 +412,9 @@ struct ContentView: View {
         let files = generatedCopies
         let fit = settings.printFit
         let layout = settings.photosPerSheet
+        // Several photos per sheet: the places chosen in the Postcard layout view, with the copies.
+        let sheets: [[URL?]]? = layout == .one || generatedSources.count != generatedCopies.count ? nil
+            : arrangement.mapped(Dictionary(zip(generatedSources, generatedCopies), uniquingKeysWith: { first, _ in first }))
         Task {
             let printer = printService.proposedPrinter(remembered: settings.printChoice)
             if let problem = await PrintMonitor.problemBeforePrinting(printer), !Self.confirmPrinting(despite: problem) {
@@ -410,7 +422,11 @@ struct ContentView: View {
                 isPrinting = false
                 return
             }
-            let outcome = await printService.print(files: files, fit: fit, layout: layout, remembered: settings.printChoice, in: NSApp.keyWindow)
+            let outcome = if let sheets {
+                await printService.print(sheets: sheets, fit: fit, layout: layout, remembered: settings.printChoice, in: NSApp.keyWindow)
+            } else {
+                await printService.print(files: files, fit: fit, layout: layout, remembered: settings.printChoice, in: NSApp.keyWindow)
+            }
             if let last = outcome.sent.last { settings.printChoice = PrintChoice(printer: last.printer, paper: last.paper) }
             switch outcome {
             case .sent(let sheets):

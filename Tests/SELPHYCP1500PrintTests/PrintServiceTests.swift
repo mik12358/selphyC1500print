@@ -262,5 +262,14 @@ final class PrintServiceTests: XCTestCase {
         XCTAssertEqual(view.images.count, 2)
         XCTAssertEqual(view.layout, .two)
         XCTAssertNotNil(view.raster, "the sheet is prepared before printing")
+        // Places chosen in the layout view: the first one left empty.
+        let placed = try PrintService.makeOperation(places: [nil, urls[2], urls[0], nil], layout: .four, fit: .fit,
+                                                    printInfo: PrintService.defaultPrintInfo(), showsPanel: false)
+        XCTAssertEqual(placed.jobTitle, "photo2 +1")
+        let placedView = try XCTUnwrap(placed.view as? PrintImageView)
+        XCTAssertEqual(placedView.places.map { $0 == nil }, [true, false, false, true])
+        XCTAssertEqual(placedView.images.count, 2)
+        XCTAssertThrowsError(try PrintService.makeOperation(places: [nil, nil], layout: .two, fit: .fit,
+                                                            printInfo: PrintService.defaultPrintInfo(), showsPanel: false))
     }
 }

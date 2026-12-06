@@ -171,6 +171,14 @@ final class PrintRasterTests: XCTestCase {
         }
     }
 
+    func testAnEmptyPlaceStaysWhite() throws {
+        let area = PrintRaster.PixelRect(x: 0, y: 0, width: PrintRaster.postcardWidth / 4, height: PrintRaster.postcardHeight / 4)
+        let sheet = try PrintRaster.renderSheet(places: [nil, flat(width: 150, height: 100, [10, 20, 30])], layout: .two, area: area)
+        let cells = PrintRaster.cells(for: .two, width: area.width, height: area.height)
+        XCTAssertEqual(rgb(sheet, x: cells[0].x + cells[0].width / 2, y: cells[0].y + cells[0].height / 2), [255, 255, 255])
+        XCTAssertEqual(rgb(sheet, x: cells[1].x + cells[1].width / 2, y: cells[1].y + cells[1].height / 2), [10, 20, 30])
+    }
+
     func testAShortLastSheetLeavesItsOtherPartsWhite() throws {
         let area = PrintRaster.PixelRect(x: 0, y: 0, width: PrintRaster.postcardWidth / 4, height: PrintRaster.postcardHeight / 4)
         let sheet = try PrintRaster.renderSheet([flat(width: 150, height: 100, [10, 20, 30])], layout: .four, area: area)

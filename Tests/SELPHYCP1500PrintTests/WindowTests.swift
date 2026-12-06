@@ -219,6 +219,11 @@ final class WindowTests: XCTestCase {
                                   select: { _ in }, remove: { _ in }, clear: {}, add: {}, drop: { _ in false })
                         .environment(\.palette, .neutralGrey).background(ThemePalette.neutralGrey.panelBackground),
                      size: CGSize(width: 240, height: 420), name: "06d-sidebar-alone-grey", dark: true, wait: 2, to: out)
+        // Several photos per sheet: every sheet, the photos moved from the list order (one place left empty).
+        let arranged = SheetArrangement(places: [files[2], nil, files[0], files[1], files[3], nil], perSheet: 2)
+        try snapshot(SheetsLayoutView(arrangement: arranged, layout: .two, listPhotos: files, current: files[1], onChange: { _ in })
+                        .environment(settings).background(ThemePalette.middleGrey),
+                     size: CGSize(width: 760, height: 560), name: "06f-sheets-arranged", dark: true, wait: 2, to: out)
         // Several photos per sheet: the layout view with the photo on screen in the first place.
         let layoutImage = try XCTUnwrap(CGImageSourceCreateImageAtIndex(try XCTUnwrap(CGImageSourceCreateWithURL(files[0] as CFURL, nil)), 0, nil))
         for layout in [SheetLayout.two, .four] {

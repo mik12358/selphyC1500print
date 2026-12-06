@@ -108,10 +108,12 @@ enum PrinterSetup {
 /// sRGB profile macOS uses for the SELPHY. The print system then has nothing left to resample or
 /// convert. No colour adjustment is made: a corrected copy holds the values the printer must get.
 final class PrintImageView: NSView {
-    /// The photos of the sheet, in order (one, or up to the layout's count).
-    let images: [CGImage]
+    /// The photos of the sheet, place by place (one, or up to the layout's count; nil: an empty place).
+    let places: [CGImage?]
     let layout: SheetLayout
     let fit: PrintFit
+    /// The photos of the sheet, without the empty places.
+    var images: [CGImage] { places.compactMap { $0 } }
     var image: CGImage { images[0] }
     /// The raster made for the current sheet, and the sheet it was made for.
     private(set) var raster: (bitmap: PrintRaster.Bitmap, image: CGImage, area: PrintRaster.PixelRect, paper: CGSize)?
@@ -123,9 +125,13 @@ final class PrintImageView: NSView {
     }
 
     /// `fit` applies to a sheet of one photo; several photos are always fitted whole.
-    init(images: [CGImage], layout: SheetLayout, fit: PrintFit, size: CGSize) {
-        precondition(!images.isEmpty)
-        self.images = images
+    convenience init(images: [CGImage], layout: SheetLayout, fit: PrintFit, size: CGSize) {
+        self.init(places: images, layout: layout, fit: fit, size: size)
+    }
+
+    init(places: [CGImage?], layout: SheetLayout, fit: PrintFit, size: CGSize) {
+        precondition(places.contains { $0 != nil })
+        self.places = places
         self.layout = layout
         self.fit = fit
         super.init(frame: CGRect(origin: .zero, size: size))
@@ -153,7 +159,7 @@ final class PrintImageView: NSView {
         do {
             let bitmap = layout == .one
                 ? try PrintRaster.render(try PrintRaster.bitmap(from: image), area: area, fit: fit)
-                : try PrintRaster.renderSheet(images.map(PrintRaster.bitmap(from:)), layout: layout, area: area)
+                : try PrintRaster.renderSheet(places: places.map { try $0.map(PrintRaster.bitmap(from:)) }, layout: layout, area: area)
             raster = (bitmap, try PrintRaster.image(from: bitmap), area, paper)
             rasterError = nil
             return true
@@ -198,9 +204,11 @@ final class PrintService {
     enum PrintError: LocalizedError {
         case unreadable(URL)
         case raster(URL, Error)
+        case noPhotos
 
         var errorDescription: String? {
             switch self {
+            case .noPhotos: return tr("The sheet has no photo.")
             case .unreadable(let url): return trf("Cannot open %@ for printing.", url.lastPathComponent)
             case .raster(let url, let error): return trf("Cannot prepare %@ for printing: %@", url.lastPathComponent, error.localizedDescription)
             }
@@ -272,11 +280,18 @@ final class PrintService {
     /// One sheet: one photo, or up to `layout`'s count of photos side by side.
     static func makeOperation(for urls: [URL], layout: SheetLayout, fit: PrintFit, printInfo: NSPrintInfo,
                               showsPanel: Bool) throws -> NSPrintOperation {
-        let images = try urls.map(loadImage(from:))
-        let url = urls[0]
+        try makeOperation(places: urls.map { Optional($0) }, layout: layout, fit: fit, printInfo: printInfo, showsPanel: showsPanel)
+    }
+
+    /// One sheet with the photo of each place given (nil: the place stays white).
+    static func makeOperation(places: [URL?], layout: SheetLayout, fit: PrintFit, printInfo: NSPrintInfo,
+                              showsPanel: Bool) throws -> NSPrintOperation {
+        let images = try places.map { try $0.map(loadImage(from:)) }
+        let urls = places.compactMap { $0 }
+        guard let url = urls.first else { throw PrintError.noPhotos }
         let info = (printInfo.copy() as? NSPrintInfo) ?? NSPrintInfo()
         removeMargins(info)
-        let view = PrintImageView(images: images, layout: layout, fit: fit, size: info.paperSize)
+        let view = PrintImageView(places: images, layout: layout, fit: fit, size: info.paperSize)
         // Made now for the proposed sheet, so that a picture that cannot be prepared stops here
         // and not on a blank sheet; made again if another paper is chosen in the panel.
         guard view.prepareRaster(paper: info.paperSize, imageable: info.imageablePageBounds) else {
@@ -306,14 +321,23 @@ final class PrintService {
     /// for the next print.
     func print(files: [URL], fit: PrintFit, layout: SheetLayout = .one, remembered: PrintChoice, showsPanel: Bool = true,
                in window: NSWindow?) async -> Outcome {
+        let sheets = stride(from: 0, to: files.count, by: layout.rawValue).map {
+            files[$0..<min($0 + layout.rawValue, files.count)].map { Optional($0) }
+        }
+        return await print(sheets: sheets, fit: fit, layout: layout, remembered: remembered, showsPanel: showsPanel, in: window)
+    }
+
+    /// Prints the sheets given place by place (nil: an empty place); sheets with no photo are skipped.
+    func print(sheets: [[URL?]], fit: PrintFit, layout: SheetLayout, remembered: PrintChoice, showsPanel: Bool = true,
+               in window: NSWindow?) async -> Outcome {
         if !configured { configure(remembered) }
         var sent: [SentSheet] = []
-        let sheets = stride(from: 0, to: files.count, by: layout.rawValue).map { Array(files[$0..<min($0 + layout.rawValue, files.count)]) }
-        for (index, group) in sheets.enumerated() {
+        for (index, places) in sheets.filter({ $0.contains { $0 != nil } }).enumerated() {
+            let group = places.compactMap { $0 }
             let url = group[0]
             let operation: NSPrintOperation
             do {
-                operation = try Self.makeOperation(for: group, layout: layout, fit: fit, printInfo: printInfo,
+                operation = try Self.makeOperation(places: places, layout: layout, fit: fit, printInfo: printInfo,
                                                    showsPanel: showsPanel && index == 0)
             } catch {
                 return .failed(error, sent: sent)
