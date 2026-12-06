@@ -27,8 +27,8 @@ Until there is something to preview, the window shows the three steps of the wor
 printer profile, add the photos, generate then print or save — with the one to do now in
 evidence. Then it has three columns:
 
-- **Photos** (left; hide or show it with the sidebar button or ⌃⌘S): add JPEG, JPEG XL, PNG or
-  TIFF files with **+**, **File > Add Photos…** (⌘O) or by dragging them in; ↑ and ↓ move through
+- **Photos** (left; hide or show it with the sidebar button or ⌃⌘S): add JPEG, JPEG XL, HEIC (as an iPhone
+  takes them), PNG or TIFF files with **+**, **File > Add Photos…** (⌘O) or by dragging them in; ↑ and ↓ move through
   the list, ⌫ removes a photo (the trash button at the foot removes them all). Originals are never
   modified. Once the copies are made, each photo says *Copy ready*, or *Settings
   changed* when the rendering intent, the format or the profile changed after they were made.

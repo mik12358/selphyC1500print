@@ -3,6 +3,13 @@
 Versioning: `0.0.x` pre-releases while verification is incomplete; `1.0.0` only once the
 checklist in `Documentation/RELEASE.md` is fully ticked.
 
+## [Unreleased]
+
+### Added
+- **HEIC and HEIF photos** (as an iPhone takes them): added to the list, previewed, corrected and
+  printed like the other formats, from the file's primary image (not its depth or gain maps), with
+  its embedded profile (usually Display P3).
+
 ## [0.0.19] - 2026-12-06
 Nineteenth pre-release: every sheet of several photos in the Postcard layout view, with the photos
 arranged by drag and drop. Not verified on physical prints.

@@ -221,10 +221,10 @@ enum ColorCorrectionService {
     ///   - forceSRGB: decode into sRGB even when the file has its own profile.
     static func loadSource(from sourceURL: URL, maxDimension: Int? = nil, forceSRGB: Bool = false) throws -> LoadedSource {
         guard let source = CGImageSourceCreateWithURL(sourceURL as CFURL, nil),
-              let image = CGImageSourceCreateImageAtIndex(source, 0, nil) else {
+              let image = CGImageSourceCreateImageAtIndex(source, PhotoFiles.primaryIndex(source), nil) else {
             throw CorrectionError.unreadableImage(sourceURL)
         }
-        let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any]
+        let properties = CGImageSourceCopyPropertiesAtIndex(source, PhotoFiles.primaryIndex(source), nil) as? [CFString: Any]
         let rawOrientation = (properties?[kCGImagePropertyOrientation] as? NSNumber)?.intValue ?? 1
         let orientation = (1...8).contains(rawOrientation) ? rawOrientation : 1
 

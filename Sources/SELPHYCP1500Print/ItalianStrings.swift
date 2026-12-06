@@ -517,7 +517,6 @@ enum ItalianStrings {
         "Generate, then print or save": "Genera, poi stampa o salva",
         "Image Optimize on the printer": "Image Optimize sulla stampante",
         "In use: %@": "In uso: %@",
-        "JPEG, JPEG XL, PNG or TIFF: drop them here or in the list, or add them with Command-O.": "JPEG, JPEG XL, PNG o TIFF: trascinale qui o nell'elenco, oppure aggiungile con Comando-O.",
         "Mean deviation": "Scostamento medio",
         "Not reproducible (ΔE00 > 3)": "Non riproducibili (ΔE00 > 3)",
         "OFF": "OFF",
@@ -550,7 +549,6 @@ enum ItalianStrings {
 
         "%d photos. Check the previews, then generate the corrected copies.": "%d foto. Controlla le anteprime, poi genera le copie corrette.",
         "1 photo. Check the preview, then generate the corrected copy.": "1 foto. Controlla l'anteprima, poi genera la copia corretta.",
-        "Add photos (JPEG, JPEG XL, PNG, TIFF) to see them as they will print.": "Aggiungi le foto (JPEG, JPEG XL, PNG, TIFF) per vederle come verranno stampate.",
         "Choose the printer profile in Settings to start.": "Per iniziare scegli il profilo della stampante nelle Impostazioni.",
         "ON and OFF: the printer's Image Optimize setting for each sheet.": "ON e OFF: l'impostazione Image Optimize della stampante per ogni foglio.",
         "Copy ready": "Copia pronta",
@@ -675,5 +673,7 @@ enum ItalianStrings {
         "Sheet %d": "Foglio %d",
         "The sheet has no photo.": "Il foglio non ha foto.",
         "empty": "vuoto",
+        "Add photos (JPEG, JPEG XL, HEIC, PNG, TIFF) to see them as they will print.": "Aggiungi le foto (JPEG, JPEG XL, HEIC, PNG, TIFF) per vederle come verranno stampate.",
+        "JPEG, JPEG XL, HEIC, PNG or TIFF: drop them here or in the list, or add them with Command-O.": "JPEG, JPEG XL, HEIC, PNG o TIFF: trascinale qui o nell'elenco, oppure aggiungile con Comando-O.",
     ]
 }

@@ -419,7 +419,7 @@ final class PreviewSession: Sendable {
     /// `maxDimension` pixels on the long side. Transparent areas are put on white, as in print.
     static func originalImage(url: URL, maxDimension: Int) -> CGImage? {
         guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
-              let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+              let properties = CGImageSourceCopyPropertiesAtIndex(source, PhotoFiles.primaryIndex(source), nil) as? [CFString: Any],
               let width = properties[kCGImagePropertyPixelWidth] as? Int,
               let height = properties[kCGImagePropertyPixelHeight] as? Int else { return nil }
         let options: [CFString: Any] = [
@@ -428,7 +428,7 @@ final class PreviewSession: Sendable {
             kCGImageSourceShouldCacheImmediately: true,
             kCGImageSourceThumbnailMaxPixelSize: min(max(width, height), maxDimension),
         ]
-        guard let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else { return nil }
+        guard let image = CGImageSourceCreateThumbnailAtIndex(source, PhotoFiles.primaryIndex(source), options as CFDictionary) else { return nil }
         switch image.alphaInfo {
         case .none, .noneSkipFirst, .noneSkipLast:
             return image

@@ -56,7 +56,7 @@ enum PairSheet {
 
     static func image(at url: URL) throws -> CGImage {
         guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
-              let image = CGImageSourceCreateImageAtIndex(source, 0, nil) else {
+              let image = CGImageSourceCreateImageAtIndex(source, PhotoFiles.primaryIndex(source), nil) else {
             throw ColorCorrectionService.CorrectionError.unreadableImage(url)
         }
         return image

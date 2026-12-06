@@ -192,7 +192,7 @@ extension ValidationAssistantView {
 
     func choosePhoto(_ role: PhotoRole) {
         let panel = NSOpenPanel()
-        panel.allowedContentTypes = [.jpeg, .png, .tiff, UTType(filenameExtension: "jxl") ?? .image]
+        panel.allowedContentTypes = [.jpeg, .png, .tiff, .heic, .heif, UTType(filenameExtension: "jxl") ?? .image]
         if panel.runModal() == .OK, let url = panel.url { model.setPhoto(url, for: role) }
     }
 

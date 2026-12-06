@@ -3,10 +3,17 @@ import ImageIO
 
 /// Image files the app accepts (also used to filter dropped files).
 enum PhotoFiles {
-    static let extensions: Set<String> = ["jpg", "jpeg", "png", "tif", "tiff", "jxl"]
+    static let extensions: Set<String> = ["jpg", "jpeg", "png", "tif", "tiff", "jxl", "heic", "heif"]
 
     static func isSupported(_ url: URL) -> Bool {
         extensions.contains(url.pathExtension.lowercased())
+    }
+
+    /// The image of the file that is the photo: the primary image of a HEIC/HEIF file (which can
+    /// also hold depth maps, gain maps or other images), 0 for the other formats.
+    static func primaryIndex(_ source: CGImageSource) -> Int {
+        let index = CGImageSourceGetPrimaryImageIndex(source)
+        return index < CGImageSourceGetCount(source) ? index : 0
     }
 }
 
@@ -24,9 +31,9 @@ enum Thumbnail {
                 kCGImageSourceThumbnailMaxPixelSize: maxPixel,
                 kCGImageSourceShouldCacheImmediately: true
             ]
-            if let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) { return image }
+            if let image = CGImageSourceCreateThumbnailAtIndex(source, PhotoFiles.primaryIndex(source), options as CFDictionary) { return image }
         }
-        guard let full = CGImageSourceCreateImageAtIndex(source, 0, nil) else { return nil }
+        guard let full = CGImageSourceCreateImageAtIndex(source, PhotoFiles.primaryIndex(source), nil) else { return nil }
         return scaled(full, maxPixel: maxPixel)
     }
 

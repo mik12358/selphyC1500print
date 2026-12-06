@@ -133,6 +133,30 @@ final class InputMatrixTests: XCTestCase {
     }
 
     /// The preview's Original view shows a P3 photo with its own colours, not clipped to sRGB.
+    /// HEIC, as an iPhone writes it (Display P3, lossy): read like the other formats, from its primary image.
+    func testHEICPhotosAreReadLikeTheOthers() throws {
+        let p3 = try XCTUnwrap(CGColorSpace(name: CGColorSpace.displayP3))
+        let rgb = [0.85, 0.25, 0.2]
+        let png = try solid16(rgb, space: p3)
+        let heic = temporaryURL("heic")
+        defer { try? FileManager.default.removeItem(at: heic); try? FileManager.default.removeItem(at: png) }
+        let pngSource = try XCTUnwrap(CGImageSourceCreateWithURL(png as CFURL, nil))
+        let image = try XCTUnwrap(CGImageSourceCreateImageAtIndex(pngSource, 0, nil))
+        guard let destination = CGImageDestinationCreateWithURL(heic as CFURL, UTType.heic.identifier as CFString, 1, nil) else {
+            throw XCTSkip("This Mac cannot write HEIC files.")
+        }
+        CGImageDestinationAddImage(destination, image, [kCGImageDestinationLossyCompressionQuality: 0.95] as CFDictionary)
+        guard CGImageDestinationFinalize(destination) else { throw XCTSkip("This Mac cannot write HEIC files.") }
+
+        XCTAssertTrue(PhotoFiles.isSupported(heic))
+        XCTAssertTrue(PhotoFiles.isSupported(URL(fileURLWithPath: "/p/IMG_0001.HEIF")), "upper case, and the .heif extension")
+        let heicSource = try XCTUnwrap(CGImageSourceCreateWithURL(heic as CFURL, nil))
+        XCTAssertEqual(PhotoFiles.primaryIndex(heicSource), 0)
+        XCTAssertNotNil(Thumbnail.make(url: heic, maxPixel: 64), "a thumbnail for the list")
+        let fromPNG = centre(try corrected(png)), fromHEIC = centre(try corrected(heic))
+        XCTAssertLessThanOrEqual(maxDifference(fromPNG, fromHEIC), 4, "the same colour as from a lossless file: \(fromPNG) \(fromHEIC)")
+    }
+
     func testPreviewOriginalKeepsAWideGamut() throws {
         let p3 = try XCTUnwrap(CGColorSpace(name: CGColorSpace.displayP3))
         let url = try solid16([1, 0, 0], space: p3)
