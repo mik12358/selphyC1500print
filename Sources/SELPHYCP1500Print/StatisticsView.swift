@@ -462,80 +462,8 @@ struct StatisticsView: View {
     }
 
     private var gamutSection: some View {
-        GroupBox(tr("Colours and printer gamut (selected photo)")) {
-            VStack(alignment: .leading, spacing: 8) {
-                if let outline = model.printerOutline {
-                    HStack(alignment: .top, spacing: 14) {
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(tr("Seen from above (a*-b*)")).font(.callout.weight(.medium))
-                            GamutPlotView(printer: outline, points: model.gamutPoints, selection: highlight.selection,
-                                          onSelectHue: { selectHue($0) })
-                        }
-                        .frame(maxWidth: 400, alignment: .topLeading)
-                        VStack(alignment: .leading, spacing: 4) {
-                            if let selection = highlight.selection, let slice = model.slice {
-                                Text(trf("Lightness and chroma at hue %.0f°", selection.hue)).font(.callout.weight(.medium))
-                                HueSlicePlotView(printer: slice.printer, sRGB: slice.sRGB, points: slice.points, shift: printShift,
-                                                 region: selection.region, onRegion: { selectRegion($0) })
-                            } else {
-                                Text(tr("Lightness and chroma at one hue")).font(.callout.weight(.medium))
-                                Text(tr("Click a hue in the plot on the left, or choose it below: here you see, at that hue, how light and how saturated the printer can go, and where the photo's colours of that hue lie."))
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                                    .fixedSize(horizontal: false, vertical: true)
-                            }
-                        }
-                        .frame(maxWidth: 400, alignment: .topLeading)
-                    }
-                    gamutControls
-                } else {
-                    Text(tr("Computing…")).foregroundStyle(.secondary)
-                }
-                Text(tr("Seen from above, lightness is flattened: for each hue the most saturated colour the printer reaches at any lightness, against sRGB, with a sample of the photo's colours, so a colour inside the outline may still be out of reach at its own lightness. The slice at one hue shows that: a colour outside the printer's boundary there is out of reach. Drag over the slice to select a region of lightness and chroma; the selected colours stay bright on the preview in the main window and the rest is dimmed. The arrows lead from a colour of the photo to the colour the model predicts in print (lightness and chroma; a small change of hue is not shown)."))
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            .padding(.vertical, 4)
-            .frame(maxWidth: .infinity, alignment: .leading)
-        }
-    }
-
-    private var gamutControls: some View {
-        HStack(spacing: 12) {
-            Text(highlight.selection.map { trf("Hue %.0f°", $0.hue) } ?? tr("Hue"))
-                .font(.callout.monospacedDigit())
-                .frame(minWidth: 64, alignment: .leading)
-            Slider(value: Binding(get: { highlight.selection?.hue ?? 0 }, set: { selectHue($0.rounded()) }), in: 0...359)
-                .frame(minWidth: 120, maxWidth: 220)
-                .accessibilityLabel(tr("Hue of the slice"))
-            Picker(tr("Arrows"), selection: $printShift) {
-                ForEach(PrintShift.allCases) { Text($0.title).tag($0) }
-            }
-            .fixedSize()
-            Spacer(minLength: 0)
-            if let mask = highlight.mask, mask.photo == selected {
-                Text(trf("%.0f%% of the photo selected", mask.share * 100))
-                    .font(.caption.monospacedDigit())
-                    .foregroundStyle(.secondary)
-            }
-            Button(tr("Clear selection")) { highlight.clear() }
-                .disabled(highlight.selection == nil)
-        }
-    }
-
-    private func selectHue(_ hue: Double?) {
-        guard let hue else { return highlight.clear() }
-        var selection = highlight.selection ?? GamutSelection(hue: hue)
-        if selection.hue != hue { selection.region = nil }
-        selection.hue = hue
-        highlight.selection = selection
-    }
-
-    private func selectRegion(_ region: GamutSelection.Region?) {
-        guard var selection = highlight.selection else { return }
-        selection.region = region
-        highlight.selection = selection
+        GamutSectionView(outline: model.printerOutline, points: model.gamutPoints, slice: model.slice,
+                         selectedPhoto: selected, printShift: $printShift)
     }
 
     private var scopeExplanation: String {
@@ -713,4 +641,92 @@ struct StatisticsView: View {
 
 extension DeviationBand {
     var color: Color { Color(.sRGB, red: rgb.red, green: rgb.green, blue: rgb.blue, opacity: 1) }
+}
+
+/// The gamut part of the Statistics window: the a*-b* plot, the slice at the selected hue and the
+/// controls of the selection shown on the preview.
+struct GamutSectionView: View {
+    let outline: GamutOutline?
+    let points: [GamutPoint]
+    let slice: StatisticsModel.SliceData?
+    let selectedPhoto: URL?
+    @Binding var printShift: PrintShift
+    var highlight: GamutHighlight = .shared
+
+    var body: some View {
+        GroupBox(tr("Colours and printer gamut (selected photo)")) {
+            VStack(alignment: .leading, spacing: 8) {
+                if let outline = outline {
+                    HStack(alignment: .top, spacing: 14) {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(tr("Seen from above (a*-b*)")).font(.callout.weight(.medium))
+                            GamutPlotView(printer: outline, points: points, selection: highlight.selection,
+                                          onSelectHue: { selectHue($0) })
+                        }
+                        .frame(maxWidth: 400, alignment: .topLeading)
+                        VStack(alignment: .leading, spacing: 4) {
+                            if let selection = highlight.selection, let slice = slice {
+                                Text(trf("Lightness and chroma at hue %.0f°", selection.hue)).font(.callout.weight(.medium))
+                                HueSlicePlotView(printer: slice.printer, sRGB: slice.sRGB, points: slice.points, shift: printShift,
+                                                 region: selection.region, onRegion: { selectRegion($0) })
+                            } else {
+                                Text(tr("Lightness and chroma at one hue")).font(.callout.weight(.medium))
+                                Text(tr("Click a hue in the plot on the left, or choose it below: here you see, at that hue, how light and how saturated the printer can go, and where the photo's colours of that hue lie."))
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                        }
+                        .frame(maxWidth: 400, alignment: .topLeading)
+                    }
+                    gamutControls
+                } else {
+                    Text(tr("Computing…")).foregroundStyle(.secondary)
+                }
+                Text(tr("Seen from above, lightness is flattened: for each hue the most saturated colour the printer reaches at any lightness, against sRGB, with a sample of the photo's colours, so a colour inside the outline may still be out of reach at its own lightness. The slice at one hue shows that: a colour outside the printer's boundary there is out of reach. Drag over the slice to select a region of lightness and chroma; the selected colours stay bright on the preview in the main window and the rest is dimmed. The arrows lead from a colour of the photo to the colour the model predicts in print (lightness and chroma; a small change of hue is not shown)."))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .padding(.vertical, 4)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    private var gamutControls: some View {
+        HStack(spacing: 12) {
+            Text(highlight.selection.map { trf("Hue %.0f°", $0.hue) } ?? tr("Hue"))
+                .font(.callout.monospacedDigit())
+                .frame(minWidth: 64, alignment: .leading)
+            Slider(value: Binding(get: { highlight.selection?.hue ?? 0 }, set: { selectHue($0.rounded()) }), in: 0...359)
+                .frame(minWidth: 120, maxWidth: 220)
+                .accessibilityLabel(tr("Hue of the slice"))
+            Picker(tr("Arrows"), selection: $printShift) {
+                ForEach(PrintShift.allCases) { Text($0.title).tag($0) }
+            }
+            .fixedSize()
+            Spacer(minLength: 0)
+            if let mask = highlight.mask, mask.photo == selectedPhoto {
+                Text(trf("%.0f%% of the photo selected", mask.share * 100))
+                    .font(.caption.monospacedDigit())
+                    .foregroundStyle(.secondary)
+            }
+            Button(tr("Clear selection")) { highlight.clear() }
+                .disabled(highlight.selection == nil)
+        }
+    }
+
+    private func selectHue(_ hue: Double?) {
+        guard let hue else { return highlight.clear() }
+        var selection = highlight.selection ?? GamutSelection(hue: hue)
+        if selection.hue != hue { selection.region = nil }
+        selection.hue = hue
+        highlight.selection = selection
+    }
+
+    private func selectRegion(_ region: GamutSelection.Region?) {
+        guard var selection = highlight.selection else { return }
+        selection.region = region
+        highlight.selection = selection
+    }
 }

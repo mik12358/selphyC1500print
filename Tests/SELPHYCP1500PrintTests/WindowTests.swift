@@ -263,20 +263,14 @@ final class WindowTests: XCTestCase {
             let hue = hues.isEmpty ? 40 : hues[hues.count / 2].rounded()
             var selection = GamutSelection(hue: hue)
             let points = SlicePoint.sample(maps, selection: selection)
-            let printerSlice = HueSlice(surface: surface, hue: hue), sRGBSlice = HueSlice(surface: .sRGB, hue: hue)
-            selection.region = GamutSelection.Region(lightness: 35...75, chroma: 15...60)
-            for shift in [PrintShift.corrected, .uncorrected] {
-                let plots = HStack(alignment: .top, spacing: 14) {
-                    GamutPlotView(printer: surface.outline, points: GamutPoint.sample(maps), selection: selection, onSelectHue: { _ in })
-                    HueSlicePlotView(printer: printerSlice, sRGB: sRGBSlice, points: points, shift: shift,
-                                     region: selection.region, onRegion: { _ in })
-                }
-                .padding(16)
-                .background(Color(nsColor: .windowBackgroundColor))
-                try snapshot(plots, size: CGSize(width: 880, height: 480), name: "14b-gamut-slice-\(shift.rawValue)", wait: 1, to: out)
-            }
+            let slice = StatisticsModel.SliceData(printer: HueSlice(surface: surface, hue: hue), sRGB: HueSlice(surface: .sRGB, hue: hue),
+                                                  points: points)
+            // The photo with the whole hue sector highlighted (the rest dimmed).
             let (mask, share) = GamutSelectionMask.make(maps, selection: selection)
-            GamutHighlight.shared.mask = GamutHighlight.Mask(photo: files[0], image: try XCTUnwrap(mask), share: share, summary: selection.summary)
+            let highlight = GamutHighlight()
+            highlight.selection = selection
+            highlight.mask = GamutHighlight.Mask(photo: files[0], image: try XCTUnwrap(mask), share: share, summary: selection.summary)
+            GamutHighlight.shared.mask = highlight.mask
             let photoImage = try XCTUnwrap(CGImageSourceCreateImageAtIndex(try XCTUnwrap(CGImageSourceCreateWithURL(files[0] as CFURL, nil)), 0, nil))
             let masked = ZStack {
                 ImageFit(image: photoImage)
@@ -287,6 +281,31 @@ final class WindowTests: XCTestCase {
             .background(ThemePalette.middleGrey)
             try snapshot(masked, size: CGSize(width: 720, height: 520), name: "14c-gamut-selection-on-photo", dark: true, wait: 1, to: out)
             GamutHighlight.shared.clear()
+
+            // The gamut section of the Statistics window with a region around the photo's colours of
+            // that hue, the arrows to the print with correction (grey theme) and without (light).
+            if !points.isEmpty {
+                let ls = points.map { Double($0.intended.l) }, cs = points.map { Double($0.intended.chroma) }
+                selection.region = GamutSelection.Region(lightness: max(0, ls.min()! - 4)...min(100, ls.max()! + 4),
+                                                         chroma: max(0, cs.min()! - 4)...(cs.max()! + 4))
+                highlight.selection = selection
+                let (regionMask, regionShare) = GamutSelectionMask.make(maps, selection: selection)
+                highlight.mask = GamutHighlight.Mask(photo: files[0], image: try XCTUnwrap(regionMask), share: regionShare,
+                                                     summary: selection.summary)
+            }
+            for (shift, theme) in [(PrintShift.corrected, AppTheme.neutralGrey), (.uncorrected, .light)] {
+                settings.theme = theme
+                let section = GamutSectionView(outline: surface.outline, points: GamutPoint.sample(maps), slice: slice,
+                                               selectedPhoto: files[0], printShift: .constant(shift), highlight: highlight)
+                    .padding(16)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                    .background(theme.palette.windowBackground)
+                    .themed(theme)
+                    .environment(settings)
+                try snapshot(section, size: CGSize(width: 900, height: 640), name: "14b-gamut-section-\(shift.rawValue)",
+                             dark: theme != .light, wait: 1, to: out)
+            }
+            settings.theme = .neutralGrey
         }
 
         // The print validation assistant: introduction and choice of the ColorChecker edition.

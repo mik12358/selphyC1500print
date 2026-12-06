@@ -52,13 +52,8 @@ struct GamutOutline: Equatable, Sendable {
         return out
     }
 
-    /// The sRGB gamut (D50, relative colorimetric).
-    static let sRGB: GamutOutline = {
-        var rgb = cubeSurface()
-        var lab = [Double](repeating: 0, count: rgb.count)
-        _ = selphy_source_to_lab(nil, 0, &rgb, &lab, rgb.count / 3)
-        return GamutOutline(labs: stride(from: 0, to: lab.count, by: 3).map { [lab[$0], lab[$0 + 1], lab[$0 + 2]] })
-    }()
+    /// The sRGB gamut (D50, relative colorimetric), from the same dense sampling as the slices.
+    static let sRGB: GamutOutline = GamutSurface.sRGB.outline
 
     /// The printer's gamut from the profile's A2B model (paper-relative).
     static func printer(icc: Data) -> GamutOutline? {
