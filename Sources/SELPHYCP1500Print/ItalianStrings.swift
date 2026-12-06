@@ -673,7 +673,8 @@ enum ItalianStrings {
         "Sheet %d": "Foglio %d",
         "The sheet has no photo.": "Il foglio non ha foto.",
         "empty": "vuoto",
-        "Add photos (JPEG, JPEG XL, HEIC, PNG, TIFF) to see them as they will print.": "Aggiungi le foto (JPEG, JPEG XL, HEIC, PNG, TIFF) per vederle come verranno stampate.",
-        "JPEG, JPEG XL, HEIC, PNG or TIFF: drop them here or in the list, or add them with Command-O.": "JPEG, JPEG XL, HEIC, PNG o TIFF: trascinale qui o nell'elenco, oppure aggiungile con Comando-O.",
+        "%@ is an HDR image (PQ or HLG): it cannot be printed as it is. Export it as a standard (SDR) image first.": "%@ è un'immagine HDR (PQ o HLG): non si può stampare così com'è. Prima esportala come immagine standard (SDR).",
+        "Add photos (JPEG, JPEG XL, HEIC, AVIF, WebP, PNG, TIFF) to see them as they will print.": "Aggiungi le foto (JPEG, JPEG XL, HEIC, AVIF, WebP, PNG, TIFF) per vederle come verranno stampate.",
+        "JPEG, JPEG XL, HEIC, AVIF, WebP, PNG or TIFF: drop them here or in the list, or add them with Command-O.": "JPEG, JPEG XL, HEIC, AVIF, WebP, PNG o TIFF: trascinale qui o nell'elenco, oppure aggiungile con Comando-O.",
     ]
 }

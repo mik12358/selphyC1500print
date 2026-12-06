@@ -10,7 +10,7 @@ A native macOS app that prepares photos for the Canon SELPHY CP1500 with the pri
 
 1. **Printer, once.** Add the SELPHY in System Settings > Printers & Scanners: it prints through AirPrint (USB or Wi-Fi), without a Canon driver. On the printer, switch **Image Optimize** off (Setup > Print settings); it is on by default and returns to on when the printer switches off.
 2. **Profile, once.** In **Settings**, choose the Farbenwerk profile (`.icc`). The app checks that it is a printer profile with the tables the correction needs, and remembers it.
-3. **Photos.** Add JPEG, JPEG XL, HEIC, PNG or TIFF files (8 or 16 bits per channel). The originals are only read, never modified.
+3. **Photos.** Add JPEG, JPEG XL, HEIC, AVIF, WebP, PNG or TIFF files (8 to 16 bits per channel; HDR images are refused). The originals are only read, never modified.
 4. **Soft proof.** The preview shows the expected print without and with the correction, where the corrected print still deviates (ΔE map), shadows darker than the printer's deepest black, colours the print makes duller, and the sheet as it will be printed. The **Statistics** window measures the same predictions and compares the rendering intents. Choose the intent in the inspector.
 5. **Corrected copies.** **Generate corrected copies** (⌘R) converts every photo in the list.
 6. **Print or save.** **Print…** (⌘P) prints the copies, one, two or four per sheet; **Save** (⌘S) copies them to a folder.
@@ -59,7 +59,7 @@ What you can do:
 - Print validation assistant: test chart, blind print order, scanner check on a ColorChecker (all editions; default: Classic before November 2014), scanner profile remembered between sessions (and its SHA-256 in the report), automatic analysis of the chart scans, gates and report.
 - A standard Mac window: photo sidebar with the state of each copy, preview, inspector with the settings and the analysis, actions in the toolbar and in the File menu (⌘O, ⌘R, ⌘S, ⌘P); a welcome screen with the three steps.
 - English and Italian; neutral grey theme by default (for judging colours), light and dark on request.
-- Inputs: JPEG, JPEG XL, HEIC/HEIF, PNG, TIFF (8/16 bit, any embedded RGB profile, greyscale/CMYK converted); EXIF orientation applied; originals never modified.
+- Inputs: JPEG, JPEG XL, HEIC/HEIF, AVIF, WebP, PNG, TIFF (8/16 bit; HDR — PQ/HLG — refused, any embedded RGB profile, greyscale/CMYK converted); EXIF orientation applied; originals never modified.
 
 ## Color workflow: important caveat
 

@@ -169,7 +169,7 @@ jobs:
           body=$( {
             grep -oE '<testsuite [^>]*' "$RUNNER_TEMP/parallel.xml" 2>/dev/null | head -1 | sed 's/^/parallel: /'
             grep -E "error:|Test Case .* failed" "$RUNNER_TEMP/parallel.log" 2>/dev/null | head -30
-            grep -E "End-to-end|JPEG penalty|Preview check|HEIC check" "$SELPHY_TEST_DIAGNOSTICS" 2>/dev/null | head -25
+            grep -E "End-to-end|JPEG penalty|Preview check|HEIC check|Format check" "$SELPHY_TEST_DIAGNOSTICS" 2>/dev/null | head -25
           } | cut -c1-300 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')
           echo "::notice title=swift test summary (computing tests)::${body}"
 

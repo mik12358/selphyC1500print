@@ -222,7 +222,7 @@ struct WelcomeView: View {
                              action: openSettings)
                     StepCard(number: 2,
                              title: tr("Add the photos"),
-                             detail: tr("JPEG, JPEG XL, HEIC, PNG or TIFF: drop them here or in the list, or add them with Command-O."),
+                             detail: tr("JPEG, JPEG XL, HEIC, AVIF, WebP, PNG or TIFF: drop them here or in the list, or add them with Command-O."),
                              state: photoCount > 0 ? .done : (profileName == nil ? .later : .current),
                              actionTitle: tr("Add images…"),
                              action: addPhotos)

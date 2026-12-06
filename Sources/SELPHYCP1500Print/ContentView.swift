@@ -59,7 +59,7 @@ struct ContentView: View {
     /// What to do next, when nothing else is being reported.
     private var defaultStatus: String {
         if settings.profileBookmark == nil { return tr("Choose the printer profile in Settings to start.") }
-        if selectedPhotos.isEmpty { return tr("Add photos (JPEG, JPEG XL, HEIC, PNG, TIFF) to see them as they will print.") }
+        if selectedPhotos.isEmpty { return tr("Add photos (JPEG, JPEG XL, HEIC, AVIF, WebP, PNG, TIFF) to see them as they will print.") }
         if !generatedCopies.isEmpty && !copiesOutdated { return tr("The corrected copies are ready: print them or save them.") }
         return trn(selectedPhotos.count,
                    one: "1 photo. Check the preview, then generate the corrected copy.",
@@ -96,7 +96,7 @@ struct ContentView: View {
 
     /// JPEG XL needs a recent ImageIO (macOS 14+); it is skipped if the type is unknown.
     private static let supportedImageTypes: [UTType] =
-        [.jpeg, .png, .tiff, .heic, .heif] + [UTType("public.jpeg-xl")].compactMap { $0 }
+        [.jpeg, .png, .tiff, .heic, .heif, .webP] + [UTType("public.jpeg-xl"), UTType("public.avif")].compactMap { $0 }
 
     /// The settings the copies were made with: when they change, the copies no longer match.
     struct CopySettings: Equatable {

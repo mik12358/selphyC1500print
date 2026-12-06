@@ -161,6 +161,47 @@ final class InputMatrixTests: XCTestCase {
         diagnostic("HEIC check: corrected from PNG \(fromPNG), from HEIC \(fromHEIC)")
     }
 
+    private var fixtures: URL {
+        URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("Fixtures")
+    }
+
+    /// AVIF (10/12-bit exports, lossy here) and WebP (lossless here): the same colour as from a PNG.
+    func testAVIFAndWebPPhotosAreReadLikeTheOthers() throws {
+        let png = try solid16([200.0 / 255, 60.0 / 255, 40.0 / 255], space: try XCTUnwrap(CGColorSpace(name: CGColorSpace.sRGB)))
+        defer { try? FileManager.default.removeItem(at: png) }
+        let fromPNG = centre(try corrected(png))
+        for (name, tolerance) in [("solid-200-60-40.webp", 1), ("solid-200-60-40.avif", 4)] {
+            let url = fixtures.appendingPathComponent(name)
+            XCTAssertTrue(PhotoFiles.isSupported(url), name)
+            XCTAssertNotNil(Thumbnail.make(url: url, maxPixel: 16), "\(name): a thumbnail for the list")
+            let fromFile = centre(try corrected(url))
+            XCTAssertLessThanOrEqual(maxDifference(fromPNG, fromFile), tolerance, "\(name): \(fromPNG) \(fromFile)")
+            diagnostic("Format check: \(name) corrected \(fromFile), from PNG \(fromPNG)")
+        }
+        XCTAssertTrue(PhotoFiles.isSupported(URL(fileURLWithPath: "/p/a.AVIF")))
+    }
+
+    /// An HDR image (PQ or HLG) is refused with a message that says so, not printed with wrong colours.
+    func testHDRImagesAreRefusedWithAClearMessage() throws {
+        let pq = try XCTUnwrap(CGColorSpace(name: CGColorSpace.itur_2100_PQ))
+        XCTAssertTrue(PhotoFiles.isHDR(pq))
+        XCTAssertTrue(PhotoFiles.isHDR(try XCTUnwrap(CGColorSpace(name: CGColorSpace.itur_2100_HLG))))
+        XCTAssertFalse(PhotoFiles.isHDR(try XCTUnwrap(CGColorSpace(name: CGColorSpace.displayP3))))
+        XCTAssertFalse(PhotoFiles.isHDR(try XCTUnwrap(CGColorSpace(name: CGColorSpace.sRGB))))
+        let url = try solid16([0.5, 0.4, 0.3], space: pq)
+        defer { try? FileManager.default.removeItem(at: url) }
+        let decoded = CGImageSourceCreateWithURL(url as CFURL, nil).flatMap { CGImageSourceCreateImageAtIndex($0, 0, nil) }?.colorSpace
+        guard let decoded, PhotoFiles.isHDR(decoded) else {
+            diagnostic("Format check: HDR file skipped, the PQ encoding was not kept in the PNG")
+            throw XCTSkip("ImageIO did not keep the PQ encoding in the PNG.")
+        }
+        XCTAssertThrowsError(try ColorCorrectionService.loadSource(from: url)) { error in
+            guard case ColorCorrectionService.CorrectionError.highDynamicRange = error else { return XCTFail("\(error)") }
+            XCTAssertTrue(error.localizedDescription.contains("HDR"))
+        }
+        diagnostic("Format check: HDR file refused")
+    }
+
     func testPreviewOriginalKeepsAWideGamut() throws {
         let p3 = try XCTUnwrap(CGColorSpace(name: CGColorSpace.displayP3))
         let url = try solid16([1, 0, 0], space: p3)

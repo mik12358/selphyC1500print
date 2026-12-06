@@ -38,6 +38,7 @@ enum ColorCorrectionService {
     enum CorrectionError: LocalizedError {
         case unreadableImage(URL)
         case unsupportedColorSpace(URL)
+        case highDynamicRange(URL)
         case profileLoad(String)
         case transformCreation(String)
         case bitmapContext
@@ -50,6 +51,8 @@ enum ColorCorrectionService {
                 return trf("Unable to read the image: %@", url.lastPathComponent)
             case .unsupportedColorSpace(let url):
                 return trf("Unsupported colour space (RGB, greyscale, CMYK, Lab are accepted): %@", url.lastPathComponent)
+            case .highDynamicRange(let url):
+                return trf("%@ is an HDR image (PQ or HLG): it cannot be printed as it is. Export it as a standard (SDR) image first.", url.lastPathComponent)
             case .profileLoad(let detail):
                 return trf("Unable to load the ICC profile: %@", detail)
             case .transformCreation(let detail):
@@ -231,6 +234,7 @@ enum ColorCorrectionService {
         guard let imageColorSpace = image.colorSpace else {
             throw CorrectionError.unsupportedColorSpace(sourceURL)
         }
+        guard !PhotoFiles.isHDR(imageColorSpace) else { throw CorrectionError.highDynamicRange(sourceURL) }
 
         // RGB sources use their embedded profile; without one they are assumed sRGB. Grayscale,
         // CMYK, Lab and indexed sources are converted to sRGB by Core Graphics while decoding,
