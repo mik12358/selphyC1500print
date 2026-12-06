@@ -3,7 +3,9 @@
 Versioning: `0.0.x` pre-releases while verification is incomplete; `1.0.0` only once the
 checklist in `Documentation/RELEASE.md` is fully ticked.
 
-## [Unreleased]
+## [0.0.19] - 2026-12-06
+Nineteenth pre-release: every sheet of several photos in the Postcard layout view, with the photos
+arranged by drag and drop. Not verified on physical prints.
 
 ### Added
 - **Every sheet in the Postcard layout view** with two or four photos per sheet: all the sheets as
