@@ -413,7 +413,7 @@ final class FullScreenController {
 
     func open(settings: AppSettings, selection: PhotoSelection) {
         guard window == nil, !selection.photos.isEmpty else { return }
-        present(FullScreenModel(photos: selection.photos, current: selection.selected, settings: settings, selection: selection))
+        present(FullScreenModel(photos: selection.photos, current: selection.selected, settings: settings, selection: selection), settings: settings)
     }
 
     /// Opens photos that are not in the main list (the validation assistant's), in the given view;
@@ -424,11 +424,11 @@ final class FullScreenController {
         let model = FullScreenModel(photos: photos, current: current, settings: settings, selection: nil)
         model.mode = mode
         releaseAccess = { granted.forEach { $0.stopAccessingSecurityScopedResource() } }
-        present(model)
+        present(model, settings: settings)
         if window == nil { releaseAccess?(); releaseAccess = nil }
     }
 
-    private func present(_ model: FullScreenModel) {
+    private func present(_ model: FullScreenModel, settings: AppSettings) {
         guard let screen = NSApp.mainWindow?.screen ?? NSApp.keyWindow?.screen ?? NSScreen.main else { return }
         model.screen = screen
         model.backingScale = screen.backingScaleFactor
