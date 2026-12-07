@@ -198,6 +198,73 @@ struct ChartScanResult: Codable, Equatable, Sendable {
     var summary: ScanSummary
     /// Corner marks found (scan pixels), for the overlay.
     var marks: [[Double]]
+    /// The real resolution of the scan in pixels per inch, measured from the distances between
+    /// the corner marks (absent in results analysed before 0.0.22).
+    var scanResolution: Double?
+
+    /// Below this the corner marks and the smallest patches have too few pixels to be trusted.
+    static let minimumResolution = 150.0
+    /// What the instructions ask for: the printer's own raster.
+    static let recommendedResolution = 300.0
+
+    var resolutionTooLow: Bool { scanResolution.map { $0 < Self.minimumResolution } ?? false }
+
+    /// The plain verdict on the mean dE00 of the sheet (bands as commonly used for prints; they
+    /// include the error of the scanner chain).
+    var verdict: ChartVerdict { ChartVerdict(mean: summary.all.mean) }
+
+    /// The patches furthest from their intended colour (uniformity greys left out: they have no
+    /// intended colour of their own to match).
+    func worstPatches(_ count: Int) -> [MeasuredPatch] {
+        Array(patches.filter { $0.group != "uniformity" }.sorted { $0.de00 > $1.de00 }.prefix(count))
+    }
+
+    /// The patch groups of the chart, in the order of the chart.
+    static let groupOrder = ["colorchecker", "grey", "dark", "primary", "primary50", "skin", "nature"]
+
+    static func groupTitle(_ group: String) -> String {
+        switch group {
+        case "colorchecker": tr("ColorChecker colours")
+        case "grey": tr("Grey ramp")
+        case "dark": tr("Near-blacks")
+        case "primary": tr("Primaries")
+        case "primary50": tr("Primaries at 50%")
+        case "skin": tr("Skin tones")
+        case "nature": tr("Sky, foliage and earth")
+        case "uniformity": tr("Uniformity greys")
+        default: group
+        }
+    }
+}
+
+/// How far a printed chart is from its intended colours, in words.
+enum ChartVerdict: Equatable, Sendable {
+    case veryClose, close, visible, far
+
+    init(mean: Double) {
+        switch mean {
+        case ..<2: self = .veryClose
+        case ..<4: self = .close
+        case ..<6: self = .visible
+        default: self = .far
+        }
+    }
+
+    var text: String {
+        switch self {
+        case .veryClose: tr("Very close to the intended colours (mean below 2 ΔE00).")
+        case .close: tr("Close to the intended colours: small differences, visible side by side (mean 2 to 4 ΔE00).")
+        case .visible: tr("Clearly visible differences from the intended colours (mean 4 to 6 ΔE00).")
+        case .far: tr("Far from the intended colours (mean above 6 ΔE00).")
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .veryClose, .close: "checkmark.circle"
+        case .visible, .far: "exclamationmark.triangle"
+        }
+    }
 }
 
 enum ChartScanAnalysis {
@@ -271,7 +338,73 @@ enum ChartScanAnalysis {
                 measuredLab: relative.map(DeltaStats.round3), de00: DeltaStats.round3(LabMath.deltaE00(relative, patch.labIntended))))
         }
         return ChartScanResult(label: label, scan: scanName, paperWhiteLab: white.map(DeltaStats.round3), patches: patches,
-                               summary: .make(patches), marks: found.map { [$0.x, $0.y] })
+                               summary: .make(patches), marks: found.map { [$0.x, $0.y] },
+                               scanResolution: resolution(marks: found.map { [$0.x, $0.y] }, chart: chart))
+    }
+
+    /// Pixels per inch of the scan: the mean ratio of the four sides of the mark rectangle in the
+    /// scan to the same sides on the chart, times the chart's own resolution (100 mm wide).
+    static func resolution(marks: [[Double]], chart: ValidationChart = .standard) -> Double? {
+        guard marks.count == 4, chart.fiducials.count == 4 else { return nil }
+        let design = chart.fiducials.map(\.centre)
+        var ratios: [Double] = []
+        for i in 0..<4 {
+            let j = (i + 1) % 4
+            let onChart = hypot(design[j][0] - design[i][0], design[j][1] - design[i][1])
+            let onScan = hypot(marks[j][0] - marks[i][0], marks[j][1] - marks[i][1])
+            guard onChart > 0 else { return nil }
+            ratios.append(onScan / onChart)
+        }
+        let chartPixelsPerInch = Double(chart.width) / (ValidationChart.widthMillimetres / 25.4)
+        return (ratios.reduce(0, +) / 4 * chartPixelsPerInch * 10).rounded() / 10
+    }
+
+    /// The scan reduced for display, with the corner marks found and the sampled area of every
+    /// patch drawn on it: shows at a glance whether the chart was aligned correctly.
+    static func alignmentImage(_ scan: ScanImage, result: ChartScanResult, chart: ValidationChart = .standard,
+                               maxDimension: Int = 1400) -> CGImage? {
+        guard result.marks.count == 4, let thumbnail = scan.thumbnail(maxDimension: maxDimension) else { return nil }
+        var src = chart.fiducials.map { selphy_point(x: $0.centre[0], y: $0.centre[1]) }
+        var dst = result.marks.map { selphy_point(x: $0[0], y: $0[1]) }
+        var h = [Double](repeating: 0, count: 9)
+        guard selphy_homography4(&src, &dst, &h) == SELPHY_OK else { return nil }
+        let w = thumbnail.width, ht = thumbnail.height
+        let sx = Double(w) / Double(scan.width), sy = Double(ht) / Double(scan.height)
+        guard let space = CGColorSpace(name: CGColorSpace.sRGB),
+              let context = CGContext(data: nil, width: w, height: ht, bitsPerComponent: 8, bytesPerRow: 0, space: space,
+                                      bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) else { return nil }
+        context.draw(thumbnail, in: CGRect(x: 0, y: 0, width: w, height: ht))
+        // Scan pixels (top-left origin) to context points (bottom-left origin).
+        func point(_ p: selphy_point) -> CGPoint {
+            let q = selphy_homography_apply(h, p)
+            return CGPoint(x: q.x * sx, y: Double(ht) - q.y * sy)
+        }
+        let line = max(1.5, Double(max(w, ht)) / 700)
+        context.setLineWidth(line)
+        // The sampled area: the inner 60% of each patch, as ChartScanAnalysis.sample.
+        context.setStrokeColor(red: 0, green: 0.85, blue: 1, alpha: 1)
+        for patch in chart.patches {
+            let r = patch.rect.map(Double.init)
+            let x0 = r[0] + r[2] * 0.2, x1 = r[0] + r[2] * 0.8, y0 = r[1] + r[3] * 0.2, y1 = r[1] + r[3] * 0.8
+            let corners = [selphy_point(x: x0, y: y0), selphy_point(x: x1, y: y0), selphy_point(x: x1, y: y1), selphy_point(x: x0, y: y1)]
+            context.addLines(between: corners.map(point))
+            context.closePath()
+        }
+        context.strokePath()
+        // The corner marks found.
+        context.setStrokeColor(red: 1, green: 0.2, blue: 0.6, alpha: 1)
+        context.setLineWidth(line * 2)
+        for (mark, fiducial) in zip(result.marks, chart.fiducials) {
+            let radius = fiducial.size * 0.9 * sx * (scanResolutionRatio(result) ?? 1)
+            let c = CGPoint(x: mark[0] * sx, y: Double(ht) - mark[1] * sy)
+            context.strokeEllipse(in: CGRect(x: c.x - radius, y: c.y - radius, width: radius * 2, height: radius * 2))
+        }
+        return context.makeImage()
+    }
+
+    /// Scan pixels per chart pixel.
+    private static func scanResolutionRatio(_ result: ChartScanResult) -> Double? {
+        result.scanResolution.map { $0 / (Double(ValidationChart.designWidth) / (ValidationChart.widthMillimetres / 25.4)) }
     }
 }
 

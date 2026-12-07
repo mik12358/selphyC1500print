@@ -70,7 +70,7 @@ extension ValidationAssistantView {
 
     var scannerCheck: some View {
         VStack(alignment: .leading, spacing: 12) {
-            paragraph(tr("Scan the ColorChecker with exactly the settings you will use for the prints: every automatic correction off, a 48-bit (16 bits per channel) TIFF or PNG, 300 dpi or more, the output colour space embedded in the file. The scanner profile is applied once: here (recommended: your profile chosen below, the scanning software doing only its own conversion), or by the scanning software with a profile it made itself — never both."))
+            paragraph(tr("Scan the ColorChecker with exactly the settings you will use for the prints: every automatic correction off, a 48-bit (16 bits per channel) TIFF or PNG, at 300 dpi (150 at least: more brings nothing for these prints), the output colour space embedded in the file. The scanner profile is applied once: here (recommended: your profile chosen below, the scanning software doing only its own conversion), or by the scanning software with a profile it made itself — never both."))
             scannerHelp
             GroupBox(tr("Scanner profile")) {
                 VStack(alignment: .leading, spacing: 6) {

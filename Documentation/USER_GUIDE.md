@@ -201,15 +201,27 @@ and the assistant says so.
    will use for them: compared with the scanner check, it shows whether a setting of the scanning
    software, or the scanner, has changed since.
 7. **Chart scans** — choose the scan of each chart print, TIFF or PNG (or a folder with files named
-   by code); the corner marks are found automatically, whatever the orientation. A scan saved
-   differently from the ColorChecker scan (bit depth, embedded profile, resolution) is flagged.
-8. **Photographs** — which print of each pair looks closer to the screen, chosen by code.
+   by code; the charts carry their code, small, in the bottom margin); the corner marks are found
+   automatically, whatever the orientation. A scan saved differently from the ColorChecker scan
+   (bit depth, embedded profile) is flagged. The resolution written in the file is not compared:
+   scanning software derives it from its "printed size" (VueScan: *Output > Printed size*), not from
+   the scan; the assistant measures the real resolution from the corner marks instead and flags a
+   scan below 150 dpi. After **Analyse**, *Details* under each sheet shows, still without naming the
+   variant: mean, median, 95th percentile and maximum ΔE00 with a plain verdict (below 2 very close,
+   2–4 close, 4–6 clearly visible, above 6 far; these include the scanner's own error), the mean and
+   maximum per patch group, the five patches furthest from their intended colour (intended and
+   measured side by side), neutrality of the greys, near-black steps told apart, sheet uniformity,
+   paper white and resolution; **Show the alignment** draws the marks found and the measured area
+   of every patch on the scan.
+8. **Photographs** — which half of each sheet looks closer to the screen. Each photo is shown in
+   the step on the preview's middle grey (#777777); **Full screen on grey** opens it on the whole
+   screen, on the same grey.
 9. **Report** — table of the variants with what the model predicted, the pass/fail criteria
    declared beforehand (G1–G4), the intent choice, the photos' verdicts, the two ColorChecker
    checks; export as `REPORT.md` with results in the format of the Python tools in `validation/`.
 
 Scan settings that matter: all automatic corrections off, a 48-bit (16 bits per channel) TIFF or
-PNG, 300 dpi or more, the output colour space embedded, and the scanner profile applied once. The
+PNG, 300 dpi (150 at least; more brings nothing for a dye-sublimation print), the output colour space embedded, and the scanner profile applied once. The
 route checked on the owner's scanner (Canon 8800F, VueScan 9.8): VueScan with Scanner color space
 **Built-in**, Color balance **None**, Output color space **ProPhoto RGB** embedded; the scanner profile
 made with ArgyllCMS from such a scan (`colprof -as`) and chosen in the assistant (ColorChecker

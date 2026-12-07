@@ -2,6 +2,7 @@ import CryptoKit
 import Foundation
 
 /// What a scan file says about how it was saved: the settings that change the measured colours.
+/// `dpi` is the resolution written in the file, kept for the record only.
 struct ScanFileInfo: Codable, Equatable, Sendable {
     var bitsPerComponent: Int
     var dpi: Double?
@@ -29,9 +30,11 @@ struct ScanFileInfo: Codable, Equatable, Sendable {
                 out.append(trf("embedded profile “%@” instead of “%@”", profileName ?? tr("none"), reference.profileName ?? tr("none")))
             }
         }
-        if let dpi, let other = reference.dpi, abs(dpi - other) > 0.01 * other {
-            out.append(trf("%.0f dpi instead of %.0f", dpi, other))
-        }
+        // The resolution written in the file is not compared: scanning software derives it from
+        // its "printed size" (VueScan: Output > Printed size), not from the scan resolution, so
+        // a ColorChecker and a small print scanned alike get different values; and the
+        // resolution does not change the measured colours. Chart scans measure their real
+        // resolution from the corner marks instead (ChartScanResult.scanResolution).
         return out
     }
 }

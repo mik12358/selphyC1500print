@@ -402,6 +402,8 @@ final class FullScreenController {
     private var model: FullScreenModel?
     private var monitors: [Any] = []
     private var savedPresentation: NSApplication.PresentationOptions = []
+    /// Ends the file access taken by `open(settings:photos:current:mode:)`.
+    private var releaseAccess: (() -> Void)?
 
     var isOpen: Bool { window != nil }
 
@@ -410,9 +412,24 @@ final class FullScreenController {
     }
 
     func open(settings: AppSettings, selection: PhotoSelection) {
-        guard window == nil, !selection.photos.isEmpty,
-              let screen = NSApp.mainWindow?.screen ?? NSApp.keyWindow?.screen ?? NSScreen.main else { return }
-        let model = FullScreenModel(photos: selection.photos, current: selection.selected, settings: settings, selection: selection)
+        guard window == nil, !selection.photos.isEmpty else { return }
+        present(FullScreenModel(photos: selection.photos, current: selection.selected, settings: settings, selection: selection))
+    }
+
+    /// Opens photos that are not in the main list (the validation assistant's), in the given view;
+    /// the files stay accessible until the window closes.
+    func open(settings: AppSettings, photos: [URL], current: URL?, mode: FullScreenModel.Mode) {
+        guard window == nil, !photos.isEmpty else { return }
+        let granted = photos.filter { $0.startAccessingSecurityScopedResource() }
+        let model = FullScreenModel(photos: photos, current: current, settings: settings, selection: nil)
+        model.mode = mode
+        releaseAccess = { granted.forEach { $0.stopAccessingSecurityScopedResource() } }
+        present(model)
+        if window == nil { releaseAccess?(); releaseAccess = nil }
+    }
+
+    private func present(_ model: FullScreenModel) {
+        guard let screen = NSApp.mainWindow?.screen ?? NSApp.keyWindow?.screen ?? NSScreen.main else { return }
         model.screen = screen
         model.backingScale = screen.backingScaleFactor
         model.onClose = { [weak self] in self?.close() }
@@ -480,6 +497,8 @@ final class FullScreenController {
         window.close()
         self.window = nil
         self.model = nil
+        releaseAccess?()
+        releaseAccess = nil
     }
 }
 
