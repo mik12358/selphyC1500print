@@ -253,6 +253,13 @@ Found by the owner during the first measuring session (scans P01-P10 analysed). 
 - [x] **Photographs step on neutral grey.** Each photo to judge shown in the step on the middle grey (#777777) of the preview, with a button for the full-screen view on the same grey, so that the print is compared with the screen without leaving the assistant.
 - Evidence level: implemented and tested in CI (synthetic scans and charts); to be checked on the owner's Mac with his real scans (re-analyse P01-P10).
 
+#### 1.0b - A clearer validation report and a file for an AI (owner request, 2026-12-07; implemented)
+After the first measuring session the owner found the report hard to read; the interpretation had to be rebuilt by hand (paired comparisons, the scanner's floor, the profile's prediction).
+- [x] Findings computed once (`ValidationFindings`) for the Report step, `REPORT.md` and the file for an AI: the scanner's floor and the measurable patches, paired comparisons (V0->V1, V4->V3, V1->V2, V1->V3, V0->V4), measurements against the profile's prediction patch by patch, sheet uniformity, the advice for the most faithful prints and the limits.
+- [x] Report step and `REPORT.md`: summary first (advice and limits), then the tables, then **In depth**; nothing removed.
+- [x] `SELPHY validation for AI.md`: one self-contained file (instructions for the answer: summary with the settings for the most faithful prints first, then a detailed report; context, key, method, rules, the app's conclusions to be checked, every measurement). Numbers only.
+- Evidence level: implemented and tested in CI on a synthetic session; to be checked by the owner on his first session (re-open the Report step).
+
 ### 1.1 - Photos from other apps and from the iPhone
 Get photos into the app without first saving them as files.
 - [ ] **Share extension** (macOS Share menu): "SELPHY CP1500 Print" appears in the Share menu of Photos, Finder, Safari, Preview and other apps; the shared photos are added to the app's list as if dropped on it. Agreed by the owner (2026-12-06).

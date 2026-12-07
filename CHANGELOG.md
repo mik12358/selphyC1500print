@@ -5,6 +5,22 @@ checklist in `Documentation/RELEASE.md` is fully ticked.
 
 ## [Unreleased]
 
+### Validation assistant: a clearer report, and a file for an AI (owner request, 2026-12-07)
+- **Summary first** in the Report step and in `REPORT.md`: the settings for the most faithful
+  prints (pre-correction, rendering intent, Image Optimize), each with its numbers, and what
+  limits the measurements.
+- **Paired comparisons**: sheets are compared patch by patch (the scanner's own error largely
+  cancels); a verdict needs twice as many patches one way as the other and a mean change of at
+  least 0.2 ΔE00. Patches below the scanner's floor (the near-blacks it reads all alike) plus 4 L*
+  are left out of the comparisons.
+- **In depth**: paired comparisons, measurements against the profile's own prediction (patch by
+  patch), mean per patch group, sheet uniformity, worst patches per sheet.
+- **File for an AI** (`SELPHY validation for AI.md`; saved, copied, or written by the export): one
+  self-contained Markdown file with the instructions for the answer (summary with the settings
+  for the most faithful prints first, then a detailed report), context, key of the print order,
+  method, rules for reading the numbers, the app's conclusions to be checked and every
+  measurement. Numbers only.
+
 ### Maintenance
 - **First physical session recorded** in the roadmap (track P): the correction helps on two
   independent pairs of sheets, Perceptual stays the default, Image Optimize must stay off; open

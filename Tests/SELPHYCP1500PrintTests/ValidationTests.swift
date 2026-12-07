@@ -358,6 +358,86 @@ final class ValidationTests: XCTestCase {
         XCTAssertTrue(text.contains("## Session record"))
     }
 
+    /// A session like the owner's first one: the scanner floor at L* 20, the correction clearly
+    /// better on both pairs, the intents equal, Image Optimize slightly worse.
+    private func findingsSession() -> [ChartVariant: ChartScanResult] {
+        let chart = ValidationChart.standard
+        func sheet(_ variant: ChartVariant, de: Double) -> ChartScanResult {
+            let patches = chart.patches.enumerated().map { index, p -> MeasuredPatch in
+                let floorL = max(p.labIntended[0], 20)
+                // A few patches go the other way, as on real sheets.
+                let wobble = index % 9 == 0 ? 1.5 : 0
+                return MeasuredPatch(id: p.id, group: p.group, name: p.name, srgb: p.srgb, intendedLab: p.labIntended,
+                                     measuredLab: [floorL, p.labIntended[1] + 4, p.labIntended[2] + 5],
+                                     de00: p.labIntended[0] < 20 ? 12 : de + (variant == .v1 || variant == .v3 ? wobble : 0))
+            }
+            return ChartScanResult(label: variant.rawValue, scan: "\(variant.rawValue).tif", paperWhiteLab: [95, 0, 2], patches: patches,
+                                   summary: .make(patches), marks: [])
+        }
+        return [.v0: sheet(.v0, de: 7), .v1: sheet(.v1, de: 5), .v2: sheet(.v2, de: 5.1), .v3: sheet(.v3, de: 5.8), .v4: sheet(.v4, de: 7.8)]
+    }
+
+    func testFindingsGiveTheSettingsForTheMostFaithfulPrints() throws {
+        let results = findingsSession()
+        let model = results[.v0]!.patches.map { p -> MeasuredPatch in
+            var predicted = p
+            predicted.measuredLab = p.intendedLab
+            return predicted
+        }
+        let findings = ValidationFindings.make(results: results, models: [.v0: model, .v1: model, .v2: model],
+                                               visual: [VisualVerdict(photoRole: "market", choice: .corrected, notes: "")])
+        XCTAssertEqual(try XCTUnwrap(findings.scannerFloor), 20, accuracy: 0.01)
+        XCTAssertEqual(findings.measurableFrom, 24, accuracy: 0.01)
+        XCTAssertFalse(findings.isMeasurable(results[.v0]!.patches.first { $0.id == "dark-01" }!))
+        let main = try XCTUnwrap(findings.pair(.v0, .v1))
+        XCTAssertEqual(main.verdict, .better)
+        XCTAssertEqual(try XCTUnwrap(findings.pair(.v4, .v3)).verdict, .better)
+        XCTAssertEqual(try XCTUnwrap(findings.pair(.v1, .v2)).verdict, .same)
+        XCTAssertEqual(try XCTUnwrap(findings.pair(.v1, .v3)).verdict, .worse)
+        XCTAssertEqual(try XCTUnwrap(findings.pair(.v0, .v4)).verdict, .worse)
+        XCTAssertEqual(findings.modelOffsets.count, 5)
+        XCTAssertEqual(findings.modelOffsets[0].db, 5, accuracy: 0.01)
+
+        let advice = findings.advice(.report).map(\.text)
+        XCTAssertTrue(advice[0].hasPrefix("Pre-correct the photos"), advice[0])
+        XCTAssertTrue(advice[0].contains("The second pair of sheets confirms it"))
+        XCTAssertTrue(advice.contains { $0.hasPrefix("Rendering intent: Perceptual and Relative colorimetric measure the same") })
+        XCTAssertTrue(advice.contains { $0.hasPrefix("Printer Image Optimize: keep it OFF") })
+        XCTAssertTrue(advice.contains { $0.hasPrefix("Photographs judged by eye: the corrected copy closer to the screen in 1 of 1") })
+        let limits = findings.limits(.report).map(\.text)
+        XCTAssertTrue(limits.contains { $0.hasPrefix("Shadows: this scanner reads the darkest patches as about L* 20") })
+        XCTAssertTrue(limits.contains { $0.hasPrefix("Every sheet differs from the profile's own prediction") })
+
+        let report = ValidationReport.markdown(results: results, models: [:], scannerCheck: nil, visual: [], record: "", findings: findings)
+        XCTAssertTrue(report.contains("## Conclusions"))
+        XCTAssertTrue(report.contains("## Paired comparisons (same patch on two sheets)"))
+        XCTAssertTrue(report.contains("| V0 -> V1 | does the correction help? (main result) |"))
+        XCTAssertTrue(report.contains("## Measured against the profile's own prediction"))
+
+        var session = ValidationSessionData()
+        session.plan = ValidationPlan.make(mode: .scanner, photos: [], seed: 3)
+        for item in session.plan {
+            if let variant = item.chartVariant { session.scans[item.code] = ScanEntry(name: "\(item.code).tif", bookmark: Data(), result: results[variant]) }
+        }
+        session.record = "Prints rested two days."
+        let ai = ValidationAIExport.markdown(session: session, models: [.v0: model, .v1: model, .v2: model], findings: findings,
+                                             context: .init(appVersion: "0.0.23", date: Date(timeIntervalSince1970: 0), printerProfileName: "CP1500.icc", paper: nil))
+        let order = ["## Instructions for the AI reading this file", "**Summary**", "**Detailed report**", "## Context", "## Method",
+                     "## Rules for reading the numbers", "## Conclusions computed by the app", "## Summary per variant",
+                     "## Patches of V0", "## Patches of V4", "## Photographs judged by eye", "## Session notes written by the user"]
+        var position = ai.startIndex
+        for heading in order {
+            let found = try XCTUnwrap(ai.range(of: heading, range: position..<ai.endIndex), "missing or out of order: \(heading)")
+            position = found.upperBound
+        }
+        // Every patch of every sheet, with its prediction.
+        let rows = ai.components(separatedBy: "\n").filter { $0.hasPrefix("| colorchecker-01 |") }
+        XCTAssertEqual(rows.count, 5)
+        XCTAssertTrue(ai.contains("Prints rested two days."))
+        XCTAssertTrue(ai.contains("SHA-256 unknown"))
+        XCTAssertFalse(ai.contains(".tif"), "no file names of scans")
+    }
+
     func testModelPredictionAgreesWithTheProcedure() throws {
         guard let path = ProcessInfo.processInfo.environment["SELPHY_TEST_PRINTER_PROFILE"] else {
             throw XCTSkip("Set SELPHY_TEST_PRINTER_PROFILE to run real-profile tests.")

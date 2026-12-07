@@ -216,9 +216,23 @@ and the assistant says so.
 8. **Photographs** — which half of each sheet looks closer to the screen. Each photo is shown in
    the step on the preview's middle grey (#777777); **Full screen on grey** opens it on the whole
    screen, on the same grey.
-9. **Report** — table of the variants with what the model predicted, the pass/fail criteria
-   declared beforehand (G1–G4), the intent choice, the photos' verdicts, the two ColorChecker
-   checks; export as `REPORT.md` with results in the format of the Python tools in `validation/`.
+9. **Report** — first a **summary**: the settings for the most faithful prints (pre-correction,
+   rendering intent, the printer's Image Optimize), each with its numbers, and what limits the
+   measurements (the scanner's error, the shadows it cannot see, the difference from the
+   profile's own prediction, sheet uniformity). The comparisons are made **patch by patch between
+   two sheets** (the scanner's own error largely cancels), on the patches the scanner can measure:
+   those darker than its floor plus 4 L\* are left out. Then the tables of the variants with what
+   the model predicted, the pass/fail criteria declared beforehand (G1–G4), and **In depth**: the
+   paired comparisons, the measurements against the profile's prediction, the mean per patch
+   group, sheet uniformity and the worst patches of each sheet. Export as `REPORT.md` with results
+   in the format of the Python tools in `validation/`. **For an AI**: one Markdown file
+   (`SELPHY validation for AI.md`, also written by the export) with everything an AI needs to
+   interpret the session on its own — what to answer (first a summary with the settings for the
+   most faithful prints, then a detailed report), the context and the key of the print order,
+   the method, the rules for reading the numbers, the app's own conclusions to be checked, and
+   every measurement (each patch of each sheet with its intended, measured and predicted colour,
+   the two ColorChecker checks, the photos' verdicts and the session notes). Numbers only: no
+   scans, photographs or names of your pictures. Save it or copy it and give it to the AI.
 
 Scan settings that matter: all automatic corrections off, a 48-bit (16 bits per channel) TIFF or
 PNG, 300 dpi (150 at least; more brings nothing for a dye-sublimation print), the output colour space embedded, and the scanner profile applied once. The

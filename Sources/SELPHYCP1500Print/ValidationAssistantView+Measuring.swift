@@ -279,9 +279,153 @@ extension ValidationAssistantView {
 
     // MARK: Report
 
+    @ViewBuilder
+    func findingLine(_ line: ValidationFindings.Line) -> some View {
+        Label {
+            Text(line.text).fixedSize(horizontal: false, vertical: true)
+        } icon: {
+            switch line.kind {
+            case .advice: Image(systemName: "checkmark.circle").foregroundStyle(.green)
+            case .caution: Image(systemName: "exclamationmark.triangle").foregroundStyle(.orange)
+            case .note: Image(systemName: "info.circle").foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    /// The detailed part of the report: paired comparisons, the profile's prediction, groups,
+    /// uniformity and the worst patches of each sheet.
+    @ViewBuilder
+    func reportInDepth(_ findings: ValidationFindings, _ results: [ChartVariant: ChartScanResult]) -> some View {
+        GroupBox(tr("In depth")) {
+            VStack(alignment: .leading, spacing: 14) {
+                if !findings.pairs.isEmpty {
+                    Text(tr("Paired comparisons (the same patch on two sheets)")).bold()
+                    note(trf("Patches with an intended L* of %.0f or more. Change: ΔE00 on the second sheet minus the first; negative is closer to the intended colours.", findings.measurableFrom))
+                    Grid(alignment: .leading, horizontalSpacing: 14, verticalSpacing: 3) {
+                        GridRow {
+                            Text(tr("Sheets")).bold()
+                            Text(tr("Question")).bold()
+                            Text(tr("Change")).bold()
+                            Text(tr("Closer")).bold()
+                            Text(tr("Further")).bold()
+                            Text(tr("Verdict")).bold()
+                        }
+                        ForEach(Array(findings.pairs.enumerated()), id: \.offset) { _, p in
+                            GridRow {
+                                Text(verbatim: "\(p.from.rawValue) → \(p.to.rawValue)")
+                                Text(Self.pairQuestion(p))
+                                Text(String(format: "%+.2f", p.meanChange)).monospacedDigit()
+                                Text(verbatim: "\(p.better)").monospacedDigit()
+                                Text(verbatim: "\(p.worse)").monospacedDigit()
+                                Text(Self.pairVerdict(p.verdict))
+                            }
+                        }
+                    }
+                }
+                if !findings.modelOffsets.isEmpty {
+                    Text(tr("Measured against the profile's own prediction")).bold()
+                    Grid(alignment: .leading, horizontalSpacing: 14, verticalSpacing: 3) {
+                        GridRow {
+                            Text(tr("Variant")).bold()
+                            Text(tr("Mean ΔE00")).bold()
+                            Text(verbatim: "ΔL*").bold()
+                            Text(verbatim: "Δa*").bold()
+                            Text(verbatim: "Δb*").bold()
+                        }
+                        ForEach(findings.modelOffsets, id: \.variant) { o in
+                            GridRow {
+                                Text(o.variant.rawValue)
+                                Text(String(format: "%.2f", o.meanDeltaE)).monospacedDigit()
+                                Text(String(format: "%+.1f", o.dL)).monospacedDigit()
+                                Text(String(format: "%+.1f", o.da)).monospacedDigit()
+                                Text(String(format: "%+.1f", o.db)).monospacedDigit()
+                            }
+                        }
+                    }
+                }
+                let variants = ChartVariant.allCases.filter { results[$0] != nil }
+                Text(tr("Mean ΔE00 by patch group")).bold()
+                Grid(alignment: .leading, horizontalSpacing: 14, verticalSpacing: 3) {
+                    GridRow {
+                        Text(tr("Group")).bold()
+                        ForEach(variants) { Text($0.rawValue).bold() }
+                    }
+                    ForEach(ChartScanResult.groupOrder, id: \.self) { group in
+                        GridRow {
+                            Text(ChartScanResult.groupTitle(group))
+                            ForEach(variants) { v in
+                                Text(ValidationReport.format(results[v]?.summary.groups[group]?.mean)).monospacedDigit()
+                            }
+                        }
+                    }
+                }
+                if !findings.corners.isEmpty {
+                    Text(tr("Sheet uniformity (the four mid-greys)")).bold()
+                    Grid(alignment: .leading, horizontalSpacing: 14, verticalSpacing: 3) {
+                        GridRow {
+                            Text(tr("Variant")).bold()
+                            ForEach(findings.corners[0].names, id: \.self) { Text(verbatim: $0).bold() }
+                            Text(tr("Max ΔE00")).bold()
+                        }
+                        ForEach(findings.corners, id: \.variant) { c in
+                            GridRow {
+                                Text(c.variant.rawValue)
+                                ForEach(Array(c.labs.enumerated()), id: \.offset) { _, lab in
+                                    Text(String(format: "L* %.1f  b* %.1f", lab[0], lab[2])).monospacedDigit()
+                                }
+                                Text(String(format: "%.2f", c.maxDifference)).monospacedDigit()
+                            }
+                        }
+                    }
+                }
+                Text(tr("The five patches furthest from the intended colour, per variant")).bold()
+                ForEach(variants) { v in
+                    let worst = results[v]!.worstPatches(5).filter(findings.isMeasurable)
+                    Text(verbatim: "\(v.rawValue): " + worst.map { "\($0.name) \(String(format: "%.1f", $0.de00))" }.joined(separator: " · "))
+                        .font(.callout).fixedSize(horizontal: false, vertical: true)
+                }
+                .font(.callout)
+            }
+            .font(.callout)
+            .padding(.vertical, 4)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    static func pairQuestion(_ p: ValidationFindings.Pair) -> String {
+        switch (p.from, p.to) {
+        case (.v0, .v1): tr("Does the correction help?")
+        case (.v4, .v3): tr("Does the correction help? (second pair)")
+        case (.v1, .v2): tr("Relative colorimetric instead of Perceptual?")
+        case (.v1, .v3): tr("Image Optimize ON (corrected file)")
+        case (.v0, .v4): tr("Image Optimize ON (original file)")
+        default: ""
+        }
+    }
+
+    static func pairVerdict(_ v: ValidationFindings.Pair.Verdict) -> String {
+        switch v {
+        case .better: tr("closer")
+        case .worse: tr("further")
+        case .same: tr("no clear difference")
+        }
+    }
+
     var reportView: some View {
         VStack(alignment: .leading, spacing: 12) {
             let results = model.data.chartResults
+            if !results.isEmpty, let findings = model.findings {
+                GroupBox(tr("Summary: for the most faithful prints")) {
+                    VStack(alignment: .leading, spacing: 6) {
+                        ForEach(Array(findings.advice(.interface).enumerated()), id: \.offset) { _, line in findingLine(line) }
+                        Divider()
+                        Text(tr("What limits these measurements")).bold()
+                        ForEach(Array(findings.limits(.interface).enumerated()), id: \.offset) { _, line in findingLine(line) }
+                    }
+                    .padding(.vertical, 4)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+            }
             if !results.isEmpty {
                 GroupBox(tr("Chart prints (ΔE00, paper-relative)")) {
                     Grid(alignment: .leading, horizontalSpacing: 14, verticalSpacing: 4) {
@@ -327,6 +471,9 @@ extension ValidationAssistantView {
                     .padding(.vertical, 4)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
+                if let findings = model.findings {
+                    reportInDepth(findings, results)
+                }
             } else if model.data.mode == .scanner {
                 note(tr("No chart scan analysed yet."))
             }
@@ -347,6 +494,26 @@ extension ValidationAssistantView {
                     NSPasteboard.general.clearContents()
                     NSPasteboard.general.setString(model.report, forType: .string)
                 }
+            }
+            GroupBox(tr("For an AI")) {
+                VStack(alignment: .leading, spacing: 8) {
+                    note(tr("One Markdown file with everything an AI needs to interpret this session on its own: what to answer (first a summary with the settings for the most faithful prints, then a detailed report), the method, the rules for reading the numbers and every measurement. It holds numbers only: no scans, photographs or file names of your pictures."))
+                    HStack {
+                        Button(tr("Save the file for AI…")) {
+                            let panel = NSSavePanel()
+                            panel.nameFieldStringValue = ValidationAIExport.fileName
+                            panel.allowedContentTypes = [UTType(filenameExtension: "md") ?? .plainText]
+                            if panel.runModal() == .OK, let url = panel.url { Task { await model.saveAIReport(to: url) } }
+                        }
+                        Button(tr("Copy the file for AI")) {
+                            NSPasteboard.general.clearContents()
+                            NSPasteboard.general.setString(model.aiReport ?? "", forType: .string)
+                        }
+                    }
+                    .disabled(model.findings == nil)
+                }
+                .padding(.vertical, 4)
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
             note(tr("The export also writes the per-variant results in the format of the project's Python tools (validation/report.py can merge them), the scanner check and the key of the print order. Do not share scans or personal photographs."))
         }

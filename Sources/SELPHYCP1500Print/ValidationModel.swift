@@ -17,6 +17,10 @@ final class ValidationModel {
     var storageWarning: String?
     var report: String = ""
     var models: [ChartVariant: ScanSummary] = [:]
+    /// What the profile predicts, patch by patch, for the files printed (V0, V1, V2).
+    var modelPatches: [ChartVariant: [MeasuredPatch]] = [:]
+    /// The conclusions of the session (Report step, REPORT.md, the file for an AI).
+    var findings: ValidationFindings?
     /// Chart scans drawn with the marks found and the sampled areas, by sheet code (not saved).
     var alignmentImages: [String: CGImage] = [:]
     /// Printing the sheets from the assistant (ValidationModel+Printing).
@@ -404,18 +408,48 @@ final class ValidationModel {
     func updateReport() async {
         let results = data.chartResults
         if !results.isEmpty, let printer = try? printerProfile() {
+            var patches: [ChartVariant: [MeasuredPatch]] = [:]
+            for variant in Set(results.keys.map(\.modelVariant)) {
+                patches[variant] = try? ValidationReport.modelPatches(printerICC: printer, variant: variant)
+            }
             var models: [ChartVariant: ScanSummary] = [:]
             for variant in results.keys {
-                models[variant] = try? ValidationReport.modelSummary(printerICC: printer, variant: variant)
+                if let predicted = patches[variant.modelVariant] { models[variant] = .make(predicted) }
             }
             self.models = models
+            self.modelPatches = patches
         }
+        let judged = data.visual.filter { $0.choice != .notJudged || !$0.notes.isEmpty }
+        findings = results.isEmpty ? nil : ValidationFindings.make(results: results, models: modelPatches,
+                                                                   scannerCheck: data.againCheck ?? data.scannerCheck, visual: judged)
         report = ValidationReport.markdown(results: results, models: models, scannerCheck: data.scannerCheck,
                                            againCheck: data.againCheck, scanDifferences: data.scanDifferences,
                                            visual: data.visual.filter { $0.choice != .notJudged || !$0.notes.isEmpty },
                                            record: data.record,
                                            scannerProfile: data.scannerProfileName.map { ($0, data.scannerProfileDigest) },
-                                           paper: paperForReport)
+                                           paper: paperForReport, findings: findings)
+    }
+
+    /// The file for an AI: everything needed to interpret the session, in one Markdown file.
+    var aiReport: String? {
+        guard let findings else { return nil }
+        let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "development build"
+        return ValidationAIExport.markdown(session: data, models: modelPatches, findings: findings,
+                                          context: .init(appVersion: version, date: Date(),
+                                                         printerProfileName: settings.profileDisplayName, paper: paperForReport))
+    }
+
+    /// Saves the file for an AI where the user chooses.
+    func saveAIReport(to url: URL) async {
+        await updateReport()
+        guard let text = aiReport else { return }
+        do {
+            try url.withSecurityScope { try text.write(to: $0, atomically: true, encoding: .utf8) }
+            message = trf("Saved %@.", url.lastPathComponent)
+            errorMessage = nil
+        } catch {
+            errorMessage = error.localizedDescription
+        }
     }
 
     /// REPORT.md and the per-variant results in the Python tools' format.
@@ -427,6 +461,9 @@ final class ValidationModel {
             let target = uniqueFolder(in: folder, name: "SELPHY validation results")
             try FileManager.default.createDirectory(at: target, withIntermediateDirectories: true)
             try report.write(to: target.appendingPathComponent("REPORT.md"), atomically: true, encoding: .utf8)
+            if let ai = aiReport {
+                try ai.write(to: target.appendingPathComponent(ValidationAIExport.fileName), atomically: true, encoding: .utf8)
+            }
             for (variant, result) in data.chartResults {
                 try ValidationReport.pythonJSON(result).write(to: target.appendingPathComponent("results_\(variant.rawValue).json"))
                 try ValidationReport.csv(result).write(to: target.appendingPathComponent("results_\(variant.rawValue).csv"), atomically: true, encoding: .utf8)
