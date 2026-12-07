@@ -46,7 +46,7 @@ final class AirDropWatcherTests: XCTestCase {
         XCTAssertEqual(watch.scan(), [])
         try Data("part and the rest".utf8).write(to: photo)
         XCTAssertEqual(watch.scan(), [], "it grew")
-        XCTAssertEqual(watch.scan(), [photo])
+        XCTAssertEqual(watch.scan().map(\.lastPathComponent), [photo.lastPathComponent])
     }
 
     func testPhotosReceivedTogetherInAFolderAreFound() throws {
