@@ -153,20 +153,84 @@ final class PrintRecordStore {
     /// Every record, in queue order for the queued ones (the others are shown by date).
     private(set) var records: [PrintRecord] = []
     private(set) var supplies = Supplies()
-    /// Set when the store could not be read or saved.
+    /// Set when the store could not be read or saved, or its folder could not be reached.
     private(set) var storageWarning: String?
-    let folder: URL?
+    /// Where the list and the sheets are kept (see `relocate(to:)`).
+    private(set) var folder: URL?
 
-    /// Printed sheets whose raster is kept for printing again (the oldest are let go first).
-    let keptSheets: Int
+    /// Printed sheets whose raster is kept for printing again (the oldest are let go first;
+    /// lowering it lets go of the sheets beyond it at once).
+    var keptSheets: Int {
+        didSet {
+            guard keptSheets != oldValue else { return }
+            prune()
+            save()
+        }
+    }
     /// Printed sheets listed in the history.
     let keptRecords: Int
 
-    init(folder: URL? = PrintRecordStore.defaultFolder, keptSheets: Int = 50, keptRecords: Int = 500) {
+    init(folder: URL? = PrintRecordStore.defaultFolder, keptSheets: Int = AppSettings.defaultKeptSheets, keptRecords: Int = 500) {
         self.folder = folder
-        self.keptSheets = keptSheets
+        self.keptSheets = max(1, keptSheets)
         self.keptRecords = keptRecords
         load()
+    }
+
+    /// The subfolder used inside a folder chosen in Settings: nothing else there is touched.
+    nonisolated static let chosenSubfolderName = "SELPHY CP1500 Print records"
+
+    /// Where the records go for a folder chosen in Settings (nil: the app's own folder).
+    nonisolated static func folder(in chosen: URL?) -> URL? {
+        guard let chosen else { return defaultFolder }
+        return chosen.appendingPathComponent(chosenSubfolderName, isDirectory: true)
+    }
+
+    /// A problem to show (for example: the chosen folder cannot be reached).
+    func warn(_ text: String) { storageWarning = text }
+
+    /// Moves the list and the sheets to `target`. A list already there (a folder used before) is
+    /// kept and merged. The old files are deleted only once everything is in the new place; on
+    /// any error nothing changes.
+    func relocate(to target: URL) throws {
+        let fileManager = FileManager.default
+        if let folder, folder.standardizedFileURL.path == target.standardizedFileURL.path { return }
+        try fileManager.createDirectory(at: target, withIntermediateDirectories: true)
+        var merged = records
+        let targetIndex = target.appendingPathComponent("records.json")
+        if fileManager.fileExists(atPath: targetIndex.path) {
+            let there = try Self.decode(Data(contentsOf: targetIndex))
+            let known = Set(merged.map(\.id))
+            merged.append(contentsOf: there.records.filter { !known.contains($0.id) })
+        }
+        var copied: [URL] = []
+        do {
+            for record in records where record.hasSheet {
+                guard let source = sheetURL(record.id), fileManager.fileExists(atPath: source.path) else { continue }
+                let destination = target.appendingPathComponent(source.lastPathComponent)
+                if fileManager.fileExists(atPath: destination.path) { continue }
+                try fileManager.copyItem(at: source, to: destination)
+                copied.append(destination)
+            }
+            try Self.encode(Stored(records: merged, supplies: supplies)).write(to: targetIndex, options: .atomic)
+        } catch {
+            copied.forEach { try? fileManager.removeItem(at: $0) }
+            throw error
+        }
+        let old = folder
+        let oldRecords = records
+        folder = target
+        records = merged
+        markMissingSheets()
+        prune()
+        save()
+        if let old {
+            for record in oldRecords {
+                try? fileManager.removeItem(at: old.appendingPathComponent("\(record.id.uuidString).png"))
+            }
+            try? fileManager.removeItem(at: old.appendingPathComponent("records.json"))
+        }
+        storageWarning = nil
     }
 
     nonisolated static var defaultFolder: URL? {
@@ -332,7 +396,7 @@ final class PrintRecordStore {
     /// records beyond `keptRecords`. Queued sheets are always kept.
     private func prune() {
         let done = history
-        for record in done.dropFirst(keptSheets) where record.hasSheet {
+        for record in done.dropFirst(max(1, keptSheets)) where record.hasSheet {
             if let url = sheetURL(record.id) { try? FileManager.default.removeItem(at: url) }
             if let index = records.firstIndex(where: { $0.id == record.id }) { records[index].hasSheet = false }
         }
@@ -350,18 +414,11 @@ final class PrintRecordStore {
     private func load() {
         guard let indexURL, FileManager.default.fileExists(atPath: indexURL.path) else { return }
         do {
-            let decoder = JSONDecoder()
-            decoder.dateDecodingStrategy = .iso8601
-            let stored = try decoder.decode(Stored.self, from: Data(contentsOf: indexURL))
+            let stored = try Self.decode(Data(contentsOf: indexURL))
             records = stored.records
             supplies = stored.supplies
-            // A sheet whose file went away cannot be printed again.
-            for index in records.indices where records[index].hasSheet {
-                if let url = sheetURL(records[index].id), !FileManager.default.fileExists(atPath: url.path) {
-                    records[index].hasSheet = false
-                }
-            }
-            records.removeAll { $0.state == .queued && !$0.hasSheet }
+            markMissingSheets()
+            prune()
         } catch {
             // Kept aside, never deleted: a new list starts.
             let aside = indexURL.deletingLastPathComponent().appendingPathComponent("records-unreadable-\(Int(Date().timeIntervalSince1970)).json")
@@ -370,14 +427,34 @@ final class PrintRecordStore {
         }
     }
 
+    /// A sheet whose file went away cannot be printed again; a queued one is dropped.
+    private func markMissingSheets() {
+        for index in records.indices where records[index].hasSheet {
+            if let url = sheetURL(records[index].id), !FileManager.default.fileExists(atPath: url.path) {
+                records[index].hasSheet = false
+            }
+        }
+        records.removeAll { $0.state == .queued && !$0.hasSheet }
+    }
+
+    private static func decode(_ data: Data) throws -> Stored {
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        return try decoder.decode(Stored.self, from: data)
+    }
+
+    private static func encode(_ stored: Stored) throws -> Data {
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        return try encoder.encode(stored)
+    }
+
     private func save() {
         guard let folder, let indexURL else { return }
         do {
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-            let encoder = JSONEncoder()
-            encoder.dateEncodingStrategy = .iso8601
-            encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-            try encoder.encode(Stored(records: records, supplies: supplies)).write(to: indexURL, options: .atomic)
+            try Self.encode(Stored(records: records, supplies: supplies)).write(to: indexURL, options: .atomic)
             storageWarning = nil
         } catch {
             storageWarning = trf("The print queue and history could not be saved: %@", error.localizedDescription)

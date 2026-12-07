@@ -157,7 +157,8 @@ print and what you want to print later.
   photos, settings, printer, paper and time, and whether it came out (*Printed*), did not
   (*Not printed*, with the reason) or could not be followed (*Sent*). **Print again…** sends the
   same sheet again, dot for dot: nothing is converted, corrected, cropped or rescaled again. The
-  50 most recent sheets are kept for printing again (about 3–5 MB each); older ones stay listed.
+  15 most recent sheets are kept for printing again (about 3–5 MB each; from 1 to 200 in
+  Settings); older ones stay listed.
   *Add to the queue again* puts a copy of a sheet back in the queue.
 - **On another paper.** A kept sheet is made for one paper (normally the borderless Postcard).
   If you choose another paper in the print dialog, the whole sheet is fitted into it, proportions
@@ -172,9 +173,16 @@ print and what you want to print later.
 - **What the printer reports.** The window also shows the ink and paper levels the printer
   itself reports over AirPrint, if it reports any (many photo printers do not).
 
-The queue and the history are kept in the app's own folder (Application Support); deleting a
-line or clearing the history deletes only the sheets kept there, never the originals or the
-copies you saved.
+The queue and the history are kept in the app's own folder (inside the app's sandbox:
+`~/Library/Containers/it.spinolo.selphycp1500print/Data/Library/Application Support/SELPHY CP1500 Print/Print records`).
+In **Settings > Print queue and history** you can choose another folder: the app then keeps them
+in a subfolder named "SELPHY CP1500 Print records" inside it, and moves what it already has there
+(a list found there from an earlier choice is kept and merged). *Use the app's folder* moves them
+back. If the chosen folder cannot be reached at launch (a disk not connected), the app's own
+folder is used until it is back, and the window says so. In the same section, choose how many
+printed sheets are kept for printing again (15 by default); lowering the number deletes the
+oldest kept sheets at once. Deleting a line or clearing the history deletes only the sheets kept
+there, never the originals or the copies you saved.
 
 ## 6. Print validation assistant (Advanced menu)
 

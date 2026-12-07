@@ -12,6 +12,9 @@ struct SettingsView: View {
     @State private var profileFailed = false
     @State private var profileDropTargeted = false
     @State private var temporaryFolderMessage: String?
+    @State private var printRecordsMessage: String?
+    /// The print queue and history (absent where the window is shown on its own, in the tests).
+    @Environment(PrintRecordStore.self) private var records: PrintRecordStore?
     @State private var scannerProfileMessage: String?
 
     /// BPC is mandatory for perceptual/saturation with an ICC v4 printer profile.
@@ -124,6 +127,46 @@ struct SettingsView: View {
                 }
             }
 
+            Section(tr("Print queue and history")) {
+                HStack {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(settings.printRecordsFolderBookmark == nil ? tr("The app's own folder") : settings.printRecordsFolderDisplayName)
+                            .lineLimit(1)
+                            .truncationMode(.middle)
+                        Text(trf("The queued and printed sheets are kept in a subfolder named “%@” of the folder chosen. Changing the folder moves them there; nothing else in the folder is touched.",
+                                 PrintRecordStore.chosenSubfolderName))
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    Spacer()
+                    if settings.printRecordsFolderBookmark != nil {
+                        Button(tr("Use the app's folder")) { usePrintRecordsAppFolder() }
+                    }
+                    Button(tr("Choose folder…")) { choosePrintRecordsFolder() }
+                }
+                Stepper(value: Binding(get: { settings.keptSheetsForReprint }, set: { value in
+                    let kept = min(max(value, AppSettings.keptSheetsRange.lowerBound), AppSettings.keptSheetsRange.upperBound)
+                    settings.keptSheetsForReprint = kept
+                    records?.keptSheets = kept
+                }), in: AppSettings.keptSheetsRange) {
+                    Text(trn(settings.keptSheetsForReprint, one: "Keep the last printed sheet for printing again",
+                             other: "Keep the last %d printed sheets for printing again"))
+                }
+                Text(tr("Each sheet kept takes about 3 to 5 MB. Lowering the number deletes the oldest kept sheets at once; they stay listed in the history but can no longer be printed again."))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                Button(tr("Show in Finder")) { revealPrintRecordsFolder() }
+                    .buttonStyle(.link)
+                    .disabled(records == nil)
+                if let printRecordsMessage {
+                    Label(printRecordsMessage, systemImage: "exclamationmark.triangle")
+                        .foregroundStyle(.orange)
+                        .font(.caption)
+                }
+            }
+
             Section(tr("Scanner profile (print validation)")) {
                 HStack(spacing: Design.s) {
                     VStack(alignment: .leading, spacing: Design.xxs) {
@@ -210,6 +253,46 @@ struct SettingsView: View {
             temporaryFolderMessage = nil
         } catch {
             temporaryFolderMessage = trf("The folder cannot be used: %@", error.localizedDescription)
+        }
+    }
+
+    /// Moves the print queue and history to a folder chosen now, then remembers it.
+    private func choosePrintRecordsFolder() {
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = false
+        panel.canCreateDirectories = true
+        panel.prompt = tr("Use this folder")
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        do {
+            // The folder picked in the panel stays reachable for this run: move first, then remember.
+            if let records, let target = PrintRecordStore.folder(in: url) { try records.relocate(to: target) }
+            try settings.choosePrintRecordsFolder(at: url)
+            printRecordsMessage = nil
+        } catch {
+            printRecordsMessage = trf("The folder cannot be used: %@", error.localizedDescription)
+        }
+    }
+
+    /// Moves the print queue and history back to the app's own folder.
+    private func usePrintRecordsAppFolder() {
+        do {
+            if let records, let target = PrintRecordStore.defaultFolder { try records.relocate(to: target) }
+            settings.clearPrintRecordsFolder()
+            printRecordsMessage = nil
+        } catch {
+            printRecordsMessage = trf("The sheets could not be moved: %@", error.localizedDescription)
+        }
+    }
+
+    private func revealPrintRecordsFolder() {
+        guard let folder = records?.folder else { return }
+        do {
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            NSWorkspace.shared.open(folder)
+            printRecordsMessage = nil
+        } catch {
+            printRecordsMessage = trf("The folder cannot be used: %@", error.localizedDescription)
         }
     }
 

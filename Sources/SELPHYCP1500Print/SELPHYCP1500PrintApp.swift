@@ -20,7 +20,16 @@ struct SELPHYCP1500PrintApp: App {
     init() {
         let settings = AppSettings()
         _settings = State(initialValue: settings)
-        let records = PrintRecordStore()
+        let records: PrintRecordStore
+        do {
+            records = PrintRecordStore(folder: PrintRecordStore.folder(in: try settings.printRecordsFolder()),
+                                       keptSheets: settings.keptSheetsForReprint)
+        } catch {
+            // The chosen folder is not reachable (a disk not connected): the app's own folder for now.
+            records = PrintRecordStore(keptSheets: settings.keptSheetsForReprint)
+            records.warn(trf("The folder chosen for the print queue and history (%@) cannot be reached: the app's own folder is used until it is back.",
+                             settings.printRecordsFolderDisplayName))
+        }
         let validation = ValidationModel(settings: settings)
         // The validation sheets use ink and paper too.
         validation.sheetPrinted = { records.updateSupplies { $0.consume() } }
@@ -77,6 +86,7 @@ struct SELPHYCP1500PrintApp: App {
         Settings {
             SettingsView()
                 .environment(settings)
+                .environment(printQueue.store)
         }
     }
 }

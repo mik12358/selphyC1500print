@@ -165,6 +165,26 @@ final class AppSettings {
         didSet { defaults.set(temporaryFolderDisplayName, forKey: Keys.temporaryFolderDisplayName) }
     }
 
+    /// Folder for the print queue and history (nil = the app's own folder in Application Support).
+    private(set) var printRecordsFolderBookmark: Data? {
+        didSet { defaults.set(printRecordsFolderBookmark, forKey: Keys.printRecordsFolderBookmark) }
+    }
+
+    private(set) var printRecordsFolderDisplayName: String {
+        didSet { defaults.set(printRecordsFolderDisplayName, forKey: Keys.printRecordsFolderDisplayName) }
+    }
+
+    /// How many printed sheets are kept for printing again (the oldest are let go first); within
+    /// `keptSheetsRange` (the Settings stepper keeps it there, the store clamps it too).
+    var keptSheetsForReprint: Int {
+        didSet { defaults.set(keptSheetsForReprint, forKey: Keys.keptSheetsForReprint) }
+    }
+
+    static let defaultKeptSheets = 15
+    static let keptSheetsRange = 1...200
+
+    @ObservationIgnored private var openPrintRecordsFolder: URL?
+
     /// The chosen temporary folder with its security-scoped access kept open for the whole run:
     /// the copies written there must stay readable for printing, saving and the Finder.
     @ObservationIgnored private var openTemporaryFolder: URL?
@@ -192,6 +212,9 @@ final class AppSettings {
         static let saveFolderBookmark = "saveFolderBookmark"
         static let saveFolderDisplayName = "saveFolderDisplayName"
         static let temporaryFolderBookmark = "temporaryFolderBookmark"
+        static let printRecordsFolderBookmark = "printRecordsFolderBookmark"
+        static let printRecordsFolderDisplayName = "printRecordsFolderDisplayName"
+        static let keptSheetsForReprint = "keptSheetsForReprint"
         static let temporaryFolderDisplayName = "temporaryFolderDisplayName"
     }
 
@@ -220,6 +243,10 @@ final class AppSettings {
         self.saveFolderDisplayName = defaults.string(forKey: Keys.saveFolderDisplayName) ?? ""
         self.temporaryFolderBookmark = defaults.data(forKey: Keys.temporaryFolderBookmark)
         self.temporaryFolderDisplayName = defaults.string(forKey: Keys.temporaryFolderDisplayName) ?? ""
+        self.printRecordsFolderBookmark = defaults.data(forKey: Keys.printRecordsFolderBookmark)
+        self.printRecordsFolderDisplayName = defaults.string(forKey: Keys.printRecordsFolderDisplayName) ?? ""
+        let kept = defaults.object(forKey: Keys.keptSheetsForReprint) as? Int ?? Self.defaultKeptSheets
+        self.keptSheetsForReprint = min(max(kept, Self.keptSheetsRange.lowerBound), Self.keptSheetsRange.upperBound)
     }
 
     func chooseProfile(at url: URL) throws {
@@ -322,6 +349,49 @@ final class AppSettings {
         }
         if opened { openTemporaryFolder = url }
         return url
+    }
+
+    /// Remembers the folder chosen for the print queue and history.
+    func choosePrintRecordsFolder(at url: URL) throws {
+        let hasAccess = url.startAccessingSecurityScopedResource()
+        defer { if hasAccess { url.stopAccessingSecurityScopedResource() } }
+        let bookmark = try url.bookmarkData(options: [.withSecurityScope], includingResourceValuesForKeys: nil, relativeTo: nil)
+        closePrintRecordsFolder()
+        printRecordsFolderBookmark = bookmark
+        printRecordsFolderDisplayName = url.path
+    }
+
+    /// Back to the app's own folder.
+    func clearPrintRecordsFolder() {
+        closePrintRecordsFolder()
+        printRecordsFolderBookmark = nil
+        printRecordsFolderDisplayName = ""
+    }
+
+    /// The chosen folder for the print queue and history, opened for access (kept open for the
+    /// whole run), or nil when none is chosen. Throws when it cannot be reached.
+    func printRecordsFolder() throws -> URL? {
+        guard let printRecordsFolderBookmark else { return nil }
+        if let openPrintRecordsFolder { return openPrintRecordsFolder }
+        var isStale = false
+        let url = try URL(resolvingBookmarkData: printRecordsFolderBookmark, options: [.withSecurityScope],
+                          relativeTo: nil, bookmarkDataIsStale: &isStale)
+        var isDirectory: ObjCBool = false
+        let opened = url.startAccessingSecurityScopedResource()
+        guard FileManager.default.fileExists(atPath: url.path, isDirectory: &isDirectory), isDirectory.boolValue else {
+            if opened { url.stopAccessingSecurityScopedResource() }
+            throw CocoaError(.fileNoSuchFile, userInfo: [NSFilePathErrorKey: url.path])
+        }
+        if isStale, let renewed = try? url.bookmarkData(options: [.withSecurityScope], includingResourceValuesForKeys: nil, relativeTo: nil) {
+            self.printRecordsFolderBookmark = renewed
+        }
+        if opened { openPrintRecordsFolder = url }
+        return url
+    }
+
+    private func closePrintRecordsFolder() {
+        openPrintRecordsFolder?.stopAccessingSecurityScopedResource()
+        openPrintRecordsFolder = nil
     }
 
     private func closeTemporaryFolder() {

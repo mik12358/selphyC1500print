@@ -761,5 +761,14 @@ enum ItalianStrings {
         "Waiting to be printed": "In attesa di stampa",
         "What the printer itself reports cannot be read at the moment.": "Al momento non si può leggere ciò che comunica la stampante.",
         "printer not chosen": "stampante non scelta",
+        "Each sheet kept takes about 3 to 5 MB. Lowering the number deletes the oldest kept sheets at once; they stay listed in the history but can no longer be printed again.": "Ogni foglio conservato occupa circa 3–5 MB. Riducendo il numero, i fogli conservati più vecchi vengono eliminati subito: restano nell'elenco dello storico ma non si possono più ristampare.",
+        "Keep the last %d printed sheets for printing again": "Conserva gli ultimi %d fogli stampati per la ristampa",
+        "Keep the last printed sheet for printing again": "Conserva l'ultimo foglio stampato per la ristampa",
+        "Print queue and history": "Coda di stampa e storico",
+        "The app's own folder": "La cartella dell'app",
+        "The folder chosen for the print queue and history (%@) cannot be reached: the app's own folder is used until it is back.": "La cartella scelta per la coda di stampa e lo storico (%@) non è raggiungibile: finché non torna disponibile si usa la cartella dell'app.",
+        "The queued and printed sheets are kept in a subfolder named “%@” of the folder chosen. Changing the folder moves them there; nothing else in the folder is touched.": "I fogli in coda e stampati sono conservati in una sottocartella chiamata “%@” della cartella scelta. Cambiando cartella vengono spostati lì; nient'altro nella cartella viene toccato.",
+        "The sheets could not be moved: %@": "Non è stato possibile spostare i fogli: %@",
+        "Use the app's folder": "Usa la cartella dell'app",
     ]
 }

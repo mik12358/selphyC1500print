@@ -148,6 +148,68 @@ final class PrintRecordsTests: XCTestCase {
         XCTAssertNotNil(try? store.loadSheet(queued.id))
     }
 
+    func testFewerSheetsKeptLetsTheOldestGoAtOnce() throws {
+        let store = PrintRecordStore(folder: folder, keptSheets: 4)
+        for index in 0..<4 {
+            try store.add(record("p\(index)", state: .sent, sent: Date(timeIntervalSince1970: Double(1000 + index))), sheet: noisyBitmap())
+        }
+        XCTAssertEqual(store.history.map(\.hasSheet), [true, true, true, true])
+        store.keptSheets = 2
+        XCTAssertEqual(store.history.map(\.hasSheet), [true, true, false, false])
+        XCTAssertEqual(PrintRecordStore(folder: folder, keptSheets: 2).history.map(\.hasSheet), [true, true, false, false], "saved")
+        store.keptSheets = 10
+        XCTAssertEqual(store.history.map(\.hasSheet), [true, true, false, false], "a sheet let go does not come back")
+    }
+
+    func testTheDefaultsKeep15SheetsAndTheSettingIsRemembered() throws {
+        XCTAssertEqual(PrintRecordStore(folder: folder).keptSheets, 15)
+        let suite = "selphy-records-\(UUID().uuidString)"
+        defer { UserDefaults().removePersistentDomain(forName: suite) }
+        let settings = AppSettings(defaults: try XCTUnwrap(UserDefaults(suiteName: suite)))
+        XCTAssertEqual(settings.keptSheetsForReprint, 15)
+        XCTAssertNil(settings.printRecordsFolderBookmark)
+        XCTAssertNil(try settings.printRecordsFolder(), "none chosen: the app's own folder")
+        settings.keptSheetsForReprint = 40
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try settings.choosePrintRecordsFolder(at: folder)
+        let again = AppSettings(defaults: try XCTUnwrap(UserDefaults(suiteName: suite)))
+        XCTAssertEqual(again.keptSheetsForReprint, 40)
+        XCTAssertEqual(try again.printRecordsFolder()?.resolvingSymlinksInPath().path, folder.resolvingSymlinksInPath().path)
+        XCTAssertEqual(PrintRecordStore.folder(in: folder)?.lastPathComponent, PrintRecordStore.chosenSubfolderName)
+        again.clearPrintRecordsFolder()
+        XCTAssertNil(try again.printRecordsFolder())
+    }
+
+    func testMovingToAnotherFolderTakesEverythingAndLeavesNothingBehind() throws {
+        let store = PrintRecordStore(folder: folder)
+        store.updateSupplies { $0.loadInk(prints: 54) }
+        let queued = try store.add(record("q", state: .queued), sheet: noisyBitmap(seed: 1))
+        let printed = try store.add(record("p", state: .sent, sent: Date()), sheet: noisyBitmap(seed: 2))
+        let other = FileManager.default.temporaryDirectory.appendingPathComponent("selphy-records-other-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: other) }
+        let target = try XCTUnwrap(PrintRecordStore.folder(in: other))
+        // A file of the user's in the old folder is never touched.
+        try Data("mine".utf8).write(to: folder.appendingPathComponent("notes.txt"))
+
+        try store.relocate(to: target)
+        XCTAssertEqual(store.folder, target)
+        XCTAssertEqual(try store.loadSheet(queued.id), noisyBitmap(seed: 1))
+        XCTAssertEqual(try store.loadSheet(printed.id), noisyBitmap(seed: 2))
+        let left = try FileManager.default.contentsOfDirectory(atPath: folder.path)
+        XCTAssertEqual(left, ["notes.txt"], "only the app's files moved")
+        let reopened = PrintRecordStore(folder: target)
+        XCTAssertEqual(reopened.records.map(\.id), [queued.id, printed.id])
+        XCTAssertEqual(reopened.supplies.inkLeft, 53)
+
+        // Back to the first folder, which in the meantime got a list of its own: both are kept.
+        let elsewhere = PrintRecordStore(folder: folder)
+        let theirs = try elsewhere.add(record("theirs", state: .queued), sheet: noisyBitmap(seed: 3))
+        try store.relocate(to: folder)
+        XCTAssertEqual(Set(store.records.map(\.id)), [queued.id, printed.id, theirs.id])
+        XCTAssertEqual(try store.loadSheet(theirs.id), noisyBitmap(seed: 3))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: target.appendingPathComponent("records.json").path))
+    }
+
     func testAnUnreadableListIsSetAsideNotDeleted() throws {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         try Data("not json".utf8).write(to: folder.appendingPathComponent("records.json"))
