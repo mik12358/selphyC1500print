@@ -192,7 +192,7 @@ struct ContentView: View {
         // those received while the window was not there yet, then each new delivery.
         .onAppear { takeIncomingPhotos() }
         // Settings > AirDrop: the photos AirDrop saves in the chosen folder, while the app is open.
-        .task(id: settings.airDropFolderBookmark) { await watchAirDrop() }
+        .task(id: settings.airDropFolderChanges) { await watchAirDrop() }
         .onChange(of: IncomingPhotos.shared.deliveries) { takeIncomingPhotos() }
         .onChange(of: currentPhoto) { publishSelection() }
         .onChange(of: selection.selected) { followSelection() }
@@ -587,12 +587,26 @@ struct ContentView: View {
     /// hands them to IncomingPhotos, like the photos opened with the app. Stops when the option is
     /// turned off or the window closes.
     private func watchAirDrop() async {
-        guard let folder = try? settings.airDropFolder() else { return }
+        let incoming = IncomingPhotos.shared
+        let folder: URL
+        do {
+            guard let chosen = try settings.airDropFolder() else { incoming.airDropStatus = nil; return }
+            folder = chosen
+        } catch {
+            AirDropWatcher.log.error("AirDrop folder cannot be opened: \(error.localizedDescription, privacy: .public)")
+            incoming.airDropStatus = AirDropStatus(problem: error.localizedDescription)
+            return
+        }
         var watcher = AirDropWatcher(folder: folder)
+        var added = 0
+        let already = watcher.seenCount
+        AirDropWatcher.log.info("Watching \(folder.path, privacy: .public): \(already) items already there")
         while !Task.isCancelled {
             try? await Task.sleep(for: .seconds(2))
             let photos = watcher.scan()
-            if !photos.isEmpty { IncomingPhotos.shared.receive(photos) }
+            added += photos.count
+            if !photos.isEmpty { incoming.receive(photos) }
+            incoming.airDropStatus = AirDropStatus(lastCheck: Date(), readable: watcher.lastScanReadable, added: added)
         }
     }
 

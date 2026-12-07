@@ -83,10 +83,14 @@ final class AirDropWatcherTests: XCTestCase {
         XCTAssertNil(settings.airDropFolderBookmark, "off by default")
         XCTAssertNil(try settings.airDropFolder())
         try settings.chooseAirDropFolder(at: downloads)
+        XCTAssertEqual(settings.airDropFolderChanges, 1)
         XCTAssertEqual(try settings.airDropFolder()?.standardizedFileURL.resolvingSymlinksInPath(),
                        downloads.standardizedFileURL.resolvingSymlinksInPath())
+        _ = try settings.airDropFolder()
+        XCTAssertEqual(settings.airDropFolderChanges, 1, "opening the folder (and renewing its bookmark) does not restart the watch")
         XCTAssertNotNil(AppSettings(defaults: defaults).airDropFolderBookmark, "remembered")
         settings.clearAirDropFolder()
+        XCTAssertEqual(settings.airDropFolderChanges, 2)
         XCTAssertNil(settings.airDropFolderBookmark)
         XCTAssertNil(AppSettings(defaults: defaults).airDropFolderBookmark)
     }

@@ -138,6 +138,26 @@ struct SettingsView: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
+                if settings.airDropFolderBookmark != nil, let status = IncomingPhotos.shared.airDropStatus {
+                    if let problem = status.problem {
+                        Label(trf("The folder cannot be opened: %@", problem), systemImage: "exclamationmark.triangle")
+                            .foregroundStyle(.orange)
+                            .font(.caption)
+                    } else if !status.readable {
+                        Label(tr("The folder cannot be read: turn the option off and on again, and choose it again."), systemImage: "exclamationmark.triangle")
+                            .foregroundStyle(.orange)
+                            .font(.caption)
+                    } else if let check = status.lastCheck {
+                        Text(trf("Last check at %@; photos added since the app opened: %d.",
+                                 check.formatted(date: .omitted, time: .standard), status.added))
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                } else if settings.airDropFolderBookmark != nil {
+                    Text(tr("The folder is checked while the main window is open."))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
                 if let airDropMessage {
                     Label(airDropMessage, systemImage: "exclamationmark.triangle")
                         .foregroundStyle(.orange)

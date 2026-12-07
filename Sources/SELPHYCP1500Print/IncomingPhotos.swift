@@ -25,6 +25,9 @@ final class IncomingPhotos {
 
     let folder: URL
 
+    /// What the AirDrop watch (Settings > AirDrop) last did, shown in Settings; nil = not watching.
+    var airDropStatus: AirDropStatus?
+
     init(folder: URL = IncomingPhotos.defaultFolder) {
         self.folder = folder
     }
@@ -66,5 +69,24 @@ final class IncomingPhotos {
         let files = FileManager.default
         guard let items = try? files.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil) else { return }
         for item in items { try? files.removeItem(at: item) }
+    }
+}
+
+/// The state of the AirDrop watch, for Settings.
+struct AirDropStatus: Equatable {
+    var lastCheck: Date?
+    /// Whether the folder could be listed at the last check.
+    var readable = true
+    var added = 0
+    var problem: String?
+
+    init(lastCheck: Date, readable: Bool, added: Int) {
+        self.lastCheck = lastCheck
+        self.readable = readable
+        self.added = added
+    }
+
+    init(problem: String) {
+        self.problem = problem
     }
 }

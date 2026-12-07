@@ -4,6 +4,10 @@
 enum ItalianStrings {
     static let table: [String: String] = [
         "AirDrop": "AirDrop",
+        "The folder cannot be opened: %@": "Non è possibile aprire la cartella: %@",
+        "The folder cannot be read: turn the option off and on again, and choose it again.": "Non è possibile leggere la cartella: spegni e riaccendi l'opzione e sceglila di nuovo.",
+        "Last check at %@; photos added since the app opened: %d.": "Ultimo controllo alle %@; foto aggiunte dall'apertura dell'app: %d.",
+        "The folder is checked while the main window is open.": "La cartella viene controllata mentre la finestra principale è aperta.",
         "Add the photos received with AirDrop": "Aggiungi le foto ricevute con AirDrop",
         "macOS saves what AirDrop receives in Downloads. Turn this on and choose that folder: while the app is open, the photos that arrive there with AirDrop join the list by themselves.": "macOS salva in Download quello che riceve con AirDrop. Attiva l'opzione e scegli quella cartella: mentre l'app è aperta, le foto che vi arrivano con AirDrop entrano da sole nell'elenco.",
         "Watching “%@” while the app is open: only the photos that arrive with AirDrop join the list. Other downloads are left alone, and nothing in the folder is moved or deleted.": "Controllo di “%@” mentre l'app è aperta: entrano nell'elenco solo le foto che arrivano con AirDrop. Gli altri download restano dove sono e nulla nella cartella viene spostato o eliminato.",

@@ -17,7 +17,11 @@ checklist in `Documentation/RELEASE.md` is fully ticked.
   with Downloads chosen once (read-only access), the photos that arrive there with AirDrop while
   the app is open join the list by themselves. Only new photos, only those macOS marks as
   received with AirDrop (quarantine agent of the sharing service), only once each and when
-  complete; nothing in the folder is moved or deleted.
+  complete; nothing in the folder is moved or deleted. Settings shows the time of the last check
+  and the photos added, or why the folder cannot be read; the watch logs what it sees (subsystem
+  `it.spinolo.selphycp1500print`, category AirDrop). It restarts only when the folder is chosen
+  or the option turned off, not when its bookmark is renewed (first test on the owner's Mac: the
+  photo was not picked up).
 - Photos that another app only lends (temporary files, other apps' containers) are copied into
   the app's own folder of received photos, emptied at every launch; the originals are only read.
   The status line says how many photos were added and how many files were left out.

@@ -176,6 +176,11 @@ final class AppSettings {
 
     @ObservationIgnored private var openAirDropFolder: URL?
 
+    /// Grows when the AirDrop folder is chosen or the option is turned off: the watch restarts on
+    /// it. Not on the bookmark itself, which `airDropFolder()` renews when it is stale (a watch
+    /// keyed on it restarted for ever, forgetting what it had seen).
+    private(set) var airDropFolderChanges = 0
+
     /// The chosen temporary folder with its security-scoped access kept open for the whole run:
     /// the copies written there must stay readable for printing, saving and the Finder.
     @ObservationIgnored private var openTemporaryFolder: URL?
@@ -348,6 +353,7 @@ final class AppSettings {
         closeAirDropFolder()
         airDropFolderBookmark = bookmark
         airDropFolderDisplayName = url.path
+        airDropFolderChanges += 1
     }
 
     /// Stops watching for photos received with AirDrop.
@@ -355,6 +361,7 @@ final class AppSettings {
         closeAirDropFolder()
         airDropFolderBookmark = nil
         airDropFolderDisplayName = ""
+        airDropFolderChanges += 1
     }
 
     /// The watched AirDrop folder, opened for (read) access for the whole run, or nil when none

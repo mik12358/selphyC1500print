@@ -1,4 +1,5 @@
 import Foundation
+import OSLog
 import PhotoImport
 
 /// Watches the folder AirDrop saves to (Downloads) while the app is open, and hands over the
@@ -9,7 +10,13 @@ import PhotoImport
 ///
 /// A value with no timer of its own: the main window calls `scan()` every couple of seconds.
 struct AirDropWatcher {
+    /// `log stream --predicate 'subsystem == "it.spinolo.selphycp1500print"'` shows what it sees.
+    static let log = Logger(subsystem: "it.spinolo.selphycp1500print", category: "AirDrop")
+
     let folder: URL
+    /// Whether the folder could be listed at the last scan.
+    private(set) var lastScanReadable = true
+    var seenCount: Int { seen.count }
     /// Whether a file was delivered by AirDrop (tests replace it).
     private let deliveredByAirDrop: (URL) -> Bool
 
@@ -27,12 +34,16 @@ struct AirDropWatcher {
     /// The photos that arrived with AirDrop since the last scan and are complete.
     mutating func scan() -> [URL] {
         var ready: [URL] = []
+        lastScanReadable = (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) != nil
         for url in Self.entries(in: folder) where !seen.contains(url.path) {
             let size = Self.size(of: url)
             if let last = growing[url.path], last == size {
                 seen.insert(url.path)
                 growing[url.path] = nil
-                if PhotoImport.isSupported(url) && deliveredByAirDrop(url) { ready.append(url) }
+                let photo = PhotoImport.isSupported(url)
+                let airDrop = photo && deliveredByAirDrop(url)
+                Self.log.info("New file \(url.lastPathComponent, privacy: .public), \(size) bytes, photo \(photo), AirDrop \(airDrop), quarantine \(Self.quarantine(of: url) ?? "none", privacy: .public)")
+                if airDrop { ready.append(url) }
             } else {
                 growing[url.path] = size
             }
