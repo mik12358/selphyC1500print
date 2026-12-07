@@ -6,7 +6,7 @@ Working plan for `selphyC1500print`. The repository is the source of truth; upda
 
 A native macOS utility that pre-corrects photos for the Canon SELPHY CP1500 using the Farbenwerk CP1500 ICC profile, with a transparent, reproducible colour pipeline and safe handling of originals. The colour model is **trusted per vendor** (Farbenwerk profile plus the vendor's printer-setting instructions), not yet validated on physical prints; the app stays labelled experimental until the physical track (P) is done, which is also the condition for 1.0.
 
-## Where the project stands (2026-12-06, release 0.0.21)
+## Where the project stands (2026-12-07, release 0.0.22)
 
 The plan beyond the pre-releases (1.0, 1.1, 1.2 and the non-goals) is under "Future releases", after the milestones.
 
@@ -243,7 +243,7 @@ The `0.0.x` pre-releases end here. 1.0 is published once **every physical check 
 - [ ] Checks on a real Mac completed and their fixes released.
 - [ ] README reviewed for a first-time reader, with **screenshots** of the main steps (add photos, preview and analysis, sheet layout, print, validation assistant), taken from the app on the owner's Mac with his permission. **Short screen recordings** of the same steps are added if they can be made (on the owner's Mac; the CI cannot record a real session); otherwise screenshots only.
 
-#### 1.0a - Validation assistant, before the measuring day (owner requests, 2026-12-07; approved and implemented the same day)
+#### 1.0a - Validation assistant, before the measuring day (owner requests, 2026-12-07; approved and released in 0.0.22)
 Found by the owner during the first measuring session (scans P01-P10 analysed). None of these changes the colour pipeline or the prints already made: the existing scans are analysed again, nothing is printed again.
 - [x] **False "saved differently" warning on resolution.** The scans of the prints were flagged "141 dpi instead of 287" although the ColorChecker and the prints were scanned with the same settings at 300 dpi. Cause (code read and VueScan's manual; the owner's files not inspected): the check compares the resolution *written in the file* (`kCGImagePropertyDPIWidth`), which VueScan derives from *Output > Printed size*, not from the scan resolution ("Printed size ... is used to compute the resolution of the saved TIFF ... files"). With any printed size other than "Scan size" or "Fixed dpi" a large ColorChecker and a small print get different values. Neither value is the optical resolution, and the resolution does not change the measured colours of a continuous-tone dye print. Fix: drop the written resolution from the comparison (bit depth and embedded profile stay); for chart scans, measure the **real resolution** from the distance between the corner marks (known in millimetres) and show it.
 - [x] **Minimum scan resolution in the instructions.** 300 dpi recommended (the printer's own raster; the scanner check already uses it), 150 dpi minimum; more brings nothing for a dye-sublimation print. Written in steps 3 and 7 and in the user guide; a chart scan whose measured resolution is below 150 dpi is flagged.

@@ -5,6 +5,11 @@ checklist in `Documentation/RELEASE.md` is fully ticked.
 
 ## [Unreleased]
 
+## [0.0.22] - 2026-12-07
+Twenty-second pre-release: the validation assistant fixed and made more informative after the
+owner's first measuring session (no false resolution warning, sheet codes on the charts, analysis
+details, photos judged on neutral grey); the colour pipeline is unchanged. Not verified on physical prints.
+
 ### Validation assistant (owner requests from the first measuring session, 2026-12-07)
 - **No more false "saved differently" warning on resolution**: chart scans scanned like the
   ColorChecker at 300 dpi were flagged "141 dpi instead of 287". The check compared the
