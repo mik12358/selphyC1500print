@@ -5,6 +5,12 @@ checklist in `Documentation/RELEASE.md` is fully ticked.
 
 ## [Unreleased]
 
+### Maintenance
+- **First physical session recorded** in the roadmap (track P): the correction helps on two
+  independent pairs of sheets, Perceptual stays the default, Image Optimize must stay off; open
+  findings on shadows (below the scanner's floor), the warm cast of corrected greys, near-whites,
+  greens and sheet uniformity.
+
 ## [0.0.22] - 2026-12-07
 Twenty-second pre-release: the validation assistant fixed and made more informative after the
 owner's first measuring session (no false resolution warning, sheet codes on the charts, analysis

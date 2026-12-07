@@ -11,7 +11,7 @@ A native macOS utility that pre-corrects photos for the Canon SELPHY CP1500 usin
 The plan beyond the pre-releases (1.0, 1.1, 1.2 and the non-goals) is under "Future releases", after the milestones.
 
 - Implemented and tested in CI: the whole software path. Correction in the portable LittleCMS core (16-bit, result tagged sRGB); soft-proof preview and analysis tools (dE00 maps, statistics, gamut plots); saving the corrected copies without touching the originals; printing as the printer's own 300 dpi raster through the macOS print dialog, one, two or four photos per sheet; the print validation assistant; inputs JPEG, JPEG XL, PNG, TIFF, HEIC/HEIF, AVIF and WebP. Last CI on `next`: 204 macOS tests, 0 failures, plus the Linux core suite.
-- Validated: nothing yet. The colour model is trusted per vendor (Farbenwerk profile and printer-setting instructions); the premise "pre-corrected sRGB-tagged output prints better" is *accepted on trust*, and every release note says so.
+- Validated: nothing yet; a first physical session (2026-12-07, scanner-measured, one sheet per variant) supports the correction (see Track P). The colour model is trusted per vendor (Farbenwerk profile and printer-setting instructions); the premise "pre-corrected sRGB-tagged output prints better" is *accepted on trust*, and every release note says so.
 - The Farbenwerk profile is ICC v4.3, committed at the repository root by explicit owner decision (not reopened); CI uses the committed copy.
 - What remains needs the owner: checks on a real Mac, the first print day (track P) and the vendor's printer-setting instructions. The list is just below; the details stay in each milestone.
 
@@ -275,10 +275,35 @@ Text and borders *around* the photo, plus bookkeeping of what was printed. Detai
 - No collages and no passport-photo format.
 
 ## Track P - Physical validation (owner-scheduled; required for 1.0)
-- [ ] **To check at the first physical print:** whether the printer's **Image Optimize** (printer menu, On by default, resets at power-off) really is off and whether it affects AirPrint jobs from the Mac at all (V3 vs V1). Owner's earlier note: it is the only setting that can be changed. If it has no effect on this route, find out (optional SD-card/USB-stick sheet) whether AirPrint jobs are optimised; the corrected file must not be converted or enhanced a second time.
+- [x] **Image Optimize** (first session, 2026-12-07): it does act on AirPrint jobs from the app, slightly and the wrong way: the same file printed ON is worse than OFF on both pairs (V1 to V3 and V0 to V4: +0.4 dE00 on average, 22 and 23 patches worse by more than 0.5, 3 and 5 better). Keep it OFF; the procedure's instruction stands.
 - [x] ColorChecker Classic made before 2014 (owner, 2026-11-27): the before-November-2014 values are the default in the app and in `check_scanner.py`.
 - [x] How VueScan outputs the scan (owner, 2026-11-28): Built-in scanner colour space, ProPhoto RGB embedded, 48-bit TIFF at 300 dpi; scanner profile `cc.icc` (ArgyllCMS, shaper+matrix, from the ColorChecker) applied in the app. Scanner check: 2.82 dE00 mean.
 - [x] The printer's native raster (2026-12-05): read from the AirPrint attributes of the owner's CP1500 (300 dpi, 8-bit sRGB, 1181 x 1748 dots for the borderless Postcard); the app prints it since 0.0.13 (M4, 4c).
+
+### First physical session (owner, 2026-12-07, app 0.0.22)
+Ten sheets printed on **Postcard with borders** (not the borderless Postcard: each sheet slightly reduced), scanned with VueScan 9.8 / Canon 8800F, scanner profile `cc.icc`; scanner chain 2.81 dE00 mean on the ColorChecker, 2.80 again on measuring day (the two scans 0.13 apart). Evidence level: scanner-estimated colorimetry, one sheet per variant, no repeats. Report and per-patch results kept by the owner (not in the repository).
+
+| Variant | Mean dE00 (all) | Mean, patches with intended L* >= 25 | Model |
+|---|---|---|---|
+| V0 original, IO off | 8.35 | 7.67 | 8.94 |
+| V1 Perceptual, IO off | 6.86 | 5.46 | 4.91 |
+| V2 Relative colorimetric, IO off | 6.40 | 5.52 | 2.99 |
+| V3 Perceptual, IO on | 7.29 | 5.84 | 4.91 |
+| V4 original, IO on | 8.65 | 8.03 | 8.94 |
+
+What the data support (paired per patch, intended L* >= 25, 54 patches; the scanner's own error is largely common to both sheets of a pair, so pairs are compared patch by patch rather than against the 2.8 threshold):
+- **The correction helps, and the result repeats on an independent pair**: V0 to V1 -2.21 dE00 (37 patches better, 12 worse), V4 to V3 -2.18 (36 better, 13 worse). The largest gain is lightness: the original prints about 5 L* too light (greys +5.2, ColorChecker +3.8), the corrected copy within about 1 L*. Skin tones 5.9 to 3.2, out-of-gamut primaries 18.8 to 10.7. Photographs judged by eye: corrected preferred for 4 of 5 (landscape: original).
+- **Perceptual stays the default**: V1 and V2 are equal on the measurable patches (+0.06, 16 better, 17 worse); the photographs were judged with Perceptual.
+- **Print and scan repeatability**: the same file on two sheets differs by 1.4 dE76 on average (max 3.8 to 4.4), Image Optimize included.
+
+Findings to investigate before 1.0 (none changes the colour pipeline yet):
+- [ ] **Shadows are not measurable with this scanner**: every patch from RGB 0 to 16 reads L* 19.6-21 on every sheet, while the profile puts the printer's black near L* 3 (perceptual); the scanner reads the ColorChecker black at 22 instead of 20.5. The "dark" group, "dark steps seen" (V1 5/10 and V3 7/10 for the same file) and the darkest greys are scanner floor, not print. Proposal: the report leaves out (or marks) patches below the scanner's measured floor.
+- [ ] **Warm cast of the corrected greys**: originals a* +2.8, b* -0.4 on the greys (L* >= 25); corrected a* +3.1, b* +2.1 (V1), +2.7 (V3); ColorChecker neutrals b* +3.5 to +6.5. The scanner check flagged no cast on the ColorChecker greys, so it is probably real: the profile and this printer, paper or ink batch disagree slightly on the neutral axis (G2 fails, C* p95 9.8).
+- [ ] **Near-whites of the corrected copies are darker and bluish**: ColorChecker white (243, 243, 242) prints L* 98.1, b* -1.8 as original but L* 91.9, b* -7.5 corrected (V1; V2 and V3 alike); grey 230 L* 87.8 instead of 91.3. To check against the profile's own prediction for those values (soft proof) before blaming the printer.
+- [ ] **Greens lose chroma after correction**: ColorChecker green a* -37 intended, -34 original, -24 corrected (V1 and V3 alike); foliage, grass, yellow-green the same. Of the 12 patches the correction makes worse (V0 to V1, L* >= 25), 5 are greens; the others are the two yellows, the ColorChecker white and red, the sRGB blue and two dark greys.
+- [ ] **Sheet uniformity (G4, 2.8-3.5 dE00)**: on every sheet the bottom-left mid-grey is the lightest and the most yellow, the bottom-right the darkest. Rescan one sheet turned by 180 degrees: if the pattern follows the sheet it is the printer, if it stays on the glass it is the scanner.
+- [ ] **P01 (V4, the control)**: two damaged patches noted by the owner; no reprint needed (V4 only controls Image Optimize, and two patches move the mean by at most about 0.4).
+- [ ] **Still to print**: the borderless Postcard (the 2 mm border of two and four photos per sheet) and the route equivalence (app vs Preview); the black-and-white recommendation.
 
 Not blocking for the `0.0.x` pre-releases; required for 1.0. Procedure and tools: `Documentation/PHYSICAL_VALIDATION.md` (`validation/`: chart generator, scan analysis, scanner check, report, self-tested with synthetic scans). First session planned for the owner's physical prints (10 sheets, ColorChecker-checked scanner chain, no repeats). Original sketch: matched uncorrected/corrected chart set (ramps, shadow steps, skin tones, primaries, gradient, one photograph) at the printer's native raster, 3 repeats, same paper pack and settings, randomised order, neutral light, measured patches if an instrument is available; results in `Documentation/validation/`. Use it to confirm or revise the default intent/BPC and the print-path identity assumption.
 
