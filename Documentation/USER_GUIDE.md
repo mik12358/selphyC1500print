@@ -83,8 +83,13 @@ view.
   Print**, or drop photos on the app's icon in the Dock. The app is only offered: it never becomes
   the default app for your photos.
 - **AirDrop from the iPhone.** The photos AirDrop receives go to the **Downloads** folder (macOS
-  does not let you change that). Open them with the app from there: Open With, the Dock icon, or
-  drag them into the window.
+  does not let you change that). To have them added by themselves, turn on **Settings > AirDrop >
+  Add the photos received with AirDrop** and choose Downloads once: while the app is open, every
+  photo that arrives there *with AirDrop* joins the list within a couple of seconds. The other
+  downloads and the files already there are left alone, and nothing in the folder is moved or
+  deleted. With the option off (the default), or with the app closed, open them from Downloads:
+  the Finder shows them selected, so **Share > SELPHY CP1500 Print**, Open With, the Dock icon or
+  a drag into the window.
 - The status line says how many photos were added; files that are not photos the app reads are
   left out, and it says so.
 - Originals stay read-only. A photo that another app only lends for a moment (Photos and the Share
@@ -245,6 +250,7 @@ Profile, rendering intent and black point compensation (BPC is always on for Per
 Saturation with a v4 profile, as the ICC specification requires), the folder for the temporary
 copies (the system one by default; a chosen folder gets a subfolder "SELPHY CP1500 Print
 temporary", and only the app's own sessions older than 24 hours are ever removed from it), the
+photos received with AirDrop (off by default; see *Photos from other apps and from the iPhone*), the
 scanner profile of the validation assistant, language (English / Italiano), interface theme
 (**neutral grey**, the default — darktable's grey, recommended when judging colours — light or
 dark), the neutral grey behind the photo in the preview, and the reminder shown before printing.

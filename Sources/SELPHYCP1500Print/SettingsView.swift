@@ -12,6 +12,7 @@ struct SettingsView: View {
     @State private var profileFailed = false
     @State private var profileDropTargeted = false
     @State private var temporaryFolderMessage: String?
+    @State private var airDropMessage: String?
     @State private var scannerProfileMessage: String?
 
     /// BPC is mandatory for perceptual/saturation with an ICC v4 printer profile.
@@ -124,6 +125,26 @@ struct SettingsView: View {
                 }
             }
 
+            Section(tr("AirDrop")) {
+                Toggle(tr("Add the photos received with AirDrop"), isOn: Binding(
+                    get: { settings.airDropFolderBookmark != nil },
+                    set: { on in
+                        if on { chooseAirDropFolder() } else { settings.clearAirDropFolder(); airDropMessage = nil }
+                    }))
+                Text(settings.airDropFolderBookmark == nil
+                     ? tr("macOS saves what AirDrop receives in Downloads. Turn this on and choose that folder: while the app is open, the photos that arrive there with AirDrop join the list by themselves.")
+                     : trf("Watching “%@” while the app is open: only the photos that arrive with AirDrop join the list. Other downloads are left alone, and nothing in the folder is moved or deleted.",
+                           settings.airDropFolderDisplayName))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                if let airDropMessage {
+                    Label(airDropMessage, systemImage: "exclamationmark.triangle")
+                        .foregroundStyle(.orange)
+                        .font(.caption)
+                }
+            }
+
             Section(tr("Scanner profile (print validation)")) {
                 HStack(spacing: Design.s) {
                     VStack(alignment: .leading, spacing: Design.xxs) {
@@ -194,6 +215,23 @@ struct SettingsView: View {
             scannerProfileMessage = nil
         } catch {
             scannerProfileMessage = trf("The profile cannot be used: %@", error.localizedDescription)
+        }
+    }
+
+    /// The folder AirDrop saves to; the panel opens on the user's Downloads.
+    private func chooseAirDropFolder() {
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = false
+        panel.directoryURL = AirDropWatcher.userDownloads
+        panel.message = tr("Choose the folder where AirDrop saves what it receives (Downloads).")
+        panel.prompt = tr("Use this folder")
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        do {
+            try settings.chooseAirDropFolder(at: url)
+            airDropMessage = nil
+        } catch {
+            airDropMessage = trf("The folder cannot be used: %@", error.localizedDescription)
         }
     }
 

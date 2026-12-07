@@ -10,7 +10,7 @@ A native macOS app that prepares photos for the Canon SELPHY CP1500 with the pri
 
 1. **Printer, once.** Add the SELPHY in System Settings > Printers & Scanners: it prints through AirPrint (USB or Wi-Fi), without a Canon driver. On the printer, switch **Image Optimize** off (Setup > Print settings); it is on by default and returns to on when the printer switches off.
 2. **Profile, once.** In **Settings**, choose the Farbenwerk profile (`.icc`). The app checks that it is a printer profile with the tables the correction needs, and remembers it.
-3. **Photos.** Add JPEG, JPEG XL, HEIC, AVIF, WebP, PNG or TIFF files (8 to 16 bits per channel; HDR images are refused): with the **+** button, by dragging them in, with the Finder's **Open With** or the Dock icon (also for the photos AirDrop received from an iPhone, in Downloads), or from another app's **Share** menu (Photos, Finder, Preview, Safari). The originals are only read, never modified.
+3. **Photos.** Add JPEG, JPEG XL, HEIC, AVIF, WebP, PNG or TIFF files (8 to 16 bits per channel; HDR images are refused): with the **+** button, by dragging them in, with the Finder's **Open With** or the Dock icon (also for the photos AirDrop received from an iPhone, in Downloads; with **Settings > AirDrop** on, they join the list by themselves while the app is open), or from another app's **Share** menu (Photos, Finder, Preview, Safari). The originals are only read, never modified.
 4. **Soft proof.** The preview shows the expected print without and with the correction, where the corrected print still deviates (ΔE map), shadows darker than the printer's deepest black, colours the print makes duller, and the sheet as it will be printed. The **Statistics** window measures the same predictions and compares the rendering intents. Choose the intent in the inspector.
 5. **Corrected copies.** **Generate corrected copies** (⌘R) converts every photo in the list.
 6. **Print or save.** **Print…** (⌘P) prints the copies, one, two or four per sheet; **Save** (⌘S) copies them to a folder.
@@ -60,7 +60,7 @@ What you can do:
 - A standard Mac window: photo sidebar with the state of each copy, preview, inspector with the settings and the analysis, actions in the toolbar and in the File menu (⌘O, ⌘R, ⌘S, ⌘P); a welcome screen with the three steps.
 - English and Italian; neutral grey theme by default (for judging colours), light and dark on request.
 - Inputs: JPEG, JPEG XL, HEIC/HEIF, AVIF, WebP, PNG, TIFF (8/16 bit; HDR — PQ/HLG — refused, any embedded RGB profile, greyscale/CMYK converted); EXIF orientation applied; originals never modified.
-- Photos from other apps: a **Share extension** (the macOS Share menu of Photos, Finder, Preview, Safari…), the Finder's **Open With** and the Dock icon (the app is only offered, never made the default), so also the photos AirDrop received from an iPhone.
+- Photos from other apps: a **Share extension** (the macOS Share menu of Photos, Finder, Preview, Safari…), the Finder's **Open With** and the Dock icon (the app is only offered, never made the default), so also the photos AirDrop received from an iPhone; optionally (Settings > AirDrop) the photos AirDrop saves in Downloads join the list by themselves while the app is open.
 
 ## Color workflow: important caveat
 
@@ -116,6 +116,7 @@ The plan, milestones and evidence levels are maintained in [`Documentation/ROADM
 
 - Source images are never modified; the app only reads them.
 - **Received photos**: a photo another app only lends (Photos and the Share menu hand over temporary files) is copied into the app's own folder of received photos (in its sandbox caches), emptied at every launch. The Share extension copies the shared photos, byte for byte, into its own temporary folder before opening them with the app. Photos opened from your folders (Downloads, where AirDrop puts them, Pictures, a disk) are used where they are.
+- **AirDrop option** (Settings > AirDrop, off by default): the app gets read-only access to the folder you choose (Downloads) and, while it is open, looks at it every two seconds for new photos that macOS marks as received with AirDrop (the quarantine attribute names the sharing service). It never moves, renames or deletes anything there.
 - **Temporary copies**: "Generate corrected copies" writes the corrected files to a session folder, by default in the system temporary folder. In **Settings > Temporary copies** you can choose another folder (for example on a larger disk): the app then uses a subfolder named "SELPHY CP1500 Print temporary" inside it. Sessions older than 24 hours are removed when new copies are made; only the app's own session folders in that subfolder are removed, never anything else.
 - **Saving**: "Save" (toolbar, ⌘S) copies the corrected files to a folder you choose. Files already there are never overwritten or deleted (a number is added to the name). The save folder is remembered between launches.
 - A running conversion shows progress and can be cancelled (no files are left behind).

@@ -13,11 +13,17 @@ checklist in `Documentation/RELEASE.md` is fully ticked.
   rank *Alternate*: it never becomes their default app), so it is offered in the Finder's Open
   With menu and takes photos dropped on its Dock icon, also those AirDrop received from an iPhone
   (in Downloads).
+- **AirDrop, automatically** (Settings > AirDrop, off by default; owner's choice 2026-12-07):
+  with Downloads chosen once (read-only access), the photos that arrive there with AirDrop while
+  the app is open join the list by themselves. Only new photos, only those macOS marks as
+  received with AirDrop (quarantine agent of the sharing service), only once each and when
+  complete; nothing in the folder is moved or deleted.
 - Photos that another app only lends (temporary files, other apps' containers) are copied into
   the app's own folder of received photos, emptied at every launch; the originals are only read.
   The status line says how many photos were added and how many files were left out.
 - Tests: formats agreed between the app, the extension and the Info.plist; copies never
-  overwrite and the same photo is not copied twice; which files are lent; the app's inbox.
+  overwrite and the same photo is not copied twice; which files are lent; the app's inbox; the
+  AirDrop watch (new, complete, AirDrop-only, once; the option remembered and turned off).
   `scripts/verify-app.sh` checks the extension in the bundle (extension point, version,
   executable, entry point, principal class, signature, sandbox). The colour pipeline is not
   touched.

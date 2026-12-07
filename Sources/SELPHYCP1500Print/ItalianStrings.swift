@@ -3,6 +3,11 @@
 // the placeholders match.
 enum ItalianStrings {
     static let table: [String: String] = [
+        "AirDrop": "AirDrop",
+        "Add the photos received with AirDrop": "Aggiungi le foto ricevute con AirDrop",
+        "macOS saves what AirDrop receives in Downloads. Turn this on and choose that folder: while the app is open, the photos that arrive there with AirDrop join the list by themselves.": "macOS salva in Download quello che riceve con AirDrop. Attiva l'opzione e scegli quella cartella: mentre l'app è aperta, le foto che vi arrivano con AirDrop entrano da sole nell'elenco.",
+        "Watching “%@” while the app is open: only the photos that arrive with AirDrop join the list. Other downloads are left alone, and nothing in the folder is moved or deleted.": "Controllo di “%@” mentre l'app è aperta: entrano nell'elenco solo le foto che arrivano con AirDrop. Gli altri download restano dove sono e nulla nella cartella viene spostato o eliminato.",
+        "Choose the folder where AirDrop saves what it receives (Downloads).": "Scegli la cartella in cui AirDrop salva quello che riceve (Download).",
         "1 file received is not a photo the app can read (JPEG, JPEG XL, HEIC, AVIF, WebP, PNG, TIFF).": "1 file ricevuto non è una foto che l'app sa leggere (JPEG, JPEG XL, HEIC, AVIF, WebP, PNG, TIFF).",
         "%d files received are not photos the app can read (JPEG, JPEG XL, HEIC, AVIF, WebP, PNG, TIFF).": "%d file ricevuti non sono foto che l'app sa leggere (JPEG, JPEG XL, HEIC, AVIF, WebP, PNG, TIFF).",
         "1 photo received was added to the list.": "1 foto ricevuta è stata aggiunta all'elenco.",

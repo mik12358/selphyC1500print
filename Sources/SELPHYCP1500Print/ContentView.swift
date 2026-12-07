@@ -191,6 +191,8 @@ struct ContentView: View {
         // Photos opened from the Finder, AirDrop or another app's Share menu (see IncomingPhotos):
         // those received while the window was not there yet, then each new delivery.
         .onAppear { takeIncomingPhotos() }
+        // Settings > AirDrop: the photos AirDrop saves in the chosen folder, while the app is open.
+        .task(id: settings.airDropFolderBookmark) { await watchAirDrop() }
         .onChange(of: IncomingPhotos.shared.deliveries) { takeIncomingPhotos() }
         .onChange(of: currentPhoto) { publishSelection() }
         .onChange(of: selection.selected) { followSelection() }
@@ -578,6 +580,19 @@ struct ContentView: View {
             statusKind = .success
         } else {
             statusMessage = tr("The photos received are already in the list.")
+        }
+    }
+
+    /// Looks every two seconds for photos that AirDrop saved in the watched folder (Settings) and
+    /// hands them to IncomingPhotos, like the photos opened with the app. Stops when the option is
+    /// turned off or the window closes.
+    private func watchAirDrop() async {
+        guard let folder = try? settings.airDropFolder() else { return }
+        var watcher = AirDropWatcher(folder: folder)
+        while !Task.isCancelled {
+            try? await Task.sleep(for: .seconds(2))
+            let photos = watcher.scan()
+            if !photos.isEmpty { IncomingPhotos.shared.receive(photos) }
         }
     }
 
