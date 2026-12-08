@@ -5,6 +5,12 @@ checklist in `Documentation/RELEASE.md` is fully ticked.
 
 ## [Unreleased]
 
+## [0.0.23] - 2026-12-08
+Twenty-third pre-release: the Farbenwerk profile is included in the app with Farbenwerk's
+permission (nothing to choose in Settings); the validation report puts a summary first and writes a
+self-contained file for an AI; a shorter README with screenshots and a support link. Conversions are
+unchanged. Not verified on physical prints.
+
 ### README and support link (owner request, 2026-12-08)
 - **A shorter README** with a new introduction, what you get, screenshots of the app (made by the
   CI with synthetic pictures), getting started in three steps and credits. The details (colour and
@@ -12,11 +18,6 @@ checklist in `Documentation/RELEASE.md` is fully ticked.
   dropped.
 - **Support link** ("Buy me a coffee", https://buymeacoffee.com/mich12358) in the README and in the
   About window.
-
-## [0.0.23] - 2026-12-08
-Twenty-third pre-release: the Farbenwerk profile is included in the app with Farbenwerk's
-permission (nothing to choose in Settings); the validation report puts a summary first and writes a
-self-contained file for an AI. Conversions are unchanged. Not verified on physical prints.
 
 ### The Farbenwerk profile is included in the app (owner request, 2026-12-08)
 - Farbenwerk gave written permission to include its SELPHY CP1500 profile, in the version
