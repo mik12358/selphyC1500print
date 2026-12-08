@@ -62,6 +62,5 @@ history: `CHANGELOG.md`; versions and releases: `Documentation/RELEASE.md`.
 - A refused network, permission or folder access is an answer, not an obstacle to get around.
 
 ## Open items (see the ROADMAP)
-- Physical validation of the correction with the Print validation assistant (track P).
-- Check on a real printer that the 2 mm border of 2 or 4 photos per sheet survives the
-  borderless trim.
+- The physical checks (track P) and the checks on a real Mac are done (owner, 2026-12-08); 1.0
+  waits only on the owner's go-ahead. Then 1.1 and 1.2 (see the ROADMAP).

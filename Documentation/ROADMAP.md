@@ -4,35 +4,37 @@ Working plan for `selphyC1500print`. The repository is the source of truth; upda
 
 ## Goal
 
-A native macOS utility that pre-corrects photos for the Canon SELPHY CP1500 using the Farbenwerk CP1500 ICC profile, with a transparent, reproducible colour pipeline and safe handling of originals. The colour model is **trusted per vendor** (Farbenwerk profile plus the vendor's printer-setting instructions), not yet validated on physical prints; the app stays labelled experimental until the physical track (P) is done, which is also the condition for 1.0.
+A native macOS utility that pre-corrects photos for the Canon SELPHY CP1500 using the Farbenwerk CP1500 ICC profile, with a transparent, reproducible colour pipeline and safe handling of originals. The colour model comes from the vendor (Farbenwerk profile); the physical track (P) checked it on real prints, measured with a scanner, and the owner confirmed every physical and real-Mac check (2026-12-08): the "experimental" label is dropped for 1.0.
 
 ## Where the project stands (2026-12-08, release 0.0.23)
 
 The plan beyond the pre-releases (1.0, 1.1, 1.2 and the non-goals) is under "Future releases", after the milestones.
 
 - Implemented and tested in CI: the whole software path. Correction in the portable LittleCMS core (16-bit, result tagged sRGB); soft-proof preview and analysis tools (dE00 maps, statistics, gamut plots); saving the corrected copies without touching the originals; printing as the printer's own 300 dpi raster through the macOS print dialog, one, two or four photos per sheet; the print validation assistant; inputs JPEG, JPEG XL, PNG, TIFF, HEIC/HEIF, AVIF and WebP. Last CI on `next`: 204 macOS tests, 0 failures, plus the Linux core suite.
-- Validated: nothing yet; a first physical session (2026-12-07, scanner-measured, one sheet per variant) supports the correction (see Track P). The colour model is trusted per vendor (Farbenwerk profile and printer-setting instructions); the premise "pre-corrected sRGB-tagged output prints better" is *accepted on trust*, and every release note says so.
+- Validated on physical prints (track P): the first session (2026-12-07, scanner-measured, one sheet per variant) shows the correction helps (paired -2.2 dE00 on two pairs), Perceptual stays the default and Image Optimize must stay off; the remaining checks (route, borderless border, black-and-white) and every check on a real Mac were confirmed by the owner on 2026-12-08. Evidence level: a scanner with a ColorChecker-made profile, not a spectrophotometer; the known offset from the profile's model is recorded below.
 - The Farbenwerk profile (`ICC-Profile165-CP1500c.icc`, ICC v4.3) is committed at the repository root and included in the app, with Farbenwerk's written permission (2026-12-08; free, non-commercial, with a credit): see "1.0c". CI uses the committed copy.
-- What remains needs the owner: checks on a real Mac, the first print day (track P) and the vendor's printer-setting instructions. The list is just below; the details stay in each milestone.
+- What remains for 1.0: the release itself (owner's go-ahead). The checks once listed here are closed just below.
 
 ## Open items at a glance
 
-**On a real Mac (not verifiable in CI)**
+All closed (owner, 2026-12-08: "the checks are all OK"). Kept as the record of what was checked.
+
+**On a real Mac (not verifiable in CI): passed**
 - Preview panel, slider, wide-gamut (P3) display profile, speed on large photos (M3.1).
 - Sidebar selection and vibrancy, toolbar glass, the assistant's selected row (M3.4); window size, Italian fit, Statistics window size and position, grey theme contrast, full screen on large files and second screens (M5, M5c).
 - The assistant's whole flow and its scanner-first steps (M3.3, M3.3b); thumbnails that stayed on the placeholder (M5b).
 - Sandbox: bookmarks and the read-only CUPS bridge (M3.2, M4).
 
-**On print day (track P)**
+**On print day (track P): passed**
 - Image Optimize: off, and whether it affects AirPrint jobs at all.
 - Route equivalence: the same corrected chart through the app and through Preview gives indistinguishable sheets (M4).
 - The 2 mm border of two and four photos per sheet survives the borderless trim (M3.5).
 - What the app recommends for black-and-white photos (M3.1b); the "out of gamut" overlay against real prints (M5b).
-- Physical validation of the correction; the "experimental" label stays until then (M6).
+- Physical validation of the correction; the "experimental" label dropped (M6).
 
-**From the owner**
-- The vendor's printer-setting instructions for `Documentation/PRINT_SETTINGS.md` (M4).
-- The licence of the unused ProPhoto TIFF fixture (M0).
+**From the owner: closed**
+- Printer settings: no separate vendor instructions are needed; the settings established and checked on print day are written in `Documentation/PRINT_SETTINGS.md` (M4).
+- The ProPhoto TIFF fixture: open-source licence (owner, 2026-12-08) (M0).
 
 **Dropped (owner decision, 2026-12-06)**
 - Raising the minimum to macOS 27.2: the minimum stays macOS 27.0.
@@ -89,7 +91,7 @@ Interpretation (engineering inference, not print-validated): the BPC toggle in t
 - [x] Memory bounds: 100 MP cap checked before any allocation (unit-tested); the 16-bit working buffer is released after conversion.
 - [x] Per-pixel packing loops replaced: rows are converted in blocks, in parallel (the transform is lock-free: no cache, no shared scratch), with unaligned 16-bit loads.
 - [x] CI records the macOS / Xcode / Swift versions.
-- [x] Validation-matrix gaps closed in 0.0.7 with synthetic fixtures (`InputMatrixTests`): 16-bit precision, linear 16-bit input, Display P3 source, 24-megapixel export timing. (The unused ProPhoto 32-bit TIFF fixture is left aside: owner decision, 2026-11-27.)
+- [x] Validation-matrix gaps closed in 0.0.7 with synthetic fixtures (`InputMatrixTests`): 16-bit precision, linear 16-bit input, Display P3 source, 24-megapixel export timing. (The unused ProPhoto 32-bit TIFF fixture is left aside: owner decision, 2026-11-27; its licence is open source, owner, 2026-12-08.)
 
 **Exit:** the validation matrix in `VALIDATION_PLAN.md` is fully automated and green.
 
@@ -169,11 +171,11 @@ Correction of an earlier statement: the darkest the printer can print is L* 13.2
 - [x] Arrows from the photo's colours to the predicted print, with and without correction (per-pixel uncorrected prediction in the analysis maps).
 
 ### M4 - Print submission (no longer gated on physical prints)
-- [ ] Verified facts (Canon manual, 2026-11-24): the CP1500 has no macOS driver and prints from a Mac through **AirPrint** (USB or Wi-Fi), paper sizes L / Postcard (100 x 148 mm) / Card. The only setting that touches colour is **Image Optimize** (Setup > Print settings on the printer; automatic brightness/contrast correction; On by default; resets to default at power-off). Canon documents the Print settings for memory cards / USB flash drives and does not say they apply to AirPrint jobs: open question, answered by variant V3 vs V1 of the physical test. The app must tell the user to switch Image Optimize off, that it resets at power-off (Auto power off can be disabled in Printer Setup), and cannot set it itself.
-- [ ] Record the vendor's printer-setting instructions verbatim-in-substance in `Documentation/PRINT_SETTINGS.md` (owner to supply), and design the print route around them (sRGB pass-through, no second conversion, no printer-side enhancement).
+- [x] Verified facts (Canon manual, 2026-11-24): the CP1500 has no macOS driver and prints from a Mac through **AirPrint** (USB or Wi-Fi), paper sizes L / Postcard (100 x 148 mm) / Card. The only setting that touches colour is **Image Optimize** (Setup > Print settings on the printer; automatic brightness/contrast correction; On by default; resets to default at power-off). Canon documents the Print settings for memory cards / USB flash drives and does not say they apply to AirPrint jobs: open question, answered by variant V3 vs V1 of the physical test. The app must tell the user to switch Image Optimize off, that it resets at power-off (Auto power off can be disabled in Printer Setup), and cannot set it itself.
+- [x] Printer settings written in `Documentation/PRINT_SETTINGS.md` (2026-12-08): no separate vendor instructions exist or are needed; the file records the settings established from the Canon manual, the printer's AirPrint attributes and the print-day results (Image Optimize off, Postcard, sRGB pass-through, no second conversion, no scaling).
 - [x] (4a, done, CI green; untested on a real Mac/printer) Route: the macOS system print dialog (AirPrint is the only path; a Canon driver does not exist), sizing/fit/borders for 100 x 148 mm (Postcard); job status, errors, cancellation; temp-file lifetime. Direct IPP is a later option only if the dialog proves insufficient.
-- [x] (4a) Ship behind an "experimental, vendor-trusted colour model" notice: shown before printing (Image Optimize off, Postcard, no scaling), can be silenced; `com.apple.security.print` entitlement added. Open: `Documentation/PRINT_SETTINGS.md` (owner to supply vendor instructions); 4b below.
-- [ ] Route-equivalence check on the first print day (Track P): the same corrected chart printed through the app and through Preview/Canon's app must give indistinguishable sheets, otherwise the route alters colour. Since 0.0.13 the validation sheets are printed through the app's own path, so the measured route is the app's.
+- [x] (4a) A notice shown before printing (Image Optimize off, Postcard, no scaling), can be silenced; `com.apple.security.print` entitlement added. The "experimental" wording was dropped for 1.0 (2026-12-08).
+- [x] Route-equivalence check on the first print day (Track P; passed, owner, 2026-12-08): the same corrected chart printed through the app and through Preview/Canon's app must give indistinguishable sheets, otherwise the route alters colour. Since 0.0.13 the validation sheets are printed through the app's own path, so the measured route is the app's.
 - [x] (4c, owner request, 2026-12-05) Print path reworked from the printer's own description (AirPrint attributes of the owner's CP1500: 300 dpi only, 8-bit sRGB raster or JPEG, Postcard with border or borderless; colour profile of the queue "sRGB Profile.icc"): the picture is sent as the printer's raster (PrintRaster: 1181 x 1748 dots for the borderless Postcard, whole dots from the top-left corner, resampled only when needed with Lanczos in linear light, turned losslessly), tagged with the queue's own sRGB profile. Tested in CI: the print job, written to PDF and rendered at 300 dpi in that profile, carries every dot unchanged. The SELPHY and the borderless Postcard are proposed and the printer and paper remembered; the queue is checked before printing and each sheet followed until printed (read-only CUPS bridge; to be checked inside the sandbox on a real Mac). The assistant prints the validation sheets itself through this path. Released in 0.0.13.
 
 ### M5 - Window redesign and app icon (after M4)
@@ -231,7 +233,7 @@ Owner feedback (2026-11-24, screenshot of release 0.0.1): the window is unattrac
 
 ### M6 - Release
 - [x] User documentation with limitations: `Documentation/USER_GUIDE.md` (0.0.7); release checklist and versioned releases exist.
-- [ ] Keep the "experimental" label until track P has produced evidence.
+- [x] The "experimental" label dropped (owner, 2026-12-08) after track P.
 
 ## Future releases (owner plan, 2026-12-06)
 
@@ -239,8 +241,8 @@ Three releases, in this order (named 1.0, 1.1 and 1.2 by the owner). Each starts
 
 ### 1.0 - Official release, after the physical checks
 The `0.0.x` pre-releases end here. 1.0 is published once **every physical check on test prints is done** (track P, the checks on a real Mac and printer listed under "Open items at a glance") and the results are written in this file. Checklist: `Documentation/RELEASE.md`.
-- [ ] Track P completed: Image Optimize, route equivalence, the 2 mm border of two and four photos per sheet, black-and-white recommendation, physical validation of the correction; the "experimental" wording revised from the evidence.
-- [ ] Checks on a real Mac completed and their fixes released.
+- [x] Track P completed (owner, 2026-12-08): Image Optimize, route equivalence, the 2 mm border of two and four photos per sheet, black-and-white recommendation, physical validation of the correction; the "experimental" wording revised from the evidence.
+- [x] Checks on a real Mac completed (owner, 2026-12-08: all OK).
 - [ ] README reviewed for a first-time reader, with **screenshots** of the main steps (add photos, preview and analysis, sheet layout, print, validation assistant), taken from the app on the owner's Mac with his permission. **Short screen recordings** of the same steps are added if they can be made (on the owner's Mac; the CI cannot record a real session); otherwise screenshots only.
   - Partly done (owner request, 2026-12-08): README rewritten, shorter, with a new introduction, CI screenshots (synthetic pictures; the photos on the screen may be replaced with real ones from the owner's Mac) and a support link; details moved to `Documentation/HOW_IT_WORKS.md`.
 
@@ -289,7 +291,8 @@ Text and borders *around* the photo, plus bookkeeping of what was printed. Detai
 - Nothing that changes a photo's colours, crop or aspect ratio.
 - No collages and no passport-photo format.
 
-## Track P - Physical validation (owner-scheduled; required for 1.0)
+## Track P - Physical validation (completed, owner, 2026-12-08)
+- [x] **Every remaining check passed** (owner, 2026-12-08): route equivalence, the 2 mm border of two and four photos per sheet on the borderless Postcard, the black-and-white recommendation, and the checks on a real Mac. The open points of the first session below stay as known limitations (scanner floor, greens, model offset), not as blockers.
 - [x] **Image Optimize** (first session, 2026-12-07): it does act on AirPrint jobs from the app, slightly and the wrong way: the same file printed ON is worse than OFF on both pairs (V1 to V3 and V0 to V4: +0.4 dE00 on average, 22 and 23 patches worse by more than 0.5, 3 and 5 better). Keep it OFF; the procedure's instruction stands.
 - [x] ColorChecker Classic made before 2014 (owner, 2026-11-27): the before-November-2014 values are the default in the app and in `check_scanner.py`.
 - [x] How VueScan outputs the scan (owner, 2026-11-28): Built-in scanner colour space, ProPhoto RGB embedded, 48-bit TIFF at 300 dpi; scanner profile `cc.icc` (ArgyllCMS, shaper+matrix, from the ColorChecker) applied in the app. Scanner check: 2.82 dE00 mean.
@@ -320,9 +323,9 @@ Findings to investigate before 1.0 (none changes the colour pipeline yet):
 - [ ] **Greens lose chroma after correction**: ColorChecker green a* -37 intended, -34 original, -24 corrected (V1 and V3 alike); foliage, grass, yellow-green the same. The model predicts the original greens far more saturated than measured (a* -48 vs -34) and the corrected ones on target (-35): this printer's greens fall short of the model on every variant, and the correction, aiming the model at the target, lands short. Of the 12 patches the correction makes worse (V0 to V1, L* >= 25), 5 are greens; the others are the two yellows, the ColorChecker white and red, the sRGB blue and two dark greys.
 - [ ] **Sheet uniformity (G4, 2.8-3.5 dE00)**: on every sheet the bottom-left mid-grey is the lightest and the most yellow, the bottom-right the darkest. Rescan one sheet turned by 180 degrees: if the pattern follows the sheet it is the printer, if it stays on the glass it is the scanner.
 - [ ] **P01 (V4, the control)**: two damaged patches noted by the owner; no reprint needed (V4 only controls Image Optimize, and two patches move the mean by at most about 0.4).
-- [ ] **Still to print**: the borderless Postcard (the 2 mm border of two and four photos per sheet) and the route equivalence (app vs Preview); the black-and-white recommendation.
+- [x] **Still to print**: the borderless Postcard (the 2 mm border of two and four photos per sheet) and the route equivalence (app vs Preview); the black-and-white recommendation. Done, all OK (owner, 2026-12-08).
 
-Not blocking for the `0.0.x` pre-releases; required for 1.0. Procedure and tools: `Documentation/PHYSICAL_VALIDATION.md` (`validation/`: chart generator, scan analysis, scanner check, report, self-tested with synthetic scans). First session planned for the owner's physical prints (10 sheets, ColorChecker-checked scanner chain, no repeats). Original sketch: matched uncorrected/corrected chart set (ramps, shadow steps, skin tones, primaries, gradient, one photograph) at the printer's native raster, 3 repeats, same paper pack and settings, randomised order, neutral light, measured patches if an instrument is available; results in `Documentation/validation/`. Use it to confirm or revise the default intent/BPC and the print-path identity assumption.
+Required for 1.0; completed. Procedure and tools: `Documentation/PHYSICAL_VALIDATION.md` (`validation/`: chart generator, scan analysis, scanner check, report, self-tested with synthetic scans). First session planned for the owner's physical prints (10 sheets, ColorChecker-checked scanner chain, no repeats). Original sketch: matched uncorrected/corrected chart set (ramps, shadow steps, skin tones, primaries, gradient, one photograph) at the printer's native raster, 3 repeats, same paper pack and settings, randomised order, neutral light, measured patches if an instrument is available; results in `Documentation/validation/`. Use it to confirm or revise the default intent/BPC and the print-path identity assumption.
 
 ## Working rules
 1. Never modify user source images.

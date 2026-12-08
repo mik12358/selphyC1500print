@@ -150,7 +150,7 @@ shadow steps (the black-and-white verdict) in the run record.
 - Default intent (the model predicts Relative colorimetric closer on in-gamut colours; confirm with the photographs).
 - Wording in the app about the printer's Image Optimize (M4 must tell the user to switch it off, and that it resets at power-off).
 - Recommendation for black-and-white photographs.
-- Whether 1.0.0 may drop the "experimental" label (see `RELEASE.md`).
+- Whether 1.0.0 may drop the "experimental" label (see `RELEASE.md`): yes, owner, 2026-12-08.
 
 ## Reference: what the model predicts (no print involved)
 Mean dE00 on the chart from the profile's own A2B model: V0 about 8.9, V1 about 4.9, V2 about 3.0. A measured

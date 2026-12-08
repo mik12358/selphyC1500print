@@ -53,7 +53,7 @@ What you can do:
 
 Farbenwerk describes the CP1500 profile as a way to pre-adjust the image file to better match the printer's fixed internal color management. The app therefore uses the printer profile as the destination of a ColorSync conversion, then writes the resulting RGB numbers with an sRGB tag so the normal SELPHY path can interpret them.
 
-This is an experimental compensation workflow, not a conventional fully color-managed print pipeline. The corrected copies can be printed from the app through the macOS print dialog (AirPrint; switch the printer's Image Optimize off), but until they have been compared with uncorrected prints the results are a model-based expectation, not a verified outcome.
+This is a compensation workflow, not a conventional fully colour-managed print pipeline. The corrected copies are printed from the app through the macOS print dialog (AirPrint; switch the printer's Image Optimize off). Corrected and uncorrected prints were compared on real sheets measured with a scanner (track P in the roadmap): the correction brings the printed colours closer to the photo; what remains (greens a little duller, the deepest shadows) is listed there.
 
 ## Files and privacy
 

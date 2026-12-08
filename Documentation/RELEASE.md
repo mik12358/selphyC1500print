@@ -58,16 +58,16 @@ every release's notes.
   settings suite.
 
 ## Checklist for 1.0.0 (owner plan, 2026-12-06: 1.0 follows the physical checks)
-- [ ] The owner has run the app on a real Mac: file pickers and bookmarks in the sandbox,
+- [x] The owner has run the app on a real Mac: file pickers and bookmarks in the sandbox,
       remembered save folder after a restart, preview on the real display, performance.
 - [x] Remaining M2 validation-matrix gaps closed (16-bit/linear inputs, very large image
       timing, Display P3 source) with synthetic fixtures, 0.0.7.
-- [ ] M4: a print route works on a real CP1500 with the vendor's settings
-      (`Documentation/PRINT_SETTINGS.md`).
+- [x] M4: a print route works on a real CP1500 with the settings in
+      `Documentation/PRINT_SETTINGS.md` (owner, 2026-12-08).
 - [x] ColorChecker version known (Classic, before November 2014) and its reference values used in the scanner check.
-- [ ] Printer-side "Image Optimize" confirmed off for the print route used by the app (it is a printer-menu setting that resets at power-off) and checked on a physical print.
-- [ ] Track P completed: every physical check on test prints done and its results written in
-      `Documentation/ROADMAP.md`; the "experimental, model-based" wording revised from the evidence.
+- [x] Printer-side "Image Optimize" confirmed off for the print route used by the app (it is a printer-menu setting that resets at power-off) and checked on a physical print.
+- [x] Track P completed: every physical check on test prints done and its results written in
+      `Documentation/ROADMAP.md`; the "experimental" wording dropped (owner, 2026-12-08).
 - [x] README/user documentation with limitations (`Documentation/USER_GUIDE.md`); app icon.
 - [ ] README reviewed with screenshots of the main steps, taken on the owner's Mac, and short
       screen recordings if they can be made.

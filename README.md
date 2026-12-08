@@ -56,9 +56,9 @@ step by step in the [user guide](Documentation/USER_GUIDE.md).
 
 ## Good to know
 
-- The colours on screen and on paper are the profile's **prediction**. The physical checks are
-  under way; the first measuring session suggests that the correction helps. The plan and the evidence so
-  far are in the [roadmap](Documentation/ROADMAP.md).
+- **Checked on real prints.** Corrected and uncorrected prints were measured with a scanner: the
+  correction brings the colours closer to the photo. The preview remains the profile's prediction,
+  not a print proof. The evidence is in the [roadmap](Documentation/ROADMAP.md) (track P).
 - For the best results, give the app the photo as it leaves your editor (16 bits, profile
   embedded), judge colours on a calibrated display, and print from the app rather than from
   the saved copies. More tips in [How it works](Documentation/HOW_IT_WORKS.md).
