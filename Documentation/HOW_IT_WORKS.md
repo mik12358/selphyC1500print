@@ -58,12 +58,12 @@ This is a compensation workflow, not a conventional fully colour-managed print p
 ## Files and privacy
 
 - Source images are never modified; the app only reads them.
-- **Temporary copies**: "Generate corrected copies" writes the corrected files to a session folder, by default in the system temporary folder. In **Settings > Temporary copies** you can choose another folder (for example on a larger disk): the app then uses a subfolder named "SELPHY CP1500 Print temporary" inside it. Sessions older than 24 hours are removed when new copies are made; only the app's own session folders in that subfolder are removed, never anything else.
+- **Temporary copies**: "Generate corrected copies" writes the corrected files to a session folder, by default in the system temporary folder. In **Settings > Files** you can choose another folder (for example on a larger disk): the app then uses a subfolder named "SELPHY CP1500 Print temporary" inside it. Sessions older than 24 hours are removed when new copies are made; only the app's own session folders in that subfolder are removed, never anything else.
 - **Saving**: "Save" (toolbar, ⌘S) copies the corrected files to a folder you choose. Files already there are never overwritten or deleted (a number is added to the name). The save folder is remembered between launches.
 - A running conversion shows progress and can be cancelled (no files are left behind).
 - The preview is a model-based soft proof computed from the printer profile's forward model and the display's ColorSync profile: a simulation, not a print proof. It keeps its decoded and corrected data in memory, so changing a display option or going back to a photo is fast.
 - The Farbenwerk profile is included in the app (`Contents/Resources/ICC-Profile165-CP1500c.icc`, the same file as at the repository root, used by the tests) and used unless you choose another one in Settings. A chosen profile, folders and photos are remembered with sandbox security-scoped bookmarks.
-- The print validation assistant keeps its session (choices, results, notes) in the app's Application Support folder; scans and photos stay where you keep them. The scanner profile is remembered in the app's settings (Settings > Scanner profile) with a security-scoped bookmark.
+- The print validation assistant keeps its session (choices, results, notes) in the app's Application Support folder; scans and photos stay where you keep them. The scanner profile is remembered in the app's settings (Settings > Files) with a security-scoped bookmark.
 - Nothing is sent over the network.
 - App bundle: `scripts/make-app.sh` builds a sandboxed, ad-hoc signed `.app` (CI publishes it as an artifact); see [`RELEASE.md`](RELEASE.md).
 

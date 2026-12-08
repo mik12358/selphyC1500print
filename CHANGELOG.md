@@ -5,6 +5,10 @@ checklist in `Documentation/RELEASE.md` is fully ticked.
 
 ## [Unreleased]
 
+### Fixed
+- **Settings window too tall** (owner, 2026-12-08): the one long form did not fit the screen. The
+  settings are now in three tabs (Colour, Files, General), each only as tall as its own content.
+
 ## [1.0.0] - 2026-12-08
 First official release: every physical check and every check on a real Mac passed; the
 "experimental" label is dropped. Ad-hoc signed and not notarised, as before.

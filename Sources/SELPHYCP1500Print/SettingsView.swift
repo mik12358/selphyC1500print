@@ -20,170 +20,187 @@ struct SettingsView: View {
         return settings.renderingIntent != .relativeColorimetric && major >= 4
     }
 
+    /// The tabs of the window: each one is only as tall as its own settings, so that the window
+    /// stays well within the screen (owner request, 2026-12-08: one long form was too tall).
+    enum Tab: Hashable { case colour, files, general }
+
+    @State private var tab: Tab
+
+    init(tab: Tab = .colour) {
+        _tab = State(initialValue: tab)
+    }
+
     var body: some View {
-        Form {
-            Section(tr("Farbenwerk ICC profile")) {
-                VStack(alignment: .leading, spacing: Design.s) {
-                    HStack(spacing: Design.s) {
-                        Image(systemName: settings.hasProfile ? "doc.richtext" : "doc.badge.plus")
-                            .font(.title2)
+        TabView(selection: $tab) {
+            page {
+                Section(tr("Farbenwerk ICC profile")) {
+                    VStack(alignment: .leading, spacing: Design.s) {
+                        HStack(spacing: Design.s) {
+                            Image(systemName: settings.hasProfile ? "doc.richtext" : "doc.badge.plus")
+                                .font(.title2)
+                                .foregroundStyle(.secondary)
+                                .accessibilityHidden(true)
+                            VStack(alignment: .leading, spacing: Design.xxs) {
+                                Text(settings.hasProfile ? settings.activeProfileName : tr("No profile selected"))
+                                    .font(.body.weight(.medium))
+                                    .lineLimit(1)
+                                    .truncationMode(.middle)
+                                Text(settings.usesBuiltInProfile
+                                     ? tr("Included in the app: nothing to choose. You can still choose another .icc file or drag one here.")
+                                     : tr("The path is remembered securely between launches. You can also drag an .icc file here."))
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                        }
+                        HStack(spacing: Design.s) {
+                            Button(settings.builtInProfileURL == nil ? tr("Choose profile…") : tr("Choose another profile…")) { showingProfilePicker = true }
+                            if !settings.usesBuiltInProfile && !settings.profileDisplayName.isEmpty {
+                                Button(tr("Show in Finder")) { revealProfile() }
+                                Spacer()
+                                if settings.builtInProfileURL != nil {
+                                    Button(tr("Use the built-in profile")) { forgetChosenProfile() }
+                                } else {
+                                    Button(tr("Remove"), role: .destructive) { forgetChosenProfile() }
+                                }
+                            }
+                        }
+                        if settings.builtInProfileURL != nil {
+                            Link(destination: BuiltInProfile.website) {
+                                Text(verbatim: BuiltInProfile.credit)
+                            }
+                            .font(.caption)
+                        }
+                    }
+                    .padding(Design.xs)
+                    .background(RoundedRectangle(cornerRadius: 6).stroke(Color.accentColor, lineWidth: 2).opacity(profileDropTargeted ? 1 : 0))
+                    // A profile dragged from the Finder is chosen like one picked in the dialog.
+                    .dropDestination(for: URL.self) { urls, _ in
+                        guard let url = urls.first(where: { ["icc", "icm"].contains($0.pathExtension.lowercased()) }) else { return false }
+                        handleProfileSelection(.success([url]))
+                        return true
+                    } isTargeted: { profileDropTargeted = $0 }
+                    if let report = profileReport {
+                        Label(report.summary, systemImage: report.isExpectedPrinterProfile ? "checkmark.seal" : "exclamationmark.triangle")
+                            .foregroundStyle(report.isExpectedPrinterProfile ? .green : .orange)
+                        Text("ICC \(report.version) · \(report.profileClass) · \(report.colorSpace) → \(report.connectionSpace)")
+                            .font(.caption.monospaced())
                             .foregroundStyle(.secondary)
-                            .accessibilityHidden(true)
-                        VStack(alignment: .leading, spacing: Design.xxs) {
-                            Text(settings.hasProfile ? settings.activeProfileName : tr("No profile selected"))
-                                .font(.body.weight(.medium))
+                    } else if let profileMessage {
+                        Label(profileMessage, systemImage: "exclamationmark.triangle")
+                            .foregroundStyle(profileFailed ? .orange : .secondary)
+                    }
+                }
+
+                Section(tr("Colour management")) {
+                    Picker(tr("Rendering intent"), selection: Bindable(settings).renderingIntent) {
+                        ForEach(RenderingIntent.allCases) { intent in
+                            Text(intent.title).tag(intent)
+                        }
+                    }
+                    Text(settings.renderingIntent.explanation)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    Toggle(
+                        tr("Black point compensation (BPC)"),
+                        isOn: blackPointCompensationForced ? .constant(true) : Bindable(settings).blackPointCompensation
+                    )
+                    .disabled(blackPointCompensationForced)
+                    if blackPointCompensationForced {
+                        Text(tr("With an ICC v4 profile, black point compensation is always applied for the Perceptual and Saturation intents (ICC rule); the option only matters for Relative colorimetric."))
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                    Text(tr("Conversion uses the built-in colour engine (LittleCMS). It is a pre-correction: the resulting image is tagged sRGB for the SELPHY's own subsequent processing."))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            }
+            .tabItem { Label(tr("Colour"), systemImage: "paintpalette") }
+            .tag(Tab.colour)
+            page {
+                Section(tr("Temporary copies")) {
+                    HStack {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(settings.temporaryFolderBookmark == nil ? tr("System temporary folder") : settings.temporaryFolderDisplayName)
                                 .lineLimit(1)
                                 .truncationMode(.middle)
-                            Text(settings.usesBuiltInProfile
-                                 ? tr("Included in the app: nothing to choose. You can still choose another .icc file or drag one here.")
-                                 : tr("The path is remembered securely between launches. You can also drag an .icc file here."))
+                            Text(trf("The corrected copies are written to a subfolder named “%@”; sessions older than 24 hours are removed when new copies are made. Nothing else in the folder is touched.",
+                                     ColorCorrectionService.temporarySubfolderName))
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
+                        Spacer()
+                        if settings.temporaryFolderBookmark != nil {
+                            Button(tr("Use the system folder")) { settings.clearTemporaryFolder() }
+                        }
+                        Button(tr("Choose folder…")) { chooseTemporaryFolder() }
                     }
+                    Button(tr("Show in Finder")) { revealTemporaryFolder() }
+                        .buttonStyle(.link)
+                    if let temporaryFolderMessage {
+                        Label(temporaryFolderMessage, systemImage: "exclamationmark.triangle")
+                            .foregroundStyle(.orange)
+                            .font(.caption)
+                    }
+                }
+
+                Section(tr("Scanner profile (print validation)")) {
                     HStack(spacing: Design.s) {
-                        Button(settings.builtInProfileURL == nil ? tr("Choose profile…") : tr("Choose another profile…")) { showingProfilePicker = true }
-                        if !settings.usesBuiltInProfile && !settings.profileDisplayName.isEmpty {
-                            Button(tr("Show in Finder")) { revealProfile() }
-                            Spacer()
-                            if settings.builtInProfileURL != nil {
-                                Button(tr("Use the built-in profile")) { forgetChosenProfile() }
-                            } else {
-                                Button(tr("Remove"), role: .destructive) { forgetChosenProfile() }
-                            }
+                        VStack(alignment: .leading, spacing: Design.xxs) {
+                            Text(settings.scannerProfileName.isEmpty ? tr("None: the profile embedded in the scans is used") : settings.scannerProfileName)
+                                .lineLimit(1)
+                                .truncationMode(.middle)
+                                .foregroundStyle(settings.scannerProfileName.isEmpty ? .secondary : .primary)
+                            Text(tr("The ICC profile of your scanner, used by the print validation assistant to measure the scanned prints. It is proposed in every new session; a session already started keeps its own."))
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        Spacer()
+                        if !settings.scannerProfileName.isEmpty {
+                            Button(tr("Remove"), role: .destructive) { settings.clearScannerProfile() }
+                        }
+                        Button(tr("Choose…")) { chooseScannerProfile() }
+                    }
+                    if let scannerProfileMessage {
+                        Label(scannerProfileMessage, systemImage: "exclamationmark.triangle")
+                            .foregroundStyle(.orange)
+                            .font(.caption)
+                    }
+                }
+            }
+            .tabItem { Label(tr("Files"), systemImage: "folder") }
+            .tag(Tab.files)
+            page {
+                Section(tr("General")) {
+                    Picker(tr("Language"), selection: Bindable(settings).language) {
+                        ForEach(AppLanguage.allCases) { language in
+                            Text(language.nativeName).tag(language)
                         }
                     }
-                    if settings.builtInProfileURL != nil {
-                        Link(destination: BuiltInProfile.website) {
-                            Text(verbatim: BuiltInProfile.credit)
+                    Picker(tr("Interface theme"), selection: Bindable(settings).theme) {
+                        ForEach(AppTheme.allCases) { theme in
+                            Text(theme.title).tag(theme)
                         }
-                        .font(.caption)
                     }
-                }
-                .padding(Design.xs)
-                .background(RoundedRectangle(cornerRadius: 6).stroke(Color.accentColor, lineWidth: 2).opacity(profileDropTargeted ? 1 : 0))
-                // A profile dragged from the Finder is chosen like one picked in the dialog.
-                .dropDestination(for: URL.self) { urls, _ in
-                    guard let url = urls.first(where: { ["icc", "icm"].contains($0.pathExtension.lowercased()) }) else { return false }
-                    handleProfileSelection(.success([url]))
-                    return true
-                } isTargeted: { profileDropTargeted = $0 }
-                if let report = profileReport {
-                    Label(report.summary, systemImage: report.isExpectedPrinterProfile ? "checkmark.seal" : "exclamationmark.triangle")
-                        .foregroundStyle(report.isExpectedPrinterProfile ? .green : .orange)
-                    Text("ICC \(report.version) · \(report.profileClass) · \(report.colorSpace) → \(report.connectionSpace)")
-                        .font(.caption.monospaced())
-                        .foregroundStyle(.secondary)
-                } else if let profileMessage {
-                    Label(profileMessage, systemImage: "exclamationmark.triangle")
-                        .foregroundStyle(profileFailed ? .orange : .secondary)
-                }
-            }
-
-            Section(tr("Colour management")) {
-                Picker(tr("Rendering intent"), selection: Bindable(settings).renderingIntent) {
-                    ForEach(RenderingIntent.allCases) { intent in
-                        Text(intent.title).tag(intent)
-                    }
-                }
-                Text(settings.renderingIntent.explanation)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                Toggle(
-                    tr("Black point compensation (BPC)"),
-                    isOn: blackPointCompensationForced ? .constant(true) : Bindable(settings).blackPointCompensation
-                )
-                .disabled(blackPointCompensationForced)
-                if blackPointCompensationForced {
-                    Text(tr("With an ICC v4 profile, black point compensation is always applied for the Perceptual and Saturation intents (ICC rule); the option only matters for Relative colorimetric."))
+                    Text(settings.theme.explanation)
                         .font(.caption)
                         .foregroundStyle(.secondary)
-                }
-                Text(tr("Conversion uses the built-in colour engine (LittleCMS). It is a pre-correction: the resulting image is tagged sRGB for the SELPHY's own subsequent processing."))
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
-
-            Section(tr("Temporary copies")) {
-                HStack {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(settings.temporaryFolderBookmark == nil ? tr("System temporary folder") : settings.temporaryFolderDisplayName)
-                            .lineLimit(1)
-                            .truncationMode(.middle)
-                        Text(trf("The corrected copies are written to a subfolder named “%@”; sessions older than 24 hours are removed when new copies are made. Nothing else in the folder is touched.",
-                                 ColorCorrectionService.temporarySubfolderName))
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                    Spacer()
-                    if settings.temporaryFolderBookmark != nil {
-                        Button(tr("Use the system folder")) { settings.clearTemporaryFolder() }
-                    }
-                    Button(tr("Choose folder…")) { chooseTemporaryFolder() }
-                }
-                Button(tr("Show in Finder")) { revealTemporaryFolder() }
-                    .buttonStyle(.link)
-                if let temporaryFolderMessage {
-                    Label(temporaryFolderMessage, systemImage: "exclamationmark.triangle")
-                        .foregroundStyle(.orange)
-                        .font(.caption)
+                    Toggle(tr("Neutral grey behind the photo in the preview"), isOn: Bindable(settings).previewNeutralSurround)
+                    Toggle(tr("Show the notice before printing"), isOn: Binding(
+                        get: { !settings.hidePrintNotice },
+                        set: { settings.hidePrintNotice = !$0 }
+                    ))
                 }
             }
-
-            Section(tr("Scanner profile (print validation)")) {
-                HStack(spacing: Design.s) {
-                    VStack(alignment: .leading, spacing: Design.xxs) {
-                        Text(settings.scannerProfileName.isEmpty ? tr("None: the profile embedded in the scans is used") : settings.scannerProfileName)
-                            .lineLimit(1)
-                            .truncationMode(.middle)
-                            .foregroundStyle(settings.scannerProfileName.isEmpty ? .secondary : .primary)
-                        Text(tr("The ICC profile of your scanner, used by the print validation assistant to measure the scanned prints. It is proposed in every new session; a session already started keeps its own."))
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                    Spacer()
-                    if !settings.scannerProfileName.isEmpty {
-                        Button(tr("Remove"), role: .destructive) { settings.clearScannerProfile() }
-                    }
-                    Button(tr("Choose…")) { chooseScannerProfile() }
-                }
-                if let scannerProfileMessage {
-                    Label(scannerProfileMessage, systemImage: "exclamationmark.triangle")
-                        .foregroundStyle(.orange)
-                        .font(.caption)
-                }
-            }
-
-            Section(tr("General")) {
-                Picker(tr("Language"), selection: Bindable(settings).language) {
-                    ForEach(AppLanguage.allCases) { language in
-                        Text(language.nativeName).tag(language)
-                    }
-                }
-                Picker(tr("Interface theme"), selection: Bindable(settings).theme) {
-                    ForEach(AppTheme.allCases) { theme in
-                        Text(theme.title).tag(theme)
-                    }
-                }
-                Text(settings.theme.explanation)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                Toggle(tr("Neutral grey behind the photo in the preview"), isOn: Bindable(settings).previewNeutralSurround)
-                Toggle(tr("Show the notice before printing"), isOn: Binding(
-                    get: { !settings.hidePrintNotice },
-                    set: { settings.hidePrintNotice = !$0 }
-                ))
-            }
+            .tabItem { Label(tr("General"), systemImage: "gearshape") }
+            .tag(Tab.general)
         }
-        .formStyle(.grouped)
-        .scrollContentBackground(settings.theme.palette.paintsBackgrounds ? .hidden : .automatic)
         .background(settings.theme.palette.paintsBackgrounds ? settings.theme.palette.windowBackground : Color.clear)
         .themed(settings.theme)
         .frame(width: 540)
-        .fixedSize(horizontal: false, vertical: true)
         .onAppear { restoreProfileReport() }
         .fileImporter(
             isPresented: $showingProfilePicker,
@@ -191,6 +208,15 @@ struct SettingsView: View {
             allowsMultipleSelection: false,
             onCompletion: handleProfileSelection
         )
+    }
+
+    /// One tab: a grouped form as tall as its content.
+    private func page<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
+        Form { content() }
+            .formStyle(.grouped)
+            .scrollContentBackground(settings.theme.palette.paintsBackgrounds ? .hidden : .automatic)
+            .background(settings.theme.palette.paintsBackgrounds ? settings.theme.palette.windowBackground : Color.clear)
+            .fixedSize(horizontal: false, vertical: true)
     }
 
     private func chooseScannerProfile() {

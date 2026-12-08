@@ -524,22 +524,25 @@ final class InterfaceTests: XCTestCase {
         window.press(tr("Black point compensation (BPC)"))
         XCTAssertEqual(settings.blackPointCompensation, !bpc, window.dump())
 
+        // The General tab (the window has three tabs, so that none is taller than the screen).
+        let general = HostedView(SettingsView(tab: .general).environment(settings), size: CGSize(width: 540, height: 900))
+        defer { general.close() }
         let notice = settings.hidePrintNotice
-        window.press(tr("Show the notice before printing"))
-        XCTAssertEqual(settings.hidePrintNotice, !notice)
+        general.press(tr("Show the notice before printing"))
+        XCTAssertEqual(settings.hidePrintNotice, !notice, general.dump())
 
         XCTAssertEqual(settings.theme, .neutralGrey, "the default")
-        window.choose(AppTheme.dark.title)
+        general.choose(AppTheme.dark.title)
         XCTAssertEqual(settings.theme, .dark)
-        XCTAssertTrue(window.waitUntil { window.shows(AppTheme.dark.explanation) }, window.dump())
-        window.choose(AppTheme.neutralGrey.title)
+        XCTAssertTrue(general.waitUntil { general.shows(AppTheme.dark.explanation) }, general.dump())
+        general.choose(AppTheme.neutralGrey.title)
         XCTAssertEqual(settings.theme, .neutralGrey)
-        XCTAssertTrue(window.waitUntil { window.shows(AppTheme.neutralGrey.explanation) }, window.dump())
+        XCTAssertTrue(general.waitUntil { general.shows(AppTheme.neutralGrey.explanation) }, general.dump())
 
-        window.choose(AppLanguage.italian.nativeName)
+        general.choose(AppLanguage.italian.nativeName)
         XCTAssertEqual(settings.language, .italian)
-        XCTAssertTrue(window.waitUntil { window.shows(tr("Interface theme")) }, window.dump())
-        window.choose(AppLanguage.english.nativeName)
+        XCTAssertTrue(general.waitUntil { general.shows(tr("Interface theme")) }, general.dump())
+        general.choose(AppLanguage.english.nativeName)
         XCTAssertEqual(settings.language, .english)
 
         let name = settings.profileDisplayName
