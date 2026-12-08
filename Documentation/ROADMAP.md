@@ -277,11 +277,14 @@ Get photos into the app without first saving them as files.
 - [ ] Originals stay read-only, whatever the route; the app works on its own copy when the sharing app only lends the file for a moment.
 
 ### 1.2 - Captions, dates, frames, print queue and history
-Text and borders *around* the photo, plus bookkeeping of what was printed. Details of the frames are defined later, before 1.2 starts.
-- [ ] **Captions**: a line of text in the white margin of the sheet (font, size, position).
-- [ ] **Dates**: the date the photo was taken (from its metadata) or a chosen date, in the margin.
-- [ ] **Stamp frame**: a perforated postage-stamp edge drawn in the white margin.
-- [ ] **Christmas frames**: seasonal borders drawn in the white margin.
+Text and borders *around* the photo, plus bookkeeping of what was printed. The designs were chosen by the owner on 2026-12-07 from sheets rendered at the printer's raster (procedural artwork, no third-party graphics; codes as in the proposals). Every frame scales the photo down to make room: a 3:2 photo fills almost the whole Postcard (148 x 99 mm) without one.
+- [ ] **Captions and dates**: a line of text in the margin, with the date the photo was taken (EXIF) or a chosen date. Styles chosen: D1 Polaroid (narrow sides, wide bottom band, handwritten caption and date), D3 Classic (serif italic caption, month and year in spaced capitals), D4 Typewriter (caption and date left-aligned), D6 Discreet date (date only, small, bottom right).
+- [ ] **Stamp frame**: a perforated postage stamp on a light backdrop (#e7e2d6 for all of them), backdrop 4.2 mm and white border 3.5 mm so the photo stays large (127 x 85 mm for 3:2). Chosen: F1 Classic, F2 with thin line, caption and year as "value" (white paper), F3 with a postmark (place and date) and wavy cancel lines on the backdrop, F5 portrait photo, F6 sheets of 2 and of 4 stamps.
+- [ ] **Christmas frames**: N1 Holly (corner sprigs, red line, greeting), N2 Snowflakes on red with a white mat, N4 Candy-cane stripes (no stars), N6 Holly with two photos per sheet, N9 Green and gold (gold line frame, corner fans, gold greeting).
+- [ ] **Proposed 2026-12-08, to be chosen by the owner** (rendered examples in the proposals page; nothing decided yet):
+  - Classic frames: G1 Gallery mat (bevelled window, weighted bottom, pencil title), G2 35 mm film strip (sprocket holes, frame numbers, no real brand), G3 Deckle-edged vintage print with the month stamped in the border, G4 Album page with corner mounts that hold only the white border, G5 Washi tape on the white border, G6 Retro "Saluti da" postcard lettering with the place name.
+  - Automatic texts: T1 Place from the photo's GPS (name through macOS reverse geocoding, which needs the network; coordinates without it) with the date; T2 Month calendar under the photo (one photo per sheet, Sundays and holidays in red).
+  - Other occasions: S1 Birthday (confetti, balloons), S2 Valentine's Day (hearts), S3 Easter (daisies, eggs, grass), S4 New Year (fireworks, gold greeting).
 - [ ] **Print queue and history**: sheets waiting to be printed, a record of what was printed and when, reprint with the same settings.
 - [ ] **Paper and ink left**: count the sheets printed since a new pack and ink cassette were loaded (and read what the printer itself reports, if it reports anything over AirPrint: to be checked on the owner's printer).
 - Captions, dates and frames are drawn only in the margins, on top of the white: the photo keeps its colours, its whole picture and its proportions, and is corrected exactly as without them.
