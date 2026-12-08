@@ -568,6 +568,7 @@ struct ContentView: View {
         statusKind = .success
     }
 
+
     private func saveToRememberedFolder() {
         do {
             guard let folder = try settings.resolveSaveFolderURL() else {

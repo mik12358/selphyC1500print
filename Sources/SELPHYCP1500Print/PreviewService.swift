@@ -6,8 +6,7 @@ import SELPHYColorCore
 /// Soft-proof preview: how a photo is expected to look on paper, with and without the
 /// pre-correction, computed from the printer profile's own forward model (A2B).
 ///
-/// This is a model-based simulation shown on the display, not a print proof, and it has not
-/// been validated with physical prints.
+/// This is a model-based simulation shown on the display, not a print proof.
 enum PreviewService {
     /// The three renderings, all with the EXIF orientation applied.
     struct Preview {

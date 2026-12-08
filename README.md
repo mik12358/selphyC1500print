@@ -9,10 +9,13 @@ processing, shows you on screen what the print will look like, and sends it to t
 at the printer's native 300 dpi, without rescaling or converting it again.
 
 [**Download the latest version**](https://github.com/mspinolo/selphyC1500print/releases) ·
-[User guide](Documentation/USER_GUIDE.md) ·
-[☕ Buy me a coffee](https://buymeacoffee.com/mich12358)
+[User guide](Documentation/USER_GUIDE.md)
 
-![The main window: a photo's predicted print without correction (left) and with correction (right)](Documentation/images/main-window.png)
+<a href="https://buymeacoffee.com/mich12358"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy me a coffee" height="50"></a>
+
+The app is free. If it gives you better prints, a coffee helps keep it going. ☕
+
+![The main window: the predicted print of a landscape without correction (left) and with correction (right)](Documentation/images/main-window.png)
 
 ## What you get
 
@@ -34,13 +37,15 @@ at the printer's native 300 dpi, without rescaling or converting it again.
   in a blind order, measures the prints from scanner scans and tells you which settings give the
   most faithful prints.
 
-![Full-screen comparison: without correction on the left, with correction on the right](Documentation/images/full-screen-compare.png)
+![Full-screen comparison of a portrait: without correction on the left, with correction on the right](Documentation/images/full-screen-compare.png)
 
 | Photos on the sheets | Statistics of the colour deviation |
 |---|---|
-| ![Four photos arranged two per sheet](Documentation/images/sheets.png) | ![Statistics window with the colour deviation of every photo](Documentation/images/statistics.png) |
+| ![Three photos arranged two per sheet](Documentation/images/sheets.png) | ![Statistics window with the colour deviation of every photo](Documentation/images/statistics.png) |
 
-*Screenshots made by the automated tests, with synthetic test pictures.*
+*Screenshots made by the automated tests in the dark theme, with the test pictures of the validation
+assistant: "Tuscan Landscape 6" by Martin Falbisoner (CC BY-SA), "Mother Nature, Summer" by Autumn
+Goodman (CC0) and a copyright-free portrait among leaves (details and licences in `Packaging/TestPhotos/CREDITS.md`).*
 
 ## Get started
 
@@ -59,18 +64,21 @@ step by step in the [user guide](Documentation/USER_GUIDE.md).
 
 ## Good to know
 
-- The colours on screen and on paper are the profile's **prediction**. The physical checks are
-  under way; the first measuring session suggests that the correction helps. The plan and the evidence so
-  far are in the [roadmap](Documentation/ROADMAP.md).
+- **Checked on real prints.** Corrected and uncorrected prints were measured with a scanner: the
+  correction brings the colours closer to the photo. The preview remains the profile's prediction,
+  not a print proof. The evidence is in the [roadmap](Documentation/ROADMAP.md) (track P).
 - For the best results, give the app the photo as it leaves your editor (16 bits, profile
   embedded), judge colours on a calibrated display, and print from the app rather than from
   the saved copies. More tips in [How it works](Documentation/HOW_IT_WORKS.md).
 - Nothing is sent over the network.
 
-## Support the project
+## ☕ Support the project
 
-SELPHY CP1500 Print is free. If it gives you better prints and you would like to support it,
-you can [buy me a coffee](https://buymeacoffee.com/mich12358). Thank you!
+SELPHY CP1500 Print is free, with no ads and no subscriptions. If it gives you better prints and
+you would like to support its development, **[buy me a coffee](https://buymeacoffee.com/mich12358)**.
+Thank you!
+
+<a href="https://buymeacoffee.com/mich12358"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy me a coffee" height="50"></a>
 
 ## Credits
 
