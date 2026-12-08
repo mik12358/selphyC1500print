@@ -41,9 +41,10 @@ struct SettingsView: View {
             }
             .pickerStyle(.segmented)
             .labelsHidden()
-            // A fixed width: the control does not resize (and animate) when the language changes.
             .frame(width: 300)
-            .transaction { $0.animation = nil }
+            // Rebuilt for each language: the segmented control keeps the segment widths of its
+            // first labels, so after a round trip through Italian it would not look as before.
+            .id(settings.language)
             .padding(.top, Design.s)
             switch tab {
             case .colour:
