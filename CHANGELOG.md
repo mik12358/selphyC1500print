@@ -13,7 +13,7 @@ checklist in `Documentation/RELEASE.md` is fully ticked.
   rank *Alternate*: it never becomes their default app), so it is offered in the Finder's Open
   With menu and takes photos dropped on its Dock icon, also those AirDrop received from an iPhone
   (in Downloads).
-- **AirDrop, automatically** (Settings > AirDrop, off by default; owner's choice 2026-12-07):
+- **AirDrop, automatically** (Settings > Files > AirDrop, off by default; owner's choice 2026-12-07):
   with Downloads chosen once (read-only access), the photos that arrive there with AirDrop while
   the app is open join the list by themselves. Only new photos, only those macOS marks as
   received with AirDrop (quarantine agent of the sharing service), only once each and when
@@ -40,6 +40,13 @@ checklist in `Documentation/RELEASE.md` is fully ticked.
   `scripts/verify-app.sh` checks the extension in the bundle (extension point, version,
   executable, entry point, principal class, signature, sandbox). The colour pipeline is not
   touched.
+
+## [1.0.1] - 2026-12-08
+The Settings window fits the screen again: its settings are in three tabs (Colour, Files, General).
+
+### Fixed
+- **Settings window too tall** (owner, 2026-12-08): the one long form did not fit the screen. The
+  settings are now in three tabs (Colour, Files, General), each only as tall as its own content.
 
 ## [1.0.0] - 2026-12-08
 First official release: every physical check and every check on a real Mac passed; the

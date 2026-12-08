@@ -86,7 +86,7 @@ view.
   Print**, or drop photos on the app's icon in the Dock. The app is only offered: it never becomes
   the default app for your photos.
 - **AirDrop from the iPhone.** The photos AirDrop receives go to the **Downloads** folder (macOS
-  does not let you change that). To have them added by themselves, turn on **Settings > AirDrop >
+  does not let you change that). To have them added by themselves, turn on **Settings > Files > AirDrop >
   Add the photos received with AirDrop** and choose Downloads once: while the app is open, every
   photo that arrives there *with AirDrop* joins the list within a couple of seconds. The other
   downloads and the files already there are left alone, and nothing in the folder is moved or
@@ -201,7 +201,7 @@ and the assistant says so.
    made from, and one that cannot reproduce them (such as a matrix-only profile made from a TIFF)
    is flagged. **How to set up the scanning software** gives the settings for VueScan 9.8 and the
    ArgyllCMS commands for the profile. The scanner profile you choose is remembered and proposed
-   in every new session (it can also be chosen or removed in **Settings > Scanner profile**); the
+   in every new session (it can also be chosen or removed in **Settings > Files**); the
    report records its name and SHA-256, so that it is clear which profile measured the prints.
 
 *Session 2 · Printing*
@@ -279,14 +279,18 @@ Let prints rest 24 hours before scanning.
 
 ## 7. Settings
 
-Profile, rendering intent and black point compensation (BPC is always on for Perceptual and
-Saturation with a v4 profile, as the ICC specification requires), the folder for the temporary
-copies (the system one by default; a chosen folder gets a subfolder "SELPHY CP1500 Print
-temporary", and only the app's own sessions older than 24 hours are ever removed from it), the
-photos received with AirDrop (off by default; see *Photos from other apps and from the iPhone*), the
-scanner profile of the validation assistant, language (English / Italiano), interface theme
-(**neutral grey**, the default — darktable's grey, recommended when judging colours — light or
-dark), the neutral grey behind the photo in the preview, and the reminder shown before printing.
+Three tabs:
+
+- **Colour**: the printer profile (the included Farbenwerk one, or another you choose), rendering
+  intent and black point compensation (BPC is always on for Perceptual and Saturation with a v4
+  profile, as the ICC specification requires).
+- **Files**: the folder for the temporary copies (the system one by default; a chosen folder gets
+  a subfolder "SELPHY CP1500 Print temporary", and only the app's own sessions older than 24 hours
+  are ever removed from it), the photos received with AirDrop (off by default; see *Photos from
+  other apps and from the iPhone*) and the scanner profile of the validation assistant.
+- **General**: language (English / Italiano), interface theme (**neutral grey**, the default —
+  darktable's grey, recommended when judging colours — light or dark), the neutral grey behind the
+  photo in the preview, and the reminder shown before printing.
 
 ## 8. Limits
 

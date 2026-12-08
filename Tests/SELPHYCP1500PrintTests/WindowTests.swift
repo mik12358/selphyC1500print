@@ -238,6 +238,9 @@ final class WindowTests: XCTestCase {
         settings.theme = .light
         try snapshot(SettingsView().environment(settings), size: CGSize(width: 540, height: 680), name: "09-settings-light", wait: 1, to: out)
         settings.theme = .neutralGrey
+        try snapshot(SettingsView(tab: .files).environment(settings), size: CGSize(width: 540, height: 680), name: "09b-settings-files-grey", dark: true, wait: 1, to: out)
+        try snapshot(SettingsView(tab: .general).environment(settings), size: CGSize(width: 540, height: 680), name: "09c-settings-general-grey", dark: true, wait: 1, to: out)
+        settings.theme = .neutralGrey
         UserDefaults.standard.set(true, forKey: "sidebarVisible")
         let statistics = PhotoSelection()
         statistics.photos = files
