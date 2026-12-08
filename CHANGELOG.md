@@ -5,6 +5,14 @@ checklist in `Documentation/RELEASE.md` is fully ticked.
 
 ## [Unreleased]
 
+### README and support link (owner request, 2026-12-08)
+- **A shorter README** with a new introduction, what you get, screenshots of the app (made by the
+  CI with synthetic pictures), getting started in three steps and credits. The details (colour and
+  scaling, features, files, tests, build) moved to `Documentation/HOW_IT_WORKS.md`; nothing was
+  dropped.
+- **Support link** ("Buy me a coffee", https://buymeacoffee.com/mich12358) in the README and in the
+  About window.
+
 ## [0.0.23] - 2026-12-08
 Twenty-third pre-release: the Farbenwerk profile is included in the app with Farbenwerk's
 permission (nothing to choose in Settings); the validation report puts a summary first and writes a

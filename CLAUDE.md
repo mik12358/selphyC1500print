@@ -3,7 +3,7 @@
 A native macOS app (Swift 6, SwiftUI, macOS 27) that pre-corrects photos for the Canon SELPHY
 CP1500 with the printer's Farbenwerk ICC profile and prints them as the printer's own 300 dpi
 raster. The colour conversion is a portable C core on LittleCMS (`Sources/SELPHYColorCore`,
-vendored LittleCMS in `Sources/CLittleCMS`). What the app does and how: `README.md`; for users:
+vendored LittleCMS in `Sources/CLittleCMS`). What the app does: `README.md`; how: `Documentation/HOW_IT_WORKS.md`; for users:
 `Documentation/USER_GUIDE.md`; plan, open items and evidence levels: `Documentation/ROADMAP.md`;
 history: `CHANGELOG.md`; versions and releases: `Documentation/RELEASE.md`.
 
@@ -44,7 +44,7 @@ history: `CHANGELOG.md`; versions and releases: `Documentation/RELEASE.md`.
   entry in the CHANGELOG.
 - **Scaling never changes a photo's proportions** (no stretching; whole photos with white margins
   unless the owner chose *Fill* for one photo per sheet).
-- Keep `README.md`, `Documentation/USER_GUIDE.md`, `CHANGELOG.md` and `Documentation/ROADMAP.md`
+- Keep `README.md`, `Documentation/HOW_IT_WORKS.md`, `Documentation/USER_GUIDE.md`, `CHANGELOG.md` and `Documentation/ROADMAP.md`
   in step with every user-visible change. Describe only what the app really does.
 - Tests: XCTest in `Tests/SELPHYCP1500PrintTests`. In CI the tests that compute run in parallel
   (one process per test), so they must not share state (own temporary folders, own settings
