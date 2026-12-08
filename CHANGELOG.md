@@ -25,7 +25,7 @@ checklist in `Documentation/RELEASE.md` is fully ticked.
   then fills it (seen in the log on the owner's Mac): a new photo file first seen empty is taken
   as an AirDrop transfer (owner's rule) and followed for as long as the app is open, then handed
   over once complete and marked by AirDrop (the mark checked right before, as a second safety);
-  a photo that appears whole needs the mark within 30 seconds, or it is left alone.
+  a photo that appears whole needs the mark within 120 seconds (AirDrop can be slow), or it is left alone.
 - Photos that another app only lends (temporary files, other apps' containers) are copied into
   the app's own folder of received photos, emptied at every launch; the originals are only read.
   The status line says how many photos were added and how many files were left out.

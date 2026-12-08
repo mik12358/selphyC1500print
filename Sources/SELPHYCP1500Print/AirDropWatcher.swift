@@ -32,7 +32,7 @@ struct AirDropWatcher {
 
     /// How long a complete photo without the AirDrop mark is looked at again before it is left
     /// alone: macOS can mark it a moment after it is written.
-    static let markWait: TimeInterval = 30
+    static let markWait: TimeInterval = 120
 
     init(folder: URL, deliveredByAirDrop: @escaping (URL) -> Bool = { AirDropWatcher.isFromAirDrop($0) }) {
         self.folder = folder
