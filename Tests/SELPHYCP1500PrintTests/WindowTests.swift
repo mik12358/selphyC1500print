@@ -261,6 +261,34 @@ final class WindowTests: XCTestCase {
                      name: "13-fullscreen-side-by-side", dark: true, wait: 2, to: out)
         full.stop()
 
+        // The README's screenshots: the dark theme, with the two portraits and the landscape of the
+        // validation assistant's test pictures (free licences, see Packaging/TestPhotos/CREDITS.md).
+        let examples = [PhotoRole.landscape, .portraitFlowers, .portraitLeaves].compactMap { BuiltInTestPhotos.url(for: $0) }
+        if examples.count == 3 {
+            settings.theme = .dark
+            UserDefaults.standard.set(true, forKey: "sidebarVisible")
+            UserDefaults.standard.set(true, forKey: "inspectorVisible")
+            try snapshot(ContentView(initialPhotos: examples).environment(settings).environment(selection), size: size,
+                         name: "readme-1-main-dark", dark: true, wait: 10, to: out)
+            let readmeFull = FullScreenModel(photos: examples, current: examples[1], settings: settings, selection: nil)
+            readmeFull.autoHidesHUD = false
+            readmeFull.backingScale = 1
+            readmeFull.start()
+            try snapshot(FullScreenView(model: readmeFull).environment(settings), size: CGSize(width: 1280, height: 800),
+                         name: "readme-2-fullscreen-compare", dark: true, wait: 10, to: out)
+            readmeFull.stop()
+            let readmeSheets = SheetArrangement(places: [examples[1], examples[2], examples[0], nil], perSheet: 2)
+            try snapshot(SheetsLayoutView(arrangement: readmeSheets, layout: .two, listPhotos: examples, current: examples[0], onChange: { _ in })
+                            .environment(settings).background(ThemePalette.middleGrey),
+                         size: CGSize(width: 760, height: 560), name: "readme-3-sheets", dark: true, wait: 4, to: out)
+            let readmeStatistics = PhotoSelection()
+            readmeStatistics.photos = examples
+            readmeStatistics.selected = examples[0]
+            try snapshot(StatisticsView().environment(settings).environment(readmeStatistics),
+                         size: CGSize(width: 920, height: 760), name: "readme-4-statistics-dark", dark: true, wait: 12, to: out)
+            settings.theme = .neutralGrey
+        }
+
         // The ΔE00 distribution scope (below the fold of the Statistics window), on the four axes.
         if let profilePath = ProcessInfo.processInfo.environment["SELPHY_TEST_PRINTER_PROFILE"] {
             let profile = try Data(contentsOf: URL(fileURLWithPath: profilePath))
