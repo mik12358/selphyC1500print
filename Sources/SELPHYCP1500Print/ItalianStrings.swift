@@ -131,6 +131,7 @@ enum ItalianStrings {
         "Drop photos here": "Trascina qui le fotografie",
         "General": "Generale",
         "Colour": "Colore",
+        "Settings": "Impostazioni",
         "Files": "File",
         "Open Settings…": "Apri Impostazioni…",
         "Remove from list": "Rimuovi dall'elenco",
