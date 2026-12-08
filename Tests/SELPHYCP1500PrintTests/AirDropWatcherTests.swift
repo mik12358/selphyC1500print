@@ -49,22 +49,34 @@ final class AirDropWatcherTests: XCTestCase {
         XCTAssertEqual(watch.scan().map(\.lastPathComponent), [photo.lastPathComponent])
     }
 
-    /// As on the owner's Mac: AirDrop creates the file empty and unmarked, then fills and marks it.
-    func testAnEmptyUnmarkedFileIsWaitedForUntilAirDropFillsAndMarksIt() throws {
+    /// As on the owner's Mac: AirDrop creates the photo empty and unmarked, then fills it. A new
+    /// photo first seen empty is an AirDrop transfer, followed however long it takes.
+    func testAPhotoFirstSeenEmptyIsFollowedUntilCompleteAndHandedOver() throws {
+        let downloads = try folder()
+        var watch = AirDropWatcher(folder: downloads, deliveredByAirDrop: { _ in false })
+        let start = Date()
+        let photo = try write("IMG_4543.heic", in: downloads, "")
+        try write("notes.txt", in: downloads, "")
+        XCTAssertEqual(watch.scan(now: start), [])
+        XCTAssertEqual(watch.scan(now: start + 2), [], "empty: waited for")
+        XCTAssertEqual(watch.scan(now: start + 600), [], "for as long as it takes")
+        try Data("the whole photo".utf8).write(to: photo)
+        XCTAssertEqual(watch.scan(now: start + 602), [], "it grew")
+        XCTAssertEqual(watch.scan(now: start + 604).map(\.lastPathComponent), ["IMG_4543.heic"], "complete: handed over, mark or not")
+        XCTAssertEqual(watch.scan(now: start + 606), [])
+    }
+
+    /// A photo that appears whole needs the AirDrop mark, which can come a moment later.
+    func testAPhotoThatAppearsWholeWaitsForTheMark() throws {
         let downloads = try folder()
         var marked = false
         var watch = AirDropWatcher(folder: downloads, deliveredByAirDrop: { _ in marked })
         let start = Date()
-        let photo = try write("IMG_4543.heic", in: downloads, "")
+        try write("IMG_1.jpg", in: downloads)
         XCTAssertEqual(watch.scan(now: start), [])
-        XCTAssertEqual(watch.scan(now: start + 2), [], "empty: waited for")
-        XCTAssertEqual(watch.scan(now: start + 4), [])
-        try Data("the whole photo".utf8).write(to: photo)
-        XCTAssertEqual(watch.scan(now: start + 6), [], "it grew")
-        XCTAssertEqual(watch.scan(now: start + 8), [], "complete but not marked yet: looked at again")
+        XCTAssertEqual(watch.scan(now: start + 2), [], "complete but not marked yet: looked at again")
         marked = true
-        XCTAssertEqual(watch.scan(now: start + 10).map(\.lastPathComponent), ["IMG_4543.heic"])
-        XCTAssertEqual(watch.scan(now: start + 12), [])
+        XCTAssertEqual(watch.scan(now: start + 4).map(\.lastPathComponent), ["IMG_1.jpg"])
     }
 
     func testAPhotoNeverMarkedIsLeftAloneAfterTheWait() throws {

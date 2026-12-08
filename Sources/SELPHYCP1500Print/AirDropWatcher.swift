@@ -24,6 +24,10 @@ struct AirDropWatcher {
     private var seen: Set<String> = []
     /// New files not decided yet: their size at the last scan and since when it has not changed.
     private var pending: [String: (size: Int, since: Date)] = [:]
+    /// New photos first seen empty: AirDrop creates what it receives empty and fills it later
+    /// (owner's rule, 2026-12-08: a new empty photo file is an AirDrop transfer). They are
+    /// followed for as long as the app is open and handed over once complete, mark or not.
+    private var bornEmpty: Set<String> = []
 
     /// How long a complete photo without the AirDrop mark is looked at again before it is left
     /// alone: macOS can mark it a moment after it is written.
@@ -38,25 +42,28 @@ struct AirDropWatcher {
     /// The photos that arrived with AirDrop since the last scan and are complete.
     ///
     /// AirDrop first creates the received file empty and without its quarantine mark, then fills
-    /// it (seen on the owner's Mac, 2026-12-08): an empty file is only waited for; a file is
-    /// decided once it is not empty and its size did not change since the previous scan; a photo
-    /// without the mark is looked at again for `markWait` seconds before it is left alone.
+    /// it (seen on the owner's Mac, 2026-12-08): an empty file is only waited for, as long as it
+    /// takes; a file is decided once it is not empty and its size did not change since the
+    /// previous scan. A photo first seen empty is taken as an AirDrop transfer; any other photo
+    /// needs the AirDrop mark, looked at again for `markWait` seconds before it is left alone.
     mutating func scan(now: Date = Date()) -> [URL] {
         var ready: [URL] = []
         lastScanReadable = (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) != nil
         for url in Self.entries(in: folder) where !seen.contains(url.path) {
             let path = url.path
             let size = Self.size(of: url)
+            if size == 0 && pending[path] == nil && PhotoImport.isSupported(url) { bornEmpty.insert(path) }
             guard let last = pending[path], last.size == size, size > 0 else {
                 if pending[path]?.size != size { pending[path] = (size, now) }
                 continue
             }
             let photo = PhotoImport.isSupported(url)
-            let airDrop = photo && deliveredByAirDrop(url)
+            let airDrop = photo && (bornEmpty.contains(path) || deliveredByAirDrop(url))
             let waited = now.timeIntervalSince(last.since)
             guard airDrop || !photo || waited >= Self.markWait else { continue }
             seen.insert(path)
             pending[path] = nil
+            bornEmpty.remove(path)
             Self.log.info("New file \(url.lastPathComponent, privacy: .public), \(size) bytes, photo \(photo), AirDrop \(airDrop), quarantine \(Self.quarantine(of: url) ?? "none", privacy: .public)")
             if airDrop { ready.append(url) }
         }
