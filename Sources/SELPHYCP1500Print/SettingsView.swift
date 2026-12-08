@@ -41,7 +41,9 @@ struct SettingsView: View {
             }
             .pickerStyle(.segmented)
             .labelsHidden()
-            .fixedSize()
+            // A fixed width: the control does not resize (and animate) when the language changes.
+            .frame(width: 300)
+            .transaction { $0.animation = nil }
             .padding(.top, Design.s)
             switch tab {
             case .colour:
