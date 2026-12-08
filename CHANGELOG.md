@@ -5,6 +5,9 @@ checklist in `Documentation/RELEASE.md` is fully ticked.
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-12-08
+The Settings window fits the screen again: its settings are in three tabs (Colour, Files, General).
+
 ### Fixed
 - **Settings window too tall** (owner, 2026-12-08): the one long form did not fit the screen. The
   settings are now in three tabs (Colour, Files, General), each only as tall as its own content.

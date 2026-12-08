@@ -6,7 +6,7 @@ Working plan for `selphyC1500print`. The repository is the source of truth; upda
 
 A native macOS utility that pre-corrects photos for the Canon SELPHY CP1500 using the Farbenwerk CP1500 ICC profile, with a transparent, reproducible colour pipeline and safe handling of originals. The colour model comes from the vendor (Farbenwerk profile); the physical track (P) checked it on real prints, measured with a scanner, and the owner confirmed every physical and real-Mac check (2026-12-08): the "experimental" label is dropped for 1.0.
 
-## Where the project stands (2026-12-08, release 1.0.0)
+## Where the project stands (2026-12-08, release 1.0.1)
 
 The plan beyond the pre-releases (1.0, 1.1, 1.2 and the non-goals) is under "Future releases", after the milestones.
 
