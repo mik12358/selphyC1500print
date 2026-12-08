@@ -5,6 +5,29 @@ checklist in `Documentation/RELEASE.md` is fully ticked.
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-08 (experimental branch, not released from main)
+Built on 1.1 (which includes 1.0.0): print queue, history and ink and paper count. Captions,
+dates and frames are not in it yet.
+
+### Added (1.2, part one)
+- **Print queue**: *File > Add to Print Queue* (⌥⌘P) keeps the sheets of the corrected copies
+  as the printer's own raster, made with the current settings for the proposed printer and
+  paper; they wait across launches in *Window > Print Queue and History* (⇧⌘P), can be
+  reordered, removed, printed one by one or all in order.
+- **History**: every sheet printed from the main window or the queue is recorded with its
+  photos, settings, printer, paper and time and whether it came out; *Print again* sends the
+  same raster, dot for dot (on another paper the whole sheet is fitted into it). The 15 most
+  recent sheets are kept for printing again by default, 500 lines in all.
+- **Settings > Print queue and history**: the folder the sheets are kept in (the app's own, or
+  a subfolder of a folder chosen; changing it moves the files, nothing else there is touched)
+  and how many printed sheets are kept for printing again (15 by default, 1 to 200).
+- **Ink and paper left**: the app counts the prints left in the ink cassette (36, 54 or 18 when
+  loaded) and the sheets in the paper cassette (up to 18), gives back sheets that did not print,
+  warns before printing more than is left; validation sheets count too. The window also shows
+  the levels the printer reports over AirPrint (`marker-levels`), if it reports any.
+- Colour pipeline unchanged: a queued or reprinted sheet is the raster the print path already
+  made; nothing is converted, corrected, cropped or rescaled again.
+
 ### Added (1.1, feature branch: ready and checked on the owner's Mac, merged after 1.0)
 - **Share menu**: a Share extension, *SELPHY CP1500 Print* in the Share menu of Photos, the
   Finder, Preview, Safari and the other apps that share images. The shared photos, copied byte
