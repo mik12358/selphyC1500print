@@ -5,7 +5,7 @@ checklist in `Documentation/RELEASE.md` is fully ticked.
 
 ## [Unreleased]
 
-### Added (1.1, feature branch: merged after 1.0)
+### Added (1.1, feature branch: ready and checked on the owner's Mac, merged after 1.0)
 - **Share menu**: a Share extension, *SELPHY CP1500 Print* in the Share menu of Photos, the
   Finder, Preview, Safari and the other apps that share images. The shared photos, copied byte
   for byte, open in the app and join the list as if dropped on it.
