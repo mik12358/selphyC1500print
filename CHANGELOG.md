@@ -21,7 +21,9 @@ checklist in `Documentation/RELEASE.md` is fully ticked.
   and the photos added, or why the folder cannot be read; the watch logs what it sees (subsystem
   `it.spinolo.selphycp1500print`, category AirDrop). It restarts only when the folder is chosen
   or the option turned off, not when its bookmark is renewed (first test on the owner's Mac: the
-  photo was not picked up).
+  photo was not picked up). AirDrop first creates the received file empty and without its mark,
+  then fills it (seen in the log on the owner's Mac): empty files are waited for, and a complete
+  photo without the mark is looked at again for 30 seconds before it is left alone.
 - Photos that another app only lends (temporary files, other apps' containers) are copied into
   the app's own folder of received photos, emptied at every launch; the originals are only read.
   The status line says how many photos were added and how many files were left out.

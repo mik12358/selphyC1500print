@@ -49,6 +49,35 @@ final class AirDropWatcherTests: XCTestCase {
         XCTAssertEqual(watch.scan().map(\.lastPathComponent), [photo.lastPathComponent])
     }
 
+    /// As on the owner's Mac: AirDrop creates the file empty and unmarked, then fills and marks it.
+    func testAnEmptyUnmarkedFileIsWaitedForUntilAirDropFillsAndMarksIt() throws {
+        let downloads = try folder()
+        var marked = false
+        var watch = AirDropWatcher(folder: downloads, deliveredByAirDrop: { _ in marked })
+        let start = Date()
+        let photo = try write("IMG_4543.heic", in: downloads, "")
+        XCTAssertEqual(watch.scan(now: start), [])
+        XCTAssertEqual(watch.scan(now: start + 2), [], "empty: waited for")
+        XCTAssertEqual(watch.scan(now: start + 4), [])
+        try Data("the whole photo".utf8).write(to: photo)
+        XCTAssertEqual(watch.scan(now: start + 6), [], "it grew")
+        XCTAssertEqual(watch.scan(now: start + 8), [], "complete but not marked yet: looked at again")
+        marked = true
+        XCTAssertEqual(watch.scan(now: start + 10).map(\.lastPathComponent), ["IMG_4543.heic"])
+        XCTAssertEqual(watch.scan(now: start + 12), [])
+    }
+
+    func testAPhotoNeverMarkedIsLeftAloneAfterTheWait() throws {
+        let downloads = try folder()
+        var watch = watcher(downloads)
+        let start = Date()
+        try write("browser.jpg", in: downloads)
+        XCTAssertEqual(watch.scan(now: start), [])
+        XCTAssertEqual(watch.scan(now: start + 2), [])
+        XCTAssertEqual(watch.scan(now: start + AirDropWatcher.markWait), [], "left alone, never handed over")
+        XCTAssertEqual(watch.seenCount, 1)
+    }
+
     func testPhotosReceivedTogetherInAFolderAreFound() throws {
         let downloads = try folder()
         var watch = watcher(downloads)
