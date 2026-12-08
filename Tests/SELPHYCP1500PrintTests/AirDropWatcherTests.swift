@@ -49,11 +49,13 @@ final class AirDropWatcherTests: XCTestCase {
         XCTAssertEqual(watch.scan().map(\.lastPathComponent), [photo.lastPathComponent])
     }
 
-    /// As on the owner's Mac: AirDrop creates the photo empty and unmarked, then fills it. A new
-    /// photo first seen empty is an AirDrop transfer, followed however long it takes.
-    func testAPhotoFirstSeenEmptyIsFollowedUntilCompleteAndHandedOver() throws {
+    /// As on the owner's Mac: AirDrop creates the photo empty and unmarked, then fills and marks
+    /// it. A new photo first seen empty is followed however long it takes, until it is complete
+    /// and marked.
+    func testAPhotoFirstSeenEmptyIsFollowedUntilCompleteAndMarked() throws {
         let downloads = try folder()
-        var watch = AirDropWatcher(folder: downloads, deliveredByAirDrop: { _ in false })
+        var marked = false
+        var watch = AirDropWatcher(folder: downloads, deliveredByAirDrop: { _ in marked })
         let start = Date()
         let photo = try write("IMG_4543.heic", in: downloads, "")
         try write("notes.txt", in: downloads, "")
@@ -62,8 +64,11 @@ final class AirDropWatcherTests: XCTestCase {
         XCTAssertEqual(watch.scan(now: start + 600), [], "for as long as it takes")
         try Data("the whole photo".utf8).write(to: photo)
         XCTAssertEqual(watch.scan(now: start + 602), [], "it grew")
-        XCTAssertEqual(watch.scan(now: start + 604).map(\.lastPathComponent), ["IMG_4543.heic"], "complete: handed over, mark or not")
-        XCTAssertEqual(watch.scan(now: start + 606), [])
+        XCTAssertEqual(watch.scan(now: start + 604), [], "complete, not marked yet")
+        XCTAssertEqual(watch.scan(now: start + 1200), [], "still followed, past the wait for other photos")
+        marked = true
+        XCTAssertEqual(watch.scan(now: start + 1202).map(\.lastPathComponent), ["IMG_4543.heic"], "complete and marked")
+        XCTAssertEqual(watch.scan(now: start + 1204), [])
     }
 
     /// A photo that appears whole needs the AirDrop mark, which can come a moment later.

@@ -26,7 +26,8 @@ struct AirDropWatcher {
     private var pending: [String: (size: Int, since: Date)] = [:]
     /// New photos first seen empty: AirDrop creates what it receives empty and fills it later
     /// (owner's rule, 2026-12-08: a new empty photo file is an AirDrop transfer). They are
-    /// followed for as long as the app is open and handed over once complete, mark or not.
+    /// followed for as long as the app is open and handed over once complete and marked by AirDrop
+    /// (the mark checked right before, as a second safety).
     private var bornEmpty: Set<String> = []
 
     /// How long a complete photo without the AirDrop mark is looked at again before it is left
@@ -44,8 +45,9 @@ struct AirDropWatcher {
     /// AirDrop first creates the received file empty and without its quarantine mark, then fills
     /// it (seen on the owner's Mac, 2026-12-08): an empty file is only waited for, as long as it
     /// takes; a file is decided once it is not empty and its size did not change since the
-    /// previous scan. A photo first seen empty is taken as an AirDrop transfer; any other photo
-    /// needs the AirDrop mark, looked at again for `markWait` seconds before it is left alone.
+    /// previous scan, and a photo is handed over only with the AirDrop mark. A photo first seen
+    /// empty is an AirDrop transfer in progress: it is followed, mark included, as long as the app
+    /// is open; any other photo gets `markWait` seconds for its mark before it is left alone.
     mutating func scan(now: Date = Date()) -> [URL] {
         var ready: [URL] = []
         lastScanReadable = (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) != nil
@@ -58,9 +60,10 @@ struct AirDropWatcher {
                 continue
             }
             let photo = PhotoImport.isSupported(url)
-            let airDrop = photo && (bornEmpty.contains(path) || deliveredByAirDrop(url))
+            let airDrop = photo && deliveredByAirDrop(url)
             let waited = now.timeIntervalSince(last.since)
-            guard airDrop || !photo || waited >= Self.markWait else { continue }
+            let keepWaiting = photo && !airDrop && (bornEmpty.contains(path) || waited < Self.markWait)
+            if keepWaiting { continue }
             seen.insert(path)
             pending[path] = nil
             bornEmpty.remove(path)
