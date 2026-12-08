@@ -179,7 +179,7 @@ struct ValidationAssistantView: View {
     }
 
     func isDone(_ item: ValidationStep) -> Bool {
-        model.isDone(item, profileChosen: settings.profileBookmark != nil)
+        model.isDone(item, profileChosen: settings.hasProfile)
     }
 
     // MARK: Layout helpers
@@ -299,10 +299,10 @@ struct ValidationAssistantView: View {
             note(model.data.mode == .scanner
                  ? tr("With a flatbed scanner and its ICC profile the prints are measured: the result is an estimate of the printed colours (not a spectrophotometer), good at telling the variants apart. You also need a physical ColorChecker to check the scanner.")
                  : tr("Without a scanner the corrected and original prints of the same pictures are compared by eye, side by side under neutral light, without knowing which is which."))
-            if settings.profileBookmark == nil {
+            if !settings.hasProfile {
                 Label(tr("Choose the printer ICC profile in Settings first."), systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
             } else {
-                Label(trf("Printer profile: %@", settings.profileDisplayName), systemImage: "checkmark.circle").foregroundStyle(.secondary)
+                Label(trf("Printer profile: %@", settings.activeProfileName), systemImage: "checkmark.circle").foregroundStyle(.secondary)
             }
             Button(tr("Start a new session…")) { confirmingReset = true }
         }

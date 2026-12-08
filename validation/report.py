@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Merges the per-variant results into one report and checks the pre-declared gates.
 
-    python3 validation/report.py --results results --printer-icc ICC-Profile165-CP1500.icc \
+    python3 validation/report.py --results results --printer-icc ICC-Profile165-CP1500c.icc \
         --manifest validation/charts/selphy_chart_v1.json --out results/REPORT.md
 
 Variants (printer's Image Optimize setting in brackets): V0 original (OFF), V1 corrected perceptual (OFF),
@@ -129,7 +129,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--results", default="results")
     parser.add_argument("--manifest", default="validation/charts/selphy_chart_v1.json")
-    parser.add_argument("--printer-icc", default="ICC-Profile165-CP1500.icc")
+    parser.add_argument("--printer-icc", default="ICC-Profile165-CP1500c.icc")
     parser.add_argument("--out", default="results/REPORT.md")
     args = parser.parse_args()
     results = load_results(args.results)

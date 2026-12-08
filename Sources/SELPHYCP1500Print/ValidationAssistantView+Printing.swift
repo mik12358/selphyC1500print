@@ -34,7 +34,7 @@ extension ValidationAssistantView {
                     filesStepRow(3, done: model.data.exportedAt != nil, title: tr("Export the files to print"),
                                  detail: tr("Writes one file per sheet, named only by its code, into a folder you choose, with the key in a separate folder: open it only after scanning.")) {
                         Button(tr("Export the files to print…")) { exportPrintSet() }
-                            .disabled(model.data.plan.isEmpty || settings.profileBookmark == nil)
+                            .disabled(model.data.plan.isEmpty || !settings.hasProfile)
                     }
                     if let exported = model.data.exportedAt {
                         note(trf("Exported on %@ to %@. Go on with Next: the sheets are printed in the next step.",

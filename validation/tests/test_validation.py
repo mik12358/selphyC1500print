@@ -23,7 +23,7 @@ import make_run_plan  # noqa: E402
 import selphy_core  # noqa: E402
 import simulate_scan  # noqa: E402
 
-PROFILE = (ROOT / "ICC-Profile165-CP1500.icc").read_bytes()
+PROFILE = (ROOT / "ICC-Profile165-CP1500c.icc").read_bytes()
 
 
 class ChartTests(unittest.TestCase):

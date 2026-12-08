@@ -14,9 +14,12 @@ ordinary sRGB-tagged files that you print as usual.
 1. Download `SELPHY-CP1500-Print-<version>-macOS.zip` from the GitHub Releases page and unzip it.
 2. The app is signed ad hoc and not notarised: the first time, right-click it and choose **Open**
    (or run `xattr -dr com.apple.quarantine "SELPHY CP1500 Print.app"` in Terminal).
-3. Open **Settings** (⌘,) and choose the Farbenwerk profile (`.icc`) with **Choose profile…**, or
-   drag the file onto the profile row. The app remembers it. The report under the name tells you
-   whether it looks like a printer profile with the tables the correction needs.
+3. The Farbenwerk profile of the CP1500 (`ICC-Profile165-CP1500c.icc`) is **included in the app**
+   and used from the first launch: there is nothing to choose. **ICC profile provided by
+   https://www.farbenwerk.com.** In **Settings** (⌘,) you can choose another profile with
+   **Choose another profile…** or by dragging an `.icc` file onto the profile row; the app
+   remembers it, and **Use the built-in profile** goes back to the included one. The report under
+   the name tells you whether it looks like a printer profile with the tables the correction needs.
 
 Requirements: macOS 27.0 or later. The printer is added in System Settings > Printers & Scanners;
 it prints through AirPrint (USB or Wi-Fi), without a Canon driver.
@@ -265,7 +268,7 @@ dark), the neutral grey behind the photo in the preview, and the reminder shown 
 | Problem | What to do |
 |---|---|
 | "can't be opened because Apple cannot check it" | right-click → Open, or the `xattr` command above |
-| no preview, message about the profile | choose the profile in Settings again (the file may have moved) |
+| no preview, message about the profile | the profile you chose may have moved: choose it again, or **Use the built-in profile** in Settings |
 | thumbnails stay grey | the file cannot be decoded by macOS; check it opens in Preview |
 | prints look washed out or too contrasty | check Image Optimize on the printer (it turns itself back on) |
 | scanner check far above 5 ΔE00 | read the findings under the result: profile applied twice / not at all, a profile that misses its own patches, wrong chart edition, an automatic scan correction on |

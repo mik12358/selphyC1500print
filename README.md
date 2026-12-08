@@ -4,12 +4,14 @@ A native macOS app that prepares photos for the Canon SELPHY CP1500 with the pri
 
 > **Status: experimental pre-release.** The pre-correction, the soft-proof preview, the analysis tools and printing through the macOS print dialog are implemented and exercised by CI. The colour model is trusted on the vendor's (Farbenwerk's) documentation and has **not** yet been validated with physical prints: the app's *Print validation assistant* (menu Advanced) is the way to do it. Plan and evidence levels: `Documentation/ROADMAP.md`.
 
+**ICC profile provided by https://www.farbenwerk.com**: the Farbenwerk profile of the SELPHY CP1500 (`ICC-Profile165-CP1500c.icc`) is included in the app and in this repository with Farbenwerk's written permission, for as long as the app is free and not offered commercially (a fork that wants to sell the app needs its own agreement with Farbenwerk).
+
 **How to use it, in detail: [`Documentation/USER_GUIDE.md`](Documentation/USER_GUIDE.md).**
 
 ## The workflow
 
 1. **Printer, once.** Add the SELPHY in System Settings > Printers & Scanners: it prints through AirPrint (USB or Wi-Fi), without a Canon driver. On the printer, switch **Image Optimize** off (Setup > Print settings); it is on by default and returns to on when the printer switches off.
-2. **Profile, once.** In **Settings**, choose the Farbenwerk profile (`.icc`). The app checks that it is a printer profile with the tables the correction needs, and remembers it.
+2. **Profile: nothing to do.** The Farbenwerk profile is included and used from the first launch. In **Settings** you can still choose another `.icc` file (the app checks that it is a printer profile with the tables the correction needs, and remembers it) and go back to the included one.
 3. **Photos.** Add JPEG, JPEG XL, HEIC, AVIF, WebP, PNG or TIFF files (8 to 16 bits per channel; HDR images are refused). The originals are only read, never modified.
 4. **Soft proof.** The preview shows the expected print without and with the correction, where the corrected print still deviates (ΔE map), shadows darker than the printer's deepest black, colours the print makes duller, and the sheet as it will be printed. The **Statistics** window measures the same predictions and compares the rendering intents. Choose the intent in the inspector.
 5. **Corrected copies.** **Generate corrected copies** (⌘R) converts every photo in the list.
@@ -79,7 +81,7 @@ cmake -S . -B build && cmake --build build && ctest --test-dir build --output-on
 SELPHY_CORE_LIB="$PWD/build/libselphy_core_shared.so" python3 -m unittest discover -s validation/tests   # .dylib on macOS
 
 # Whole application (macOS)
-SELPHY_TEST_PRINTER_PROFILE="$PWD/ICC-Profile165-CP1500.icc" swift test
+SELPHY_TEST_PRINTER_PROFILE="$PWD/ICC-Profile165-CP1500c.icc" swift test
 ```
 
 The core tests check error handling (truncated/garbage/wrong-class profiles), BPC semantics, that the optimised transform matches the exact pipeline (DeltaE2000), that the printer's own forward model reproduces the intended appearance for neutrals and skin tones, tone-curve monotonicity, 8-bit/16-bit consistency and honouring of wide-gamut source profiles. The macOS suite covers ICC inspection, buffer handling, PNG output (dimensions, sRGB tag), source immutability, batch failure cleanup, end-to-end appearance, 16-bit / linear / Display P3 inputs, the preview and full-screen pipelines, the statistics, the validation assistant (chart identical to the Python one, analysis of synthetic scans, report), window snapshots, and the **interface**: every window (main, Settings, Statistics, full screen, assistant) is opened in a real window and used as a person would, through its accessibility tree — buttons pressed, switches toggled, menus opened and items picked — checking what the window then shows and that the settings change; further tests check, from what each window draws, that it follows changes made elsewhere (language, profile, theme, preview options, selection), and that the models notify exactly the views that read them. The Python suite checks the validation tools on synthetic scans and that the app's C implementation finds the same corner marks and samples.
@@ -116,7 +118,7 @@ The plan, milestones and evidence levels are maintained in [`Documentation/ROADM
 - **Saving**: "Save" (toolbar, ⌘S) copies the corrected files to a folder you choose. Files already there are never overwritten or deleted (a number is added to the name). The save folder is remembered between launches.
 - A running conversion shows progress and can be cancelled (no files are left behind).
 - The preview is a model-based soft proof computed from the printer profile's forward model and the display's ColorSync profile: a simulation, not a print proof. It keeps its decoded and corrected data in memory, so changing a display option or going back to a photo is fast.
-- The app does not embed the ICC profile: you select it at runtime (a copy is kept at the repository root for the tests). Profiles, folders and photos are remembered with sandbox security-scoped bookmarks.
+- The Farbenwerk profile is included in the app (`Contents/Resources/ICC-Profile165-CP1500c.icc`, the same file as at the repository root, used by the tests) and used unless you choose another one in Settings. A chosen profile, folders and photos are remembered with sandbox security-scoped bookmarks.
 - The print validation assistant keeps its session (choices, results, notes) in the app's Application Support folder; scans and photos stay where you keep them. The scanner profile is remembered in the app's settings (Settings > Scanner profile) with a security-scoped bookmark.
 - Nothing is sent over the network.
 - App bundle: `scripts/make-app.sh` builds a sandboxed, ad-hoc signed `.app` (CI publishes it as an artifact); see `Documentation/RELEASE.md`.

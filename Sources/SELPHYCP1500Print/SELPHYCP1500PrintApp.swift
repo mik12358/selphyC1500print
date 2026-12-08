@@ -39,7 +39,7 @@ struct SELPHYCP1500PrintApp: App {
                     FullScreenController.shared.toggle(settings: settings, selection: selection)
                 }
                 .keyboardShortcut("f", modifiers: [.command, .shift])
-                .disabled(selection.photos.isEmpty || settings.profileBookmark == nil)
+                .disabled(selection.photos.isEmpty || !settings.hasProfile)
             }
         }
         // A window of its own (not a sheet), so that it can stay open next to the preview.
@@ -53,7 +53,7 @@ struct SELPHYCP1500PrintApp: App {
         // Advanced > Print validation assistant: the physical test, step by step (M3.3).
         Window(tr("Print validation assistant"), id: ValidationAssistantView.windowID) {
             // A saved session reopens where it was left, whatever the order of the steps.
-            ValidationAssistantView(model: validation, initialStep: validation.resumeStep(profileChosen: settings.profileBookmark != nil))
+            ValidationAssistantView(model: validation, initialStep: validation.resumeStep(profileChosen: settings.hasProfile))
                 .environment(settings)
         }
         .defaultSize(width: 1040, height: 760)
