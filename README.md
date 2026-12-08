@@ -9,8 +9,11 @@ processing, shows you on screen what the print will look like, and sends it to t
 at the printer's native 300 dpi, without rescaling or converting it again.
 
 [**Download the latest version**](https://github.com/mspinolo/selphyC1500print/releases) ·
-[User guide](Documentation/USER_GUIDE.md) ·
-[☕ Buy me a coffee](https://buymeacoffee.com/mich12358)
+[User guide](Documentation/USER_GUIDE.md)
+
+<a href="https://buymeacoffee.com/mich12358"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy me a coffee" height="50"></a>
+
+The app is free. If it gives you better prints, a coffee helps keep it going. ☕
 
 ![The main window: the predicted print of a landscape without correction (left) and with correction (right)](Documentation/images/main-window.png)
 
@@ -66,10 +69,13 @@ step by step in the [user guide](Documentation/USER_GUIDE.md).
   the saved copies. More tips in [How it works](Documentation/HOW_IT_WORKS.md).
 - Nothing is sent over the network.
 
-## Support the project
+## ☕ Support the project
 
-SELPHY CP1500 Print is free. If it gives you better prints and you would like to support it,
-you can [buy me a coffee](https://buymeacoffee.com/mich12358). Thank you!
+SELPHY CP1500 Print is free, with no ads and no subscriptions. If it gives you better prints and
+you would like to support its development, **[buy me a coffee](https://buymeacoffee.com/mich12358)**.
+Thank you!
+
+<a href="https://buymeacoffee.com/mich12358"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy me a coffee" height="50"></a>
 
 ## Credits
 

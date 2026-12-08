@@ -6,14 +6,14 @@ Working plan for `selphyC1500print`. The repository is the source of truth; upda
 
 A native macOS utility that pre-corrects photos for the Canon SELPHY CP1500 using the Farbenwerk CP1500 ICC profile, with a transparent, reproducible colour pipeline and safe handling of originals. The colour model comes from the vendor (Farbenwerk profile); the physical track (P) checked it on real prints, measured with a scanner, and the owner confirmed every physical and real-Mac check (2026-12-08): the "experimental" label is dropped for 1.0.
 
-## Where the project stands (2026-12-08, release 0.0.23)
+## Where the project stands (2026-12-08, release 1.0.0)
 
 The plan beyond the pre-releases (1.0, 1.1, 1.2 and the non-goals) is under "Future releases", after the milestones.
 
 - Implemented and tested in CI: the whole software path. Correction in the portable LittleCMS core (16-bit, result tagged sRGB); soft-proof preview and analysis tools (dE00 maps, statistics, gamut plots); saving the corrected copies without touching the originals; printing as the printer's own 300 dpi raster through the macOS print dialog, one, two or four photos per sheet; the print validation assistant; inputs JPEG, JPEG XL, PNG, TIFF, HEIC/HEIF, AVIF and WebP. Last CI on `next`: 204 macOS tests, 0 failures, plus the Linux core suite.
 - Validated on physical prints (track P): the first session (2026-12-07, scanner-measured, one sheet per variant) shows the correction helps (paired -2.2 dE00 on two pairs), Perceptual stays the default and Image Optimize must stay off; the remaining checks (route, borderless border, black-and-white) and every check on a real Mac were confirmed by the owner on 2026-12-08. Evidence level: a scanner with a ColorChecker-made profile, not a spectrophotometer; the known offset from the profile's model is recorded below.
 - The Farbenwerk profile (`ICC-Profile165-CP1500c.icc`, ICC v4.3) is committed at the repository root and included in the app, with Farbenwerk's written permission (2026-12-08; free, non-commercial, with a credit): see "1.0c". CI uses the committed copy.
-- What remains for 1.0: the release itself (owner's go-ahead). The checks once listed here are closed just below.
+- 1.0.0 released on 2026-12-08 (owner's go-ahead); next are 1.1 and 1.2. The checks once listed here are closed just below.
 
 ## Open items at a glance
 
@@ -239,7 +239,7 @@ Owner feedback (2026-11-24, screenshot of release 0.0.1): the window is unattrac
 
 Three releases, in this order (named 1.0, 1.1 and 1.2 by the owner). Each starts only when the previous one is published; details are proposed to the owner before work begins.
 
-### 1.0 - Official release, after the physical checks
+### 1.0 - Official release, after the physical checks (released as 1.0.0, 2026-12-08)
 The `0.0.x` pre-releases end here. 1.0 is published once **every physical check on test prints is done** (track P, the checks on a real Mac and printer listed under "Open items at a glance") and the results are written in this file. Checklist: `Documentation/RELEASE.md`.
 - [x] Track P completed (owner, 2026-12-08): Image Optimize, route equivalence, the 2 mm border of two and four photos per sheet, black-and-white recommendation, physical validation of the correction; the "experimental" wording revised from the evidence.
 - [x] Checks on a real Mac completed (owner, 2026-12-08: all OK).

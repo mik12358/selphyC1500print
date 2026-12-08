@@ -33,7 +33,8 @@ history: `CHANGELOG.md`; versions and releases: `Documentation/RELEASE.md`.
 3. `gh workflow run "macOS build" --repo mspinolo/selphyC1500print --ref main -f release=true`.
    The workflow reuses the app built and verified on `next` for the same commit, runs the 24 MP
    image tests, creates the tag and publishes the zip and its SHA-256.
-4. Versions are `0.0.x` pre-releases, ad-hoc signed, not notarised, until the owner decides otherwise.
+4. Since 1.0.0 (2026-12-08) releases are full releases; still ad-hoc signed and not notarised,
+   until the owner decides otherwise.
 
 ## Conventions
 - **Interface in English, Italian selectable.** Every user-facing string goes through `tr(...)` /
@@ -62,5 +63,4 @@ history: `CHANGELOG.md`; versions and releases: `Documentation/RELEASE.md`.
 - A refused network, permission or folder access is an answer, not an obstacle to get around.
 
 ## Open items (see the ROADMAP)
-- The physical checks (track P) and the checks on a real Mac are done (owner, 2026-12-08); 1.0
-  waits only on the owner's go-ahead. Then 1.1 and 1.2 (see the ROADMAP).
+- 1.0.0 released (2026-12-08) after the physical checks. Next: 1.1 and 1.2 (see the ROADMAP).
