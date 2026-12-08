@@ -32,6 +32,53 @@ checklist in `Documentation/RELEASE.md` is fully ticked.
   executable, entry point, principal class, signature, sandbox). The colour pipeline is not
   touched.
 
+### Validation assistant: a clearer report, and a file for an AI (owner request, 2026-12-07)
+- **Summary first** in the Report step and in `REPORT.md`: the settings for the most faithful
+  prints (pre-correction, rendering intent, Image Optimize), each with its numbers, and what
+  limits the measurements.
+- **Paired comparisons**: sheets are compared patch by patch (the scanner's own error largely
+  cancels); a verdict needs twice as many patches one way as the other and a mean change of at
+  least 0.2 ΔE00. Patches below the scanner's floor (the near-blacks it reads all alike) plus 4 L*
+  are left out of the comparisons.
+- **In depth**: paired comparisons, measurements against the profile's own prediction (patch by
+  patch), mean per patch group, sheet uniformity, worst patches per sheet.
+- **File for an AI** (`SELPHY validation for AI.md`; saved, copied, or written by the export): one
+  self-contained Markdown file with the instructions for the answer (summary with the settings
+  for the most faithful prints first, then a detailed report), context, key of the print order,
+  method, rules for reading the numbers, the app's conclusions to be checked and every
+  measurement. Numbers only.
+
+### Maintenance
+- **First physical session recorded** in the roadmap (track P): the correction helps on two
+  independent pairs of sheets, Perceptual stays the default, Image Optimize must stay off; open
+  findings on shadows (below the scanner's floor), the warm cast of corrected greys, near-whites,
+  greens and sheet uniformity.
+
+## [0.0.22] - 2026-12-07
+Twenty-second pre-release: the validation assistant fixed and made more informative after the
+owner's first measuring session (no false resolution warning, sheet codes on the charts, analysis
+details, photos judged on neutral grey); the colour pipeline is unchanged. Not verified on physical prints.
+
+### Validation assistant (owner requests from the first measuring session, 2026-12-07)
+- **No more false "saved differently" warning on resolution**: chart scans scanned like the
+  ColorChecker at 300 dpi were flagged "141 dpi instead of 287". The check compared the
+  resolution written in the file, which VueScan derives from *Output > Printed size* (a large
+  ColorChecker and a small print get different values), not the scan resolution. It is no
+  longer compared (bit depth and embedded profile still are); the real resolution of each chart
+  scan is measured from the corner marks, shown, and flagged below 150 dpi.
+- **Scan resolution in the instructions**: 300 dpi, 150 at least (scanner check, chart scans,
+  user guide).
+- **Sheet code on the charts**: new print sets write "P01", "P02"... small, in mid-grey, in the
+  bottom margin of each chart, after the correction and outside every patch, mark and white
+  sample (the pixels elsewhere are unchanged, tested on 8- and 16-bit files; the mark finder
+  still finds the four marks). Photo sheets carry no text. The colour pipeline is unchanged.
+- **Analyse tells more** (Chart scans, *Details*, still blind): ΔE00 mean, median, 95th
+  percentile and maximum with a plain verdict, per-group means, the five worst patches with
+  intended and measured colour, grey neutrality, near-black steps, uniformity, paper white, the
+  measured resolution, and the scan with the marks found and the measured areas drawn on it.
+- **Photographs step on neutral grey**: each photo to judge is shown on the preview's middle
+  grey, with a button for the full-screen view (original, same grey).
+
 ### Maintenance
 - **Roadmap tidied up**: the project's state brought up to date, a summary of the open items
   (checks on a Mac, print day, input from the owner), the milestones in order (the second

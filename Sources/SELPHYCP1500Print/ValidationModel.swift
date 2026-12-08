@@ -17,6 +17,12 @@ final class ValidationModel {
     var storageWarning: String?
     var report: String = ""
     var models: [ChartVariant: ScanSummary] = [:]
+    /// What the profile predicts, patch by patch, for the files printed (V0, V1, V2).
+    var modelPatches: [ChartVariant: [MeasuredPatch]] = [:]
+    /// The conclusions of the session (Report step, REPORT.md, the file for an AI).
+    var findings: ValidationFindings?
+    /// Chart scans drawn with the marks found and the sampled areas, by sheet code (not saved).
+    var alignmentImages: [String: CGImage] = [:]
     /// Printing the sheets from the assistant (ValidationModel+Printing).
     var printingSheets = false
     /// The printed sheets selected to be printed again (Print session step).
@@ -318,6 +324,7 @@ final class ValidationModel {
     func setScan(_ url: URL, code: String) {
         guard let bookmark = try? Bookmarks.make(url) else { return }
         data.scans[code] = ScanEntry(name: url.lastPathComponent, bookmark: bookmark)
+        alignmentImages[code] = nil
     }
 
     /// Picks up the scans named after their code (P05.tif, P05-scan.tiff, ...) in a folder.
@@ -348,6 +355,7 @@ final class ValidationModel {
     }
 
     func analyseScans() async {
+        alignmentImages = [:]
         let items = data.plan.filter { $0.chartVariant != nil && data.scans[$0.code] != nil }
         guard !items.isEmpty else { return }
         let icc = scannerICC()
@@ -377,23 +385,71 @@ final class ValidationModel {
         await updateReport()
     }
 
+    /// Draws the scan of a chart with the marks found and the sampled areas (Chart scans step).
+    func showAlignment(_ code: String) async {
+        guard let entry = data.scans[code], let result = entry.result else { return }
+        busy = tr("Drawing the alignment…")
+        let bookmark = entry.bookmark
+        let made = await Task.detached(priority: .userInitiated) { () -> AlignmentImage? in
+            (try? Bookmarks.withAccess(bookmark) { url in
+                ChartScanAnalysis.alignmentImage(try ScanImage.load(url), result: result).map(AlignmentImage.init)
+            }) ?? nil
+        }.value
+        busy = nil
+        if let made {
+            alignmentImages[code] = made.image
+        } else {
+            errorMessage = tr("The scan file can no longer be opened: choose it again.")
+        }
+    }
+
     // MARK: Report
 
     func updateReport() async {
         let results = data.chartResults
         if !results.isEmpty, let printer = try? printerProfile() {
+            var patches: [ChartVariant: [MeasuredPatch]] = [:]
+            for variant in Set(results.keys.map(\.modelVariant)) {
+                patches[variant] = try? ValidationReport.modelPatches(printerICC: printer, variant: variant)
+            }
             var models: [ChartVariant: ScanSummary] = [:]
             for variant in results.keys {
-                models[variant] = try? ValidationReport.modelSummary(printerICC: printer, variant: variant)
+                if let predicted = patches[variant.modelVariant] { models[variant] = .make(predicted) }
             }
             self.models = models
+            self.modelPatches = patches
         }
+        let judged = data.visual.filter { $0.choice != .notJudged || !$0.notes.isEmpty }
+        findings = results.isEmpty ? nil : ValidationFindings.make(results: results, models: modelPatches,
+                                                                   scannerCheck: data.againCheck ?? data.scannerCheck, visual: judged)
         report = ValidationReport.markdown(results: results, models: models, scannerCheck: data.scannerCheck,
                                            againCheck: data.againCheck, scanDifferences: data.scanDifferences,
                                            visual: data.visual.filter { $0.choice != .notJudged || !$0.notes.isEmpty },
                                            record: data.record,
                                            scannerProfile: data.scannerProfileName.map { ($0, data.scannerProfileDigest) },
-                                           paper: paperForReport)
+                                           paper: paperForReport, findings: findings)
+    }
+
+    /// The file for an AI: everything needed to interpret the session, in one Markdown file.
+    var aiReport: String? {
+        guard let findings else { return nil }
+        let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "development build"
+        return ValidationAIExport.markdown(session: data, models: modelPatches, findings: findings,
+                                          context: .init(appVersion: version, date: Date(),
+                                                         printerProfileName: settings.profileDisplayName, paper: paperForReport))
+    }
+
+    /// Saves the file for an AI where the user chooses.
+    func saveAIReport(to url: URL) async {
+        await updateReport()
+        guard let text = aiReport else { return }
+        do {
+            try url.withSecurityScope { try text.write(to: $0, atomically: true, encoding: .utf8) }
+            message = trf("Saved %@.", url.lastPathComponent)
+            errorMessage = nil
+        } catch {
+            errorMessage = error.localizedDescription
+        }
     }
 
     /// REPORT.md and the per-variant results in the Python tools' format.
@@ -405,6 +461,9 @@ final class ValidationModel {
             let target = uniqueFolder(in: folder, name: "SELPHY validation results")
             try FileManager.default.createDirectory(at: target, withIntermediateDirectories: true)
             try report.write(to: target.appendingPathComponent("REPORT.md"), atomically: true, encoding: .utf8)
+            if let ai = aiReport {
+                try ai.write(to: target.appendingPathComponent(ValidationAIExport.fileName), atomically: true, encoding: .utf8)
+            }
             for (variant, result) in data.chartResults {
                 try ValidationReport.pythonJSON(result).write(to: target.appendingPathComponent("results_\(variant.rawValue).json"))
                 try ValidationReport.csv(result).write(to: target.appendingPathComponent("results_\(variant.rawValue).csv"), atomically: true, encoding: .utf8)
@@ -427,4 +486,9 @@ final class ValidationModel {
             errorMessage = error.localizedDescription
         }
     }
+}
+
+/// A drawn image handed from a background task to the main actor (immutable once made).
+struct AlignmentImage: @unchecked Sendable {
+    let image: CGImage
 }

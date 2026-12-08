@@ -57,7 +57,13 @@ extension ValidationModel {
                     source = copy
                 }
             }
-            try fm.copyItem(at: source, to: target.appendingPathComponent(item.code).appendingPathExtension(source.pathExtension.lowercased()))
+            let destination = target.appendingPathComponent(item.code).appendingPathExtension(source.pathExtension.lowercased())
+            if item.chartVariant != nil {
+                // Every chart carries its sheet code in the margin, so that scans can be told apart.
+                try ValidationChart.writeWithCode(source, code: item.code, to: destination)
+            } else {
+                try fm.copyItem(at: source, to: destination)
+            }
         }
         try ValidationPlan.printOrderCSV(plan).write(to: target.appendingPathComponent("print-order.csv"), atomically: true, encoding: .utf8)
         let keyFolder = target.appendingPathComponent("KEY - open only after scanning", isDirectory: true)
@@ -74,7 +80,7 @@ extension ValidationModel {
             "Print the files in code order (P01, P02, ...) from the assistant (step Print session > Print the sheets):",
             "it prints them on the borderless Postcard (100 x 148 mm), dot for dot, through the same path as the app's",
             "Print button, and asks for the printer's Image Optimize setting before each sheet.",
-            "Write only the code on the back of each print.",
+            "Write only the code on the back of each print (the charts also carry it, small, in the bottom margin).",
             "A photograph sheet holds two versions of the same picture: judge them on the measuring day.",
             "Before every sheet check on the printer: Setup > Print settings > Image Optimize (it resets at power-off).",
             "",

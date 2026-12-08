@@ -75,6 +75,11 @@ enum ValidationReport {
 
     /// What the profile's own model predicts for the chart printed as `variant` (A2B, paper-relative).
     static func modelSummary(printerICC: Data, variant: ChartVariant, chart: ValidationChart = .standard) throws -> ScanSummary {
+        .make(try modelPatches(printerICC: printerICC, variant: variant, chart: chart))
+    }
+
+    /// The prediction patch by patch (`measuredLab` holds the predicted, paper-relative Lab).
+    static func modelPatches(printerICC: Data, variant: ChartVariant, chart: ValidationChart = .standard) throws -> [MeasuredPatch] {
         let srgb = chart.patches.map(\.srgb) + [[255, 255, 255]]
         var device = srgb.flatMap { $0.map { UInt16($0 * 257) } }
         if let correction = variant.modelVariant.correction {
@@ -101,7 +106,7 @@ enum ValidationReport {
                                  intendedLab: patch.labIntended, measuredLab: relative,
                                  de00: LabMath.deltaE00(relative, patch.labIntended))
         }
-        return .make(patches)
+        return patches
     }
 
     static func gates(_ results: [ChartVariant: ChartScanResult]) -> [Gate] {
@@ -149,7 +154,8 @@ enum ValidationReport {
     static func markdown(results: [ChartVariant: ChartScanResult], models: [ChartVariant: ScanSummary],
                          scannerCheck: ScannerCheckResult?, againCheck: ScannerCheckResult? = nil,
                          scanDifferences: [String: [String]] = [:], visual: [VisualVerdict], record: String,
-                         scannerProfile: (name: String, digest: Data?)? = nil, paper: String? = nil) -> String {
+                         scannerProfile: (name: String, digest: Data?)? = nil, paper: String? = nil,
+                         findings: ValidationFindings? = nil) -> String {
         var lines = ["# Physical validation report", "",
                      "Evidence level: scanner-estimated colorimetry (flatbed scanner + ICC profile), not a spectrophotometer. "
                      + "dE00 against the intended appearance of the sRGB source, paper-relative.", ""]
@@ -181,6 +187,11 @@ enum ValidationReport {
         if !scanDifferences.isEmpty {
             lines += ["Chart scans saved differently from the ColorChecker scan (their values are not comparable):", ""]
                 + scanDifferences.keys.sorted().map { "- \($0): " + scanDifferences[$0]!.joined(separator: "; ") } + [""]
+        }
+        if let findings, !results.isEmpty {
+            let w = ReportWording.report
+            lines += ["## Conclusions", "", "For the most faithful prints:", ""] + findings.advice(w).map { "- " + $0.text }
+                + ["", "What limits these measurements:", ""] + findings.limits(w).map { "- " + $0.text } + [""]
         }
         if !results.isEmpty {
             lines += ["## Summary (dE00 on all patches)", "",
@@ -214,6 +225,10 @@ enum ValidationReport {
                           + "neutral C* p95 \(format(a.neutralChromaP95)) vs \(format(b.neutralChromaP95)); dark steps seen "
                           + "\(a.darkStepsDistinguishable) vs \(b.darkStepsDistinguishable)). Confirm with the photographs before changing the default."]
             }
+        }
+        if let findings, !results.isEmpty {
+            lines += [""] + findings.markdownInDepth()
+            if lines.last == "" { lines.removeLast() }
         }
         lines += ["", "## Photographs (visual comparison under neutral light)", ""]
         if visual.isEmpty {

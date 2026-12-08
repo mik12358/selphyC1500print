@@ -26,10 +26,13 @@ final class ScannerDiagnosticsTests: XCTestCase {
         let icc = Data("profile one".utf8)
         let base = ScanFileInfo(bitsPerComponent: 16, dpi: 300, profileName: "ProPhoto RGB", embeddedICC: icc)
         XCTAssertEqual(base.differences(from: base), [])
-        XCTAssertEqual(ScanFileInfo(bitsPerComponent: 16, dpi: 300.5, profileName: "ProPhoto RGB", embeddedICC: icc).differences(from: base), [],
-                       "a rounding of the resolution is not a difference")
+        // VueScan writes the resolution of its "printed size": a ColorChecker and a print scanned
+        // alike at 300 dpi were read as 287 and 141 dpi (owner, 2026-12-07). Never a difference.
+        XCTAssertEqual(ScanFileInfo(bitsPerComponent: 16, dpi: 141, profileName: "ProPhoto RGB", embeddedICC: icc)
+            .differences(from: ScanFileInfo(bitsPerComponent: 16, dpi: 287, profileName: "ProPhoto RGB", embeddedICC: icc)), [],
+                       "the resolution written in the file is not compared")
         let other = ScanFileInfo(bitsPerComponent: 8, dpi: 600, profileName: "Adobe RGB (1998)", embeddedICC: Data("profile two".utf8))
-        XCTAssertEqual(other.differences(from: base).count, 3)
+        XCTAssertEqual(other.differences(from: base).count, 2)
         XCTAssertTrue(other.differences(from: base)[0].contains("8"))
         let renamedTwin = ScanFileInfo(bitsPerComponent: 16, dpi: 300, profileName: "ProPhoto RGB", embeddedICC: Data("changed".utf8))
         XCTAssertEqual(renamedTwin.differences(from: base), [tr("another embedded profile with the same name")])
@@ -218,10 +221,13 @@ final class ScannerFirstSessionTests: XCTestCase {
         data.scans["P01"] = ScanEntry(name: "P01.tif", bookmark: Data(), info: colorChecker)
         data.scans["P02"] = ScanEntry(name: "P02.png", bookmark: Data(), info: ScanFileInfo(bitsPerComponent: 8, dpi: 300, profileName: "ProPhoto RGB", embeddedICC: Data([1])))
         data.scans["P03"] = ScanEntry(name: "P03.tif", bookmark: Data())
-        XCTAssertEqual(Array(data.scanDifferences.keys), ["P02"])
+        // The owner's case (2026-12-07): same settings, another "printed size" resolution in the file.
+        data.scans["P04"] = ScanEntry(name: "P04.tif", bookmark: Data(),
+                                      info: ScanFileInfo(bitsPerComponent: 16, dpi: 141, profileName: "ProPhoto RGB", embeddedICC: Data([1])))
+        XCTAssertEqual(Set(data.scanDifferences.keys), ["P02"])
         // Measuring day's ColorChecker is the one the chart scans must match.
         data.againCheck = check(info: ScanFileInfo(bitsPerComponent: 8, dpi: 300, profileName: "ProPhoto RGB", embeddedICC: Data([1])))
-        XCTAssertEqual(Array(data.scanDifferences.keys), ["P01"])
+        XCTAssertEqual(Set(data.scanDifferences.keys), ["P01", "P04"])
         XCTAssertTrue(ValidationModel.scanExtensions.contains("png"))
     }
 

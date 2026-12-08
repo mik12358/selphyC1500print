@@ -173,6 +173,11 @@ final class ValidationTests: XCTestCase {
             XCTAssertEqual(result.summary.darkStepsTotal, 10)
             XCTAssertLessThan(try XCTUnwrap(result.summary.uniformityMax), 0.05)
             XCTAssertEqual(result.marks.count, 4)
+            // Scaled 2x from a chart of 300 dpi (1181 px over 100 mm): a 600 dpi scan.
+            XCTAssertEqual(try XCTUnwrap(result.scanResolution), 600, accuracy: 3, "turns \(turns)")
+            XCTAssertFalse(result.resolutionTooLow)
+            let overlay = try XCTUnwrap(ChartScanAnalysis.alignmentImage(scan, result: result))
+            XCTAssertEqual(Double(overlay.width) / Double(overlay.height), Double(scan.width) / Double(scan.height), accuracy: 0.01)
             let json = try JSONSerialization.jsonObject(with: ValidationReport.pythonJSON(result)) as! [String: Any]
             XCTAssertEqual(json["label"] as? String, "V1")
             XCTAssertNotNil((json["summary"] as! [String: Any])["colorchecker"])
@@ -191,6 +196,83 @@ final class ValidationTests: XCTestCase {
             XCTAssertEqual(($0 as? ScanAnalysisError)?.errorDescription,
                            ScanAnalysisError.core(SELPHY_ERR_CHART_MARKS).errorDescription)
         }
+    }
+
+    // MARK: Sheet code
+
+    /// The bytes of the colour channels of every pixel, as decoded from the file (no conversion);
+    /// with `skippingCode` the pixels of the sheet-code rectangle are left out.
+    static func colourBytes(_ url: URL, skippingCode: Bool = false, onlyCode: Bool = false) throws -> [UInt8] {
+        let source = try XCTUnwrap(CGImageSourceCreateWithURL(url as CFURL, nil))
+        let image = try XCTUnwrap(CGImageSourceCreateImageAtIndex(source, 0, nil))
+        let data = try XCTUnwrap(image.dataProvider?.data as Data?)
+        let bytesPerPixel = image.bitsPerPixel / 8, colourBytes = image.bitsPerComponent / 8 * 3
+        let sx = Double(image.width) / Double(ValidationChart.designWidth), sy = Double(image.height) / Double(ValidationChart.designHeight)
+        let r = ValidationChart.codeRect.map(Double.init)
+        let x0 = Int(r[0] * sx), x1 = Int(((r[0] + r[2]) * sx).rounded(.up)), y0 = Int(r[1] * sy), y1 = Int(((r[1] + r[3]) * sy).rounded(.up))
+        var out: [UInt8] = []
+        for y in 0..<image.height {
+            for x in 0..<image.width {
+                let inCode = x >= x0 && x < x1 && y >= y0 && y < y1
+                if (skippingCode && inCode) || (onlyCode && !inCode) { continue }
+                let o = y * image.bytesPerRow + x * bytesPerPixel
+                out.append(contentsOf: data[o..<(o + colourBytes)])
+            }
+        }
+        return out
+    }
+
+    func testSheetCodeIsWrittenOnlyInTheMarginAndIsNotAMark() throws {
+        let folder = try temporaryFolder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let chart = folder.appendingPathComponent("chart.png"), labelled = folder.appendingPathComponent("P10.png")
+        try ValidationChart.standard.writePNG(to: chart)
+        try ValidationChart.writeWithCode(chart, code: "P10", to: labelled)
+        XCTAssertEqual(try Self.colourBytes(chart, skippingCode: true), try Self.colourBytes(labelled, skippingCode: true),
+                       "nothing outside the code rectangle changes")
+        let code = try Self.colourBytes(labelled, onlyCode: true)
+        XCTAssertLessThan(try XCTUnwrap(code.min()), 200, "the code is written")
+        XCTAssertGreaterThanOrEqual(try XCTUnwrap(code.min()), UInt8(ValidationChart.codeGrey - 2), "mid-grey on white, never darker")
+        let properties = try XCTUnwrap(CGImageSourceCopyPropertiesAtIndex(try XCTUnwrap(CGImageSourceCreateWithURL(labelled as CFURL, nil)), 0, nil)
+                                       as? [CFString: Any])
+        XCTAssertEqual(properties[kCGImagePropertyDPIWidth] as? Double ?? 0, 300, accuracy: 0.1)
+        // The labelled chart, read as a scan, still gives its four marks and its own colours.
+        let result = try ChartScanAnalysis.analyse(try ScanImage.load(labelled), scannerICC: nil, label: "V0", scanName: "P10.png")
+        for (mark, fiducial) in zip(result.marks, ValidationChart.standard.fiducials) {
+            XCTAssertEqual(mark[0], fiducial.centre[0], accuracy: 1.5)
+            XCTAssertEqual(mark[1], fiducial.centre[1], accuracy: 1.5)
+        }
+        XCTAssertLessThan(result.summary.all.mean, 0.05)
+
+        // A 16-bit file (as the corrected copies) keeps every value outside the code.
+        let w = ValidationChart.designWidth, h = ValidationChart.designHeight
+        var words = [UInt16](repeating: 0, count: w * h * 4)
+        for i in 0..<(w * h) {
+            words[i * 4] = UInt16(truncatingIfNeeded: i &* 2_654_435_761 >> 7)
+            words[i * 4 + 1] = UInt16(truncatingIfNeeded: i &* 40_503)
+            words[i * 4 + 2] = UInt16(truncatingIfNeeded: (i % w) * 37 + (i / w) * 11)
+        }
+        let provider = try XCTUnwrap(CGDataProvider(data: words.withUnsafeBytes { Data($0) } as CFData))
+        let image = try XCTUnwrap(CGImage(width: w, height: h, bitsPerComponent: 16, bitsPerPixel: 64, bytesPerRow: w * 8, space: sRGB,
+                                          bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.noneSkipLast.rawValue | CGBitmapInfo.byteOrder16Little.rawValue),
+                                          provider: provider, decode: nil, shouldInterpolate: false, intent: .defaultIntent))
+        let deep = folder.appendingPathComponent("deep.png"), deepLabelled = folder.appendingPathComponent("P01.png")
+        let destination = try XCTUnwrap(CGImageDestinationCreateWithURL(deep as CFURL, UTType.png.identifier as CFString, 1, nil))
+        CGImageDestinationAddImage(destination, image, nil)
+        XCTAssertTrue(CGImageDestinationFinalize(destination))
+        try ValidationChart.writeWithCode(deep, code: "P01", to: deepLabelled)
+        let deepImage = try XCTUnwrap(CGImageSourceCreateImageAtIndex(try XCTUnwrap(CGImageSourceCreateWithURL(deepLabelled as CFURL, nil)), 0, nil))
+        XCTAssertEqual(deepImage.bitsPerComponent, 16)
+        XCTAssertEqual(try Self.colourBytes(deep, skippingCode: true), try Self.colourBytes(deepLabelled, skippingCode: true))
+    }
+
+    func testResolutionIsMeasuredFromTheMarks() {
+        let centres = ValidationChart.standard.fiducials.map(\.centre)
+        XCTAssertEqual(ChartScanAnalysis.resolution(marks: centres) ?? 0, 300, accuracy: 0.1)
+        // Half size and turned a quarter: 150 dpi, the minimum.
+        let half = centres.map { [1000 - $0[1] / 2, 50 + $0[0] / 2] }
+        XCTAssertEqual(ChartScanAnalysis.resolution(marks: half) ?? 0, 150, accuracy: 0.1)
+        XCTAssertNil(ChartScanAnalysis.resolution(marks: []))
     }
 
     func testStatisticsFollowNumpy() {
@@ -274,6 +356,86 @@ final class ValidationTests: XCTestCase {
         XCTAssertTrue(text.contains("| portrait | corrected (V1) | skin better |"))
         XCTAssertTrue(text.contains("Scanner chain not checked"))
         XCTAssertTrue(text.contains("## Session record"))
+    }
+
+    /// A session like the owner's first one: the scanner floor at L* 20, the correction clearly
+    /// better on both pairs, the intents equal, Image Optimize slightly worse.
+    private func findingsSession() -> [ChartVariant: ChartScanResult] {
+        let chart = ValidationChart.standard
+        func sheet(_ variant: ChartVariant, de: Double) -> ChartScanResult {
+            let patches = chart.patches.enumerated().map { index, p -> MeasuredPatch in
+                let floorL = max(p.labIntended[0], 20)
+                // A few patches go the other way, as on real sheets.
+                let wobble = index % 9 == 0 ? 1.5 : 0
+                return MeasuredPatch(id: p.id, group: p.group, name: p.name, srgb: p.srgb, intendedLab: p.labIntended,
+                                     measuredLab: [floorL, p.labIntended[1] + 4, p.labIntended[2] + 5],
+                                     de00: p.labIntended[0] < 20 ? 12 : de + (variant == .v1 || variant == .v3 ? wobble : 0))
+            }
+            return ChartScanResult(label: variant.rawValue, scan: "\(variant.rawValue).tif", paperWhiteLab: [95, 0, 2], patches: patches,
+                                   summary: .make(patches), marks: [])
+        }
+        return [.v0: sheet(.v0, de: 7), .v1: sheet(.v1, de: 5), .v2: sheet(.v2, de: 5.1), .v3: sheet(.v3, de: 5.8), .v4: sheet(.v4, de: 7.8)]
+    }
+
+    func testFindingsGiveTheSettingsForTheMostFaithfulPrints() throws {
+        let results = findingsSession()
+        let model = results[.v0]!.patches.map { p -> MeasuredPatch in
+            var predicted = p
+            predicted.measuredLab = p.intendedLab
+            return predicted
+        }
+        let findings = ValidationFindings.make(results: results, models: [.v0: model, .v1: model, .v2: model],
+                                               visual: [VisualVerdict(photoRole: "market", choice: .corrected, notes: "")])
+        XCTAssertEqual(try XCTUnwrap(findings.scannerFloor), 20, accuracy: 0.01)
+        XCTAssertEqual(findings.measurableFrom, 24, accuracy: 0.01)
+        XCTAssertFalse(findings.isMeasurable(results[.v0]!.patches.first { $0.id == "dark-01" }!))
+        let main = try XCTUnwrap(findings.pair(.v0, .v1))
+        XCTAssertEqual(main.verdict, .better)
+        XCTAssertEqual(try XCTUnwrap(findings.pair(.v4, .v3)).verdict, .better)
+        XCTAssertEqual(try XCTUnwrap(findings.pair(.v1, .v2)).verdict, .same)
+        XCTAssertEqual(try XCTUnwrap(findings.pair(.v1, .v3)).verdict, .worse)
+        XCTAssertEqual(try XCTUnwrap(findings.pair(.v0, .v4)).verdict, .worse)
+        XCTAssertEqual(findings.modelOffsets.count, 5)
+        XCTAssertEqual(findings.modelOffsets[0].db, 5, accuracy: 0.01)
+
+        let advice = findings.advice(.report).map(\.text)
+        XCTAssertTrue(advice[0].hasPrefix("Pre-correct the photos"), advice[0])
+        XCTAssertTrue(advice[0].contains("The second pair of sheets confirms it"))
+        XCTAssertTrue(advice.contains { $0.hasPrefix("Rendering intent: Perceptual and Relative colorimetric measure the same") })
+        XCTAssertTrue(advice.contains { $0.hasPrefix("Printer Image Optimize: keep it OFF") })
+        XCTAssertTrue(advice.contains { $0.hasPrefix("Photographs judged by eye: the corrected copy closer to the screen in 1 of 1") })
+        let limits = findings.limits(.report).map(\.text)
+        XCTAssertTrue(limits.contains { $0.hasPrefix("Shadows: this scanner reads the darkest patches as about L* 20") })
+        XCTAssertTrue(limits.contains { $0.hasPrefix("Every sheet differs from the profile's own prediction") })
+
+        let report = ValidationReport.markdown(results: results, models: [:], scannerCheck: nil, visual: [], record: "", findings: findings)
+        XCTAssertTrue(report.contains("## Conclusions"))
+        XCTAssertTrue(report.contains("## Paired comparisons (same patch on two sheets)"))
+        XCTAssertTrue(report.contains("| V0 -> V1 | does the correction help? (main result) |"))
+        XCTAssertTrue(report.contains("## Measured against the profile's own prediction"))
+
+        var session = ValidationSessionData()
+        session.plan = ValidationPlan.make(mode: .scanner, photos: [], seed: 3)
+        for item in session.plan {
+            if let variant = item.chartVariant { session.scans[item.code] = ScanEntry(name: "\(item.code).tif", bookmark: Data(), result: results[variant]) }
+        }
+        session.record = "Prints rested two days."
+        let ai = ValidationAIExport.markdown(session: session, models: [.v0: model, .v1: model, .v2: model], findings: findings,
+                                             context: .init(appVersion: "0.0.23", date: Date(timeIntervalSince1970: 0), printerProfileName: "CP1500.icc", paper: nil))
+        let order = ["## Instructions for the AI reading this file", "**Summary**", "**Detailed report**", "## Context", "## Method",
+                     "## Rules for reading the numbers", "## Conclusions computed by the app", "## Summary per variant",
+                     "## Patches of V0", "## Patches of V4", "## Photographs judged by eye", "## Session notes written by the user"]
+        var position = ai.startIndex
+        for heading in order {
+            let found = try XCTUnwrap(ai.range(of: heading, range: position..<ai.endIndex), "missing or out of order: \(heading)")
+            position = found.upperBound
+        }
+        // Every patch of every sheet, with its prediction.
+        let rows = ai.components(separatedBy: "\n").filter { $0.hasPrefix("| colorchecker-01 |") }
+        XCTAssertEqual(rows.count, 5)
+        XCTAssertTrue(ai.contains("Prints rested two days."))
+        XCTAssertTrue(ai.contains("SHA-256 unknown"))
+        XCTAssertFalse(ai.contains(".tif"), "no file names of scans")
     }
 
     func testModelPredictionAgreesWithTheProcedure() throws {
@@ -362,10 +524,16 @@ final class ValidationTests: XCTestCase {
             let code = plan.first { $0.chartVariant == variant }!.code
             return try Data(contentsOf: target.appendingPathComponent("\(code).png"))
         }
-        XCTAssertEqual(try data(.v0), try data(.v4))
-        XCTAssertEqual(try data(.v1), try data(.v3))
-        XCTAssertNotEqual(try data(.v0), try data(.v1))
-        XCTAssertNotEqual(try data(.v1), try data(.v2))
+        // Each chart carries its own code in the margin: compared without it.
+        func outside(_ variant: ChartVariant) throws -> [UInt8] {
+            let code = plan.first { $0.chartVariant == variant }!.code
+            return try Self.colourBytes(target.appendingPathComponent("\(code).png"), skippingCode: true)
+        }
+        XCTAssertEqual(try outside(.v0), try outside(.v4))
+        XCTAssertEqual(try outside(.v1), try outside(.v3))
+        XCTAssertNotEqual(try outside(.v0), try outside(.v1))
+        XCTAssertNotEqual(try outside(.v1), try outside(.v2))
+        XCTAssertNotEqual(try data(.v0), try data(.v4), "the codes differ")
         let key = try String(contentsOf: target.appendingPathComponent("KEY - open only after scanning/run-plan.csv"), encoding: .utf8)
         XCTAssertEqual(key, ValidationPlan.keyCSV(plan))
     }
