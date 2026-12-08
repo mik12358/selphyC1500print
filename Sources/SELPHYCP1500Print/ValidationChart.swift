@@ -1,4 +1,5 @@
 import CoreGraphics
+import CoreText
 import Foundation
 import ImageIO
 import SELPHYColorCore
@@ -38,6 +39,8 @@ struct ValidationChart: Equatable, Sendable {
 
     static let version = 1
     static let designWidth = 1181, designHeight = 1748
+    /// Physical width of the chart (the borderless Postcard).
+    static let widthMillimetres = 100.0
     private static let margin = 80.0
     private static let fiducialSmall = 56.0, fiducialBig = 84.0
 
@@ -179,8 +182,81 @@ struct ValidationChart: Equatable, Sendable {
               let destination = CGImageDestinationCreateWithURL(url as CFURL, UTType.png.identifier as CFString, 1, nil) else {
             throw ColorCorrectionService.CorrectionError.imageEncoding(url)
         }
-        let dpi = Double(width) / (100 / 25.4)
+        let dpi = Double(width) / (Self.widthMillimetres / 25.4)
         CGImageDestinationAddImage(destination, image, [kCGImagePropertyDPIWidth: dpi, kCGImagePropertyDPIHeight: dpi] as CFDictionary)
+        guard CGImageDestinationFinalize(destination) else { throw ColorCorrectionService.CorrectionError.imageEncoding(url) }
+    }
+}
+
+// MARK: Sheet code
+
+extension ValidationChart {
+    /// Where the sheet code goes (x, y, width, height in chart pixels): in the bottom white margin,
+    /// between the bottom white sample (ends at x 850) and the bottom-right uniformity grey (starts
+    /// at x 955), level with the corner marks. No patch, mark or white sample is touched.
+    static let codeRect = [862, 1614, 84, 50]
+    /// Mid-grey (sRGB 128, L* about 54): far above the darkness of a corner mark (L* 35), so the
+    /// text can never be taken for one.
+    static let codeGrey = 128
+
+    /// Writes a copy of a chart file (the original or a corrected copy, PNG) with the sheet code
+    /// ("P05") written small in the bottom margin. The image keeps its size, bit depth, colour
+    /// space and resolution; the pixels outside `codeRect` are unchanged. The code is the same on
+    /// every variant and says nothing about which variant the sheet is.
+    static func writeWithCode(_ source: URL, code: String, to url: URL) throws {
+        guard let input = CGImageSourceCreateWithURL(source as CFURL, nil),
+              let image = CGImageSourceCreateImageAtIndex(input, 0, nil) else {
+            throw ColorCorrectionService.CorrectionError.unreadableImage(source)
+        }
+        let properties = CGImageSourceCopyPropertiesAtIndex(input, 0, nil) as? [CFString: Any]
+        let width = image.width, height = image.height
+        let depth = image.bitsPerComponent == 16 ? 16 : 8
+        guard let space = image.colorSpace.flatMap({ $0.model == .rgb ? $0 : nil }) ?? CGColorSpace(name: CGColorSpace.sRGB),
+              let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: depth, bytesPerRow: 0,
+                                      space: space, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) else {
+            throw ColorCorrectionService.CorrectionError.bitmapContext
+        }
+        context.interpolationQuality = .none
+        context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+
+        // The code rectangle in this image's pixels (the chart files are 1181 x 1748; scaled if not).
+        let sx = Double(width) / Double(designWidth), sy = Double(height) / Double(designHeight)
+        let r = codeRect.map(Double.init)
+        let box = CGRect(x: r[0] * sx, y: Double(height) - (r[1] + r[3]) * sy, width: r[2] * sx, height: r[3] * sy)
+        let grey = CGFloat(codeGrey) / 255
+        context.textMatrix = .identity
+        func line(size: CGFloat) -> CTLine {
+            let font = CTFontCreateWithName("Menlo-Bold" as CFString, size, nil)
+            let attributes: [CFString: Any] = [kCTFontAttributeName: font,
+                                               kCTForegroundColorAttributeName: CGColor(srgbRed: grey, green: grey, blue: grey, alpha: 1)]
+            return CTLineCreateWithAttributedString(CFAttributedStringCreate(nil, code as CFString, attributes as CFDictionary))
+        }
+        // The largest size whose glyphs fit the box.
+        var size = box.height
+        var text = line(size: size)
+        var bounds = CTLineGetImageBounds(text, context)
+        while size > 4, bounds.width > box.width || bounds.height > box.height {
+            size -= 1
+            text = line(size: size)
+            bounds = CTLineGetImageBounds(text, context)
+        }
+        context.saveGState()
+        context.clip(to: box)
+        // Plain grey antialiasing, no coloured fringes.
+        context.setAllowsFontSmoothing(false)
+        context.setShouldSmoothFonts(false)
+        context.textPosition = CGPoint(x: box.midX - bounds.width / 2 - bounds.minX, y: box.midY - bounds.height / 2 - bounds.minY)
+        CTLineDraw(text, context)
+        context.restoreGState()
+
+        guard let labelled = context.makeImage(),
+              let destination = CGImageDestinationCreateWithURL(url as CFURL, UTType.png.identifier as CFString, 1, nil) else {
+            throw ColorCorrectionService.CorrectionError.imageEncoding(url)
+        }
+        var options: [CFString: Any] = [:]
+        if let dpi = properties?[kCGImagePropertyDPIWidth] { options[kCGImagePropertyDPIWidth] = dpi }
+        if let dpi = properties?[kCGImagePropertyDPIHeight] { options[kCGImagePropertyDPIHeight] = dpi }
+        CGImageDestinationAddImage(destination, labelled, options as CFDictionary)
         guard CGImageDestinationFinalize(destination) else { throw ColorCorrectionService.CorrectionError.imageEncoding(url) }
     }
 }

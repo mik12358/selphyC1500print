@@ -14,9 +14,12 @@ ordinary sRGB-tagged files that you print as usual.
 1. Download `SELPHY-CP1500-Print-<version>-macOS.zip` from the GitHub Releases page and unzip it.
 2. The app is signed ad hoc and not notarised: the first time, right-click it and choose **Open**
    (or run `xattr -dr com.apple.quarantine "SELPHY CP1500 Print.app"` in Terminal).
-3. Open **Settings** (⌘,) and choose the Farbenwerk profile (`.icc`) with **Choose profile…**, or
-   drag the file onto the profile row. The app remembers it. The report under the name tells you
-   whether it looks like a printer profile with the tables the correction needs.
+3. The Farbenwerk profile of the CP1500 (`ICC-Profile165-CP1500c.icc`) is **included in the app**
+   and used from the first launch: there is nothing to choose. **ICC profile provided by
+   https://www.farbenwerk.com.** In **Settings** (⌘,) you can choose another profile with
+   **Choose another profile…** or by dragging an `.icc` file onto the profile row; the app
+   remembers it, and **Use the built-in profile** goes back to the included one. The report under
+   the name tells you whether it looks like a printer profile with the tables the correction needs.
 
 Requirements: macOS 27.0 or later. The printer is added in System Settings > Printers & Scanners;
 it prints through AirPrint (USB or Wi-Fi), without a Canon driver.
@@ -28,7 +31,8 @@ printer profile, add the photos, generate then print or save — with the one to
 evidence. Then it has three columns:
 
 - **Photos** (left; hide or show it with the sidebar button or ⌃⌘S): add JPEG, JPEG XL, HEIC (as an iPhone
-  takes them), AVIF, WebP, PNG or TIFF files with **+**, **File > Add Photos…** (⌘O) or by dragging them in; ↑ and ↓ move through
+  takes them), AVIF, WebP, PNG or TIFF files with **+**, **File > Add Photos…** (⌘O) or by dragging them in, or send
+  them from other apps (see *Photos from other apps and from the iPhone* below); ↑ and ↓ move through
   the list, ⌫ removes a photo (the trash button at the foot removes them all). Originals are never
   modified. Once the copies are made, each photo says *Copy ready*, or *Settings
   changed* when the rendering intent, the format or the profile changed after they were made.
@@ -68,6 +72,33 @@ judged against a neutral surround, as in darktable. *Light* and *Dark* follow th
 colours; the photo keeps the middle grey around it, but the light or dark window around the preview
 still changes how its colours look, so judge them in the neutral grey theme or in the full-screen
 view.
+
+### Photos from other apps and from the iPhone
+
+- **Share menu.** In Photos, the Finder, Preview, Safari (an image, not a page) and the other apps
+  with a **Share** button or menu, choose **SELPHY CP1500 Print**: the app opens (or comes to the
+  front) with the photos added to the list, as if they had been dropped on it. The photos arrive
+  exactly as the sharing app hands them over (Photos gives the original, HEIC included, unless
+  its own sharing options say otherwise); the app never changes them. If the entry is missing,
+  turn it on in **System Settings > General > Login Items & Extensions > Sharing** (it appears
+  after the app has been opened once from the Applications folder).
+- **Open With and the Dock.** In the Finder, **right-click a photo > Open With > SELPHY CP1500
+  Print**, or drop photos on the app's icon in the Dock. The app is only offered: it never becomes
+  the default app for your photos.
+- **AirDrop from the iPhone.** The photos AirDrop receives go to the **Downloads** folder (macOS
+  does not let you change that). To have them added by themselves, turn on **Settings > AirDrop >
+  Add the photos received with AirDrop** and choose Downloads once: while the app is open, every
+  photo that arrives there *with AirDrop* joins the list within a couple of seconds. The other
+  downloads and the files already there are left alone, and nothing in the folder is moved or
+  deleted. With the option off (the default), or with the app closed, open them from Downloads:
+  the Finder shows them selected, so **Share > SELPHY CP1500 Print**, Open With, the Dock icon or
+  a drag into the window.
+- The status line says how many photos were added; files that are not photos the app reads are
+  left out, and it says so.
+- Originals stay read-only. A photo that another app only lends for a moment (Photos and the Share
+  menu hand over temporary files) is copied first into the app's own folder of received photos,
+  which is emptied at the next launch; a photo in your folders (Downloads, Pictures, a disk) is
+  used where it is.
 
 ## 3. Full-screen view
 
@@ -243,15 +274,41 @@ and the assistant says so.
    will use for them: compared with the scanner check, it shows whether a setting of the scanning
    software, or the scanner, has changed since.
 7. **Chart scans** — choose the scan of each chart print, TIFF or PNG (or a folder with files named
-   by code); the corner marks are found automatically, whatever the orientation. A scan saved
-   differently from the ColorChecker scan (bit depth, embedded profile, resolution) is flagged.
-8. **Photographs** — which print of each pair looks closer to the screen, chosen by code.
-9. **Report** — table of the variants with what the model predicted, the pass/fail criteria
-   declared beforehand (G1–G4), the intent choice, the photos' verdicts, the two ColorChecker
-   checks; export as `REPORT.md` with results in the format of the Python tools in `validation/`.
+   by code; the charts carry their code, small, in the bottom margin); the corner marks are found
+   automatically, whatever the orientation. A scan saved differently from the ColorChecker scan
+   (bit depth, embedded profile) is flagged. The resolution written in the file is not compared:
+   scanning software derives it from its "printed size" (VueScan: *Output > Printed size*), not from
+   the scan; the assistant measures the real resolution from the corner marks instead and flags a
+   scan below 150 dpi. After **Analyse**, *Details* under each sheet shows, still without naming the
+   variant: mean, median, 95th percentile and maximum ΔE00 with a plain verdict (below 2 very close,
+   2–4 close, 4–6 clearly visible, above 6 far; these include the scanner's own error), the mean and
+   maximum per patch group, the five patches furthest from their intended colour (intended and
+   measured side by side), neutrality of the greys, near-black steps told apart, sheet uniformity,
+   paper white and resolution; **Show the alignment** draws the marks found and the measured area
+   of every patch on the scan.
+8. **Photographs** — which half of each sheet looks closer to the screen. Each photo is shown in
+   the step on the preview's middle grey (#777777); **Full screen on grey** opens it on the whole
+   screen, on the same grey.
+9. **Report** — first a **summary**: the settings for the most faithful prints (pre-correction,
+   rendering intent, the printer's Image Optimize), each with its numbers, and what limits the
+   measurements (the scanner's error, the shadows it cannot see, the difference from the
+   profile's own prediction, sheet uniformity). The comparisons are made **patch by patch between
+   two sheets** (the scanner's own error largely cancels), on the patches the scanner can measure:
+   those darker than its floor plus 4 L\* are left out. Then the tables of the variants with what
+   the model predicted, the pass/fail criteria declared beforehand (G1–G4), and **In depth**: the
+   paired comparisons, the measurements against the profile's prediction, the mean per patch
+   group, sheet uniformity and the worst patches of each sheet. Export as `REPORT.md` with results
+   in the format of the Python tools in `validation/`. **For an AI**: one Markdown file
+   (`SELPHY validation for AI.md`, also written by the export) with everything an AI needs to
+   interpret the session on its own — what to answer (first a summary with the settings for the
+   most faithful prints, then a detailed report), the context and the key of the print order,
+   the method, the rules for reading the numbers, the app's own conclusions to be checked, and
+   every measurement (each patch of each sheet with its intended, measured and predicted colour,
+   the two ColorChecker checks, the photos' verdicts and the session notes). Numbers only: no
+   scans, photographs or names of your pictures. Save it or copy it and give it to the AI.
 
 Scan settings that matter: all automatic corrections off, a 48-bit (16 bits per channel) TIFF or
-PNG, 300 dpi or more, the output colour space embedded, and the scanner profile applied once. The
+PNG, 300 dpi (150 at least; more brings nothing for a dye-sublimation print), the output colour space embedded, and the scanner profile applied once. The
 route checked on the owner's scanner (Canon 8800F, VueScan 9.8): VueScan with Scanner color space
 **Built-in**, Color balance **None**, Output color space **ProPhoto RGB** embedded; the scanner profile
 made with ArgyllCMS from such a scan (`colprof -as`) and chosen in the assistant (ColorChecker
@@ -264,6 +321,7 @@ Profile, rendering intent and black point compensation (BPC is always on for Per
 Saturation with a v4 profile, as the ICC specification requires), the folder for the temporary
 copies (the system one by default; a chosen folder gets a subfolder "SELPHY CP1500 Print
 temporary", and only the app's own sessions older than 24 hours are ever removed from it), the
+photos received with AirDrop (off by default; see *Photos from other apps and from the iPhone*), the
 scanner profile of the validation assistant, language (English / Italiano), interface theme
 (**neutral grey**, the default — darktable's grey, recommended when judging colours — light or
 dark), the neutral grey behind the photo in the preview, and the reminder shown before printing.
@@ -283,8 +341,9 @@ dark), the neutral grey behind the photo in the preview, and the reminder shown 
 | Problem | What to do |
 |---|---|
 | "can't be opened because Apple cannot check it" | right-click → Open, or the `xattr` command above |
-| no preview, message about the profile | choose the profile in Settings again (the file may have moved) |
+| no preview, message about the profile | the profile you chose may have moved: choose it again, or **Use the built-in profile** in Settings |
 | thumbnails stay grey | the file cannot be decoded by macOS; check it opens in Preview |
+| *SELPHY CP1500 Print* missing from the Share menu | open the app once from the Applications folder, then turn it on in System Settings > General > Login Items & Extensions > Sharing |
 | prints look washed out or too contrasty | check Image Optimize on the printer (it turns itself back on) |
 | scanner check far above 5 ΔE00 | read the findings under the result: profile applied twice / not at all, a profile that misses its own patches, wrong chart edition, an automatic scan correction on |
 | "ColorChecker again" differs from the scanner check | a setting of the scanning software changed: compare it with the help in the scanner check before scanning the prints |

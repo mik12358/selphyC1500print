@@ -15,6 +15,7 @@ struct SettingsView: View {
     @State private var printRecordsMessage: String?
     /// The print queue and history (absent where the window is shown on its own, in the tests).
     @Environment(PrintRecordStore.self) private var records: PrintRecordStore?
+    @State private var airDropMessage: String?
     @State private var scannerProfileMessage: String?
 
     /// BPC is mandatory for perceptual/saturation with an ICC v4 printer profile.
@@ -28,32 +29,40 @@ struct SettingsView: View {
             Section(tr("Farbenwerk ICC profile")) {
                 VStack(alignment: .leading, spacing: Design.s) {
                     HStack(spacing: Design.s) {
-                        Image(systemName: settings.profileDisplayName.isEmpty ? "doc.badge.plus" : "doc.richtext")
+                        Image(systemName: settings.hasProfile ? "doc.richtext" : "doc.badge.plus")
                             .font(.title2)
                             .foregroundStyle(.secondary)
                             .accessibilityHidden(true)
                         VStack(alignment: .leading, spacing: Design.xxs) {
-                            Text(settings.profileDisplayName.isEmpty ? tr("No profile selected") : settings.profileDisplayName)
+                            Text(settings.hasProfile ? settings.activeProfileName : tr("No profile selected"))
                                 .font(.body.weight(.medium))
                                 .lineLimit(1)
                                 .truncationMode(.middle)
-                            Text(tr("The path is remembered securely between launches. You can also drag an .icc file here."))
+                            Text(settings.usesBuiltInProfile
+                                 ? tr("Included in the app: nothing to choose. You can still choose another .icc file or drag one here.")
+                                 : tr("The path is remembered securely between launches. You can also drag an .icc file here."))
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                     }
                     HStack(spacing: Design.s) {
-                        Button(tr("Choose profile…")) { showingProfilePicker = true }
-                        if !settings.profileDisplayName.isEmpty {
+                        Button(settings.builtInProfileURL == nil ? tr("Choose profile…") : tr("Choose another profile…")) { showingProfilePicker = true }
+                        if !settings.usesBuiltInProfile && !settings.profileDisplayName.isEmpty {
                             Button(tr("Show in Finder")) { revealProfile() }
                             Spacer()
-                            Button(tr("Remove"), role: .destructive) {
-                                settings.clearProfile()
-                                profileReport = nil
-                                profileMessage = nil
+                            if settings.builtInProfileURL != nil {
+                                Button(tr("Use the built-in profile")) { forgetChosenProfile() }
+                            } else {
+                                Button(tr("Remove"), role: .destructive) { forgetChosenProfile() }
                             }
                         }
+                    }
+                    if settings.builtInProfileURL != nil {
+                        Link(destination: BuiltInProfile.website) {
+                            Text(verbatim: BuiltInProfile.credit)
+                        }
+                        .font(.caption)
                     }
                 }
                 .padding(Design.xs)
@@ -167,6 +176,46 @@ struct SettingsView: View {
                 }
             }
 
+            Section(tr("AirDrop")) {
+                Toggle(tr("Add the photos received with AirDrop"), isOn: Binding(
+                    get: { settings.airDropFolderBookmark != nil },
+                    set: { on in
+                        if on { chooseAirDropFolder() } else { settings.clearAirDropFolder(); airDropMessage = nil }
+                    }))
+                Text(settings.airDropFolderBookmark == nil
+                     ? tr("macOS saves what AirDrop receives in Downloads. Turn this on and choose that folder: while the app is open, the photos that arrive there with AirDrop join the list by themselves.")
+                     : trf("Watching “%@” while the app is open: only the photos that arrive with AirDrop join the list. Other downloads are left alone, and nothing in the folder is moved or deleted.",
+                           settings.airDropFolderDisplayName))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                if settings.airDropFolderBookmark != nil, let status = IncomingPhotos.shared.airDropStatus {
+                    if let problem = status.problem {
+                        Label(trf("The folder cannot be opened: %@", problem), systemImage: "exclamationmark.triangle")
+                            .foregroundStyle(.orange)
+                            .font(.caption)
+                    } else if !status.readable {
+                        Label(tr("The folder cannot be read: turn the option off and on again, and choose it again."), systemImage: "exclamationmark.triangle")
+                            .foregroundStyle(.orange)
+                            .font(.caption)
+                    } else if let check = status.lastCheck {
+                        Text(trf("Last check at %@; photos added since the app opened: %d.",
+                                 check.formatted(date: .omitted, time: .standard), status.added))
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                } else if settings.airDropFolderBookmark != nil {
+                    Text(tr("The folder is checked while the main window is open."))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                if let airDropMessage {
+                    Label(airDropMessage, systemImage: "exclamationmark.triangle")
+                        .foregroundStyle(.orange)
+                        .font(.caption)
+                }
+            }
+
             Section(tr("Scanner profile (print validation)")) {
                 HStack(spacing: Design.s) {
                     VStack(alignment: .leading, spacing: Design.xxs) {
@@ -237,6 +286,23 @@ struct SettingsView: View {
             scannerProfileMessage = nil
         } catch {
             scannerProfileMessage = trf("The profile cannot be used: %@", error.localizedDescription)
+        }
+    }
+
+    /// The folder AirDrop saves to; the panel opens on the user's Downloads.
+    private func chooseAirDropFolder() {
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = false
+        panel.directoryURL = AirDropWatcher.userDownloads
+        panel.message = tr("Choose the folder where AirDrop saves what it receives (Downloads).")
+        panel.prompt = tr("Use this folder")
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        do {
+            try settings.chooseAirDropFolder(at: url)
+            airDropMessage = nil
+        } catch {
+            airDropMessage = trf("The folder cannot be used: %@", error.localizedDescription)
         }
     }
 
@@ -319,9 +385,18 @@ struct SettingsView: View {
         }
     }
 
+    /// Forgets the chosen profile; the built-in one, when present, is inspected and used again.
+    private func forgetChosenProfile() {
+        settings.clearProfile()
+        profileReport = nil
+        profileMessage = nil
+        profileFailed = false
+        restoreProfileReport()
+    }
+
     /// Shows again the report of the remembered profile after a restart.
     private func restoreProfileReport() {
-        guard profileReport == nil, settings.profileBookmark != nil else { return }
+        guard profileReport == nil, settings.hasProfile else { return }
         do {
             guard let url = try settings.resolveProfileURL() else { return }
             profileReport = try url.withSecurityScope { try ICCProfileInspector.inspect(url: $0) }

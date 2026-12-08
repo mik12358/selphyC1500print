@@ -127,7 +127,7 @@ struct PreviewPanel: View {
         VStack(alignment: .leading, spacing: 10) {
             if !hasPhotos {
                 placeholder(tr("Add a photo to see the preview."), symbol: "photo.on.rectangle.angled")
-            } else if settings.profileBookmark == nil {
+            } else if !settings.hasProfile {
                 placeholder(tr("Choose the ICC profile to see the preview."), symbol: "doc.badge.gearshape")
             } else {
                 controls
@@ -410,7 +410,7 @@ struct PreviewPanel: View {
 
     @MainActor
     private func render() async {
-        guard let photo = currentPhoto, settings.profileBookmark != nil else {
+        guard let photo = currentPhoto, settings.hasProfile else {
             preview = nil
             analysis?.preview = nil
             return

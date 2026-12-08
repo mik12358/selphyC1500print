@@ -3,9 +3,26 @@ import SwiftUI
 
 /// A single-window utility: closing the last window quits the app. Without this the process stayed
 /// alive with no window (the "New Window" command is removed), and could not be reopened.
+@MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
+    /// Where photos opened from outside go (tests give their own).
+    var incoming: IncomingPhotos = .shared
+
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
         true
+    }
+
+    /// The photos received in an earlier session are no longer in any list.
+    func applicationWillFinishLaunching(_ notification: Notification) {
+        incoming.clearFolder()
+    }
+
+    /// Photos opened with the app from the Finder (Open With, the Dock icon, the files AirDrop
+    /// received) or sent from another app's Share menu through the Share extension: they join the
+    /// list of the main window. Implemented here, so that SwiftUI does not open a window per file.
+    func application(_ application: NSApplication, open urls: [URL]) {
+        incoming.receive(urls)
+        application.activate()
     }
 }
 
@@ -56,7 +73,7 @@ struct SELPHYCP1500PrintApp: App {
                     FullScreenController.shared.toggle(settings: settings, selection: selection)
                 }
                 .keyboardShortcut("f", modifiers: [.command, .shift])
-                .disabled(selection.photos.isEmpty || settings.profileBookmark == nil)
+                .disabled(selection.photos.isEmpty || !settings.hasProfile)
             }
         }
         // A window of its own (not a sheet), so that it can stay open next to the preview.
@@ -70,7 +87,7 @@ struct SELPHYCP1500PrintApp: App {
         // Advanced > Print validation assistant: the physical test, step by step (M3.3).
         Window(tr("Print validation assistant"), id: ValidationAssistantView.windowID) {
             // A saved session reopens where it was left, whatever the order of the steps.
-            ValidationAssistantView(model: validation, initialStep: validation.resumeStep(profileChosen: settings.profileBookmark != nil))
+            ValidationAssistantView(model: validation, initialStep: validation.resumeStep(profileChosen: settings.hasProfile))
                 .environment(settings)
         }
         .defaultSize(width: 1040, height: 760)

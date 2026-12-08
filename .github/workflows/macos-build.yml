@@ -114,7 +114,7 @@ jobs:
       contents: read
     env:
       # The Farbenwerk profile is committed at the repository root by owner decision.
-      SELPHY_TEST_PRINTER_PROFILE: ${{ github.workspace }}/ICC-Profile165-CP1500.icc
+      SELPHY_TEST_PRINTER_PROFILE: ${{ github.workspace }}/ICC-Profile165-CP1500c.icc
       # Timings and model checks printed by the tests (the parallel runner shows only failures).
       SELPHY_TEST_DIAGNOSTICS: ${{ github.workspace }}/.test-diagnostics.txt
       # The very large image tests at 2400 x 1600 here: the same full-resolution path for a sixth
@@ -213,7 +213,7 @@ jobs:
     permissions:
       contents: read
     env:
-      SELPHY_TEST_PRINTER_PROFILE: ${{ github.workspace }}/ICC-Profile165-CP1500.icc
+      SELPHY_TEST_PRINTER_PROFILE: ${{ github.workspace }}/ICC-Profile165-CP1500c.icc
     steps:
       - name: Check out repository
         uses: actions/checkout@v7
@@ -258,7 +258,7 @@ jobs:
       # contents: write only for the ui-snapshots branch (step "Publish window snapshots").
       contents: write
     env:
-      SELPHY_TEST_PRINTER_PROFILE: ${{ github.workspace }}/ICC-Profile165-CP1500.icc
+      SELPHY_TEST_PRINTER_PROFILE: ${{ github.workspace }}/ICC-Profile165-CP1500c.icc
     steps:
       - name: Check out repository
         uses: actions/checkout@v7
@@ -312,7 +312,7 @@ jobs:
     permissions:
       contents: read
     env:
-      SELPHY_TEST_PRINTER_PROFILE: ${{ github.workspace }}/ICC-Profile165-CP1500.icc
+      SELPHY_TEST_PRINTER_PROFILE: ${{ github.workspace }}/ICC-Profile165-CP1500c.icc
       SELPHY_TEST_DIAGNOSTICS: ${{ github.workspace }}/.test-diagnostics.txt
       SELPHY_LARGE_IMAGES: full
       LARGE_IMAGE_TESTS: '^SELPHYCP1500PrintTests\.(FullScreenTests/testFullResolutionTimingOf24Megapixels|InputMatrixTests/testVeryLargeImageTiming)$'

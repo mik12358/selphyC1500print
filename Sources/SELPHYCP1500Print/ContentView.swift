@@ -1,6 +1,7 @@
 import SwiftUI
 import UniformTypeIdentifiers
 import AppKit
+import PhotoImport
 
 /// Progress of a conversion batch, updated from a background thread through the main queue.
 @MainActor
@@ -60,7 +61,7 @@ struct ContentView: View {
 
     /// What to do next, when nothing else is being reported.
     private var defaultStatus: String {
-        if settings.profileBookmark == nil { return tr("Choose the printer profile in Settings to start.") }
+        if !settings.hasProfile { return tr("Choose the printer profile in Settings to start.") }
         if selectedPhotos.isEmpty { return tr("Add photos (JPEG, JPEG XL, HEIC, AVIF, WebP, PNG, TIFF) to see them as they will print.") }
         if !generatedCopies.isEmpty && !copiesOutdated { return tr("The corrected copies are ready: print them or save them.") }
         return trn(selectedPhotos.count,
@@ -96,9 +97,8 @@ struct ContentView: View {
         return selectedPhotos.first
     }
 
-    /// JPEG XL needs a recent ImageIO (macOS 14+); it is skipped if the type is unknown.
-    private static let supportedImageTypes: [UTType] =
-        [.jpeg, .png, .tiff, .heic, .heif, .webP] + [UTType("public.jpeg-xl"), UTType("public.avif")].compactMap { $0 }
+    /// The formats the app reads (shared with the Share extension and the Info.plist).
+    private static let supportedImageTypes = PhotoImport.contentTypes
 
     /// The settings the copies were made with: when they change, the copies no longer match.
     struct CopySettings: Equatable {
@@ -124,7 +124,7 @@ struct ContentView: View {
         return Dictionary(generatedSources.map { ($0, state) }, uniquingKeysWith: { first, _ in first })
     }
 
-    private var showsWelcome: Bool { settings.profileBookmark == nil || selectedPhotos.isEmpty }
+    private var showsWelcome: Bool { !settings.hasProfile || selectedPhotos.isEmpty }
 
     private var columnVisibility: Binding<NavigationSplitViewVisibility> {
         Binding(get: { sidebarVisible ? .all : .detailOnly },
@@ -190,6 +190,12 @@ struct ContentView: View {
         // follow a photo chosen there.
         .onAppear { publishSelection() }
         .onChange(of: selectedPhotos) { publishSelection() }
+        // Photos opened from the Finder, AirDrop or another app's Share menu (see IncomingPhotos):
+        // those received while the window was not there yet, then each new delivery.
+        .onAppear { takeIncomingPhotos() }
+        // Settings > AirDrop: the photos AirDrop saves in the chosen folder, while the app is open.
+        .task(id: settings.airDropFolderChanges) { await watchAirDrop() }
+        .onChange(of: IncomingPhotos.shared.deliveries) { takeIncomingPhotos() }
         .onChange(of: currentPhoto) { publishSelection() }
         .onChange(of: selection.selected) { followSelection() }
     }
@@ -242,12 +248,12 @@ struct ContentView: View {
                 Label(tr("Full-screen view"), systemImage: "arrow.up.left.and.arrow.down.right")
             }
             .help(tr("Full-screen view at full resolution on a neutral grey background (Shift-Command-F; Esc closes it)"))
-            .disabled(selectedPhotos.isEmpty || settings.profileBookmark == nil)
+            .disabled(selectedPhotos.isEmpty || !settings.hasProfile)
             Button { openWindow(id: StatisticsView.windowID) } label: {
                 Label(tr("Statistics"), systemImage: "chart.bar")
             }
             .help(tr("Colour deviation statistics, intent comparison and export"))
-            .disabled(selectedPhotos.isEmpty || settings.profileBookmark == nil)
+            .disabled(selectedPhotos.isEmpty || !settings.hasProfile)
             Button { openWindow(id: PrintQueueView.windowID) } label: {
                 Label(tr("Print queue"), systemImage: "tray.full")
             }
@@ -296,7 +302,7 @@ struct ContentView: View {
         VStack(spacing: 0) {
             if showsWelcome {
                 WelcomeView(
-                    profileName: settings.profileBookmark == nil ? nil : settings.profileDisplayName,
+                    profileName: settings.hasProfile ? settings.activeProfileName : nil,
                     photoCount: selectedPhotos.count,
                     openSettings: showSettings,
                     addPhotos: { showingPhotoPicker = true },
@@ -443,7 +449,7 @@ struct ContentView: View {
                         state: PrintRecord.State, sent: Date?) -> PrintRecord {
         let made = generatedWith ?? currentCopySettings
         return PrintRecord(title: title, photos: files.map(originalName(of:)), intent: made.intent.rawValue,
-                           blackPointCompensation: made.blackPointCompensation, profile: settings.profileDisplayName,
+                           blackPointCompensation: made.blackPointCompensation, profile: settings.activeProfileName,
                            layout: settings.photosPerSheet.rawValue, fit: settings.printFit.rawValue,
                            printer: printer, paper: paper, area: area, created: sent ?? Date(), state: state, sent: sent)
     }
@@ -613,6 +619,54 @@ struct ContentView: View {
         return true
     }
 
+    /// Adds the photos received from outside the window, shows the first of them and says what
+    /// happened.
+    private func takeIncomingPhotos() {
+        let (photos, ignored) = IncomingPhotos.shared.take()
+        guard !photos.isEmpty || ignored > 0 else { return }
+        let before = selectedPhotos.count
+        addPhotos(photos)
+        let added = selectedPhotos.count - before
+        if let first = photos.first(where: { selectedPhotos.contains($0) }) { previewPhoto = first }
+        if ignored > 0 {
+            statusMessage = trn(ignored, one: "1 file received is not a photo the app can read (JPEG, JPEG XL, HEIC, AVIF, WebP, PNG, TIFF).",
+                                other: "%d files received are not photos the app can read (JPEG, JPEG XL, HEIC, AVIF, WebP, PNG, TIFF).")
+            statusKind = .warning
+        } else if added > 0 {
+            statusMessage = trn(added, one: "1 photo received was added to the list.", other: "%d photos received were added to the list.")
+            statusKind = .success
+        } else {
+            statusMessage = tr("The photos received are already in the list.")
+        }
+    }
+
+    /// Looks every two seconds for photos that AirDrop saved in the watched folder (Settings) and
+    /// hands them to IncomingPhotos, like the photos opened with the app. Stops when the option is
+    /// turned off or the window closes.
+    private func watchAirDrop() async {
+        let incoming = IncomingPhotos.shared
+        let folder: URL
+        do {
+            guard let chosen = try settings.airDropFolder() else { incoming.airDropStatus = nil; return }
+            folder = chosen
+        } catch {
+            AirDropWatcher.log.error("AirDrop folder cannot be opened: \(error.localizedDescription, privacy: .public)")
+            incoming.airDropStatus = AirDropStatus(problem: error.localizedDescription)
+            return
+        }
+        var watcher = AirDropWatcher(folder: folder)
+        var added = 0
+        let already = watcher.seenCount
+        AirDropWatcher.log.info("Watching \(folder.path, privacy: .public): \(already) items already there")
+        while !Task.isCancelled {
+            try? await Task.sleep(for: .seconds(2))
+            let photos = watcher.scan()
+            added += photos.count
+            if !photos.isEmpty { incoming.receive(photos) }
+            incoming.airDropStatus = AirDropStatus(lastCheck: Date(), readable: watcher.lastScanReadable, added: added)
+        }
+    }
+
     private func removePhoto(_ url: URL) {
         selectedPhotos.removeAll { $0 == url }
         access.release(url)
@@ -641,7 +695,7 @@ struct ContentView: View {
 
     /// Why the corrected copies cannot be generated yet, shown next to the disabled button.
     private var generateUnavailableReason: String? {
-        if settings.profileBookmark == nil { return tr("Choose the ICC profile in Settings first.") }
+        if !settings.hasProfile { return tr("Choose the ICC profile in Settings first.") }
         if selectedPhotos.isEmpty { return tr("Add photos to the list first.") }
         return nil
     }

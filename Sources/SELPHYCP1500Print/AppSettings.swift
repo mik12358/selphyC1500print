@@ -184,6 +184,21 @@ final class AppSettings {
     static let keptSheetsRange = 1...200
 
     @ObservationIgnored private var openPrintRecordsFolder: URL?
+    /// The folder watched for photos received with AirDrop (Downloads), nil = not watched (1.1).
+    private(set) var airDropFolderBookmark: Data? {
+        didSet { defaults.set(airDropFolderBookmark, forKey: Keys.airDropFolderBookmark) }
+    }
+
+    private(set) var airDropFolderDisplayName: String {
+        didSet { defaults.set(airDropFolderDisplayName, forKey: Keys.airDropFolderDisplayName) }
+    }
+
+    @ObservationIgnored private var openAirDropFolder: URL?
+
+    /// Grows when the AirDrop folder is chosen or the option is turned off: the watch restarts on
+    /// it. Not on the bookmark itself, which `airDropFolder()` renews when it is stale (a watch
+    /// keyed on it restarted for ever, forgetting what it had seen).
+    private(set) var airDropFolderChanges = 0
 
     /// The chosen temporary folder with its security-scoped access kept open for the whole run:
     /// the copies written there must stay readable for printing, saving and the Finder.
@@ -216,9 +231,16 @@ final class AppSettings {
         static let printRecordsFolderDisplayName = "printRecordsFolderDisplayName"
         static let keptSheetsForReprint = "keptSheetsForReprint"
         static let temporaryFolderDisplayName = "temporaryFolderDisplayName"
+        static let airDropFolderBookmark = "airDropFolderBookmark"
+        static let airDropFolderDisplayName = "airDropFolderDisplayName"
     }
 
-    init(defaults: UserDefaults = .standard) {
+    /// The Farbenwerk profile shipped inside the app (nil when running outside the app bundle, as in
+    /// the tests): used whenever the user has not chosen another profile.
+    let builtInProfileURL: URL?
+
+    init(defaults: UserDefaults = .standard, builtInProfile: URL? = BuiltInProfile.url) {
+        self.builtInProfileURL = builtInProfile
         self.defaults = defaults
         let language = AppLanguage(rawValue: defaults.string(forKey: Keys.language) ?? "") ?? .english
         self.language = language
@@ -247,6 +269,20 @@ final class AppSettings {
         self.printRecordsFolderDisplayName = defaults.string(forKey: Keys.printRecordsFolderDisplayName) ?? ""
         let kept = defaults.object(forKey: Keys.keptSheetsForReprint) as? Int ?? Self.defaultKeptSheets
         self.keptSheetsForReprint = min(max(kept, Self.keptSheetsRange.lowerBound), Self.keptSheetsRange.upperBound)
+        self.airDropFolderBookmark = defaults.data(forKey: Keys.airDropFolderBookmark)
+        self.airDropFolderDisplayName = defaults.string(forKey: Keys.airDropFolderDisplayName) ?? ""
+    }
+
+    /// Whether a printer profile is available: the one the user chose, or the built-in one.
+    var hasProfile: Bool { profileBookmark != nil || builtInProfileURL != nil }
+
+    /// Whether the built-in Farbenwerk profile is the one in use.
+    var usesBuiltInProfile: Bool { profileBookmark == nil && builtInProfileURL != nil }
+
+    /// The file name of the profile in use ("" when there is none).
+    var activeProfileName: String {
+        if profileBookmark != nil { return profileDisplayName }
+        return builtInProfileURL == nil ? "" : BuiltInProfile.fileName
     }
 
     func chooseProfile(at url: URL) throws {
@@ -259,15 +295,16 @@ final class AppSettings {
         profileDisplayName = url.lastPathComponent
     }
 
-    /// The bytes of the remembered printer profile, read with its sandbox access; nil when no
-    /// profile has been chosen.
+    /// The bytes of the printer profile in use (chosen or built in), read with its sandbox access;
+    /// nil when there is none.
     func readProfile() throws -> Data? {
         guard let url = try resolveProfileURL() else { return nil }
         return try url.withSecurityScope { try Data(contentsOf: $0) }
     }
 
+    /// The profile the user chose, or else the built-in one; nil when there is neither.
     func resolveProfileURL() throws -> URL? {
-        guard let profileBookmark else { return nil }
+        guard let profileBookmark else { return builtInProfileURL }
         var isStale = false
         let url = try URL(
             resolvingBookmarkData: profileBookmark,
@@ -394,11 +431,59 @@ final class AppSettings {
         openPrintRecordsFolder = nil
     }
 
+    /// Starts watching `url` (the folder AirDrop saves to) for received photos.
+    func chooseAirDropFolder(at url: URL) throws {
+        let hasAccess = url.startAccessingSecurityScopedResource()
+        defer { if hasAccess { url.stopAccessingSecurityScopedResource() } }
+        let bookmark = try url.bookmarkData(options: [.withSecurityScope, .securityScopeAllowOnlyReadAccess],
+                                            includingResourceValuesForKeys: nil, relativeTo: nil)
+        closeAirDropFolder()
+        airDropFolderBookmark = bookmark
+        airDropFolderDisplayName = url.path
+        airDropFolderChanges += 1
+    }
+
+    /// Stops watching for photos received with AirDrop.
+    func clearAirDropFolder() {
+        closeAirDropFolder()
+        airDropFolderBookmark = nil
+        airDropFolderDisplayName = ""
+        airDropFolderChanges += 1
+    }
+
+    /// The watched AirDrop folder, opened for (read) access for the whole run, or nil when none
+    /// is chosen. Throws when it cannot be reached.
+    func airDropFolder() throws -> URL? {
+        guard let airDropFolderBookmark else { return nil }
+        if let openAirDropFolder { return openAirDropFolder }
+        var isStale = false
+        let url = try URL(resolvingBookmarkData: airDropFolderBookmark, options: [.withSecurityScope],
+                          relativeTo: nil, bookmarkDataIsStale: &isStale)
+        let opened = url.startAccessingSecurityScopedResource()
+        var isDirectory: ObjCBool = false
+        guard FileManager.default.fileExists(atPath: url.path, isDirectory: &isDirectory), isDirectory.boolValue else {
+            if opened { url.stopAccessingSecurityScopedResource() }
+            throw CocoaError(.fileNoSuchFile, userInfo: [NSFilePathErrorKey: url.path])
+        }
+        if isStale, let renewed = try? url.bookmarkData(options: [.withSecurityScope, .securityScopeAllowOnlyReadAccess],
+                                                        includingResourceValuesForKeys: nil, relativeTo: nil) {
+            self.airDropFolderBookmark = renewed
+        }
+        if opened { openAirDropFolder = url }
+        return url
+    }
+
+    private func closeAirDropFolder() {
+        openAirDropFolder?.stopAccessingSecurityScopedResource()
+        openAirDropFolder = nil
+    }
+
     private func closeTemporaryFolder() {
         openTemporaryFolder?.stopAccessingSecurityScopedResource()
         openTemporaryFolder = nil
     }
 
+    /// Forgets the chosen profile: the built-in one, when present, is used again.
     func clearProfile() {
         profileBookmark = nil
         profileDisplayName = ""

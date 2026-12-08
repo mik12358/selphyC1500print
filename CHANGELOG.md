@@ -5,24 +5,111 @@ checklist in `Documentation/RELEASE.md` is fully ticked.
 
 ## [Unreleased]
 
-### Added (release 1.2 branch, not merged before 1.0)
-- **Print queue**: *File > Add to Print Queue* (⌥⌘P) keeps the sheets of the corrected copies
-  as the printer's own raster, made with the current settings for the proposed printer and
-  paper; they wait across launches in *Window > Print Queue and History* (⇧⌘P), can be
-  reordered, removed, printed one by one or all in order.
-- **History**: every sheet printed from the main window or the queue is recorded with its
-  photos, settings, printer, paper and time and whether it came out; *Print again* sends the
-  same raster, dot for dot (on another paper the whole sheet is fitted into it). The 15 most
-  recent sheets are kept for printing again by default, 500 lines in all.
-- **Settings > Print queue and history**: the folder the sheets are kept in (the app's own, or
-  a subfolder of a folder chosen; changing it moves the files, nothing else there is touched)
-  and how many printed sheets are kept for printing again (15 by default, 1 to 200).
-- **Ink and paper left**: the app counts the prints left in the ink cassette (36, 54 or 18 when
-  loaded) and the sheets in the paper cassette (up to 18), gives back sheets that did not print,
-  warns before printing more than is left; validation sheets count too. The window also shows
-  the levels the printer reports over AirPrint (`marker-levels`), if it reports any.
-- Colour pipeline unchanged: a queued or reprinted sheet is the raster the print path already
-  made; nothing is converted, corrected, cropped or rescaled again.
+### Added (1.1, feature branch: ready and checked on the owner's Mac, merged after 1.0)
+- **Share menu**: a Share extension, *SELPHY CP1500 Print* in the Share menu of Photos, the
+  Finder, Preview, Safari and the other apps that share images. The shared photos, copied byte
+  for byte, open in the app and join the list as if dropped on it.
+- **Open With, Dock icon and AirDrop**: the app declares the photo formats it reads (as a viewer,
+  rank *Alternate*: it never becomes their default app), so it is offered in the Finder's Open
+  With menu and takes photos dropped on its Dock icon, also those AirDrop received from an iPhone
+  (in Downloads).
+- **AirDrop, automatically** (Settings > AirDrop, off by default; owner's choice 2026-12-07):
+  with Downloads chosen once (read-only access), the photos that arrive there with AirDrop while
+  the app is open join the list by themselves. Only new photos, only those macOS marks as
+  received with AirDrop (quarantine agent of the sharing service), only once each and when
+  complete; nothing in the folder is moved or deleted. Settings shows the time of the last check
+  and the photos added, or why the folder cannot be read; the watch logs what it sees (subsystem
+  `it.spinolo.selphycp1500print`, category AirDrop). It restarts only when the folder is chosen
+  or the option turned off, not when its bookmark is renewed (first test on the owner's Mac: the
+  photo was not picked up). AirDrop first creates the received file empty and without its mark,
+  then fills it (seen in the log on the owner's Mac): a new photo file first seen empty is taken
+  as an AirDrop transfer (owner's rule) and followed for as long as the app is open, then handed
+  over once complete and marked by AirDrop (the mark checked right before, as a second safety);
+  a photo that appears whole needs the mark within 120 seconds (AirDrop can be slow), or it is left alone.
+- Photos that another app only lends (temporary files, other apps' containers) are copied into
+  the app's own folder of received photos, emptied at every launch; the originals are only read.
+  The status line says how many photos were added and how many files were left out.
+- Tests: formats agreed between the app, the extension and the Info.plist; copies never
+  overwrite and the same photo is not copied twice; which files are lent; the app's inbox; the
+  AirDrop watch (new, complete, AirDrop-only, once; the option remembered and turned off).
+  `scripts/verify-app.sh` checks the extension in the bundle (extension point, version,
+  executable, entry point, principal class, signature, sandbox). The colour pipeline is not
+  touched.
+
+## [0.0.23] - 2026-12-08
+Twenty-third pre-release: the Farbenwerk profile is included in the app with Farbenwerk's
+permission (nothing to choose in Settings); the validation report puts a summary first and writes a
+self-contained file for an AI; a shorter README with screenshots and a support link. Conversions are
+unchanged. Not verified on physical prints.
+
+### README and support link (owner request, 2026-12-08)
+- **A shorter README** with a new introduction, what you get, screenshots of the app (made by the
+  CI with synthetic pictures), getting started in three steps and credits. The details (colour and
+  scaling, features, files, tests, build) moved to `Documentation/HOW_IT_WORKS.md`; nothing was
+  dropped.
+- **Support link** ("Buy me a coffee", https://buymeacoffee.com/mich12358) in the README and in the
+  About window.
+
+### The Farbenwerk profile is included in the app (owner request, 2026-12-08)
+- Farbenwerk gave written permission to include its SELPHY CP1500 profile, in the version
+  `ICC-Profile165-CP1500c.icc` updated on 2026-12-08, as long as the app is free and not offered
+  commercially. The app now ships it and uses it from the first launch: nothing to choose in
+  Settings. **Choose another profile…** still accepts another `.icc` file, remembered as before;
+  **Use the built-in profile** goes back to the included one.
+- The new file replaces the old one at the repository root (tests and CI). Its colour data are
+  byte-identical to the previous file (every A2B/B2A table, gamut, white point, measurement data):
+  only the internal description, the copyright (now farbenwerk.com) and therefore the profile ID
+  differ. Conversions, previews and prints are unchanged; a validation session records the new
+  file's SHA-256.
+- Credit "ICC profile provided by https://www.farbenwerk.com" in the README, in the About window
+  and under the profile in Settings.
+
+### Validation assistant: a clearer report, and a file for an AI (owner request, 2026-12-07)
+- **Summary first** in the Report step and in `REPORT.md`: the settings for the most faithful
+  prints (pre-correction, rendering intent, Image Optimize), each with its numbers, and what
+  limits the measurements.
+- **Paired comparisons**: sheets are compared patch by patch (the scanner's own error largely
+  cancels); a verdict needs twice as many patches one way as the other and a mean change of at
+  least 0.2 ΔE00. Patches below the scanner's floor (the near-blacks it reads all alike) plus 4 L*
+  are left out of the comparisons.
+- **In depth**: paired comparisons, measurements against the profile's own prediction (patch by
+  patch), mean per patch group, sheet uniformity, worst patches per sheet.
+- **File for an AI** (`SELPHY validation for AI.md`; saved, copied, or written by the export): one
+  self-contained Markdown file with the instructions for the answer (summary with the settings
+  for the most faithful prints first, then a detailed report), context, key of the print order,
+  method, rules for reading the numbers, the app's conclusions to be checked and every
+  measurement. Numbers only.
+
+### Maintenance
+- **First physical session recorded** in the roadmap (track P): the correction helps on two
+  independent pairs of sheets, Perceptual stays the default, Image Optimize must stay off; open
+  findings on shadows (below the scanner's floor), the warm cast of corrected greys, near-whites,
+  greens and sheet uniformity.
+
+## [0.0.22] - 2026-12-07
+Twenty-second pre-release: the validation assistant fixed and made more informative after the
+owner's first measuring session (no false resolution warning, sheet codes on the charts, analysis
+details, photos judged on neutral grey); the colour pipeline is unchanged. Not verified on physical prints.
+
+### Validation assistant (owner requests from the first measuring session, 2026-12-07)
+- **No more false "saved differently" warning on resolution**: chart scans scanned like the
+  ColorChecker at 300 dpi were flagged "141 dpi instead of 287". The check compared the
+  resolution written in the file, which VueScan derives from *Output > Printed size* (a large
+  ColorChecker and a small print get different values), not the scan resolution. It is no
+  longer compared (bit depth and embedded profile still are); the real resolution of each chart
+  scan is measured from the corner marks, shown, and flagged below 150 dpi.
+- **Scan resolution in the instructions**: 300 dpi, 150 at least (scanner check, chart scans,
+  user guide).
+- **Sheet code on the charts**: new print sets write "P01", "P02"... small, in mid-grey, in the
+  bottom margin of each chart, after the correction and outside every patch, mark and white
+  sample (the pixels elsewhere are unchanged, tested on 8- and 16-bit files; the mark finder
+  still finds the four marks). Photo sheets carry no text. The colour pipeline is unchanged.
+- **Analyse tells more** (Chart scans, *Details*, still blind): ΔE00 mean, median, 95th
+  percentile and maximum with a plain verdict, per-group means, the five worst patches with
+  intended and measured colour, grey neutrality, near-black steps, uniformity, paper white, the
+  measured resolution, and the scan with the marks found and the measured areas drawn on it.
+- **Photographs step on neutral grey**: each photo to judge is shown on the preview's middle
+  grey, with a button for the full-screen view (original, same grey).
 
 ### Maintenance
 - **Roadmap tidied up**: the project's state brought up to date, a summary of the open items
