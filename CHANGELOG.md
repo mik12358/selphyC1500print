@@ -5,6 +5,11 @@ checklist in `Documentation/RELEASE.md` is fully ticked.
 
 ## [Unreleased]
 
+## [0.0.23] - 2026-12-08
+Twenty-third pre-release: the Farbenwerk profile is included in the app with Farbenwerk's
+permission (nothing to choose in Settings); the validation report puts a summary first and writes a
+self-contained file for an AI. Conversions are unchanged. Not verified on physical prints.
+
 ### The Farbenwerk profile is included in the app (owner request, 2026-12-08)
 - Farbenwerk gave written permission to include its SELPHY CP1500 profile, in the version
   `ICC-Profile165-CP1500c.icc` updated on 2026-12-08, as long as the app is free and not offered
