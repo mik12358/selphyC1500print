@@ -12,7 +12,7 @@ at the printer's native 300 dpi, without rescaling or converting it again.
 [User guide](Documentation/USER_GUIDE.md) ·
 [☕ Buy me a coffee](https://buymeacoffee.com/mich12358)
 
-![The main window: a photo's predicted print without correction (left) and with correction (right)](Documentation/images/main-window.png)
+![The main window: the predicted print of a landscape without correction (left) and with correction (right)](Documentation/images/main-window.png)
 
 ## What you get
 
@@ -31,13 +31,15 @@ at the printer's native 300 dpi, without rescaling or converting it again.
   in a blind order, measures the prints from scanner scans and tells you which settings give the
   most faithful prints.
 
-![Full-screen comparison: without correction on the left, with correction on the right](Documentation/images/full-screen-compare.png)
+![Full-screen comparison of a portrait: without correction on the left, with correction on the right](Documentation/images/full-screen-compare.png)
 
 | Photos on the sheets | Statistics of the colour deviation |
 |---|---|
-| ![Four photos arranged two per sheet](Documentation/images/sheets.png) | ![Statistics window with the colour deviation of every photo](Documentation/images/statistics.png) |
+| ![Three photos arranged two per sheet](Documentation/images/sheets.png) | ![Statistics window with the colour deviation of every photo](Documentation/images/statistics.png) |
 
-*Screenshots made by the automated tests, with synthetic test pictures.*
+*Screenshots made by the automated tests in the dark theme, with the test pictures of the validation
+assistant: "Tuscan Landscape 6" by Martin Falbisoner (CC BY-SA), "Mother Nature, Summer" by Autumn
+Goodman (CC0) and a copyright-free portrait among leaves (details and licences in `Packaging/TestPhotos/CREDITS.md`).*
 
 ## Get started
 

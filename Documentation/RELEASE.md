@@ -69,8 +69,8 @@ every release's notes.
 - [x] Track P completed: every physical check on test prints done and its results written in
       `Documentation/ROADMAP.md`; the "experimental" wording dropped (owner, 2026-12-08).
 - [x] README/user documentation with limitations (`Documentation/USER_GUIDE.md`); app icon.
-- [ ] README reviewed with screenshots of the main steps, taken on the owner's Mac, and short
-      screen recordings if they can be made.
+- [x] README reviewed with screenshots of the main steps (made by the CI in the dark theme with
+      the test pictures, owner request, 2026-12-08); no screen recordings.
 
 ## Not present
 - Notarisation and Developer ID signing.
