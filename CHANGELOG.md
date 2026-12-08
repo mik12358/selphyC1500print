@@ -36,6 +36,19 @@ checklist in `Documentation/RELEASE.md` is fully ticked.
   executable, entry point, principal class, signature, sandbox). The colour pipeline is not
   touched.
 
+## [1.0.0] - 2026-12-08
+First official release: every physical check and every check on a real Mac passed; the
+"experimental" label is dropped. Ad-hoc signed and not notarised, as before.
+
+### Towards 1.0: the physical checks are done (owner, 2026-12-08)
+- Every physical check (track P: correction, Image Optimize, route, borderless border,
+  black-and-white) and every check on a real Mac passed. The "experimental" wording is gone from
+  the app (Settings, print notice, preview note, About window), the README and the guides.
+- `Documentation/PRINT_SETTINGS.md`: the printer settings the app relies on (Image Optimize off,
+  borderless Postcard, no scaling or colour options in the print dialog, Perceptual).
+- README screenshots made by the CI in the dark theme, with the two portraits and the landscape of
+  the validation assistant's test pictures; a more visible "Buy me a coffee" button.
+
 ## [0.0.23] - 2026-12-08
 Twenty-third pre-release: the Farbenwerk profile is included in the app with Farbenwerk's
 permission (nothing to choose in Settings); the validation report puts a summary first and writes a

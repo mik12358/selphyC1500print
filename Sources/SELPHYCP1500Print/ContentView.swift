@@ -501,7 +501,7 @@ struct ContentView: View {
     private func confirmPrintNotice() -> Bool {
         let alert = NSAlert()
         alert.messageText = tr("Before printing")
-        alert.informativeText = tr("On the printer, switch Image Optimize off (Setup > Print settings): it would correct brightness and contrast again after this correction, and it resets when the printer is turned off. In the print dialog keep the SELPHY and the borderless Postcard the app proposes, and leave scaling and any colour adjustment off. Printing is experimental and has not been validated with physical prints.")
+        alert.informativeText = tr("On the printer, switch Image Optimize off (Setup > Print settings): it would correct brightness and contrast again after this correction, and it resets when the printer is turned off. In the print dialog keep the SELPHY and the borderless Postcard the app proposes, and leave scaling and any colour adjustment off.")
         alert.addButton(withTitle: tr("Continue"))
         alert.addButton(withTitle: tr("Cancel"))
         alert.showsSuppressionButton = true

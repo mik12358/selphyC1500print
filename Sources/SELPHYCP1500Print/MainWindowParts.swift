@@ -80,7 +80,7 @@ struct MainInspector: View {
                         caption(tr("Computing the preview…"))
                     }
                 }
-                caption(tr("Simulation computed from the printer profile: it is not a proof and has not been validated with physical prints."))
+                caption(tr("Simulation computed from the printer profile: a prediction, not a print proof."))
             }
             .pickerStyle(.menu)
             .toggleStyle(.checkbox)

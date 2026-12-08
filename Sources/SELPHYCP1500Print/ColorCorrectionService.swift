@@ -5,14 +5,14 @@ import ImageIO
 import UniformTypeIdentifiers
 import SELPHYColorCore
 
-/// Experimental pre-correction for the SELPHY's fixed internal color pipeline.
+/// Pre-correction for the SELPHY's fixed internal color pipeline.
 ///
 /// The Farbenwerk profile describes the complete printer response. We convert
 /// source-image RGB through PCS into the profile's RGB input values, then tag
 /// those numeric values as sRGB for the SELPHY's normal fixed processing path.
 /// The conversion itself runs in the portable LittleCMS-based colour core
-/// (`SELPHYColorCore`). This workflow is trusted on the vendor's documentation
-/// and has not been validated with physical prints.
+/// (`SELPHYColorCore`). The workflow was checked on physical prints measured
+/// with a scanner (track P in Documentation/ROADMAP.md).
 enum ColorCorrectionService {
     struct Result {
         let files: [URL]

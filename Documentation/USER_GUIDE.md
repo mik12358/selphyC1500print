@@ -5,9 +5,9 @@ from Farbenwerk: it converts each photo into the RGB numbers that, after the pri
 colour processing, should give the colours the photo is meant to have. The corrected copies are
 ordinary sRGB-tagged files that you print as usual.
 
-> **Status: experimental pre-release (0.0.x).** The correction follows the vendor's
-> documentation and the profile's own model; it has not yet been confirmed with measured prints.
-> The *Print validation assistant* (menu **Advanced**) is the way to check it on your printer.
+> The correction follows the profile's own model and was checked on real prints measured with a
+> scanner: it brings the printed colours closer to the photo. The *Print validation assistant*
+> (menu **Advanced**) lets you check it on your own printer.
 
 ## 1. Install and first launch
 

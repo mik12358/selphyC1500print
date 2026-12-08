@@ -101,7 +101,7 @@ struct SettingsView: View {
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
-                Text(tr("Conversion uses the built-in colour engine (LittleCMS). At this stage it is an experimental pre-correction: the resulting image is tagged sRGB for the SELPHY's own subsequent processing."))
+                Text(tr("Conversion uses the built-in colour engine (LittleCMS). It is a pre-correction: the resulting image is tagged sRGB for the SELPHY's own subsequent processing."))
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
