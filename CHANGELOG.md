@@ -36,6 +36,34 @@ checklist in `Documentation/RELEASE.md` is fully ticked.
   executable, entry point, principal class, signature, sandbox). The colour pipeline is not
   touched.
 
+## [0.0.23] - 2026-12-08
+Twenty-third pre-release: the Farbenwerk profile is included in the app with Farbenwerk's
+permission (nothing to choose in Settings); the validation report puts a summary first and writes a
+self-contained file for an AI; a shorter README with screenshots and a support link. Conversions are
+unchanged. Not verified on physical prints.
+
+### README and support link (owner request, 2026-12-08)
+- **A shorter README** with a new introduction, what you get, screenshots of the app (made by the
+  CI with synthetic pictures), getting started in three steps and credits. The details (colour and
+  scaling, features, files, tests, build) moved to `Documentation/HOW_IT_WORKS.md`; nothing was
+  dropped.
+- **Support link** ("Buy me a coffee", https://buymeacoffee.com/mich12358) in the README and in the
+  About window.
+
+### The Farbenwerk profile is included in the app (owner request, 2026-12-08)
+- Farbenwerk gave written permission to include its SELPHY CP1500 profile, in the version
+  `ICC-Profile165-CP1500c.icc` updated on 2026-12-08, as long as the app is free and not offered
+  commercially. The app now ships it and uses it from the first launch: nothing to choose in
+  Settings. **Choose another profile…** still accepts another `.icc` file, remembered as before;
+  **Use the built-in profile** goes back to the included one.
+- The new file replaces the old one at the repository root (tests and CI). Its colour data are
+  byte-identical to the previous file (every A2B/B2A table, gamut, white point, measurement data):
+  only the internal description, the copyright (now farbenwerk.com) and therefore the profile ID
+  differ. Conversions, previews and prints are unchanged; a validation session records the new
+  file's SHA-256.
+- Credit "ICC profile provided by https://www.farbenwerk.com" in the README, in the About window
+  and under the profile in Settings.
+
 ### Validation assistant: a clearer report, and a file for an AI (owner request, 2026-12-07)
 - **Summary first** in the Report step and in `REPORT.md`: the settings for the most faithful
   prints (pre-correction, rendering intent, Image Optimize), each with its numbers, and what

@@ -213,7 +213,12 @@ final class AppSettings {
         static let airDropFolderDisplayName = "airDropFolderDisplayName"
     }
 
-    init(defaults: UserDefaults = .standard) {
+    /// The Farbenwerk profile shipped inside the app (nil when running outside the app bundle, as in
+    /// the tests): used whenever the user has not chosen another profile.
+    let builtInProfileURL: URL?
+
+    init(defaults: UserDefaults = .standard, builtInProfile: URL? = BuiltInProfile.url) {
+        self.builtInProfileURL = builtInProfile
         self.defaults = defaults
         let language = AppLanguage(rawValue: defaults.string(forKey: Keys.language) ?? "") ?? .english
         self.language = language
@@ -242,6 +247,18 @@ final class AppSettings {
         self.airDropFolderDisplayName = defaults.string(forKey: Keys.airDropFolderDisplayName) ?? ""
     }
 
+    /// Whether a printer profile is available: the one the user chose, or the built-in one.
+    var hasProfile: Bool { profileBookmark != nil || builtInProfileURL != nil }
+
+    /// Whether the built-in Farbenwerk profile is the one in use.
+    var usesBuiltInProfile: Bool { profileBookmark == nil && builtInProfileURL != nil }
+
+    /// The file name of the profile in use ("" when there is none).
+    var activeProfileName: String {
+        if profileBookmark != nil { return profileDisplayName }
+        return builtInProfileURL == nil ? "" : BuiltInProfile.fileName
+    }
+
     func chooseProfile(at url: URL) throws {
         let bookmark = try url.bookmarkData(
             options: [.withSecurityScope],
@@ -252,15 +269,16 @@ final class AppSettings {
         profileDisplayName = url.lastPathComponent
     }
 
-    /// The bytes of the remembered printer profile, read with its sandbox access; nil when no
-    /// profile has been chosen.
+    /// The bytes of the printer profile in use (chosen or built in), read with its sandbox access;
+    /// nil when there is none.
     func readProfile() throws -> Data? {
         guard let url = try resolveProfileURL() else { return nil }
         return try url.withSecurityScope { try Data(contentsOf: $0) }
     }
 
+    /// The profile the user chose, or else the built-in one; nil when there is neither.
     func resolveProfileURL() throws -> URL? {
-        guard let profileBookmark else { return nil }
+        guard let profileBookmark else { return builtInProfileURL }
         var isStale = false
         let url = try URL(
             resolvingBookmarkData: profileBookmark,
@@ -396,6 +414,7 @@ final class AppSettings {
         openTemporaryFolder = nil
     }
 
+    /// Forgets the chosen profile: the built-in one, when present, is used again.
     func clearProfile() {
         profileBookmark = nil
         profileDisplayName = ""

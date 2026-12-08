@@ -27,6 +27,43 @@ final class AppSettingsTests: XCTestCase {
         XCTAssertEqual(reloaded.renderingIntent, .relativeColorimetric)
     }
 
+    func testBuiltInProfileIsUsedUntilAnotherIsChosen() throws {
+        let (defaults, suite) = try makeDefaults()
+        let folder = try makeFolder()
+        defer {
+            defaults.removePersistentDomain(forName: suite)
+            try? FileManager.default.removeItem(at: folder)
+        }
+        let builtIn = folder.appendingPathComponent(BuiltInProfile.fileName)
+        let chosen = folder.appendingPathComponent("other-paper.icc")
+        try Data("built in".utf8).write(to: builtIn)
+        try Data("chosen".utf8).write(to: chosen)
+
+        // Outside the app bundle (as in these tests) there is no built-in profile.
+        let bare = AppSettings(defaults: defaults, builtInProfile: nil)
+        XCTAssertFalse(bare.hasProfile)
+        XCTAssertNil(try bare.readProfile())
+        XCTAssertEqual(bare.activeProfileName, "")
+
+        let settings = AppSettings(defaults: defaults, builtInProfile: builtIn)
+        XCTAssertTrue(settings.hasProfile, "the built-in profile needs no choice")
+        XCTAssertTrue(settings.usesBuiltInProfile)
+        XCTAssertEqual(settings.activeProfileName, "ICC-Profile165-CP1500c.icc")
+        XCTAssertEqual(try settings.readProfile(), Data("built in".utf8))
+
+        try settings.chooseProfile(at: chosen)
+        XCTAssertFalse(settings.usesBuiltInProfile)
+        XCTAssertEqual(settings.activeProfileName, "other-paper.icc")
+        XCTAssertEqual(try AppSettings(defaults: defaults, builtInProfile: builtIn).readProfile(), Data("chosen".utf8),
+                       "a chosen profile is remembered across launches and wins over the built-in one")
+
+        settings.clearProfile()
+        XCTAssertTrue(settings.usesBuiltInProfile, "forgetting the chosen profile goes back to the built-in one")
+        XCTAssertEqual(try settings.readProfile(), Data("built in".utf8))
+        XCTAssertEqual(BuiltInProfile.credit, "ICC profile provided by https://www.farbenwerk.com",
+                       "the credit Farbenwerk asked for, word for word")
+    }
+
     func testSaveFolderIsRememberedAcrossLaunches() throws {
         let (defaults, suite) = try makeDefaults()
         let folder = try makeFolder()

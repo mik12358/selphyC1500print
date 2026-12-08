@@ -6,10 +6,10 @@ DerivedData/
 xcuserdata/
 
 # Other ICC profiles are user-supplied assets and must not be committed.
-# Exception (owner decision): the Farbenwerk CP1500 profile at the repository root.
+# Exception (owner decision, Farbenwerk's written permission 2026-12-08): the CP1500 profile at the root.
 *.icc
 *.icm
-!/ICC-Profile165-CP1500.icc
+!/ICC-Profile165-CP1500c.icc
 # Synthetic test profiles written by scripts/make-scanner-profile-fixtures.py.
 !/Tests/Fixtures/scanner-*.icc
 

@@ -436,7 +436,7 @@ final class ValidationModel {
         let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "development build"
         return ValidationAIExport.markdown(session: data, models: modelPatches, findings: findings,
                                           context: .init(appVersion: version, date: Date(),
-                                                         printerProfileName: settings.profileDisplayName, paper: paperForReport))
+                                                         printerProfileName: settings.activeProfileName, paper: paperForReport))
     }
 
     /// Saves the file for an AI where the user chooses.

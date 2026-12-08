@@ -19,7 +19,7 @@ swift test
 The macOS CI workflow runs the real-profile integration tests against the profile committed at the repository root. To run the same tests locally:
 
 ```sh
-SELPHY_TEST_PRINTER_PROFILE="/absolute/path/ICC-Profile165-CP1500.icc" swift test
+SELPHY_TEST_PRINTER_PROFILE="/absolute/path/ICC-Profile165-CP1500c.icc" swift test
 ```
 
 The profile lives only at the repository root (owner decision); do not copy it into test fixtures or upload it as a CI artifact.

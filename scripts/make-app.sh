@@ -26,6 +26,8 @@ cp Packaging/AppIcon.icns "$app/Contents/Resources/AppIcon.icns"
 cp Packaging/Credits.rtf "$app/Contents/Resources/Credits.rtf"
 mkdir -p "$app/Contents/Resources/Licenses"
 cp Sources/CLittleCMS/LICENSE "$app/Contents/Resources/Licenses/LittleCMS-LICENSE.txt"
+# The Farbenwerk printer profile, included with Farbenwerk's written permission (credit in Credits.rtf).
+cp ICC-Profile165-CP1500c.icc "$app/Contents/Resources/ICC-Profile165-CP1500c.icc"
 # The test pictures of the validation assistant, with their sources and licences.
 mkdir -p "$app/Contents/Resources/TestPhotos"
 cp Packaging/TestPhotos/*.png Packaging/TestPhotos/CREDITS.md "$app/Contents/Resources/TestPhotos/"

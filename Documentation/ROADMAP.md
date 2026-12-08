@@ -6,13 +6,13 @@ Working plan for `selphyC1500print`. The repository is the source of truth; upda
 
 A native macOS utility that pre-corrects photos for the Canon SELPHY CP1500 using the Farbenwerk CP1500 ICC profile, with a transparent, reproducible colour pipeline and safe handling of originals. The colour model is **trusted per vendor** (Farbenwerk profile plus the vendor's printer-setting instructions), not yet validated on physical prints; the app stays labelled experimental until the physical track (P) is done, which is also the condition for 1.0.
 
-## Where the project stands (2026-12-07, release 0.0.22)
+## Where the project stands (2026-12-08, release 0.0.23)
 
 The plan beyond the pre-releases (1.0, 1.1, 1.2 and the non-goals) is under "Future releases", after the milestones.
 
 - Implemented and tested in CI: the whole software path. Correction in the portable LittleCMS core (16-bit, result tagged sRGB); soft-proof preview and analysis tools (dE00 maps, statistics, gamut plots); saving the corrected copies without touching the originals; printing as the printer's own 300 dpi raster through the macOS print dialog, one, two or four photos per sheet; the print validation assistant; inputs JPEG, JPEG XL, PNG, TIFF, HEIC/HEIF, AVIF and WebP. Last CI on `next`: 204 macOS tests, 0 failures, plus the Linux core suite.
 - Validated: nothing yet; a first physical session (2026-12-07, scanner-measured, one sheet per variant) supports the correction (see Track P). The colour model is trusted per vendor (Farbenwerk profile and printer-setting instructions); the premise "pre-corrected sRGB-tagged output prints better" is *accepted on trust*, and every release note says so.
-- The Farbenwerk profile is ICC v4.3, committed at the repository root by explicit owner decision (not reopened); CI uses the committed copy.
+- The Farbenwerk profile (`ICC-Profile165-CP1500c.icc`, ICC v4.3) is committed at the repository root and included in the app, with Farbenwerk's written permission (2026-12-08; free, non-commercial, with a credit): see "1.0c". CI uses the committed copy.
 - What remains needs the owner: checks on a real Mac, the first print day (track P) and the vendor's printer-setting instructions. The list is just below; the details stay in each milestone.
 
 ## Open items at a glance
@@ -243,6 +243,7 @@ The `0.0.x` pre-releases end here. 1.0 is published once **every physical check 
 - [ ] Track P completed: Image Optimize, route equivalence, the 2 mm border of two and four photos per sheet, black-and-white recommendation, physical validation of the correction; the "experimental" wording revised from the evidence.
 - [ ] Checks on a real Mac completed and their fixes released.
 - [ ] README reviewed for a first-time reader, with **screenshots** of the main steps (add photos, preview and analysis, sheet layout, print, validation assistant), taken from the app on the owner's Mac with his permission. **Short screen recordings** of the same steps are added if they can be made (on the owner's Mac; the CI cannot record a real session); otherwise screenshots only.
+  - Partly done (owner request, 2026-12-08): README rewritten, shorter, with a new introduction, CI screenshots (synthetic pictures; the photos on the screen may be replaced with real ones from the owner's Mac) and a support link; details moved to `Documentation/HOW_IT_WORKS.md`.
 
 #### 1.0a - Validation assistant, before the measuring day (owner requests, 2026-12-07; approved and released in 0.0.22)
 Found by the owner during the first measuring session (scans P01-P10 analysed). None of these changes the colour pipeline or the prints already made: the existing scans are analysed again, nothing is printed again.
@@ -254,12 +255,19 @@ Found by the owner during the first measuring session (scans P01-P10 analysed). 
 - [x] **Photographs step on neutral grey.** Each photo to judge shown in the step on the middle grey (#777777) of the preview, with a button for the full-screen view on the same grey, so that the print is compared with the screen without leaving the assistant.
 - Evidence level: implemented and tested in CI (synthetic scans and charts); to be checked on the owner's Mac with his real scans (re-analyse P01-P10).
 
-#### 1.0b - A clearer validation report and a file for an AI (owner request, 2026-12-07; implemented)
+#### 1.0b - A clearer validation report and a file for an AI (owner request, 2026-12-07; released in 0.0.23)
 After the first measuring session the owner found the report hard to read; the interpretation had to be rebuilt by hand (paired comparisons, the scanner's floor, the profile's prediction).
 - [x] Findings computed once (`ValidationFindings`) for the Report step, `REPORT.md` and the file for an AI: the scanner's floor and the measurable patches, paired comparisons (V0->V1, V4->V3, V1->V2, V1->V3, V0->V4), measurements against the profile's prediction patch by patch, sheet uniformity, the advice for the most faithful prints and the limits.
 - [x] Report step and `REPORT.md`: summary first (advice and limits), then the tables, then **In depth**; nothing removed.
 - [x] `SELPHY validation for AI.md`: one self-contained file (instructions for the answer: summary with the settings for the most faithful prints first, then a detailed report; context, key, method, rules, the app's conclusions to be checked, every measurement). Numbers only.
 - Evidence level: implemented and tested in CI on a synthetic session; to be checked by the owner on his first session (re-open the Report step).
+
+#### 1.0c - Farbenwerk's permission for the profile (owner, 2026-12-08; released in 0.0.23)
+Farbenwerk (columbusfoto e.K.) confirmed in writing to the owner that the app may use its CP1500 profile, on these conditions: only the version **`ICC-Profile165-CP1500c.icc` updated on 2026-12-08** (on their website and attached to their email); the credit **"ICC profile provided by https://www.farbenwerk.com"** on GitHub, in the README and in the app (e.g. *About*); valid as long as the app is free and not offered commercially. The email stays with the owner (not committed).
+- [x] **Replace the committed profile** with `ICC-Profile165-CP1500c.icc` and update every path that names the old file (CI workflow, `README.md`, `VALIDATION_PLAN.md`, `validation/report.py`, `validation/tests/test_validation.py`). Compared with the old file (2026-12-08): every colour tag is byte-identical (A2B0-2, B2A0-2, gamut, gamut boundaries, white point, chromatic adaptation, viewing conditions, CxF measurement data, metadata, header date 2026-01-14); only the description (`ICC-Profile165-CP15000.icc` -> `ICC-Profile165-CP1500c.icc`) and the copyright (`Copyright X-Rite, Inc.` -> `farbenwerk.com`) change, and with them the profile ID. Conversions and prints are therefore identical; no change to the colour pipeline, the CI numbers or the first session's results.
+- [x] **Credit** "ICC profile provided by https://www.farbenwerk.com": in the README's Credits (which is also the GitHub page), in the About window (`Packaging/Credits.rtf`) and under the profile in Settings (link to the website). The GitHub repository description can be changed only by the owner.
+- [x] **Condition recorded**: free, non-commercial distribution; written in the README's Credits so that a fork knows it.
+- [x] **Profile included in the app** (the owner confirmed the permission covers it, 2026-12-08): copied into `Contents/Resources` by `scripts/make-app.sh`, checked byte for byte by `scripts/verify-app.sh`, used whenever no other profile is chosen; Settings offers *Choose another profile…* and *Use the built-in profile*. Evidence level: unit-tested and bundle-checked in CI; to be seen on the owner's Mac (Settings, About window).
 
 ### 1.1 - Photos from other apps and from the iPhone
 Get photos into the app without first saving them as files. Implemented on a feature branch started from `next` while the 1.0 checks are under way (owner, 2026-12-06), tested in CI, merged into `next` only after 1.0 is published.

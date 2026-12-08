@@ -26,32 +26,40 @@ struct SettingsView: View {
             Section(tr("Farbenwerk ICC profile")) {
                 VStack(alignment: .leading, spacing: Design.s) {
                     HStack(spacing: Design.s) {
-                        Image(systemName: settings.profileDisplayName.isEmpty ? "doc.badge.plus" : "doc.richtext")
+                        Image(systemName: settings.hasProfile ? "doc.richtext" : "doc.badge.plus")
                             .font(.title2)
                             .foregroundStyle(.secondary)
                             .accessibilityHidden(true)
                         VStack(alignment: .leading, spacing: Design.xxs) {
-                            Text(settings.profileDisplayName.isEmpty ? tr("No profile selected") : settings.profileDisplayName)
+                            Text(settings.hasProfile ? settings.activeProfileName : tr("No profile selected"))
                                 .font(.body.weight(.medium))
                                 .lineLimit(1)
                                 .truncationMode(.middle)
-                            Text(tr("The path is remembered securely between launches. You can also drag an .icc file here."))
+                            Text(settings.usesBuiltInProfile
+                                 ? tr("Included in the app: nothing to choose. You can still choose another .icc file or drag one here.")
+                                 : tr("The path is remembered securely between launches. You can also drag an .icc file here."))
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                     }
                     HStack(spacing: Design.s) {
-                        Button(tr("Choose profile…")) { showingProfilePicker = true }
-                        if !settings.profileDisplayName.isEmpty {
+                        Button(settings.builtInProfileURL == nil ? tr("Choose profile…") : tr("Choose another profile…")) { showingProfilePicker = true }
+                        if !settings.usesBuiltInProfile && !settings.profileDisplayName.isEmpty {
                             Button(tr("Show in Finder")) { revealProfile() }
                             Spacer()
-                            Button(tr("Remove"), role: .destructive) {
-                                settings.clearProfile()
-                                profileReport = nil
-                                profileMessage = nil
+                            if settings.builtInProfileURL != nil {
+                                Button(tr("Use the built-in profile")) { forgetChosenProfile() }
+                            } else {
+                                Button(tr("Remove"), role: .destructive) { forgetChosenProfile() }
                             }
                         }
+                    }
+                    if settings.builtInProfileURL != nil {
+                        Link(destination: BuiltInProfile.website) {
+                            Text(verbatim: BuiltInProfile.credit)
+                        }
+                        .font(.caption)
                     }
                 }
                 .padding(Design.xs)
@@ -294,9 +302,18 @@ struct SettingsView: View {
         }
     }
 
+    /// Forgets the chosen profile; the built-in one, when present, is inspected and used again.
+    private func forgetChosenProfile() {
+        settings.clearProfile()
+        profileReport = nil
+        profileMessage = nil
+        profileFailed = false
+        restoreProfileReport()
+    }
+
     /// Shows again the report of the remembered profile after a restart.
     private func restoreProfileReport() {
-        guard profileReport == nil, settings.profileBookmark != nil else { return }
+        guard profileReport == nil, settings.hasProfile else { return }
         do {
             guard let url = try settings.resolveProfileURL() else { return }
             profileReport = try url.withSecurityScope { try ICCProfileInspector.inspect(url: $0) }

@@ -59,7 +59,7 @@ struct ContentView: View {
 
     /// What to do next, when nothing else is being reported.
     private var defaultStatus: String {
-        if settings.profileBookmark == nil { return tr("Choose the printer profile in Settings to start.") }
+        if !settings.hasProfile { return tr("Choose the printer profile in Settings to start.") }
         if selectedPhotos.isEmpty { return tr("Add photos (JPEG, JPEG XL, HEIC, AVIF, WebP, PNG, TIFF) to see them as they will print.") }
         if !generatedCopies.isEmpty && !copiesOutdated { return tr("The corrected copies are ready: print them or save them.") }
         return trn(selectedPhotos.count,
@@ -122,7 +122,7 @@ struct ContentView: View {
         return Dictionary(generatedSources.map { ($0, state) }, uniquingKeysWith: { first, _ in first })
     }
 
-    private var showsWelcome: Bool { settings.profileBookmark == nil || selectedPhotos.isEmpty }
+    private var showsWelcome: Bool { !settings.hasProfile || selectedPhotos.isEmpty }
 
     private var columnVisibility: Binding<NavigationSplitViewVisibility> {
         Binding(get: { sidebarVisible ? .all : .detailOnly },
@@ -245,12 +245,12 @@ struct ContentView: View {
                 Label(tr("Full-screen view"), systemImage: "arrow.up.left.and.arrow.down.right")
             }
             .help(tr("Full-screen view at full resolution on a neutral grey background (Shift-Command-F; Esc closes it)"))
-            .disabled(selectedPhotos.isEmpty || settings.profileBookmark == nil)
+            .disabled(selectedPhotos.isEmpty || !settings.hasProfile)
             Button { openWindow(id: StatisticsView.windowID) } label: {
                 Label(tr("Statistics"), systemImage: "chart.bar")
             }
             .help(tr("Colour deviation statistics, intent comparison and export"))
-            .disabled(selectedPhotos.isEmpty || settings.profileBookmark == nil)
+            .disabled(selectedPhotos.isEmpty || !settings.hasProfile)
             Button { inspectorVisible.toggle() } label: {
                 Label(tr("Show or hide the inspector"), systemImage: "sidebar.trailing")
             }
@@ -295,7 +295,7 @@ struct ContentView: View {
         VStack(spacing: 0) {
             if showsWelcome {
                 WelcomeView(
-                    profileName: settings.profileBookmark == nil ? nil : settings.profileDisplayName,
+                    profileName: settings.hasProfile ? settings.activeProfileName : nil,
                     photoCount: selectedPhotos.count,
                     openSettings: showSettings,
                     addPhotos: { showingPhotoPicker = true },
@@ -638,7 +638,7 @@ struct ContentView: View {
 
     /// Why the corrected copies cannot be generated yet, shown next to the disabled button.
     private var generateUnavailableReason: String? {
-        if settings.profileBookmark == nil { return tr("Choose the ICC profile in Settings first.") }
+        if !settings.hasProfile { return tr("Choose the ICC profile in Settings first.") }
         if selectedPhotos.isEmpty { return tr("Add photos to the list first.") }
         return nil
     }

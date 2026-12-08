@@ -10,6 +10,9 @@ sips -g pixelWidth "$app/Contents/Resources/$icon.icns" >/dev/null || { echo "::
 [ -s "$app/Contents/Resources/Credits.rtf" ] || { echo "::error::missing Credits.rtf"; exit 1; }
 grep -q "Permission is hereby granted" "$app/Contents/Resources/Licenses/LittleCMS-LICENSE.txt" \
   || { echo "::error::missing LittleCMS licence text"; exit 1; }
+cmp -s "$app/Contents/Resources/ICC-Profile165-CP1500c.icc" "$(dirname "$0")/../ICC-Profile165-CP1500c.icc" \
+  || { echo "::error::missing or different built-in Farbenwerk profile"; exit 1; }
+grep -q "farbenwerk.com" "$app/Contents/Resources/Credits.rtf" || { echo "::error::missing Farbenwerk credit"; exit 1; }
 for photo in portrait-leaves:667 portrait-flowers:1800 landscape:1800 market:1800 pattern:1800; do
   sips -g pixelWidth "$app/Contents/Resources/TestPhotos/${photo%%:*}.png" 2>/dev/null | grep -q "pixelWidth: ${photo##*:}$" \
     || { echo "::error::missing or wrong test picture ${photo%%:*}.png"; exit 1; }
