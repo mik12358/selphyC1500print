@@ -36,6 +36,8 @@ struct ContentView: View {
     @State private var previewPhoto: URL?
     /// Where each photo goes when several share a sheet (set in the Postcard layout view).
     @State private var sheetArrangement = SheetArrangement()
+    /// With *Fill the paper*: where the crop of each photo lies, when moved from the middle (by photo).
+    @State private var cropPositions: [URL: CropPosition] = [:]
     /// Counts the copies generated: each time the preview turns to the Postcard layout.
     @State private var copiesGeneratedCount = 0
     @State private var access = PhotoAccess()
@@ -304,7 +306,11 @@ struct ContentView: View {
                 PreviewPanel(photo: currentPhoto, hasPhotos: true, analysis: analysis,
                              sheets: PreviewPanel.Sheets(arrangement: arrangement, photos: selectedPhotos,
                                                          change: { sheetArrangement = $0 }, select: { previewPhoto = $0 }),
-                             showLayout: copiesGeneratedCount)
+                             showLayout: copiesGeneratedCount,
+                             cropPosition: currentPhoto.map { url in
+                                 Binding(get: { cropPositions[url] ?? .centre },
+                                         set: { cropPositions[url] = $0 == .centre ? nil : $0 })
+                             })
                     .padding(Design.l)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .layoutPriority(1)
@@ -424,6 +430,10 @@ struct ContentView: View {
         // Several photos per sheet: the places chosen in the Postcard layout view, with the copies.
         let sheets: [[URL?]]? = layout == .one || generatedSources.count != generatedCopies.count ? nil
             : arrangement.mapped(Dictionary(zip(generatedSources, generatedCopies), uniquingKeysWith: { first, _ in first }))
+        // Where the crop of each photo lies (Fill the paper), for its corrected copy.
+        let positions: [URL: CropPosition] = generatedSources.count != generatedCopies.count ? [:]
+            : Dictionary(zip(generatedCopies, generatedSources).compactMap { copy, source in cropPositions[source].map { (copy, $0) } },
+                         uniquingKeysWith: { first, _ in first })
         Task {
             let printer = printService.proposedPrinter(remembered: settings.printChoice)
             if let problem = await PrintMonitor.problemBeforePrinting(printer), !Self.confirmPrinting(despite: problem) {
@@ -434,7 +444,8 @@ struct ContentView: View {
             let outcome = if let sheets {
                 await printService.print(sheets: sheets, fit: fit, layout: layout, remembered: settings.printChoice, in: NSApp.keyWindow)
             } else {
-                await printService.print(files: files, fit: fit, layout: layout, remembered: settings.printChoice, in: NSApp.keyWindow)
+                await printService.print(files: files, fit: fit, layout: layout, remembered: settings.printChoice,
+                                         positions: positions, in: NSApp.keyWindow)
             }
             if let last = outcome.sent.last { settings.printChoice = PrintChoice(printer: last.printer, paper: last.paper) }
             switch outcome {
@@ -612,6 +623,7 @@ struct ContentView: View {
 
     private func removePhoto(_ url: URL) {
         selectedPhotos.removeAll { $0 == url }
+        cropPositions[url] = nil
         access.release(url)
         if previewPhoto == url { previewPhoto = selectedPhotos.first }
         resetGeneratedCopies()
@@ -620,6 +632,7 @@ struct ContentView: View {
     private func clearPhotos() {
         statusOverride = nil
         selectedPhotos.removeAll()
+        cropPositions.removeAll()
         access.releaseAll()
         previewPhoto = nil
         resetGeneratedCopies()

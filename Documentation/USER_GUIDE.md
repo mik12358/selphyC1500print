@@ -156,6 +156,10 @@ and only resampled when its size differs (once, with Lanczos in linear light); a
 is turned a quarter turn without resampling. macOS then has nothing left to scale or convert.
 A photo is never stretched: *Fit the whole image* (default) leaves white margins where its
 proportions differ from the paper's; *Fill the paper* covers the sheet by cropping the edges.
+With *Fill the paper*, drag the photo in the **Postcard layout** view to choose which part stays
+on the sheet (the dimmed part is cut off); **Centre** puts the crop back in the middle. Only the
+crop moves: the photo keeps its size and proportions. The position is kept for each photo until
+it is removed from the list, and the print uses it.
 
 **Photos per sheet** (inspector): 1, 2 or 4. With two or four, the photos of the list go on the
 sheets in order (a last sheet with fewer photos leaves its other places white). The **Postcard

@@ -29,7 +29,7 @@ What the app does:
 - The corrected copies keep the full resolution of the photo: the image is scaled once only, when printing.
 - The SELPHY prints at 300 dpi only. The app makes each sheet into the printer's own raster (1181 × 1748 dots for the borderless Postcard, 100 × 148 mm; fewer with a border), so macOS has nothing left to scale or convert.
 - A photo is resampled only when its size differs from its place on the sheet: once, with Lanczos in linear light, so that fine detail is not darkened as it is when gamma-encoded values are averaged. A photo that lies the other way is turned a quarter turn, which needs no resampling, and placed on whole dots.
-- The proportions of a photo never change: nothing is ever stretched. With one photo per sheet, *Fit the whole image* (default) leaves white margins where the photo's proportions differ from the paper's, and *Fill the paper* covers the sheet by cropping the edges. With two or four photos per sheet, each photo is scaled whole into its part of the sheet, never cropped, with a 2 mm white border between the photos and around them.
+- The proportions of a photo never change: nothing is ever stretched. With one photo per sheet, *Fit the whole image* (default) leaves white margins where the photo's proportions differ from the paper's, and *Fill the paper* covers the sheet by cropping the edges, by default equally on both sides; dragging the photo in the Postcard layout view chooses which part is kept (the same offset, on whole dots, in the printed raster; turned with the photo when it lies the other way). With two or four photos per sheet, each photo is scaled whole into its part of the sheet, never cropped, with a 2 mm white border between the photos and around them.
 
 What you can do:
 

@@ -26,6 +26,11 @@ checklist in `Documentation/RELEASE.md` is fully ticked.
   as an AirDrop transfer (owner's rule) and followed for as long as the app is open, then handed
   over once complete and marked by AirDrop (the mark checked right before, as a second safety);
   a photo that appears whole needs the mark within 120 seconds (AirDrop can be slow), or it is left alone.
+- **Move the crop with *Fill the paper*** (owner request, 2026-12-08): in the Postcard layout
+  view, drag the photo to choose which part stays on the sheet; **Centre** puts it back. Only the
+  crop moves (size and proportions unchanged, the sheet still filled); the printed raster uses the
+  same position, for each photo, also when it is turned to lie like the sheet. The middle prints
+  exactly as before. Tests on the raster, the preview and the drag.
 - Photos that another app only lends (temporary files, other apps' containers) are copied into
   the app's own folder of received photos, emptied at every launch; the originals are only read.
   The status line says how many photos were added and how many files were left out.

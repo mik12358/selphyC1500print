@@ -4,6 +4,10 @@
 enum ItalianStrings {
     static let table: [String: String] = [
         "AirDrop": "AirDrop",
+        "Drag the photo to choose which part stays on the sheet; the dimmed part is cut off.": "Trascina la foto per scegliere quale parte resta sul foglio; la parte attenuata viene tagliata.",
+        "Centre": "Centra",
+        "Put the crop back in the middle of the photo.": "Riporta il ritaglio al centro della foto.",
+        "Photo on the sheet: drag to choose which part stays on the sheet": "Foto sul foglio: trascinala per scegliere quale parte resta sul foglio",
         "The folder cannot be opened: %@": "Non è possibile aprire la cartella: %@",
         "The folder cannot be read: turn the option off and on again, and choose it again.": "Non è possibile leggere la cartella: spegni e riaccendi l'opzione e sceglila di nuovo.",
         "Last check at %@; photos added since the app opened: %d.": "Ultimo controllo alle %@; foto aggiunte dall'apertura dell'app: %d.",
