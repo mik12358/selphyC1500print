@@ -5,6 +5,9 @@ checklist in `Documentation/RELEASE.md` is fully ticked.
 
 ## [Unreleased]
 
+## [1.0.2] - 2026-12-09
+The scanner profile is in Settings > Colour, and the app tells you when a new version is out, with its release notes and a button that downloads it.
+
 ### Changed
 - **Scanner profile in Settings > Colour** (owner, 2026-12-09): the scanner profile of the print
   validation moved from the Files tab to the Colour tab, next to the printer profile.

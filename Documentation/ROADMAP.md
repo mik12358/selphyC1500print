@@ -6,7 +6,7 @@ Working plan for `selphyC1500print`. The repository is the source of truth; upda
 
 A native macOS utility that pre-corrects photos for the Canon SELPHY CP1500 using the Farbenwerk CP1500 ICC profile, with a transparent, reproducible colour pipeline and safe handling of originals. The colour model comes from the vendor (Farbenwerk profile); the physical track (P) checked it on real prints, measured with a scanner, and the owner confirmed every physical and real-Mac check (2026-12-08): the "experimental" label is dropped for 1.0.
 
-## Where the project stands (2026-12-08, release 1.0.1)
+## Where the project stands (2026-12-09, release 1.0.2)
 
 The plan beyond the pre-releases (1.0, 1.1, 1.2 and the non-goals) is under "Future releases", after the milestones.
 
@@ -270,11 +270,11 @@ Farbenwerk (columbusfoto e.K.) confirmed in writing to the owner that the app ma
 - [x] **Condition recorded**: free, non-commercial distribution; written in the README's Credits so that a fork knows it.
 - [x] **Profile included in the app** (the owner confirmed the permission covers it, 2026-12-08): copied into `Contents/Resources` by `scripts/make-app.sh`, checked byte for byte by `scripts/verify-app.sh`, used whenever no other profile is chosen; Settings offers *Choose another profile…* and *Use the built-in profile*. Evidence level: unit-tested and bundle-checked in CI; to be seen on the owner's Mac (Settings, About window).
 
-#### 1.0d - Scanner profile in Colour, check for updates (owner requests, 2026-12-09; for 1.0.2)
+#### 1.0d - Scanner profile in Colour, check for updates (owner requests, 2026-12-09; released in 1.0.2)
 After trying 1.0.1. Not carried into the 1.1 and 1.2 branches until the owner is happy with it; 1.1 is aligned after 1.0.2.
 - [x] **Scanner profile in Settings > Colour**, next to the printer profile (it was in Files).
 - [x] **Check for updates**: at launch at most once a day (option in Settings > General, on by default) and on *Check for Updates…* (app menu) or *Check Now* (Settings). Reads the published releases from GitHub's REST API (drafts and pre-releases ignored); a newer release opens the Software Update window with the notes of every newer release, *Download* (zip to the Downloads folder, verified against the published SHA-256, never over an existing file, then *Show in Finder*), *Later* and *Skip This Version*. No automatic installation (owner decision, 2026-12-09). New sandbox entitlements: `network.client`, `files.downloads.read-write`.
-- Evidence level: implemented and tested in CI with a stand-in for GitHub (versions, filtering, once a day, skipped version, checksum, download, the window and the Settings switch); the real check against GitHub, the download inside the sandbox and the window are to be checked by the owner on his Mac.
+- Evidence level: implemented and tested in CI with a stand-in for GitHub (versions, filtering, once a day, skipped version, checksum, download, the window and the Settings switch); checked by the owner on his Mac with the test build (2026-12-09: "works correctly").
 
 ### 1.1 - Photos from other apps and from the iPhone
 Get photos into the app without first saving them as files.
