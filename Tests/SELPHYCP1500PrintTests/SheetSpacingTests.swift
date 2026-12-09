@@ -35,8 +35,9 @@ final class SheetSpacingTests: XCTestCase {
                     XCTAssertGreaterThanOrEqual(cell.y, edge)
                     XCTAssertLessThanOrEqual(cell.x + cell.width, width - edge)
                     XCTAssertLessThanOrEqual(cell.y + cell.height, height - edge)
-                    XCTAssertLessThanOrEqual(cell.x - edge, 1, "\(layout) \(spacing): no more than rounding at the edge")
                 }
+                XCTAssertLessThanOrEqual(cells.map(\.x).min()! - edge, 1, "\(layout) \(spacing): no more than rounding at the edge")
+                XCTAssertLessThanOrEqual(cells.map(\.y).min()! - edge, 1)
                 for a in cells {
                     for b in cells where b.y == a.y && b.x > a.x {
                         XCTAssertEqual(b.x - (a.x + a.width), between, "\(layout) \(spacing): side by side")
