@@ -33,6 +33,7 @@ struct SELPHYCP1500PrintApp: App {
     @State private var selection = PhotoSelection()
     @State private var validation: ValidationModel
     @State private var printQueue: PrintQueueModel
+    @State private var updates: UpdateChecker
 
     init() {
         let settings = AppSettings()
@@ -52,6 +53,7 @@ struct SELPHYCP1500PrintApp: App {
         validation.sheetPrinted = { records.updateSupplies { $0.consume() } }
         _validation = State(initialValue: validation)
         _printQueue = State(initialValue: PrintQueueModel(store: records))
+        _updates = State(initialValue: UpdateChecker(settings: settings))
     }
 
     var body: some Scene {
@@ -62,9 +64,11 @@ struct SELPHYCP1500PrintApp: App {
                 .environment(printQueue.store)
                 .onAppear { AppTheme.apply(settings.theme) }
                 .onChange(of: settings.theme) { AppTheme.apply(settings.theme) }
+                .modifier(AutomaticUpdateCheck(updates: updates))
         }
         .defaultSize(width: 1240, height: 780)
         .commands {
+            UpdateCommands(updates: updates)
             FileCommands()
             HelpCommands()
             PrintQueueCommands()
@@ -100,10 +104,19 @@ struct SELPHYCP1500PrintApp: App {
         }
         .defaultSize(width: 760, height: 720)
         .windowResizability(.contentMinSize)
+        // Software update: a newer release on GitHub, its notes and the download of its zip.
+        Window(tr("Software Update"), id: UpdateView.windowID) {
+            UpdateView()
+                .environment(settings)
+                .environment(updates)
+        }
+        .windowResizability(.contentSize)
+        .defaultPosition(.center)
         Settings {
             SettingsView()
                 .environment(settings)
                 .environment(printQueue.store)
+                .environment(updates)
         }
     }
 }

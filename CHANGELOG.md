@@ -5,8 +5,8 @@ checklist in `Documentation/RELEASE.md` is fully ticked.
 
 ## [Unreleased]
 
-## [1.2.0] - 2026-12-08 (experimental branch, not released from main)
-Built on 1.1 (which includes 1.0.0): print queue, history and ink and paper count. Captions,
+## [1.2.0] - 2026-12-09 (experimental branch, not released from main)
+Built on 1.1.0 (which includes 1.0.2): print queue, history and ink and paper count. Captions,
 dates and frames are not in it yet.
 
 ### Added (1.2, part one)
@@ -18,7 +18,7 @@ dates and frames are not in it yet.
   photos, settings, printer, paper and time and whether it came out; *Print again* sends the
   same raster, dot for dot (on another paper the whole sheet is fitted into it). The 15 most
   recent sheets are kept for printing again by default, 500 lines in all.
-- **Settings > Print queue and history**: the folder the sheets are kept in (the app's own, or
+- **Settings > Files > Print queue and history**: the folder the sheets are kept in (the app's own, or
   a subfolder of a folder chosen; changing it moves the files, nothing else there is touched)
   and how many printed sheets are kept for printing again (15 by default, 1 to 200).
 - **Ink and paper left**: the app counts the prints left in the ink cassette (36, 54 or 18 when
@@ -28,7 +28,10 @@ dates and frames are not in it yet.
 - Colour pipeline unchanged: a queued or reprinted sheet is the raster the print path already
   made; nothing is converted, corrected, cropped or rescaled again.
 
-### Added (1.1, feature branch: ready and checked on the owner's Mac, merged after 1.0)
+## [1.1.0] - 2026-12-09
+Photos from other apps and from the iPhone: Share menu, Open With, AirDrop added by itself, and the crop of *Fill the paper* moved by dragging. Pre-release from the 1.1 branch (includes 1.0.2), not yet on main.
+
+### Added
 - **Share menu**: a Share extension, *SELPHY CP1500 Print* in the Share menu of Photos, the
   Finder, Preview, Safari and the other apps that share images. The shared photos, copied byte
   for byte, open in the app and join the list as if dropped on it.
@@ -36,7 +39,7 @@ dates and frames are not in it yet.
   rank *Alternate*: it never becomes their default app), so it is offered in the Finder's Open
   With menu and takes photos dropped on its Dock icon, also those AirDrop received from an iPhone
   (in Downloads).
-- **AirDrop, automatically** (Settings > AirDrop, off by default; owner's choice 2026-12-07):
+- **AirDrop, automatically** (Settings > Files > AirDrop, off by default; owner's choice 2026-12-07):
   with Downloads chosen once (read-only access), the photos that arrive there with AirDrop while
   the app is open join the list by themselves. Only new photos, only those macOS marks as
   received with AirDrop (quarantine agent of the sharing service), only once each and when
@@ -49,6 +52,11 @@ dates and frames are not in it yet.
   as an AirDrop transfer (owner's rule) and followed for as long as the app is open, then handed
   over once complete and marked by AirDrop (the mark checked right before, as a second safety);
   a photo that appears whole needs the mark within 120 seconds (AirDrop can be slow), or it is left alone.
+- **Move the crop with *Fill the paper*** (owner request, 2026-12-08): in the Postcard layout
+  view, drag the photo to choose which part stays on the sheet; **Centre** puts it back. Only the
+  crop moves (size and proportions unchanged, the sheet still filled); the printed raster uses the
+  same position, for each photo, also when it is turned to lie like the sheet. The middle prints
+  exactly as before. Tests on the raster, the preview and the drag.
 - Photos that another app only lends (temporary files, other apps' containers) are copied into
   the app's own folder of received photos, emptied at every launch; the originals are only read.
   The status line says how many photos were added and how many files were left out.
@@ -58,6 +66,36 @@ dates and frames are not in it yet.
   `scripts/verify-app.sh` checks the extension in the bundle (extension point, version,
   executable, entry point, principal class, signature, sandbox). The colour pipeline is not
   touched.
+
+### Changed
+- The release workflow can publish from a branch other than `main`: such a release is always a
+  pre-release and never the latest, so the update check of 1.0.x (full releases only) does not
+  offer it.
+
+## [1.0.2] - 2026-12-09
+The scanner profile is in Settings > Colour, and the app tells you when a new version is out, with its release notes and a button that downloads it.
+
+### Changed
+- **Scanner profile in Settings > Colour** (owner, 2026-12-09): the scanner profile of the print
+  validation moved from the Files tab to the Colour tab, next to the printer profile.
+
+### Added
+- **Check for updates** (owner, 2026-12-09): once a day at launch (Settings > General, on by
+  default, can be turned off) or with *SELPHY CP1500 Print > Check for Updates…*, the app asks
+  GitHub for the published releases. When there is a newer one, a window shows its version and the
+  release notes of every newer release, with a button that downloads the new zip to the Downloads
+  folder (checked against its published SHA-256; never over an existing file) and *Show in
+  Finder*. Nothing is installed by itself: you replace the app. *Skip This Version* stops the
+  automatic check from showing that release again. Only the list of releases is requested; nothing
+  about the user or the photos is sent. The app gains the sandbox entitlements
+  `network.client` and `files.downloads.read-write` for this.
+
+## [1.0.1] - 2026-12-08
+The Settings window fits the screen again: its settings are in three tabs (Colour, Files, General).
+
+### Fixed
+- **Settings window too tall** (owner, 2026-12-08): the one long form did not fit the screen. The
+  settings are now in three tabs (Colour, Files, General), each only as tall as its own content.
 
 ## [1.0.0] - 2026-12-08
 First official release: every physical check and every check on a real Mac passed; the

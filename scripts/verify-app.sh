@@ -21,7 +21,7 @@ grep -q "Martin Falbisoner" "$app/Contents/Resources/TestPhotos/CREDITS.md" \
   || { echo "::error::missing credits of the test pictures"; exit 1; }
 codesign --verify --strict --deep "$app"
 ent=$(codesign -d --entitlements - --xml "$app" 2>/dev/null || codesign -d --entitlements :- "$app")
-for k in com.apple.security.app-sandbox com.apple.security.files.user-selected.read-write com.apple.security.files.bookmarks.app-scope com.apple.security.print; do
+for k in com.apple.security.app-sandbox com.apple.security.files.user-selected.read-write com.apple.security.files.bookmarks.app-scope com.apple.security.print com.apple.security.network.client com.apple.security.files.downloads.read-write; do
   echo "$ent" | grep -q "$k" || { echo "::error::missing entitlement $k"; exit 1; }
 done
 # Photos can be opened with the app (Finder's Open With, Dock icon, AirDrop).

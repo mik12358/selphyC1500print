@@ -29,7 +29,7 @@ The app is free. If it gives you better prints, a coffee helps keep it going. �
   resized at most once, and its proportions never change.
 - **Photos from other apps and from the iPhone.** Send them from the Share menu of Photos, the
   Finder, Preview or Safari, open them with the app from the Finder, or let the photos you AirDrop
-  from the iPhone join the list by themselves (Settings > AirDrop).
+  from the iPhone join the list by themselves (Settings > Files > AirDrop).
 - **One, two or four photos per sheet.** Drag them to the place you want; empty places stay white.
 - **Print later, print again.** Keep sheets in a print queue, find every sheet printed in the
   history and print it again exactly as it was; the app counts the ink and paper left
@@ -76,7 +76,9 @@ step by step in the [user guide](Documentation/USER_GUIDE.md).
 - The print queue and the history keep each sheet as the printer's raster (a PNG of about
   3–5 MB) in the app's own folder, or in a folder chosen in Settings; the 15 most recent printed
   sheets are kept for printing again (adjustable).
-- Nothing is sent over the network.
+- Nothing about you or your photos is sent over the network. Once a day the app asks GitHub
+  whether a new version is out (you can turn it off in Settings > General); if there is one it
+  shows what changed and downloads the new zip when you ask. Nothing is installed by itself.
 
 ## ☕ Support the project
 

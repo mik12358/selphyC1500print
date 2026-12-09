@@ -126,6 +126,22 @@ final class AppSettings {
         didSet { defaults.set(scannerProfileName, forKey: Keys.scannerProfileName) }
     }
 
+    /// Whether the app looks for a newer release on GitHub by itself, at most once a day (on by
+    /// default; "Check now" works either way).
+    var checkForUpdates: Bool {
+        didSet { defaults.set(checkForUpdates, forKey: Keys.checkForUpdates) }
+    }
+
+    /// When the app last asked GitHub for the releases (nil = never).
+    var lastUpdateCheck: Date? {
+        didSet { defaults.set(lastUpdateCheck, forKey: Keys.lastUpdateCheck) }
+    }
+
+    /// The release the user chose to skip ("" = none): not offered again by the automatic check.
+    var skippedUpdateVersion: String {
+        didSet { defaults.set(skippedUpdateVersion, forKey: Keys.skippedUpdateVersion) }
+    }
+
     /// Interface theme: neutral grey by default (for judging colours); light or dark on request.
     var theme: AppTheme {
         didSet { defaults.set(theme.rawValue, forKey: Keys.theme) }
@@ -222,6 +238,9 @@ final class AppSettings {
         static let photosPerSheet = "photosPerSheet"
         static let scannerProfileBookmark = "scannerProfileBookmark"
         static let scannerProfileName = "scannerProfileName"
+        static let checkForUpdates = "checkForUpdates"
+        static let lastUpdateCheck = "lastUpdateCheck"
+        static let skippedUpdateVersion = "skippedUpdateVersion"
         static let profileBookmark = "profileBookmark"
         static let profileDisplayName = "profileDisplayName"
         static let saveFolderBookmark = "saveFolderBookmark"
@@ -259,6 +278,9 @@ final class AppSettings {
         self.photosPerSheet = SheetLayout(rawValue: defaults.integer(forKey: Keys.photosPerSheet)) ?? .one
         self.scannerProfileBookmark = defaults.data(forKey: Keys.scannerProfileBookmark)
         self.scannerProfileName = defaults.string(forKey: Keys.scannerProfileName) ?? ""
+        self.checkForUpdates = defaults.object(forKey: Keys.checkForUpdates) as? Bool ?? true
+        self.lastUpdateCheck = defaults.object(forKey: Keys.lastUpdateCheck) as? Date
+        self.skippedUpdateVersion = defaults.string(forKey: Keys.skippedUpdateVersion) ?? ""
         self.profileBookmark = defaults.data(forKey: Keys.profileBookmark)
         self.profileDisplayName = defaults.string(forKey: Keys.profileDisplayName) ?? ""
         self.saveFolderBookmark = defaults.data(forKey: Keys.saveFolderBookmark)

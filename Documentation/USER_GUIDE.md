@@ -86,7 +86,7 @@ view.
   Print**, or drop photos on the app's icon in the Dock. The app is only offered: it never becomes
   the default app for your photos.
 - **AirDrop from the iPhone.** The photos AirDrop receives go to the **Downloads** folder (macOS
-  does not let you change that). To have them added by themselves, turn on **Settings > AirDrop >
+  does not let you change that). To have them added by themselves, turn on **Settings > Files > AirDrop >
   Add the photos received with AirDrop** and choose Downloads once: while the app is open, every
   photo that arrives there *with AirDrop* joins the list within a couple of seconds. The other
   downloads and the files already there are left alone, and nothing in the folder is moved or
@@ -156,6 +156,10 @@ and only resampled when its size differs (once, with Lanczos in linear light); a
 is turned a quarter turn without resampling. macOS then has nothing left to scale or convert.
 A photo is never stretched: *Fit the whole image* (default) leaves white margins where its
 proportions differ from the paper's; *Fill the paper* covers the sheet by cropping the edges.
+With *Fill the paper*, drag the photo in the **Postcard layout** view to choose which part stays
+on the sheet (the dimmed part is cut off); **Centre** puts the crop back in the middle. Only the
+crop moves: the photo keeps its size and proportions. The position is kept for each photo until
+it is removed from the list, and the print uses it.
 
 **Photos per sheet** (inspector): 1, 2 or 4. With two or four, the photos of the list go on the
 sheets in order (a last sheet with fewer photos leaves its other places white). The **Postcard
@@ -206,7 +210,7 @@ print and what you want to print later.
 
 The queue and the history are kept in the app's own folder (inside the app's sandbox:
 `~/Library/Containers/it.spinolo.selphycp1500print/Data/Library/Application Support/SELPHY CP1500 Print/Print records`).
-In **Settings > Print queue and history** you can choose another folder: the app then keeps them
+In **Settings > Files > Print queue and history** you can choose another folder: the app then keeps them
 in a subfolder named "SELPHY CP1500 Print records" inside it, and moves what it already has there
 (a list found there from an earlier choice is kept and merged). *Use the app's folder* moves them
 back. If the chosen folder cannot be reached at launch (a disk not connected), the app's own
@@ -239,7 +243,7 @@ and the assistant says so.
    made from, and one that cannot reproduce them (such as a matrix-only profile made from a TIFF)
    is flagged. **How to set up the scanning software** gives the settings for VueScan 9.8 and the
    ArgyllCMS commands for the profile. The scanner profile you choose is remembered and proposed
-   in every new session (it can also be chosen or removed in **Settings > Scanner profile**); the
+   in every new session (it can also be chosen or removed in **Settings > Colour**); the
    report records its name and SHA-256, so that it is clear which profile measured the prints.
 
 *Session 2 · Printing*
@@ -317,14 +321,32 @@ Let prints rest 24 hours before scanning.
 
 ## 7. Settings
 
-Profile, rendering intent and black point compensation (BPC is always on for Perceptual and
-Saturation with a v4 profile, as the ICC specification requires), the folder for the temporary
-copies (the system one by default; a chosen folder gets a subfolder "SELPHY CP1500 Print
-temporary", and only the app's own sessions older than 24 hours are ever removed from it), the
-photos received with AirDrop (off by default; see *Photos from other apps and from the iPhone*), the
-scanner profile of the validation assistant, language (English / Italiano), interface theme
-(**neutral grey**, the default — darktable's grey, recommended when judging colours — light or
-dark), the neutral grey behind the photo in the preview, and the reminder shown before printing.
+Three tabs:
+
+- **Colour**: the printer profile (the included Farbenwerk one, or another you choose), rendering
+  intent and black point compensation (BPC is always on for Perceptual and Saturation with a v4
+  profile, as the ICC specification requires), and the scanner profile of the validation assistant.
+- **Files**: the folder for the temporary copies (the system one by default; a chosen folder gets
+  a subfolder "SELPHY CP1500 Print temporary", and only the app's own sessions older than 24 hours
+  are ever removed from it) and the photos received with AirDrop (off by default; see *Photos
+  from other apps and from the iPhone*).
+- **General**: language (English / Italiano), interface theme (**neutral grey**, the default —
+  darktable's grey, recommended when judging colours — light or dark), the neutral grey behind the
+  photo in the preview, the reminder shown before printing, and **Updates**: the daily check for a
+  new version (on by default) and *Check Now*.
+
+### Updates
+
+Once a day, when the app starts, it asks GitHub whether a new version has been published (only
+the list of releases is requested; nothing about you or your photos is sent). You can also ask at
+any time with **SELPHY CP1500 Print > Check for Updates…** or **Check Now** in Settings > General.
+When there is a new version, a window shows its number and what changed (the release notes, in
+English). **Download** saves the new zip to your Downloads folder, checked against its published
+checksum; **Show in Finder** then shows it. Nothing is installed by itself: quit the app, open the
+zip and move the new app to Applications, replacing the old one (your settings are kept; the first
+time, right-click it and choose **Open**). **Skip This Version** stops the daily check from
+showing that version again; **Later** asks again the next day. To stop the daily check, switch it
+off in Settings > General.
 
 ## 8. Limits
 

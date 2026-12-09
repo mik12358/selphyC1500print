@@ -238,6 +238,18 @@ final class WindowTests: XCTestCase {
         settings.theme = .light
         try snapshot(SettingsView().environment(settings), size: CGSize(width: 540, height: 680), name: "09-settings-light", wait: 1, to: out)
         settings.theme = .neutralGrey
+        try snapshot(SettingsView(tab: .files).environment(settings), size: CGSize(width: 540, height: 680), name: "09b-settings-files-grey", dark: true, wait: 1, to: out)
+        try snapshot(SettingsView(tab: .general).environment(settings), size: CGSize(width: 540, height: 680), name: "09c-settings-general-grey", dark: true, wait: 1, to: out)
+        // The Software Update window with a new release (no network: the offer is set directly).
+        let updates = UpdateChecker(settings: settings, currentVersion: "1.0.1", network: StubNetwork(answers: [:]))
+        let notes = "The scanner profile moved to the Colour tab; the app tells you when a new version is out.\n\n### Changed\n- **Scanner profile** in Settings > Colour, next to the printer profile.\n\n### Added\n- **Check for updates**: once a day, with the release notes and a button that downloads the zip."
+        let offered = try UpdateCheck.releases(from: ReleaseFixtures.json([ReleaseFixtures.release("1.0.2", body: notes)]))
+        updates.present(try XCTUnwrap(UpdateCheck.offer(releases: offered, current: try XCTUnwrap(AppVersion("1.0.1")))))
+        try snapshot(UpdateView().environment(settings).environment(updates), size: CGSize(width: 600, height: 560), name: "09d-update-grey", dark: true, wait: 1, to: out)
+        settings.language = .italian
+        try snapshot(UpdateView().environment(settings).environment(updates), size: CGSize(width: 600, height: 560), name: "09e-update-it-grey", dark: true, wait: 1, to: out)
+        settings.language = .english
+        settings.theme = .neutralGrey
         UserDefaults.standard.set(true, forKey: "sidebarVisible")
         let statistics = PhotoSelection()
         statistics.photos = files

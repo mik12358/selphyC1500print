@@ -38,6 +38,8 @@ struct ContentView: View {
     @State private var previewPhoto: URL?
     /// Where each photo goes when several share a sheet (set in the Postcard layout view).
     @State private var sheetArrangement = SheetArrangement()
+    /// With *Fill the paper*: where the crop of each photo lies, when moved from the middle (by photo).
+    @State private var cropPositions: [URL: CropPosition] = [:]
     /// Counts the copies generated: each time the preview turns to the Postcard layout.
     @State private var copiesGeneratedCount = 0
     @State private var access = PhotoAccess()
@@ -311,7 +313,11 @@ struct ContentView: View {
                 PreviewPanel(photo: currentPhoto, hasPhotos: true, analysis: analysis,
                              sheets: PreviewPanel.Sheets(arrangement: arrangement, photos: selectedPhotos,
                                                          change: { sheetArrangement = $0 }, select: { previewPhoto = $0 }),
-                             showLayout: copiesGeneratedCount)
+                             showLayout: copiesGeneratedCount,
+                             cropPosition: currentPhoto.map { url in
+                                 Binding(get: { cropPositions[url] ?? .centre },
+                                         set: { cropPositions[url] = $0 == .centre ? nil : $0 })
+                             })
                     .padding(Design.l)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .layoutPriority(1)
@@ -436,6 +442,13 @@ struct ContentView: View {
         }
     }
 
+    /// Where the crop of each photo lies (Fill the paper), by its corrected copy.
+    private var copyCropPositions: [URL: CropPosition] {
+        guard generatedSources.count == generatedCopies.count else { return [:] }
+        return Dictionary(zip(generatedCopies, generatedSources).compactMap { copy, source in cropPositions[source].map { (copy, $0) } },
+                          uniquingKeysWith: { first, _ in first })
+    }
+
     /// The original photo of a corrected copy (for the names kept in the history).
     private func originalName(of copy: URL) -> String {
         if let index = generatedCopies.firstIndex(of: copy), generatedSources.indices.contains(index) {
@@ -464,6 +477,7 @@ struct ContentView: View {
         let fit = settings.printFit
         let layout = settings.photosPerSheet
         let sheets = copySheets.filter { $0.contains { $0 != nil } }
+        let positions = copyCropPositions
         Task {
             let printer = printService.proposedPrinter(remembered: settings.printChoice)
             if let problem = await PrintAlerts.problems(printer: printer, sheets: sheets.count, supplies: records?.supplies),
@@ -472,7 +486,8 @@ struct ContentView: View {
                 isPrinting = false
                 return
             }
-            let outcome = await printService.print(sheets: sheets, fit: fit, layout: layout, remembered: settings.printChoice, in: NSApp.keyWindow)
+            let outcome = await printService.print(sheets: sheets, fit: fit, layout: layout, remembered: settings.printChoice,
+                                                   positions: positions, in: NSApp.keyWindow)
             if let last = outcome.sent.last { settings.printChoice = PrintChoice(printer: last.printer, paper: last.paper) }
             // Every sheet sent goes in the history, as the printer received it.
             var recorded: [PrintRecord.ID?] = []
@@ -519,7 +534,7 @@ struct ContentView: View {
         let sheets = copySheets
         do {
             let prepared = try printService.prepareSheets(sheets, fit: settings.printFit, layout: settings.photosPerSheet,
-                                                          remembered: settings.printChoice)
+                                                          remembered: settings.printChoice, positions: copyCropPositions)
             for sheet in prepared {
                 try records.add(record(title: sheet.title, files: sheet.files, printer: sheet.printer, paper: sheet.paper,
                                        area: sheet.area, state: .queued, sent: nil), sheet: sheet.raster)
@@ -670,6 +685,7 @@ struct ContentView: View {
 
     private func removePhoto(_ url: URL) {
         selectedPhotos.removeAll { $0 == url }
+        cropPositions[url] = nil
         access.release(url)
         if previewPhoto == url { previewPhoto = selectedPhotos.first }
         resetGeneratedCopies()
@@ -678,6 +694,7 @@ struct ContentView: View {
     private func clearPhotos() {
         statusOverride = nil
         selectedPhotos.removeAll()
+        cropPositions.removeAll()
         access.releaseAll()
         previewPhoto = nil
         resetGeneratedCopies()
