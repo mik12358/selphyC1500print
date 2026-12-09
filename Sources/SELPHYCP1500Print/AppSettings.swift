@@ -117,6 +117,20 @@ final class AppSettings {
         didSet { defaults.set(photosPerSheet.rawValue, forKey: Keys.photosPerSheet) }
     }
 
+    /// The captions, dates or frame drawn around the photos when printing (1.2); none by default.
+    var sheetStyle: SheetStyle {
+        didSet { defaults.set(sheetStyle.rawValue, forKey: Keys.sheetStyle) }
+    }
+
+    /// The month of the calendar frame (1 to 12) and its year.
+    var calendarMonth: Int {
+        didSet { defaults.set(calendarMonth, forKey: Keys.calendarMonth) }
+    }
+
+    var calendarYear: Int {
+        didSet { defaults.set(calendarYear, forKey: Keys.calendarYear) }
+    }
+
     /// The scanner profile of the print validation, remembered between sessions.
     private(set) var scannerProfileBookmark: Data? {
         didSet { defaults.set(scannerProfileBookmark, forKey: Keys.scannerProfileBookmark) }
@@ -236,6 +250,9 @@ final class AppSettings {
         static let hidePrintNotice = "hidePrintNotice"
         static let previewNeutralSurround = "previewNeutralSurround"
         static let photosPerSheet = "photosPerSheet"
+        static let sheetStyle = "sheetStyle"
+        static let calendarMonth = "calendarMonth"
+        static let calendarYear = "calendarYear"
         static let scannerProfileBookmark = "scannerProfileBookmark"
         static let scannerProfileName = "scannerProfileName"
         static let checkForUpdates = "checkForUpdates"
@@ -276,6 +293,12 @@ final class AppSettings {
         self.previewMonitorBlack = defaults.bool(forKey: Keys.previewMonitorBlack)
         self.previewNeutralSurround = defaults.object(forKey: Keys.previewNeutralSurround) as? Bool ?? true
         self.photosPerSheet = SheetLayout(rawValue: defaults.integer(forKey: Keys.photosPerSheet)) ?? .one
+        self.sheetStyle = defaults.string(forKey: Keys.sheetStyle).flatMap(SheetStyle.init(rawValue:)) ?? .plain
+        let today = Calendar(identifier: .gregorian).dateComponents([.year, .month], from: Date())
+        let month = defaults.integer(forKey: Keys.calendarMonth)
+        self.calendarMonth = (1...12).contains(month) ? month : (today.month ?? 1)
+        let year = defaults.integer(forKey: Keys.calendarYear)
+        self.calendarYear = year > 1900 ? year : (today.year ?? 2027)
         self.scannerProfileBookmark = defaults.data(forKey: Keys.scannerProfileBookmark)
         self.scannerProfileName = defaults.string(forKey: Keys.scannerProfileName) ?? ""
         self.checkForUpdates = defaults.object(forKey: Keys.checkForUpdates) as? Bool ?? true

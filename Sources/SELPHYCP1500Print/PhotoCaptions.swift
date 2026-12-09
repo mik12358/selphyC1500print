@@ -1,0 +1,60 @@
+import Foundation
+import ImageIO
+import Observation
+
+/// The texts written around each photo by the captions and frames (1.2): the caption and the
+/// place typed for it in this session, and the date it was taken, read from its metadata.
+@MainActor
+@Observable
+final class PhotoCaptions {
+    static let shared = PhotoCaptions()
+
+    private var captions: [URL: String] = [:]
+    private var places: [URL: String] = [:]
+    /// Dates read once per photo (nil inside: the photo has none).
+    @ObservationIgnored private var dates: [URL: Date?] = [:]
+
+    func caption(for photo: URL) -> String { captions[photo] ?? "" }
+    func place(for photo: URL) -> String { places[photo] ?? "" }
+
+    func setCaption(_ text: String, for photo: URL) { captions[photo] = text }
+    func setPlace(_ text: String, for photo: URL) { places[photo] = text }
+
+    func date(for photo: URL) -> Date? {
+        if let known = dates[photo] { return known }
+        let date = PhotoMetadata.dateTaken(photo)
+        dates[photo] = date
+        return date
+    }
+
+    /// The texts of an original photo (nil: an empty place).
+    func texts(for photo: URL?) -> SheetTexts {
+        guard let photo else { return SheetTexts() }
+        return SheetTexts(caption: caption(for: photo), date: date(for: photo), place: place(for: photo))
+    }
+}
+
+enum PhotoMetadata {
+    /// When the photo was taken: Exif DateTimeOriginal, else DateTimeDigitized, else the TIFF date.
+    nonisolated static func dateTaken(_ url: URL) -> Date? {
+        guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
+              let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any] else { return nil }
+        let exif = properties[kCGImagePropertyExifDictionary] as? [CFString: Any]
+        let tiff = properties[kCGImagePropertyTIFFDictionary] as? [CFString: Any]
+        let candidates = [exif?[kCGImagePropertyExifDateTimeOriginal], exif?[kCGImagePropertyExifDateTimeDigitized],
+                          tiff?[kCGImagePropertyTIFFDateTime]]
+        for case let text as String in candidates {
+            if let date = parse(text) { return date }
+        }
+        return nil
+    }
+
+    /// "2024:04:14 10:32:05", the Exif form (the time is the camera's local time).
+    nonisolated static func parse(_ text: String) -> Date? {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = TimeZone.current
+        formatter.dateFormat = "yyyy:MM:dd HH:mm:ss"
+        return formatter.date(from: text.trimmingCharacters(in: .whitespaces))
+    }
+}

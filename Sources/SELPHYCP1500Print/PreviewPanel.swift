@@ -270,6 +270,7 @@ struct PreviewPanel: View {
                 }
             }
         case .layout where settings.photosPerSheet != .one:
+            VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 10) {
                 Picker(tr("Photos per sheet"), selection: Bindable(settings).photosPerSheet) {
                     ForEach(SheetLayout.allCases) { Text($0.title).tag($0) }
@@ -277,13 +278,18 @@ struct PreviewPanel: View {
                 .pickerStyle(.segmented)
                 .labelsHidden()
                 .fixedSize()
-                Text(tr("Every sheet as it will print, each photo whole in its place."))
+                Text(settings.sheetStyle == .plain
+                     ? tr("Every sheet as it will print, each photo whole in its place.")
+                     : tr("The selected photo in its frame; the other photos take the same frame."))
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .lineLimit(3)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
+            FrameControls(photo: photo)
+            }
         case .layout:
+            VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 10) {
                 Picker(tr("Image placement"), selection: Bindable(settings).printFit) {
                     ForEach(PrintFit.allCases) { fit in
@@ -295,17 +301,22 @@ struct PreviewPanel: View {
                 // Its own width: a narrower slot does not shrink a segmented control, it spills
                 // out of it, over the text beside it and past the leading edge.
                 .fixedSize()
-                Text(settings.printFit == .fill && cropPosition != nil
+                .disabled(settings.sheetStyle != .plain)
+                Text(settings.sheetStyle != .plain
+                     ? tr("With a frame the whole photo is always printed, made smaller.")
+                     : settings.printFit == .fill && cropPosition != nil
                      ? tr("Drag the photo to choose which part stays on the sheet; the dimmed part is cut off.")
                      : tr("Shows the sheet as the print dialog would place the image; the dimmed part is cut off."))
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .lineLimit(3)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                if settings.printFit == .fill, let cropPosition, cropPosition.wrappedValue != .centre {
+                if settings.sheetStyle == .plain, settings.printFit == .fill, let cropPosition, cropPosition.wrappedValue != .centre {
                     Button(tr("Centre")) { cropPosition.wrappedValue = .centre }
                         .help(tr("Put the crop back in the middle of the photo."))
                 }
+            }
+            FrameControls(photo: photo)
             }
         default:
             EmptyView()
@@ -319,7 +330,9 @@ struct PreviewPanel: View {
         ZStack {
             if let preview {
                 if mode == .layout {
-                    if settings.photosPerSheet != .one, let sheets {
+                    if settings.sheetStyle != .plain {
+                        DecoratedSheetPreview(image: preview.corrected, photo: photo, layout: settings.photosPerSheet)
+                    } else if settings.photosPerSheet != .one, let sheets {
                         SheetsLayoutView(arrangement: sheets.arrangement, layout: settings.photosPerSheet, listPhotos: sheets.photos,
                                          current: photo, onChange: sheets.change, select: sheets.select)
                     } else {

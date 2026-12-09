@@ -449,6 +449,24 @@ struct ContentView: View {
                           uniquingKeysWith: { first, _ in first })
     }
 
+    /// The original photo of a corrected copy.
+    private func original(of copy: URL) -> URL? {
+        guard let index = generatedCopies.firstIndex(of: copy), generatedSources.indices.contains(index) else { return nil }
+        return generatedSources[index]
+    }
+
+    /// The frame, caption and date of each sheet, from the chosen style and each original photo's texts.
+    private func decorations(for sheets: [[URL?]]) -> [SheetDecoration] {
+        let style = settings.sheetStyle
+        guard style != .plain else { return [] }
+        let year = Calendar(identifier: .gregorian).component(.year, from: Date())
+        return sheets.map { places in
+            SheetDecoration(style: style, texts: places.map { PhotoCaptions.shared.texts(for: $0.flatMap(original(of:))) },
+                            calendarYear: settings.calendarYear, calendarMonth: settings.calendarMonth,
+                            greetingYear: year, language: settings.language)
+        }
+    }
+
     /// The original photo of a corrected copy (for the names kept in the history).
     private func originalName(of copy: URL) -> String {
         if let index = generatedCopies.firstIndex(of: copy), generatedSources.indices.contains(index) {
@@ -487,7 +505,8 @@ struct ContentView: View {
                 return
             }
             let outcome = await printService.print(sheets: sheets, fit: fit, layout: layout, remembered: settings.printChoice,
-                                                   positions: positions, in: NSApp.keyWindow)
+                                                   positions: positions, decorations: decorations(for: sheets),
+                                                   in: NSApp.keyWindow)
             if let last = outcome.sent.last { settings.printChoice = PrintChoice(printer: last.printer, paper: last.paper) }
             // Every sheet sent goes in the history, as the printer received it.
             var recorded: [PrintRecord.ID?] = []
@@ -534,7 +553,8 @@ struct ContentView: View {
         let sheets = copySheets
         do {
             let prepared = try printService.prepareSheets(sheets, fit: settings.printFit, layout: settings.photosPerSheet,
-                                                          remembered: settings.printChoice, positions: copyCropPositions)
+                                                          remembered: settings.printChoice, positions: copyCropPositions,
+                                                          decorations: decorations(for: sheets))
             for sheet in prepared {
                 try records.add(record(title: sheet.title, files: sheet.files, printer: sheet.printer, paper: sheet.paper,
                                        area: sheet.area, state: .queued, sent: nil), sheet: sheet.raster)

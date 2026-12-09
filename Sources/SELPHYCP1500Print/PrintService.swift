@@ -143,6 +143,8 @@ final class PrintImageView: NSView {
     let fit: PrintFit
     /// Which part of a single photo stays on the sheet with `.fill`.
     let position: CropPosition
+    /// The captions, dates and frame drawn around the photos (none by default).
+    let decoration: SheetDecoration
     /// The photos of the sheet, without the empty places.
     var images: [CGImage] { places.compactMap { $0 } }
     var image: CGImage { images[0] }
@@ -160,12 +162,14 @@ final class PrintImageView: NSView {
         self.init(places: images, layout: layout, fit: fit, size: size)
     }
 
-    init(places: [CGImage?], layout: SheetLayout, fit: PrintFit, size: CGSize, position: CropPosition = .centre) {
+    init(places: [CGImage?], layout: SheetLayout, fit: PrintFit, size: CGSize, position: CropPosition = .centre,
+         decoration: SheetDecoration = SheetDecoration()) {
         precondition(places.contains { $0 != nil })
         self.places = places
         self.layout = layout
         self.fit = fit
         self.position = position
+        self.decoration = decoration
         super.init(frame: CGRect(origin: .zero, size: size))
     }
 
@@ -189,9 +193,16 @@ final class PrintImageView: NSView {
         let area = PrintRaster.printableArea(paper: paper, imageable: imageable)
         if let raster, raster.area == area, raster.paper == paper { return true }
         do {
-            let bitmap = layout == .one
-                ? try PrintRaster.render(try PrintRaster.bitmap(from: image), area: area, fit: fit, position: position)
-                : try PrintRaster.renderSheet(places: places.map { try $0.map(PrintRaster.bitmap(from:)) }, layout: layout, area: area)
+            let bitmap: PrintRaster.Bitmap
+            if !decoration.isPlain {
+                // A frame keeps the whole photo, made smaller: no crop, so no crop position.
+                bitmap = try PrintRaster.renderDecorated(places: places.map { try $0.map(PrintRaster.bitmap(from:)) }, layout: layout,
+                                                         area: area, fit: fit, decoration: decoration)
+            } else if layout == .one {
+                bitmap = try PrintRaster.render(try PrintRaster.bitmap(from: image), area: area, fit: fit, position: position)
+            } else {
+                bitmap = try PrintRaster.renderSheet(places: places.map { try $0.map(PrintRaster.bitmap(from:)) }, layout: layout, area: area)
+            }
             raster = (bitmap, try PrintRaster.image(from: bitmap), area, paper)
             rasterError = nil
             return true
@@ -264,7 +275,7 @@ final class PrintService {
     /// What goes on one sheet: photos place by place (nil: an empty place), or a sheet already
     /// made (the printer's raster of a queued or printed sheet, sent as it is).
     enum SheetContent {
-        case photos([URL?])
+        case photos([URL?], SheetDecoration)
         case stored(PrintRaster.Bitmap, title: String)
     }
 
@@ -337,13 +348,15 @@ final class PrintService {
 
     /// One sheet with the photo of each place given (nil: the place stays white).
     static func makeOperation(places: [URL?], layout: SheetLayout, fit: PrintFit, printInfo: NSPrintInfo,
-                              showsPanel: Bool, position: CropPosition = .centre) throws -> NSPrintOperation {
+                              showsPanel: Bool, position: CropPosition = .centre,
+                              decoration: SheetDecoration = SheetDecoration()) throws -> NSPrintOperation {
         let images = try places.map { try $0.map(loadImage(from:)) }
         let urls = places.compactMap { $0 }
         guard let url = urls.first else { throw PrintError.noPhotos }
         let info = (printInfo.copy() as? NSPrintInfo) ?? NSPrintInfo()
         removeMargins(info)
-        let view = PrintImageView(places: images, layout: layout, fit: fit, size: info.paperSize, position: position)
+        let view = PrintImageView(places: images, layout: layout, fit: fit, size: info.paperSize, position: position,
+                                  decoration: decoration)
         // Made now for the proposed sheet, so that a picture that cannot be prepared stops here
         // and not on a blank sheet; made again if another paper is chosen in the panel.
         guard view.prepareRaster(paper: info.paperSize, imageable: info.imageablePageBounds) else {
@@ -377,16 +390,17 @@ final class PrintService {
     /// The sheets made now for the printer and paper the next print would propose, without
     /// printing them (the print queue keeps them). Each sheet is made exactly as printing would.
     func prepareSheets(_ sheets: [[URL?]], fit: PrintFit, layout: SheetLayout, remembered: PrintChoice,
-                       positions: [URL: CropPosition] = [:]) throws -> [PreparedSheet] {
+                       positions: [URL: CropPosition] = [:], decorations: [SheetDecoration] = []) throws -> [PreparedSheet] {
         if !configured { configure(remembered) }
         let info = (printInfo.copy() as? NSPrintInfo) ?? NSPrintInfo()
         Self.removeMargins(info)
         let choice = PrinterSetup.choice(in: info)
-        return try sheets.filter { $0.contains { $0 != nil } }.map { places in
+        let decorated = sheets.indices.map { (places: sheets[$0], decoration: $0 < decorations.count ? decorations[$0] : SheetDecoration()) }
+        return try decorated.filter { $0.places.contains { $0 != nil } }.map { places, decoration in
             let urls = places.compactMap { $0 }
             let images = try places.map { try $0.map(Self.loadImage(from:)) }
             let view = PrintImageView(places: images, layout: layout, fit: fit, size: info.paperSize,
-                                      position: urls.first.flatMap { positions[$0] } ?? .centre)
+                                      position: urls.first.flatMap { positions[$0] } ?? .centre, decoration: decoration)
             guard view.prepareRaster(paper: info.paperSize, imageable: info.imageablePageBounds), let raster = view.raster else {
                 throw PrintError.raster(urls[0], view.rasterError ?? PrintError.unreadable(urls[0]))
             }
@@ -429,8 +443,9 @@ final class PrintService {
     /// `positions`: where the crop of a photo printed alone with `.fill` lies (by file; centred
     /// when absent).
     func print(sheets: [[URL?]], fit: PrintFit, layout: SheetLayout, remembered: PrintChoice, showsPanel: Bool = true,
-               positions: [URL: CropPosition] = [:], in window: NSWindow?) async -> Outcome {
-        await print(contents: sheets.filter { $0.contains { $0 != nil } }.map { SheetContent.photos($0) },
+               positions: [URL: CropPosition] = [:], decorations: [SheetDecoration] = [], in window: NSWindow?) async -> Outcome {
+        let decorated = sheets.indices.map { (places: sheets[$0], decoration: $0 < decorations.count ? decorations[$0] : SheetDecoration()) }
+        return await print(contents: decorated.filter { $0.places.contains { $0 != nil } }.map { SheetContent.photos($0.places, $0.decoration) },
                     fit: fit, layout: layout, remembered: remembered, showsPanel: showsPanel, positions: positions, in: window)
     }
 
@@ -451,12 +466,13 @@ final class PrintService {
             let fallbackTitle: String
             do {
                 switch content {
-                case .photos(let places):
+                case .photos(let places, let decoration):
                     group = places.compactMap { $0 }
                     fallbackTitle = Self.jobTitle(for: group)
                     operation = try Self.makeOperation(places: places, layout: layout, fit: fit, printInfo: printInfo,
                                                        showsPanel: showsPanel && index == 0,
-                                                       position: group.first.flatMap { positions[$0] } ?? .centre)
+                                                       position: group.first.flatMap { positions[$0] } ?? .centre,
+                                                       decoration: decoration)
                 case .stored(let bitmap, let title):
                     group = []
                     fallbackTitle = title
