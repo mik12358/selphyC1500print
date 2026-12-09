@@ -519,6 +519,8 @@ final class InterfaceTests: XCTestCase {
         let window = HostedView(SettingsView().environment(settings), size: CGSize(width: 540, height: 900))
         defer { window.close() }
         XCTAssertTrue(window.shows(settings.profileDisplayName), window.dump())
+        // The scanner profile sits with the other colour profiles (owner, 2026-12-09).
+        XCTAssertTrue(window.shows(tr("Scanner profile (print validation)")), window.dump())
 
         let bpc = settings.blackPointCompensation
         window.press(tr("Black point compensation (BPC)"))
@@ -530,6 +532,11 @@ final class InterfaceTests: XCTestCase {
         let notice = settings.hidePrintNotice
         general.press(tr("Show the notice before printing"))
         XCTAssertEqual(settings.hidePrintNotice, !notice, general.dump())
+
+        XCTAssertTrue(settings.checkForUpdates, "the update check is on by default")
+        general.press(tr("Check for updates automatically (once a day)"))
+        XCTAssertFalse(settings.checkForUpdates, general.dump())
+        XCTAssertTrue(general.shows(tr("Not checked yet")), general.dump())
 
         XCTAssertEqual(settings.theme, .neutralGrey, "the default")
         general.choose(AppTheme.dark.title)
@@ -562,6 +569,30 @@ final class InterfaceTests: XCTestCase {
         XCTAssertEqual(settings.renderingIntent, .perceptual)
         // The Farbenwerk profile is ICC v4: BPC always applies with Perceptual.
         XCTAssertTrue(window.waitUntil { window.control(tr("Black point compensation (BPC)"))?.enabled == false }, window.dump())
+    }
+
+    // MARK: Software update window
+
+    func testTheUpdateWindowShowsTheNotesAndDownloadsTheZip() throws {
+        let settings = try interfaceSettings(profile: false)
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("selphy-update-ui-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let zipURL = ReleaseFixtures.zipURL("1.0.2")
+        let network = StubNetwork(answers: [zipURL: ReleaseFixtures.zip,
+                                            URL(string: zipURL.absoluteString + ".sha256")!: ReleaseFixtures.checksum(of: ReleaseFixtures.zip)])
+        let updates = UpdateChecker(settings: settings, currentVersion: "1.0.1", network: network, downloadsFolder: { folder })
+        let releases = try UpdateCheck.releases(from: ReleaseFixtures.json([
+            ReleaseFixtures.release("1.0.2", body: "### Changed\n- The scanner profile is in the Colour tab.")]))
+        updates.present(try XCTUnwrap(UpdateCheck.offer(releases: releases, current: try XCTUnwrap(AppVersion("1.0.1")))))
+        let window = HostedView(UpdateView().environment(settings).environment(updates), size: CGSize(width: 600, height: 560))
+        defer { window.close() }
+        XCTAssertTrue(window.shows(trf("Version %@ is out; you have version %@. What changed:", "1.0.2", "1.0.1")), window.dump())
+        XCTAssertTrue(window.shows("The scanner profile is in the Colour tab."), window.dump())
+
+        window.press(trf("Download %@", "1.0.2"))
+        XCTAssertTrue(window.waitUntil { window.shows(tr("Show in Finder")) }, window.dump())
+        XCTAssertEqual(try Data(contentsOf: folder.appendingPathComponent("SELPHY-CP1500-Print-1.0.2-macOS.zip")), ReleaseFixtures.zip)
     }
 
     // MARK: Statistics window
