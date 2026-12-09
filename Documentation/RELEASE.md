@@ -32,8 +32,9 @@ every release's notes.
 ## How to release
 1. Update `CHANGELOG.md` (a `## [x.y.z]` section is required: it becomes the release notes)
    and the version in `Packaging/Info.plist`; on `next`, wait for green CI, then move `main` to it.
-2. Either push the tag (`git tag vX.Y.Z && git push origin vX.Y.Z`) or run the workflow manually on `main` (Actions → macOS build → Run workflow, "release" ticked; refused on other branches): the CI then creates the tag.
-3. The workflow publishes the zip and its SHA-256 as a GitHub release (a pre-release for `0.x`).
+2. Either push the tag (`git tag vX.Y.Z && git push origin vX.Y.Z`) or run the workflow manually on `main` (Actions → macOS build → Run workflow, "release" ticked; on another branch it publishes a pre-release): the CI then creates the tag.
+3. The workflow publishes the zip and its SHA-256 as a GitHub release (a pre-release for `0.x` and for a release started from any branch other than `main`, such as a
+   feature line published before it reaches `main`; the app's update check offers only full releases).
    If the same commit already passed every job on `next` or `main` (Linux checks, Swift tests,
    app build and verification), the release takes the app that run built and verified, after
    checking its version and checksum, instead of building and testing it again; otherwise the

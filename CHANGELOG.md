@@ -5,7 +5,10 @@ checklist in `Documentation/RELEASE.md` is fully ticked.
 
 ## [Unreleased]
 
-### Added (1.1, feature branch: ready and checked on the owner's Mac, merged after 1.0)
+## [1.1.0] - 2026-12-09
+Photos from other apps and from the iPhone: Share menu, Open With, AirDrop added by itself, and the crop of *Fill the paper* moved by dragging. Pre-release from the 1.1 branch (includes 1.0.2), not yet on main.
+
+### Added
 - **Share menu**: a Share extension, *SELPHY CP1500 Print* in the Share menu of Photos, the
   Finder, Preview, Safari and the other apps that share images. The shared photos, copied byte
   for byte, open in the app and join the list as if dropped on it.
@@ -40,6 +43,11 @@ checklist in `Documentation/RELEASE.md` is fully ticked.
   `scripts/verify-app.sh` checks the extension in the bundle (extension point, version,
   executable, entry point, principal class, signature, sandbox). The colour pipeline is not
   touched.
+
+### Changed
+- The release workflow can publish from a branch other than `main`: such a release is always a
+  pre-release and never the latest, so the update check of 1.0.x (full releases only) does not
+  offer it.
 
 ## [1.0.2] - 2026-12-09
 The scanner profile is in Settings > Colour, and the app tells you when a new version is out, with its release notes and a button that downloads it.
