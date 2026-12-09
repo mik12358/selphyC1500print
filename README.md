@@ -31,6 +31,9 @@ The app is free. If it gives you better prints, a coffee helps keep it going. â˜
   Finder, Preview or Safari, open them with the app from the Finder, or let the photos you AirDrop
   from the iPhone join the list by themselves (Settings > Files > AirDrop).
 - **One, two or four photos per sheet.** Drag them to the place you want; empty places stay white.
+- **Frames, captions and dates.** Polaroid and typewriter captions with the date the photo was
+  taken, postage stamps, gallery mat, film strip, album corners, a month calendar, Christmas,
+  birthday and Valentine frames: drawn around the whole photo, which is only made smaller.
 - **Print later, print again.** Keep sheets in a print queue, find every sheet printed in the
   history and print it again exactly as it was; the app counts the ink and paper left
   (Window > Print Queue and History).

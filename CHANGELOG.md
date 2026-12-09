@@ -5,6 +5,21 @@ checklist in `Documentation/RELEASE.md` is fully ticked.
 
 ## [Unreleased]
 
+### Added (1.2, part two: captions, dates and frames)
+- **Frame** (inspector, Postcard layout): captions and dates (Polaroid, Classic, Typewriter,
+  Discreet date), stamps (Classic, With value, With postmark; a portrait photo and sheets of 2 or
+  4 photos become portrait stamps or sheets of stamps), classic frames (Gallery mat, 35 mm film,
+  Deckle-edged print, Album corners, Washi tape), a month calendar, Christmas frames (Holly,
+  Snowflakes, Candy cane, Green and gold; with two photos, holly around both) and occasions
+  (Birthday, Valentine's Day). A caption and a place can be written for each photo; the date is
+  the one the photo was taken (EXIF), written in the interface language.
+- The frame is drawn around the photo: the photo is printed whole, made smaller, with its pixels
+  exactly as without a frame (checked by tests for every frame and layout). With a frame,
+  *Fill the paper* does not apply. The preview shows the sheet exactly as it prints, and the
+  print queue keeps the framed sheet.
+- Frame colours and artwork are drawn in sRGB and not corrected with the printer profile; the
+  photo's colour pipeline is unchanged.
+
 ## [1.2.0] - 2026-12-09 (experimental branch, not released from main)
 Built on 1.1.0 (which includes 1.0.2): print queue, history and ink and paper count. Captions,
 dates and frames are not in it yet.

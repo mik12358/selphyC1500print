@@ -172,6 +172,28 @@ into its part of the sheet — turned if it lies the other way, never cropped or
 sheet only. For the sharpest result, give each photo at least the dots of its place: 1133 × 838
 with two per sheet, 554 × 838 with four (1181 × 1748 for a whole borderless Postcard).
 
+### Frames, captions and dates
+
+In the **Postcard layout** view, **Frame** chooses what is drawn around the photos (*No frame* by
+default):
+- **Captions and dates**: *Polaroid* (handwritten caption and date on a wide bottom band),
+  *Classic* (serif italic caption, month and year), *Typewriter*, *Discreet date* (date only).
+- **Stamps** on a light backdrop: *Classic*, *With value* (caption and year), *With postmark*
+  (place and date). A portrait photo becomes a portrait stamp; two or four photos a sheet of stamps.
+- **Classic frames**: *Gallery mat*, *35 mm film*, *Deckle-edged print* (month in the border),
+  *Album corners*, *Washi tape*.
+- **Calendar**: the month chosen under the photo, Sundays and Italian holidays in red.
+- **Christmas** (*Holly*, *Snowflakes*, *Candy cane*, *Green and gold*, with the greeting in the
+  interface language) and **Occasions** (*Birthday* with "Happy Birthday!", *Valentine's Day*).
+
+For the frames that use them, write a **caption** and a **place** for the selected photo; the
+**date** is the one the photo was taken (EXIF), shown below them, and is left out when the photo
+has none. The texts are kept until the app quits. With a frame the photo is always
+printed whole, only made smaller (*Fill the paper* does not apply), with its colours and pixels
+exactly as without one; the preview shows the sheet as it prints, with the selected photo in its
+place (with two or four photos per sheet, choose *No frame* to rearrange the sheets). The frame's
+own colours are drawn as they are, without the printer correction.
+
 Before printing, the app looks at the printer's queue: a paused queue, no paper, an empty ink
 cassette or a printer that cannot be reached are reported, and you can still print anyway. After
 sending, the status line follows each copy until it has come out, or says why it stopped. If the
