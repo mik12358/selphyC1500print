@@ -136,9 +136,9 @@ struct FileCommands: Commands {
 
 /// The Help menu: the user guide and the release notes, on the project's site.
 struct HelpCommands: Commands {
-    static let guide = URL(string: "https://github.com/mspinolo/selphyC1500print/blob/main/Documentation/USER_GUIDE.md")!
-    static let changes = URL(string: "https://github.com/mspinolo/selphyC1500print/blob/main/CHANGELOG.md")!
-    static let issues = URL(string: "https://github.com/mspinolo/selphyC1500print/issues")!
+    static let guide = URL(string: "https://github.com/mik12358/selphyC1500print/blob/main/Documentation/USER_GUIDE.md")!
+    static let changes = URL(string: "https://github.com/mik12358/selphyC1500print/blob/main/CHANGELOG.md")!
+    static let issues = URL(string: "https://github.com/mik12358/selphyC1500print/issues")!
 
     var body: some Commands {
         CommandGroup(replacing: .help) {

@@ -4,6 +4,7 @@ Versioning: `0.0.x` pre-releases while verification is incomplete; `1.0.0` only 
 checklist in `Documentation/RELEASE.md` is fully ticked.
 
 ## [Unreleased]
+- Merged 1.0.3 from `main`: the repository moved to `github.com/mik12358/selphyC1500print` (update check, Help menu links, documentation).
 
 ## [1.1.0] - 2026-12-09
 Photos from other apps and from the iPhone: Share menu, Open With, AirDrop added by itself, and the crop of *Fill the paper* moved by dragging. Pre-release from the 1.1 branch (includes 1.0.2), not yet on main.
@@ -48,6 +49,15 @@ Photos from other apps and from the iPhone: Share menu, Open With, AirDrop added
 - The release workflow can publish from a branch other than `main`: such a release is always a
   pre-release and never the latest, so the update check of 1.0.x (full releases only) does not
   offer it.
+
+## [1.0.3] - 2026-12-09
+The project moved to github.com/mik12358/selphyC1500print: the update check and the app's links now point there.
+
+### Changed
+- **New repository address** (owner, 2026-12-09): the owner's GitHub account was renamed from
+  `mspinolo` to `mik12358`. The update check, the Help menu links, the README and the
+  documentation now use `github.com/mik12358/selphyC1500print`. GitHub redirects the old address
+  for now, but only until someone else takes the old name, so 1.0.2 should be updated.
 
 ## [1.0.2] - 2026-12-09
 The scanner profile is in Settings > Colour, and the app tells you when a new version is out, with its release notes and a button that downloads it.
