@@ -334,10 +334,11 @@ struct PreviewPanel: View {
                         DecoratedSheetPreview(image: preview.corrected, photo: photo, layout: settings.photosPerSheet)
                     } else if settings.photosPerSheet != .one, let sheets {
                         SheetsLayoutView(arrangement: sheets.arrangement, layout: settings.photosPerSheet, listPhotos: sheets.photos,
-                                         current: photo, onChange: sheets.change, select: sheets.select)
+                                         current: photo, onChange: sheets.change, select: sheets.select,
+                                         spacing: settings.sheetSpacing)
                     } else {
                         PostcardLayoutView(image: preview.corrected, fit: settings.printFit, layout: settings.photosPerSheet,
-                                           position: cropPosition)
+                                           position: cropPosition, spacing: settings.sheetSpacing)
                     }
                 } else {
                     ZoomContainer(
@@ -505,6 +506,8 @@ struct PostcardLayoutView: View {
     var layout: SheetLayout = .one
     /// With `.fill` and one photo per sheet: where the crop lies; the photo can be dragged to move it.
     var position: Binding<CropPosition>? = nil
+    /// The white border of a sheet of several photos.
+    var spacing: PrintRaster.Spacing = .standard
     /// The position when the drag started.
     @State private var dragStart: CropPosition?
 
@@ -526,7 +529,7 @@ struct PostcardLayoutView: View {
             let scale = min(available.width / dots.width, available.height / dots.height)
             let size = CGSize(width: dots.width * scale, height: dots.height * scale)
             let origin = CGPoint(x: (geometry.size.width - size.width) / 2, y: (geometry.size.height - 16 - size.height) / 2)
-            let cells = PrintRaster.cells(for: layout, width: PrintRaster.postcardWidth, height: PrintRaster.postcardHeight)
+            let cells = PrintRaster.cells(for: layout, width: PrintRaster.postcardWidth, height: PrintRaster.postcardHeight, spacing: spacing)
             ZStack(alignment: .topLeading) {
                 Rectangle()
                     .fill(Color.white)

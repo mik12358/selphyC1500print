@@ -17,6 +17,11 @@ checklist in `Documentation/RELEASE.md` is fully ticked.
   exactly as without a frame (checked by tests for every frame and layout). With a frame,
   *Fill the paper* does not apply. The preview shows the sheet exactly as it prints, and the
   print queue keeps the framed sheet.
+- **White border of two and four photos per sheet**: *Between photos* (0 to 10 mm) and *At the
+  edge* (2 to 10 mm) in the inspector, 2 mm each by default as before; the history notes them
+  and the frame used.
+- Frames are listed in one catalogue (`FrameCatalogue.swift`), so that a new style is a small
+  addition (see "Adding a frame" in `HOW_IT_WORKS.md`).
 - Frame colours and artwork are drawn in sRGB and not corrected with the printer profile; the
   photo's colour pipeline is unchanged.
 

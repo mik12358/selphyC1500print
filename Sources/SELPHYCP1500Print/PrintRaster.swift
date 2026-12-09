@@ -241,27 +241,54 @@ enum PrintRaster {
     /// them too, because a borderless print loses a little of each edge.
     static let sheetGap = 24
 
+    /// The white border of a sheet of several photos, in dots: between the photos and at the
+    /// edge of the sheet (owner's choice, 2026-12-09: two values; 2 mm each by default).
+    struct Spacing: Equatable, Sendable {
+        var between: Int = sheetGap
+        var edge: Int = sheetGap
+
+        static let standard = Spacing()
+        /// Between the photos: 0 to 10 mm; at the edge: 2 to 10 mm (a borderless print loses a
+        /// little of each edge). Steps of half a millimetre.
+        static let betweenRange: ClosedRange<Double> = 0...10
+        static let edgeRange: ClosedRange<Double> = 2...10
+
+        init(between: Int = sheetGap, edge: Int = sheetGap) {
+            self.between = between
+            self.edge = edge
+        }
+
+        /// From millimetres, kept within the ranges, on whole dots.
+        init(betweenMillimetres: Double, edgeMillimetres: Double) {
+            func dots(_ mm: Double, _ range: ClosedRange<Double>) -> Int {
+                Int((min(max(mm, range.lowerBound), range.upperBound) * Double(PrintRaster.dpi) / 25.4).rounded())
+            }
+            self.init(between: dots(betweenMillimetres, Self.betweenRange), edge: dots(edgeMillimetres, Self.edgeRange))
+        }
+    }
+
     /// The parts of the printable area (relative to its top-left corner) the photos go into:
     /// the whole area for one photo; for two, the area split across its long side; for four, two
     /// by two. The parts are equal and centred; what does not divide evenly stays white.
-    static func cells(for layout: SheetLayout, width: Int, height: Int, gap: Int = sheetGap) -> [PixelRect] {
+    static func cells(for layout: SheetLayout, width: Int, height: Int, spacing: Spacing = .standard) -> [PixelRect] {
+        let gap = spacing.between, edge = spacing.edge
         switch layout {
         case .one:
             return [PixelRect(x: 0, y: 0, width: width, height: height)]
         case .two:
             if height >= width {
-                let cellWidth = width - 2 * gap, cellHeight = (height - 3 * gap) / 2
+                let cellWidth = width - 2 * edge, cellHeight = (height - 2 * edge - gap) / 2
                 let x = (width - cellWidth) / 2, y = (height - (2 * cellHeight + gap)) / 2
                 return [PixelRect(x: x, y: y, width: cellWidth, height: cellHeight),
                         PixelRect(x: x, y: y + cellHeight + gap, width: cellWidth, height: cellHeight)]
             } else {
-                let cellWidth = (width - 3 * gap) / 2, cellHeight = height - 2 * gap
+                let cellWidth = (width - 2 * edge - gap) / 2, cellHeight = height - 2 * edge
                 let x = (width - (2 * cellWidth + gap)) / 2, y = (height - cellHeight) / 2
                 return [PixelRect(x: x, y: y, width: cellWidth, height: cellHeight),
                         PixelRect(x: x + cellWidth + gap, y: y, width: cellWidth, height: cellHeight)]
             }
         case .four:
-            let cellWidth = (width - 3 * gap) / 2, cellHeight = (height - 3 * gap) / 2
+            let cellWidth = (width - 2 * edge - gap) / 2, cellHeight = (height - 2 * edge - gap) / 2
             let x = (width - (2 * cellWidth + gap)) / 2, y = (height - (2 * cellHeight + gap)) / 2
             return [PixelRect(x: x, y: y, width: cellWidth, height: cellHeight),
                     PixelRect(x: x + cellWidth + gap, y: y, width: cellWidth, height: cellHeight),
@@ -279,9 +306,9 @@ enum PrintRaster {
     }
 
     /// The same with the photo of each place given (nil: the place stays white).
-    static func renderSheet(places sources: [Bitmap?], layout: SheetLayout, area: PixelRect) throws -> Bitmap {
+    static func renderSheet(places sources: [Bitmap?], layout: SheetLayout, area: PixelRect, spacing: Spacing = .standard) throws -> Bitmap {
         var sheet = Bitmap(white: area.width, area.height)
-        for (place, cell) in zip(sources, cells(for: layout, width: area.width, height: area.height)) {
+        for (place, cell) in zip(sources, cells(for: layout, width: area.width, height: area.height, spacing: spacing)) {
             guard let source = place else { continue }
             let picture = needsTurn(width: source.width, height: source.height, area: cell) ? turned(source) : source
             let size = placedSize(width: picture.width, height: picture.height, area: cell, fit: .fit)

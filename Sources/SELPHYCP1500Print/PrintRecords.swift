@@ -45,6 +45,11 @@ struct PrintRecord: Codable, Identifiable, Equatable, Sendable {
     var problem: String?
     /// Whether the sheet's raster is still kept (the oldest are let go, see `PrintRecordStore`).
     var hasSheet = true
+    /// The frame drawn around the photos (1.2; nil or "plain": none) and, with several photos per
+    /// sheet, the white border between them and at the edge in millimetres.
+    var frame: String?
+    var gapBetween: Double?
+    var gapEdge: Double?
 
     /// The settings used, in words (in the language chosen now).
     var settingsSummary: String {
@@ -52,7 +57,15 @@ struct PrintRecord: Codable, Identifiable, Equatable, Sendable {
         let sheet = SheetLayout(rawValue: layout)?.title ?? ""
         let bpc = blackPointCompensation ? tr("yes") : tr("no")
         var parts = [trf("%@ · BPC %@", intentTitle, bpc), sheet]
-        if layout == 1, fit == PrintFit.fill.rawValue { parts.append(PrintFit.fill.title) }
+        if layout == 1, fit == PrintFit.fill.rawValue, frame.flatMap(SheetStyle.init(rawValue:)) ?? .plain == .plain {
+            parts.append(PrintFit.fill.title)
+        }
+        if layout > 1, let gapBetween, let gapEdge {
+            let locale = Localizer.shared.language.locale
+            func mm(_ value: Double) -> String { value.formatted(.number.precision(.fractionLength(1)).locale(locale)) }
+            parts.append(trf("border %@ / %@ mm", mm(gapBetween), mm(gapEdge)))
+        }
+        if let style = frame.flatMap(SheetStyle.init(rawValue:)), style != .plain { parts.append(style.title) }
         return parts.filter { !$0.isEmpty }.joined(separator: " · ")
     }
 

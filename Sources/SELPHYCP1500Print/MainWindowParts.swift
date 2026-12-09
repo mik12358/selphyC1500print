@@ -63,6 +63,14 @@ struct MainInspector: View {
                         }
                         caption(tr("On the borderless Postcard (100 × 148 mm) that the print dialog proposes. The Postcard layout view shows the result."))
                     } else {
+                        field(tr("Between photos")) {
+                            millimetreStepper(Bindable(settings).sheetGapBetween, range: PrintRaster.Spacing.betweenRange,
+                                              label: tr("White border between the photos"))
+                        }
+                        field(tr("At the edge")) {
+                            millimetreStepper(Bindable(settings).sheetGapEdge, range: PrintRaster.Spacing.edgeRange,
+                                              label: tr("White border at the edge of the sheet"))
+                        }
                         caption(tr("Each photo scaled whole into its part of the sheet with a white border around it: never cropped or stretched. By default the photos of the list in order; in the Postcard layout view you see every sheet and can move the photos between places and sheets."))
                     }
                 }
@@ -115,6 +123,19 @@ struct MainInspector: View {
             .font(.caption)
             .foregroundStyle(.secondary)
             .fixedSize(horizontal: false, vertical: true)
+    }
+
+    /// A width in millimetres, by half millimetres.
+    private func millimetreStepper(_ value: Binding<Double>, range: ClosedRange<Double>, label: String) -> some View {
+        let shown = value.wrappedValue.formatted(.number.precision(.fractionLength(1)).locale(settings.language.locale))
+        return HStack(spacing: Design.s) {
+            Text(trf("%@ mm", shown))
+                .monospacedDigit()
+            Stepper(label, value: value, in: range, step: 0.5)
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(label)
+        .accessibilityValue(trf("%@ mm", shown))
     }
 }
 

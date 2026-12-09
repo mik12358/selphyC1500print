@@ -88,7 +88,8 @@ struct DecoratedSheetPreview: View {
     private var decoration: SheetDecoration {
         SheetDecoration(style: settings.sheetStyle, texts: [PhotoCaptions.shared.texts(for: photo)],
                         calendarYear: settings.calendarYear, calendarMonth: settings.calendarMonth,
-                        greetingYear: Calendar(identifier: .gregorian).component(.year, from: Date()), language: settings.language)
+                        greetingYear: Calendar(identifier: .gregorian).component(.year, from: Date()), language: settings.language,
+                        spacing: settings.sheetSpacing)
     }
 
     var body: some View {

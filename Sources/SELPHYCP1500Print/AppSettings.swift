@@ -127,6 +127,21 @@ final class AppSettings {
         didSet { defaults.set(calendarMonth, forKey: Keys.calendarMonth) }
     }
 
+    /// The white border of a sheet of several photos, in millimetres: between the photos and at
+    /// the edge of the sheet (2 mm each by default).
+    var sheetGapBetween: Double {
+        didSet { defaults.set(sheetGapBetween, forKey: Keys.sheetGapBetween) }
+    }
+
+    var sheetGapEdge: Double {
+        didSet { defaults.set(sheetGapEdge, forKey: Keys.sheetGapEdge) }
+    }
+
+    /// The same in printer dots, kept within their ranges.
+    var sheetSpacing: PrintRaster.Spacing {
+        PrintRaster.Spacing(betweenMillimetres: sheetGapBetween, edgeMillimetres: sheetGapEdge)
+    }
+
     var calendarYear: Int {
         didSet { defaults.set(calendarYear, forKey: Keys.calendarYear) }
     }
@@ -253,6 +268,8 @@ final class AppSettings {
         static let sheetStyle = "sheetStyle"
         static let calendarMonth = "calendarMonth"
         static let calendarYear = "calendarYear"
+        static let sheetGapBetween = "sheetGapBetween"
+        static let sheetGapEdge = "sheetGapEdge"
         static let scannerProfileBookmark = "scannerProfileBookmark"
         static let scannerProfileName = "scannerProfileName"
         static let checkForUpdates = "checkForUpdates"
@@ -299,6 +316,12 @@ final class AppSettings {
         self.calendarMonth = (1...12).contains(month) ? month : (today.month ?? 1)
         let year = defaults.integer(forKey: Keys.calendarYear)
         self.calendarYear = year > 1900 ? year : (today.year ?? 2027)
+        func millimetres(_ key: String, _ range: ClosedRange<Double>) -> Double {
+            guard let value = defaults.object(forKey: key) as? Double else { return 2 }
+            return min(max(value, range.lowerBound), range.upperBound)
+        }
+        self.sheetGapBetween = millimetres(Keys.sheetGapBetween, PrintRaster.Spacing.betweenRange)
+        self.sheetGapEdge = millimetres(Keys.sheetGapEdge, PrintRaster.Spacing.edgeRange)
         self.scannerProfileBookmark = defaults.data(forKey: Keys.scannerProfileBookmark)
         self.scannerProfileName = defaults.string(forKey: Keys.scannerProfileName) ?? ""
         self.checkForUpdates = defaults.object(forKey: Keys.checkForUpdates) as? Bool ?? true

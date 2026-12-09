@@ -29,7 +29,7 @@ What the app does:
 - The corrected copies keep the full resolution of the photo: the image is scaled once only, when printing.
 - The SELPHY prints at 300 dpi only. The app makes each sheet into the printer's own raster (1181 × 1748 dots for the borderless Postcard, 100 × 148 mm; fewer with a border), so macOS has nothing left to scale or convert.
 - A photo is resampled only when its size differs from its place on the sheet: once, with Lanczos in linear light, so that fine detail is not darkened as it is when gamma-encoded values are averaged. A photo that lies the other way is turned a quarter turn, which needs no resampling, and placed on whole dots.
-- The proportions of a photo never change: nothing is ever stretched. With one photo per sheet, *Fit the whole image* (default) leaves white margins where the photo's proportions differ from the paper's, and *Fill the paper* covers the sheet by cropping the edges, by default equally on both sides; dragging the photo in the Postcard layout view chooses which part is kept (the same offset, on whole dots, in the printed raster; turned with the photo when it lies the other way). With two or four photos per sheet, each photo is scaled whole into its part of the sheet, never cropped, with a 2 mm white border between the photos and around them.
+- The proportions of a photo never change: nothing is ever stretched. With one photo per sheet, *Fit the whole image* (default) leaves white margins where the photo's proportions differ from the paper's, and *Fill the paper* covers the sheet by cropping the edges, by default equally on both sides; dragging the photo in the Postcard layout view chooses which part is kept (the same offset, on whole dots, in the printed raster; turned with the photo when it lies the other way). With two or four photos per sheet, each photo is scaled whole into its part of the sheet, never cropped, with a white border between the photos and at the edge of the sheet (2 mm each by default; chosen in the inspector, 0 to 10 mm between the photos and 2 to 10 mm at the edge, by half millimetres on whole dots).
 
 What you can do:
 
@@ -50,6 +50,25 @@ What you can do:
 - English and Italian; neutral grey theme by default (for judging colours), light and dark on request.
 - Inputs: JPEG, JPEG XL, HEIC/HEIF, AVIF, WebP, PNG, TIFF (8/16 bit; HDR — PQ/HLG — refused, any embedded RGB profile, greyscale/CMYK converted); EXIF orientation applied; originals never modified.
 - Photos from other apps: a **Share extension** (the macOS Share menu of Photos, Finder, Preview, Safari…), the Finder's **Open With** and the Dock icon (the app is only offered, never made the default), so also the photos AirDrop received from an iPhone; optionally (Settings > Files > AirDrop) the photos AirDrop saves in Downloads join the list by themselves while the app is open.
+
+## Adding a frame
+
+All frames are listed in one file, `Sources/SELPHYCP1500Print/FrameCatalogue.swift`: each style
+is a small `FrameDesign` that says its submenu, its name, which photo texts it writes (caption,
+date, place), its backdrop colour, where the photo goes in its place (margins in millimetres, or a
+paper that hugs the photo) and what it draws around the photo. To add one:
+
+1. add a case to `SheetStyle` (its raw value is what Settings remember, so never rename one);
+2. write its design in `FrameCatalogue.swift`, reusing the drawing helpers of `SheetPainter`
+   (text, dates, stamps, holly, gold, scatter with a fixed seed);
+3. add its line to `SheetStyle.design` (the compiler asks for it);
+4. add the Italian name to `ItalianStrings.swift`.
+
+The Frame picker, the inspector's text fields, the preview, printing and the queue pick it up by
+themselves, and `SheetDecorationTests` checks it with one, two and four photos per sheet: the
+photo's pixels exactly as without a frame, its proportions kept, something drawn around it, the
+same sheet every time. Lengths are in millimetres of a one-photo sheet and shrink by themselves
+for two and four photos; keep texts at least 3 mm from the edge of the sheet (borderless trim).
 
 ## Color workflow: important caveat
 

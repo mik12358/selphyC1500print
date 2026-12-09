@@ -455,15 +455,16 @@ struct ContentView: View {
         return generatedSources[index]
     }
 
-    /// The frame, caption and date of each sheet, from the chosen style and each original photo's texts.
+    /// The frame, caption and date of each sheet, from the chosen style and each original photo's
+    /// texts, and the white border of sheets of several photos.
     private func decorations(for sheets: [[URL?]]) -> [SheetDecoration] {
         let style = settings.sheetStyle
-        guard style != .plain else { return [] }
         let year = Calendar(identifier: .gregorian).component(.year, from: Date())
         return sheets.map { places in
-            SheetDecoration(style: style, texts: places.map { PhotoCaptions.shared.texts(for: $0.flatMap(original(of:))) },
+            SheetDecoration(style: style,
+                            texts: style == .plain ? [] : places.map { PhotoCaptions.shared.texts(for: $0.flatMap(original(of:))) },
                             calendarYear: settings.calendarYear, calendarMonth: settings.calendarMonth,
-                            greetingYear: year, language: settings.language)
+                            greetingYear: year, language: settings.language, spacing: settings.sheetSpacing)
         }
     }
 
@@ -482,7 +483,8 @@ struct ContentView: View {
         return PrintRecord(title: title, photos: files.map(originalName(of:)), intent: made.intent.rawValue,
                            blackPointCompensation: made.blackPointCompensation, profile: settings.activeProfileName,
                            layout: settings.photosPerSheet.rawValue, fit: settings.printFit.rawValue,
-                           printer: printer, paper: paper, area: area, created: sent ?? Date(), state: state, sent: sent)
+                           printer: printer, paper: paper, area: area, created: sent ?? Date(), state: state, sent: sent,
+                           frame: settings.sheetStyle.rawValue, gapBetween: settings.sheetGapBetween, gapEdge: settings.sheetGapEdge)
     }
 
     /// Sends the generated copies to the macOS print dialog (AirPrint is the only path for the

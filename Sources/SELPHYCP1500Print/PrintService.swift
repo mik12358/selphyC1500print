@@ -201,7 +201,8 @@ final class PrintImageView: NSView {
             } else if layout == .one {
                 bitmap = try PrintRaster.render(try PrintRaster.bitmap(from: image), area: area, fit: fit, position: position)
             } else {
-                bitmap = try PrintRaster.renderSheet(places: places.map { try $0.map(PrintRaster.bitmap(from:)) }, layout: layout, area: area)
+                bitmap = try PrintRaster.renderSheet(places: places.map { try $0.map(PrintRaster.bitmap(from:)) }, layout: layout, area: area,
+                                                     spacing: decoration.spacing)
             }
             raster = (bitmap, try PrintRaster.image(from: bitmap), area, paper)
             rasterError = nil

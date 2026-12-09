@@ -83,6 +83,8 @@ struct SheetsLayoutView: View {
     let current: URL?
     let onChange: (SheetArrangement) -> Void
     var select: (URL) -> Void = { _ in }
+    /// The white border between the photos and at the edge, as it will print.
+    var spacing: PrintRaster.Spacing = .standard
 
     @State private var thumbnails: [URL: CGImage] = [:]
     @State private var target: Int?
@@ -145,7 +147,7 @@ struct SheetsLayoutView: View {
         let dots = CGSize(width: PrintRaster.postcardWidth, height: PrintRaster.postcardHeight)
         let scale = height / dots.height
         let size = CGSize(width: dots.width * scale, height: height)
-        let cells = PrintRaster.cells(for: layout, width: PrintRaster.postcardWidth, height: PrintRaster.postcardHeight)
+        let cells = PrintRaster.cells(for: layout, width: PrintRaster.postcardWidth, height: PrintRaster.postcardHeight, spacing: spacing)
         return ZStack(alignment: .topLeading) {
             Rectangle().fill(Color.white)
             ForEach(cells.indices, id: \.self) { index in

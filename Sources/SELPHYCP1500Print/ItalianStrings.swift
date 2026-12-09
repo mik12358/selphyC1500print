@@ -932,6 +932,12 @@ enum ItalianStrings {
         "Typewriter": "Macchina da scrivere",
         "Valentine's Day": "San Valentino",
         "Washi tape": "Nastro washi",
+        "Between photos": "Tra le foto",
+        "At the edge": "Al bordo",
+        "White border between the photos": "Bordo bianco tra le foto",
+        "White border at the edge of the sheet": "Bordo bianco al bordo del foglio",
+        "%@ mm": "%@ mm",
+        "border %@ / %@ mm": "bordo %@ / %@ mm",
         "With a frame the whole photo is always printed, made smaller.": "Con una cornice la foto viene sempre stampata intera, rimpicciolita.",
         "The selected photo in its frame; the other photos take the same frame.": "La foto selezionata nella sua cornice; le altre foto hanno la stessa cornice.",
     ]

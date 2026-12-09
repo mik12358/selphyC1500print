@@ -168,7 +168,7 @@ them, also between sheets, or onto an empty place to move it there — the sheet
 in that order. **Back to the list order** undoes it; a photo removed from the list leaves its
 place empty, and a photo added takes the first empty place. Each is scaled whole
 into its part of the sheet — turned if it lies the other way, never cropped or stretched — with a
-2 mm white border between the photos and around them; *Image placement* applies to one photo per
+white border between the photos and around them (2 mm each by default: set **Between photos**, 0 to 10 mm, and **At the edge**, 2 to 10 mm, in the inspector under Photos per sheet; a wider border only makes the photos smaller; at least 2 mm stays at the edge, which a borderless print trims a little); *Image placement* applies to one photo per
 sheet only. For the sharpest result, give each photo at least the dots of its place: 1133 × 838
 with two per sheet, 554 × 838 with four (1181 × 1748 for a whole borderless Postcard).
 

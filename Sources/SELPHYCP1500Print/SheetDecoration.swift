@@ -42,47 +42,14 @@ enum SheetStyle: String, CaseIterable, Identifiable, Sendable {
         var styles: [SheetStyle] { SheetStyle.allCases.filter { $0.group == self } }
     }
 
-    var group: Group {
-        switch self {
-        case .plain: .noFrame
-        case .polaroid, .classic, .typewriter, .dateOnly: .captions
-        case .stamp, .stampValue, .stampPostmark: .stamps
-        case .mat, .film, .deckle, .album, .washi: .classic
-        case .calendar: .calendar
-        case .holly, .snowflakes, .candyCane, .greenGold: .christmas
-        case .birthday, .valentine: .occasions
-        }
-    }
-
-    var title: String {
-        switch self {
-        case .plain: tr("No frame")
-        case .polaroid: tr("Instant photo")
-        case .classic: tr("Classic caption")
-        case .typewriter: tr("Typewriter")
-        case .dateOnly: tr("Date only")
-        case .stamp: tr("Stamp")
-        case .stampValue: tr("Stamp with caption and year")
-        case .stampPostmark: tr("Stamp with postmark")
-        case .mat: tr("Gallery mat")
-        case .film: tr("35 mm film")
-        case .deckle: tr("Deckle-edged print")
-        case .album: tr("Album page")
-        case .washi: tr("Washi tape")
-        case .calendar: tr("Month calendar")
-        case .holly: tr("Holly")
-        case .snowflakes: tr("Snowflakes")
-        case .candyCane: tr("Candy cane")
-        case .greenGold: tr("Green and gold")
-        case .birthday: tr("Birthday")
-        case .valentine: tr("Valentine's Day")
-        }
-    }
+    /// The facts of each style live in its design (`FrameCatalogue.swift`).
+    var group: Group { design.group }
+    var title: String { design.title }
 
     /// Whether the style writes the photo's caption, its date, or the place of the postmark.
-    var usesCaption: Bool { [.polaroid, .classic, .typewriter, .stampValue, .mat, .album].contains(self) }
-    var usesDate: Bool { [.polaroid, .classic, .typewriter, .dateOnly, .stampValue, .stampPostmark, .deckle, .album].contains(self) }
-    var usesPlace: Bool { self == .stampPostmark }
+    var usesCaption: Bool { design.texts.contains(.caption) }
+    var usesDate: Bool { design.texts.contains(.date) }
+    var usesPlace: Bool { design.texts.contains(.place) }
 }
 
 /// The texts of one photo on its sheet.
@@ -106,6 +73,8 @@ struct SheetDecoration: Equatable, Sendable {
     var greetingYear: Int = Calendar(identifier: .gregorian).component(.year, from: Date())
     /// The language of the dates, month names and greetings printed.
     var language: AppLanguage = .english
+    /// The white border of a sheet of several photos (not part of the frame: plain sheets use it too).
+    var spacing: PrintRaster.Spacing = .standard
 
     var isPlain: Bool { style == .plain }
 }
@@ -119,12 +88,12 @@ extension PrintRaster {
             if layout == .one, let first = sources.first, let photo = first {
                 return try render(photo, area: area, fit: fit)
             }
-            return try renderSheet(places: sources, layout: layout, area: area)
+            return try renderSheet(places: sources, layout: layout, area: area, spacing: decoration.spacing)
         }
         let painter = SheetPainter(decoration: decoration, layout: layout)
         var sheet = Bitmap(white: area.width, area.height)
         painter.paintSheetBackground(&sheet)
-        for (index, cell) in cells(for: layout, width: area.width, height: area.height).enumerated() {
+        for (index, cell) in cells(for: layout, width: area.width, height: area.height, spacing: decoration.spacing).enumerated() {
             guard index < sources.count else { break }
             let texts = index < decoration.texts.count ? decoration.texts[index] : SheetTexts()
             let framed = try painter.framedCell(photo: sources[index], cell: cell, texts: texts, index: index)
@@ -177,18 +146,7 @@ struct SheetPainter {
     }
 
     /// The colour around the cells of a sheet of several photos (and behind each frame).
-    var backdrop: CGColor? {
-        switch style {
-        case .stamp, .stampValue, .stampPostmark, .deckle, .washi: color(0xE7E2D6)
-        case .mat: color(0xF2EEE6)
-        case .film: color(0x141414)
-        case .album: color(0x1C1C1B)
-        case .snowflakes: color(0x9E1B25)
-        case .greenGold: color(0x0E3B2C)
-        case .valentine: color(0xF9DFE3)
-        default: nil
-        }
-    }
+    var backdrop: CGColor? { style.design.backdrop.map { color($0) } }
 
     func paintSheetBackground(_ sheet: inout PrintRaster.Bitmap) {
         guard layout != .one, let backdrop else { return }
@@ -204,8 +162,8 @@ struct SheetPainter {
     func framedCell(photo source: PrintRaster.Bitmap?, cell: PrintRaster.PixelRect, texts: SheetTexts, index: Int) throws -> PrintRaster.Bitmap {
         let cellLandscape = cell.width > cell.height
         let photoLandscape = source.map { $0.width > $0.height } ?? cellLandscape
-        // The calendar keeps the place's own orientation: the photo sits above the month.
-        let upright = style == .calendar ? cellLandscape : photoLandscape
+        // A design may keep the place's own orientation (the calendar: the photo above the month).
+        let upright = style.design.keepsPlaceOrientation ? cellLandscape : photoLandscape
         let turn = upright != cellLandscape
         let w = turn ? cell.height : cell.width, h = turn ? cell.width : cell.height
         var canvas = PrintRaster.Bitmap(white: w, h)
@@ -241,113 +199,26 @@ struct SheetPainter {
                                      width: w, height: h)
     }
 
-    /// Where the photo goes, and what surrounds it (the stamp or the print it sits on).
-    struct Window {
-        var rect: CGRect
-        /// The paper the photo is printed on (stamps, deckle-edged print, album print, washi print).
-        var paper: CGRect = .null
-        var band: CGFloat = 0
-    }
+    typealias Window = FrameWindow
 
+    /// Where the photo goes in a place, as its design says.
     func photoWindow(in b: CGRect, photo: CGSize) -> Window {
-        let m = mm
-        func inset(_ l: CGFloat, _ t: CGFloat, _ r: CGFloat, _ bottom: CGFloat) -> CGRect {
-            CGRect(x: b.minX + l * m, y: b.minY + t * m, width: b.width - (l + r) * m, height: b.height - (t + bottom) * m)
-        }
-        /// The paper hugs the photo: sized from the photo's proportions, centred (or moved left).
-        func hugging(margin: CGFloat, border: CGFloat, band: CGFloat, reserveRight: CGFloat = 0, reserveBottom: CGFloat = 0) -> Window {
-            let availW = b.width - 2 * margin * m - 2 * border * m - reserveRight * m
-            let availH = b.height - 2 * margin * m - 2 * border * m - band * m - reserveBottom * m
-            let s = min(availW / photo.width, availH / photo.height)
-            let pw = photo.width * s + 2 * border * m, ph = photo.height * s + 2 * border * m + band * m
-            let x = reserveRight > 0 ? b.minX + margin * m : b.midX - pw / 2
-            let paper = CGRect(x: x, y: (b.minY + b.maxY - reserveBottom * m) / 2 - ph / 2, width: pw, height: ph)
-            let rect = CGRect(x: paper.minX + border * m, y: paper.minY + border * m,
-                              width: paper.width - 2 * border * m, height: paper.height - 2 * border * m - band * m)
-            return Window(rect: rect, paper: paper, band: band * m)
-        }
-        switch style {
-        case .plain: return Window(rect: b)
-        case .polaroid: return Window(rect: inset(0, 6, 0, 24), band: 24 * m)
-        case .classic: return Window(rect: inset(9, 9, 9, 9 + 15), band: 15 * m)
-        case .typewriter: return Window(rect: inset(8, 8, 8, 8 + 13), band: 13 * m)
-        case .dateOnly: return Window(rect: inset(4, 4, 4, 4 + 7), band: 7 * m)
-        case .stamp: return hugging(margin: 4.2, border: 3.5, band: 0)
-        case .stampValue: return hugging(margin: 4.2, border: 3.5, band: 6.5)
-        case .stampPostmark: return hugging(margin: 4.2, border: 3.5, band: 0, reserveRight: layout == .one ? 22 : 0)
-        case .mat: return Window(rect: inset(15, 12, 15, 17))
-        case .film: return Window(rect: inset(4, 14, 4, 14))
-        case .deckle: return hugging(margin: 6, border: 5, band: 5)
-        case .album: return hugging(margin: 7, border: 5.5, band: 0, reserveBottom: 11)
-        case .washi: return hugging(margin: 9, border: 5, band: 0)
-        case .calendar:
-            let top = b.height * 0.40
-            return Window(rect: CGRect(x: b.minX + 8 * m, y: b.minY + 8 * m, width: b.width - 16 * m, height: top - 8 * m))
-        case .holly: return Window(rect: inset(13, 13, 13, 13 + 9), band: 9 * m)
-        case .snowflakes: return Window(rect: inset(12, 12, 12, 12))
-        case .candyCane: return Window(rect: inset(11, 11, 11, 11))
-        case .greenGold: return Window(rect: inset(10, 10, 10, 10 + 12), band: 12 * m)
-        case .birthday: return Window(rect: inset(12, 12, 12, 12 + 11), band: 11 * m)
-        case .valentine: return Window(rect: inset(11, 11, 11, 11))
-        }
+        style.design.window(FramePlace(painter: self, bounds: b, photo: photo))
     }
 
     // MARK: Styles
 
     func paint(_ ctx: CGContext, bounds b: CGRect, photo p: CGRect, window w: Window, texts: SheetTexts, index: Int) {
-        let m = mm
         if let backdrop {
             ctx.setFillColor(backdrop)
             ctx.fill(b)
         }
-        let below = p.maxY  // the top of the band under the photo
-        switch style {
-        case .plain:
-            break
-        case .polaroid:
-            text(ctx, texts.caption, at: CGPoint(x: b.midX, y: below + w.band * 0.52), size: 6 * m, font: .hand, color: 0x1F2A44, align: .center)
-            text(ctx, longDate(texts.date), at: CGPoint(x: b.midX, y: below + w.band * 0.84), size: 4.2 * m, font: .hand, color: 0x5A6275, align: .center)
-        case .classic:
-            text(ctx, texts.caption, at: CGPoint(x: b.midX, y: below + w.band * 0.50), size: 5 * m, font: .serifItalic, color: 0x2B2B2B, align: .center)
-            text(ctx, monthYear(texts.date).uppercased(with: decoration.language.locale), at: CGPoint(x: b.midX, y: below + w.band * 0.86),
-                 size: 2.6 * m, font: .serif, color: 0x7A7A7A, align: .center, tracking: 0.9 * m)
-        case .typewriter:
-            text(ctx, texts.caption, at: CGPoint(x: p.minX, y: below + w.band * 0.48), size: 4 * m, font: .typewriter, color: 0x262626)
-            text(ctx, numericDate(texts.date), at: CGPoint(x: p.minX, y: below + w.band * 0.86), size: 3.2 * m, font: .typewriter, color: 0x6B6B6B)
-        case .dateOnly:
-            text(ctx, longDate(texts.date), at: CGPoint(x: p.maxX, y: below + w.band * 0.66), size: 3 * m, font: .sans, color: 0x8A8A8A, align: .right)
-        case .stamp, .stampValue, .stampPostmark:
-            paintStamp(ctx, bounds: b, photo: p, window: w, texts: texts)
-        case .mat:
-            paintMat(ctx, photo: p, texts: texts)
-        case .film:
-            paintFilm(ctx, bounds: b, photo: p, index: index)
-        case .deckle:
-            paintDeckle(ctx, photo: p, window: w, texts: texts)
-        case .album:
-            paintAlbum(ctx, bounds: b, photo: p, window: w, texts: texts)
-        case .washi:
-            paintWashi(ctx, bounds: b, photo: p, window: w)
-        case .calendar:
-            paintCalendar(ctx, bounds: b, photo: p)
-        case .holly:
-            paintHolly(ctx, bounds: b, photo: p, window: w)
-        case .snowflakes:
-            paintSnowflakes(ctx, bounds: b, photo: p, index: index)
-        case .candyCane:
-            paintCandyCane(ctx, bounds: b, photo: p)
-        case .greenGold:
-            paintGreenGold(ctx, bounds: b, photo: p, window: w, index: index)
-        case .birthday:
-            paintBirthday(ctx, bounds: b, photo: p, window: w, index: index)
-        case .valentine:
-            paintValentine(ctx, bounds: b, photo: p, index: index)
-        }
+        style.design.paint(FramePainting(painter: self, ctx: ctx, bounds: b, photo: p, window: w, texts: texts, index: index))
     }
 
     // MARK: Stamps (F1, F2, F3)
 
-    func paintStamp(_ ctx: CGContext, bounds b: CGRect, photo p: CGRect, window w: Window, texts: SheetTexts) {
+    func paintStamp(_ ctx: CGContext, bounds b: CGRect, photo p: CGRect, window w: Window, texts: SheetTexts, value: Bool, withPostmark: Bool) {
         let m = mm
         let backdrop = color(0xE7E2D6)
         let s = w.paper
@@ -365,14 +236,14 @@ struct SheetPainter {
             for x in [s.minX, s.maxX] { ctx.fillEllipse(in: circle(CGPoint(x: x, y: s.minY + CGFloat(j) * s.height / CGFloat(ny)), hole)) }
         }
         let year = texts.date.map { String(Calendar(identifier: .gregorian).component(.year, from: $0)) } ?? ""
-        switch style {
-        case .stampValue:
+        if value {
             ctx.setStrokeColor(color(0x8A2B2B))
             ctx.setLineWidth(0.35 * m)
             ctx.stroke(p.insetBy(dx: -1.0 * m, dy: -1.0 * m))
             text(ctx, texts.caption, at: CGPoint(x: p.minX, y: p.maxY + w.band * 0.80), size: 3.6 * m, font: .serif, color: 0x5B2222)
             text(ctx, year, at: CGPoint(x: p.maxX, y: p.maxY + w.band * 0.82), size: 4.4 * m, font: .serifBold, color: 0x8A2B2B, align: .right)
-        case .stampPostmark where layout == .one:
+        }
+        if withPostmark && layout == .one {
             let centre = CGPoint(x: s.maxX + 8.5 * m, y: s.minY + 17 * m)
             postmark(ctx, centre: centre, radius: 10.5 * m, top: texts.place.uppercased(with: decoration.language.locale),
                      middle: postmarkDate(texts.date), bottom: year.isEmpty ? "★" : "★ \(year) ★")
@@ -391,8 +262,6 @@ struct SheetPainter {
                 ctx.strokePath()
             }
             ctx.restoreGState()
-        default:
-            break
         }
     }
 
