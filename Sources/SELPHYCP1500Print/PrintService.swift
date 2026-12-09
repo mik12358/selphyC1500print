@@ -16,6 +16,32 @@ enum PrintFit: String, CaseIterable, Identifiable, Sendable {
     }
 }
 
+/// With *Fill the paper*, which part of the photo stays on the sheet when its proportions differ
+/// from the paper's (owner request, 1.1): for each of the photo's own axes, 0 keeps its left (top)
+/// edge, 1 its right (bottom) edge, 0.5 the middle (the default). Only the crop moves: the photo
+/// keeps its size and proportions, and the sheet is still filled. Ignored with *Fit*.
+struct CropPosition: Equatable, Hashable, Sendable {
+    var x: Double
+    var y: Double
+
+    static let centre = CropPosition(x: 0.5, y: 0.5)
+
+    init(x: Double, y: Double) {
+        self.x = min(1, max(0, x.isFinite ? x : 0.5))
+        self.y = min(1, max(0, y.isFinite ? y : 0.5))
+    }
+
+    /// The same position on the photo turned a quarter turn counter-clockwise (PrintRaster.turned:
+    /// its top goes to the left, its left to the bottom).
+    var turned: CropPosition { CropPosition(x: y, y: 1 - x) }
+
+    /// The offset of a picture of `placed` length in a place of `area` length (negative when it
+    /// overflows); the middle is placed as before positions existed, to the dot.
+    static func offset(area: Int, placed: Int, fraction: Double) -> Int {
+        fraction == 0.5 ? (area - placed) / 2 : Int((Double(area - placed) * fraction).rounded())
+    }
+}
+
 /// How many photos go on one sheet. Each photo keeps its proportions: it is scaled to fit its
 /// part of the sheet (turned a quarter turn if it lies the other way), never cropped or
 /// stretched; what is left of its part stays white.
@@ -34,15 +60,18 @@ enum SheetLayout: Int, CaseIterable, Identifiable, Sendable {
 }
 
 enum PrintLayout {
-    /// The rectangle, inside `bounds`, the image is drawn into (it may overflow for `.fill`).
-    static func imageRect(imageSize: CGSize, in bounds: CGRect, fit: PrintFit) -> CGRect {
+    /// The rectangle, inside `bounds`, the image is drawn into (it may overflow for `.fill`, by
+    /// the crop `position`; with `.fit` it is always centred). Top-left origin, as on screen.
+    static func imageRect(imageSize: CGSize, in bounds: CGRect, fit: PrintFit, position: CropPosition = .centre) -> CGRect {
         guard imageSize.width > 0, imageSize.height > 0, bounds.width > 0, bounds.height > 0 else { return bounds }
         let scaleX = bounds.width / imageSize.width
         let scaleY = bounds.height / imageSize.height
         let scale = fit == .fit ? min(scaleX, scaleY) : max(scaleX, scaleY)
         let width = imageSize.width * scale
         let height = imageSize.height * scale
-        return CGRect(x: bounds.midX - width / 2, y: bounds.midY - height / 2, width: width, height: height)
+        let p = fit == .fill ? position : .centre
+        return CGRect(x: bounds.minX + (bounds.width - width) * p.x, y: bounds.minY + (bounds.height - height) * p.y,
+                      width: width, height: height)
     }
 }
 
@@ -112,6 +141,8 @@ final class PrintImageView: NSView {
     let places: [CGImage?]
     let layout: SheetLayout
     let fit: PrintFit
+    /// Which part of a single photo stays on the sheet with `.fill`.
+    let position: CropPosition
     /// The photos of the sheet, without the empty places.
     var images: [CGImage] { places.compactMap { $0 } }
     var image: CGImage { images[0] }
@@ -129,11 +160,12 @@ final class PrintImageView: NSView {
         self.init(places: images, layout: layout, fit: fit, size: size)
     }
 
-    init(places: [CGImage?], layout: SheetLayout, fit: PrintFit, size: CGSize) {
+    init(places: [CGImage?], layout: SheetLayout, fit: PrintFit, size: CGSize, position: CropPosition = .centre) {
         precondition(places.contains { $0 != nil })
         self.places = places
         self.layout = layout
         self.fit = fit
+        self.position = position
         super.init(frame: CGRect(origin: .zero, size: size))
     }
 
@@ -158,7 +190,7 @@ final class PrintImageView: NSView {
         if let raster, raster.area == area, raster.paper == paper { return true }
         do {
             let bitmap = layout == .one
-                ? try PrintRaster.render(try PrintRaster.bitmap(from: image), area: area, fit: fit)
+                ? try PrintRaster.render(try PrintRaster.bitmap(from: image), area: area, fit: fit, position: position)
                 : try PrintRaster.renderSheet(places: places.map { try $0.map(PrintRaster.bitmap(from:)) }, layout: layout, area: area)
             raster = (bitmap, try PrintRaster.image(from: bitmap), area, paper)
             rasterError = nil
@@ -224,6 +256,26 @@ final class PrintService {
         var printer: String
         var paper: String
         var sentAt: Date
+        /// The raster sent, dot for dot, and its place on the sheet (kept in the history).
+        var raster: PrintRaster.Bitmap? = nil
+        var area: PrintRaster.PixelRect? = nil
+    }
+
+    /// What goes on one sheet: photos place by place (nil: an empty place), or a sheet already
+    /// made (the printer's raster of a queued or printed sheet, sent as it is).
+    enum SheetContent {
+        case photos([URL?])
+        case stored(PrintRaster.Bitmap, title: String)
+    }
+
+    /// A sheet made for the queue: the raster for the printer and paper proposed now.
+    struct PreparedSheet: Sendable {
+        var raster: PrintRaster.Bitmap
+        var area: PrintRaster.PixelRect
+        var title: String
+        var files: [URL]
+        var printer: String
+        var paper: String
     }
 
     enum Outcome {
@@ -285,24 +337,69 @@ final class PrintService {
 
     /// One sheet with the photo of each place given (nil: the place stays white).
     static func makeOperation(places: [URL?], layout: SheetLayout, fit: PrintFit, printInfo: NSPrintInfo,
-                              showsPanel: Bool) throws -> NSPrintOperation {
+                              showsPanel: Bool, position: CropPosition = .centre) throws -> NSPrintOperation {
         let images = try places.map { try $0.map(loadImage(from:)) }
         let urls = places.compactMap { $0 }
         guard let url = urls.first else { throw PrintError.noPhotos }
         let info = (printInfo.copy() as? NSPrintInfo) ?? NSPrintInfo()
         removeMargins(info)
-        let view = PrintImageView(places: images, layout: layout, fit: fit, size: info.paperSize)
+        let view = PrintImageView(places: images, layout: layout, fit: fit, size: info.paperSize, position: position)
         // Made now for the proposed sheet, so that a picture that cannot be prepared stops here
         // and not on a blank sheet; made again if another paper is chosen in the panel.
         guard view.prepareRaster(paper: info.paperSize, imageable: info.imageablePageBounds) else {
             throw PrintError.raster(url, view.rasterError ?? PrintError.unreadable(url))
         }
         let operation = NSPrintOperation(view: view, printInfo: info)
-        let title = url.deletingPathExtension().lastPathComponent
-        operation.jobTitle = urls.count > 1 ? "\(title) +\(urls.count - 1)" : title
+        operation.jobTitle = jobTitle(for: urls)
         operation.showsPrintPanel = showsPanel
         operation.showsProgressPanel = true
         return operation
+    }
+
+    /// One sheet already made (a stored raster): printed as one picture, fitted whole; on the
+    /// paper it was made for it fills the printable area exactly and goes out dot for dot.
+    static func makeOperation(stored bitmap: PrintRaster.Bitmap, title: String, printInfo: NSPrintInfo,
+                              showsPanel: Bool) throws -> NSPrintOperation {
+        let image = try PrintRaster.image(from: bitmap)
+        let info = (printInfo.copy() as? NSPrintInfo) ?? NSPrintInfo()
+        removeMargins(info)
+        let view = PrintImageView(places: [image], layout: .one, fit: .fit, size: info.paperSize)
+        guard view.prepareRaster(paper: info.paperSize, imageable: info.imageablePageBounds) else {
+            throw PrintError.raster(URL(fileURLWithPath: title), view.rasterError ?? PrintError.noPhotos)
+        }
+        let operation = NSPrintOperation(view: view, printInfo: info)
+        operation.jobTitle = title
+        operation.showsPrintPanel = showsPanel
+        operation.showsProgressPanel = true
+        return operation
+    }
+
+    /// The sheets made now for the printer and paper the next print would propose, without
+    /// printing them (the print queue keeps them). Each sheet is made exactly as printing would.
+    func prepareSheets(_ sheets: [[URL?]], fit: PrintFit, layout: SheetLayout, remembered: PrintChoice,
+                       positions: [URL: CropPosition] = [:]) throws -> [PreparedSheet] {
+        if !configured { configure(remembered) }
+        let info = (printInfo.copy() as? NSPrintInfo) ?? NSPrintInfo()
+        Self.removeMargins(info)
+        let choice = PrinterSetup.choice(in: info)
+        return try sheets.filter { $0.contains { $0 != nil } }.map { places in
+            let urls = places.compactMap { $0 }
+            let images = try places.map { try $0.map(Self.loadImage(from:)) }
+            let view = PrintImageView(places: images, layout: layout, fit: fit, size: info.paperSize,
+                                      position: urls.first.flatMap { positions[$0] } ?? .centre)
+            guard view.prepareRaster(paper: info.paperSize, imageable: info.imageablePageBounds), let raster = view.raster else {
+                throw PrintError.raster(urls[0], view.rasterError ?? PrintError.unreadable(urls[0]))
+            }
+            return PreparedSheet(raster: raster.bitmap, area: raster.area, title: Self.jobTitle(for: urls), files: urls,
+                                 printer: choice.printer, paper: choice.paper)
+        }
+    }
+
+    /// The job title of a sheet: the first photo's name, "+n" for the others.
+    static func jobTitle(for urls: [URL]) -> String {
+        guard let url = urls.first else { return "" }
+        let title = url.deletingPathExtension().lastPathComponent
+        return urls.count > 1 ? "\(title) +\(urls.count - 1)" : title
     }
 
     /// The printer the next print goes to unless changed in the panel (for the checks before printing).
@@ -320,39 +417,69 @@ final class PrintService {
     /// `showsPanel`); the printer, paper and options chosen there are reused for the others and
     /// for the next print.
     func print(files: [URL], fit: PrintFit, layout: SheetLayout = .one, remembered: PrintChoice, showsPanel: Bool = true,
-               in window: NSWindow?) async -> Outcome {
+               positions: [URL: CropPosition] = [:], in window: NSWindow?) async -> Outcome {
         let sheets = stride(from: 0, to: files.count, by: layout.rawValue).map {
             files[$0..<min($0 + layout.rawValue, files.count)].map { Optional($0) }
         }
-        return await print(sheets: sheets, fit: fit, layout: layout, remembered: remembered, showsPanel: showsPanel, in: window)
+        return await print(sheets: sheets, fit: fit, layout: layout, remembered: remembered, showsPanel: showsPanel,
+                           positions: positions, in: window)
     }
 
     /// Prints the sheets given place by place (nil: an empty place); sheets with no photo are skipped.
+    /// `positions`: where the crop of a photo printed alone with `.fill` lies (by file; centred
+    /// when absent).
     func print(sheets: [[URL?]], fit: PrintFit, layout: SheetLayout, remembered: PrintChoice, showsPanel: Bool = true,
+               positions: [URL: CropPosition] = [:], in window: NSWindow?) async -> Outcome {
+        await print(contents: sheets.filter { $0.contains { $0 != nil } }.map { SheetContent.photos($0) },
+                    fit: fit, layout: layout, remembered: remembered, showsPanel: showsPanel, positions: positions, in: window)
+    }
+
+    /// Prints sheets already made (stored rasters), one after the other.
+    func print(stored sheets: [(raster: PrintRaster.Bitmap, title: String)], remembered: PrintChoice, showsPanel: Bool = true,
                in window: NSWindow?) async -> Outcome {
+        await print(contents: sheets.map { SheetContent.stored($0.raster, title: $0.title) },
+                    fit: .fit, layout: .one, remembered: remembered, showsPanel: showsPanel, positions: [:], in: window)
+    }
+
+    private func print(contents: [SheetContent], fit: PrintFit, layout: SheetLayout, remembered: PrintChoice, showsPanel: Bool,
+                       positions: [URL: CropPosition], in window: NSWindow?) async -> Outcome {
         if !configured { configure(remembered) }
         var sent: [SentSheet] = []
-        for (index, places) in sheets.filter({ $0.contains { $0 != nil } }).enumerated() {
-            let group = places.compactMap { $0 }
-            let url = group[0]
+        for (index, content) in contents.enumerated() {
             let operation: NSPrintOperation
+            let group: [URL]
+            let fallbackTitle: String
             do {
-                operation = try Self.makeOperation(places: places, layout: layout, fit: fit, printInfo: printInfo,
-                                                   showsPanel: showsPanel && index == 0)
+                switch content {
+                case .photos(let places):
+                    group = places.compactMap { $0 }
+                    fallbackTitle = Self.jobTitle(for: group)
+                    operation = try Self.makeOperation(places: places, layout: layout, fit: fit, printInfo: printInfo,
+                                                       showsPanel: showsPanel && index == 0,
+                                                       position: group.first.flatMap { positions[$0] } ?? .centre)
+                case .stored(let bitmap, let title):
+                    group = []
+                    fallbackTitle = title
+                    operation = try Self.makeOperation(stored: bitmap, title: title, printInfo: printInfo,
+                                                       showsPanel: showsPanel && index == 0)
+                }
             } catch {
                 return .failed(error, sent: sent)
             }
             let start = Date()
             let succeeded = await run(operation, in: window)
-            if let view = operation.view as? PrintImageView, let error = view.rasterError {
-                return .failed(PrintError.raster(url, error), sent: sent)
+            let view = operation.view as? PrintImageView
+            if let error = view?.rasterError {
+                return .failed(PrintError.raster(group.first ?? URL(fileURLWithPath: fallbackTitle), error), sent: sent)
             }
             guard succeeded else { return .cancelled(sent: sent) }
             printInfo = operation.printInfo
             Self.removeMargins(printInfo)
             let choice = PrinterSetup.choice(in: operation.printInfo)
-            sent.append(SentSheet(file: url, files: group, title: operation.jobTitle ?? url.deletingPathExtension().lastPathComponent,
-                                  printer: choice.printer, paper: choice.paper, sentAt: start))
+            sent.append(SentSheet(file: group.first ?? URL(fileURLWithPath: fallbackTitle), files: group,
+                                  title: operation.jobTitle ?? fallbackTitle,
+                                  printer: choice.printer, paper: choice.paper, sentAt: start,
+                                  raster: view?.raster?.bitmap, area: view?.raster?.area))
         }
         return .sent(sent)
     }

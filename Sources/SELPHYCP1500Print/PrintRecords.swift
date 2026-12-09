@@ -1,0 +1,463 @@
+import Foundation
+import ImageIO
+import Observation
+import UniformTypeIdentifiers
+
+/// A sheet kept by the app: waiting in the print queue, or printed (the history).
+///
+/// What is kept is the sheet exactly as the printer receives it: the printer's own raster
+/// (PrintRaster), made from the corrected copies with the settings of the time and stored
+/// losslessly (PNG). Printing it again sends the same dots: nothing is converted, corrected,
+/// cropped or rescaled again, as long as the same paper is chosen (on another paper the whole
+/// sheet is fitted into it, proportions kept).
+struct PrintRecord: Codable, Identifiable, Equatable, Sendable {
+    enum State: String, Codable, Sendable {
+        /// Waiting in the queue.
+        case queued
+        /// Handed to the print system; whether it came out could not be followed (yet).
+        case sent
+        /// The print system reported the job completed.
+        case printed
+        /// The job was cancelled or stopped by the print system.
+        case failed
+    }
+
+    var id = UUID()
+    var title: String
+    /// The file names of the photos on the sheet (the originals are never touched).
+    var photos: [String]
+    /// The settings the corrected copies were made with.
+    var intent: String
+    var blackPointCompensation: Bool
+    var profile: String
+    var layout: Int
+    var fit: String
+    /// The printer and paper the sheet was made for (queued) or printed on.
+    var printer: String
+    var paper: String
+    /// The printable area of the raster, in printer dots.
+    var area: PrintRaster.PixelRect
+    var created: Date
+    var state: State
+    var sent: Date?
+    var finished: Date?
+    /// Why a sheet did not print (from the print system).
+    var problem: String?
+    /// Whether the sheet's raster is still kept (the oldest are let go, see `PrintRecordStore`).
+    var hasSheet = true
+
+    /// The settings used, in words (in the language chosen now).
+    var settingsSummary: String {
+        let intentTitle = RenderingIntent(rawValue: intent)?.title ?? intent
+        let sheet = SheetLayout(rawValue: layout)?.title ?? ""
+        let bpc = blackPointCompensation ? tr("yes") : tr("no")
+        var parts = [trf("%@ · BPC %@", intentTitle, bpc), sheet]
+        if layout == 1, fit == PrintFit.fill.rawValue { parts.append(PrintFit.fill.title) }
+        return parts.filter { !$0.isEmpty }.joined(separator: " · ")
+    }
+
+    /// When the sheet was printed, or queued.
+    var date: Date { sent ?? created }
+}
+
+/// What is left in the printer, as counted by the app: each sheet sent takes one print from the
+/// ink cassette and one sheet from the paper cassette; a sheet the print system reports as not
+/// printed gives them back. nil: not counted (the user has not said what was loaded).
+struct Supplies: Codable, Equatable, Sendable {
+    /// Prints left in the ink cassette, and how many it had when loaded.
+    var inkLeft: Int?
+    var inkCapacity: Int?
+    /// Sheets left in the paper cassette.
+    var paperLeft: Int?
+    /// Sheets counted since the last reset (for the user's own bookkeeping).
+    var printedSinceReset = 0
+    var resetDate: Date?
+
+    /// The ink cassettes Canon sells for the CP1500 at Postcard size, in prints per cassette:
+    /// KP-36IP and KP-108IN (36), RP-54 and RP-108 (54); the Card-size labels have 18.
+    static let inkCassetteSizes = [36, 54, 18]
+    /// The paper cassette takes up to 18 sheets.
+    static let paperCassetteCapacity = 18
+
+    mutating func loadInk(prints: Int) {
+        inkCapacity = max(1, prints)
+        inkLeft = max(1, prints)
+    }
+
+    mutating func loadPaper(sheets: Int) {
+        paperLeft = min(max(0, sheets), Self.paperCassetteCapacity)
+    }
+
+    mutating func consume(_ sheets: Int = 1) {
+        guard sheets > 0 else { return }
+        inkLeft = inkLeft.map { max(0, $0 - sheets) }
+        paperLeft = paperLeft.map { max(0, $0 - sheets) }
+        printedSinceReset += sheets
+    }
+
+    /// A sheet counted when it was sent did not print.
+    mutating func giveBack(_ sheets: Int = 1) {
+        guard sheets > 0 else { return }
+        inkLeft = inkLeft.map { min(inkCapacity ?? Int.max, $0 + sheets) }
+        paperLeft = paperLeft.map { min(Self.paperCassetteCapacity, $0 + sheets) }
+        printedSinceReset = max(0, printedSinceReset - sheets)
+    }
+
+    mutating func resetCount(at date: Date = Date()) {
+        printedSinceReset = 0
+        resetDate = date
+    }
+
+    /// A sentence when the count says that `sheets` more sheets will not all print; nil otherwise.
+    func shortage(for sheets: Int) -> String? {
+        var sentences: [String] = []
+        if let inkLeft, inkLeft < sheets {
+            sentences.append(inkLeft == 0
+                ? tr("By the app's count the ink cassette is used up: load a new one and tell the app in the Print Queue window.")
+                : trn(inkLeft, one: "By the app's count the ink cassette has 1 print left.", other: "By the app's count the ink cassette has %d prints left."))
+        }
+        if let paperLeft, paperLeft < sheets {
+            sentences.append(paperLeft == 0
+                ? tr("By the app's count the paper cassette is empty: load paper and tell the app in the Print Queue window.")
+                : trn(paperLeft, one: "By the app's count 1 sheet of paper is left in the cassette.", other: "By the app's count %d sheets of paper are left in the cassette."))
+        }
+        return sentences.isEmpty ? nil : sentences.joined(separator: " ")
+    }
+}
+
+/// The print queue, the history of printed sheets and the supplies count, kept between launches
+/// in the app's own folder (Application Support): `records.json` and one PNG per sheet.
+@MainActor
+@Observable
+final class PrintRecordStore {
+    enum StoreError: LocalizedError {
+        case noFolder
+        case missingSheet(String)
+        case unwritable(String)
+
+        var errorDescription: String? {
+            switch self {
+            case .noFolder: tr("The app's folder for the print queue cannot be used.")
+            case .missingSheet(let title): trf("The sheet “%@” is no longer kept.", title)
+            case .unwritable(let title): trf("The sheet “%@” could not be stored.", title)
+            }
+        }
+    }
+
+    private struct Stored: Codable {
+        var version = 1
+        var records: [PrintRecord]
+        var supplies: Supplies
+    }
+
+    /// Every record, in queue order for the queued ones (the others are shown by date).
+    private(set) var records: [PrintRecord] = []
+    private(set) var supplies = Supplies()
+    /// Set when the store could not be read or saved, or its folder could not be reached.
+    private(set) var storageWarning: String?
+    /// Where the list and the sheets are kept (see `relocate(to:)`).
+    private(set) var folder: URL?
+
+    /// Printed sheets whose raster is kept for printing again (the oldest are let go first;
+    /// lowering it lets go of the sheets beyond it at once).
+    var keptSheets: Int {
+        didSet {
+            guard keptSheets != oldValue else { return }
+            prune()
+            save()
+        }
+    }
+    /// Printed sheets listed in the history.
+    let keptRecords: Int
+
+    init(folder: URL? = PrintRecordStore.defaultFolder, keptSheets: Int = AppSettings.defaultKeptSheets, keptRecords: Int = 500) {
+        self.folder = folder
+        self.keptSheets = max(1, keptSheets)
+        self.keptRecords = keptRecords
+        load()
+    }
+
+    /// The subfolder used inside a folder chosen in Settings: nothing else there is touched.
+    nonisolated static let chosenSubfolderName = "SELPHY CP1500 Print records"
+
+    /// Where the records go for a folder chosen in Settings (nil: the app's own folder).
+    nonisolated static func folder(in chosen: URL?) -> URL? {
+        guard let chosen else { return defaultFolder }
+        return chosen.appendingPathComponent(chosenSubfolderName, isDirectory: true)
+    }
+
+    /// A problem to show (for example: the chosen folder cannot be reached).
+    func warn(_ text: String) { storageWarning = text }
+
+    /// Moves the list and the sheets to `target`. A list already there (a folder used before) is
+    /// kept and merged. The old files are deleted only once everything is in the new place; on
+    /// any error nothing changes.
+    func relocate(to target: URL) throws {
+        let fileManager = FileManager.default
+        if let folder, folder.standardizedFileURL.path == target.standardizedFileURL.path { return }
+        try fileManager.createDirectory(at: target, withIntermediateDirectories: true)
+        var merged = records
+        let targetIndex = target.appendingPathComponent("records.json")
+        if fileManager.fileExists(atPath: targetIndex.path) {
+            let there = try Self.decode(Data(contentsOf: targetIndex))
+            let known = Set(merged.map(\.id))
+            merged.append(contentsOf: there.records.filter { !known.contains($0.id) })
+        }
+        var copied: [URL] = []
+        do {
+            for record in records where record.hasSheet {
+                guard let source = sheetURL(record.id), fileManager.fileExists(atPath: source.path) else { continue }
+                let destination = target.appendingPathComponent(source.lastPathComponent)
+                if fileManager.fileExists(atPath: destination.path) { continue }
+                try fileManager.copyItem(at: source, to: destination)
+                copied.append(destination)
+            }
+            try Self.encode(Stored(records: merged, supplies: supplies)).write(to: targetIndex, options: .atomic)
+        } catch {
+            copied.forEach { try? fileManager.removeItem(at: $0) }
+            throw error
+        }
+        let old = folder
+        let oldRecords = records
+        folder = target
+        records = merged
+        markMissingSheets()
+        prune()
+        save()
+        if let old {
+            for record in oldRecords {
+                try? fileManager.removeItem(at: old.appendingPathComponent("\(record.id.uuidString).png"))
+            }
+            try? fileManager.removeItem(at: old.appendingPathComponent("records.json"))
+        }
+        storageWarning = nil
+    }
+
+    nonisolated static var defaultFolder: URL? {
+        guard let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first else { return nil }
+        return base.appendingPathComponent("SELPHY CP1500 Print", isDirectory: true)
+            .appendingPathComponent("Print records", isDirectory: true)
+    }
+
+    /// The sheets waiting, in the order they will print.
+    var queue: [PrintRecord] { records.filter { $0.state == .queued } }
+
+    /// The sheets sent to the printer, newest first.
+    var history: [PrintRecord] {
+        records.filter { $0.state != .queued }.sorted { $0.date > $1.date }
+    }
+
+    func record(_ id: PrintRecord.ID) -> PrintRecord? { records.first { $0.id == id } }
+
+    func sheetURL(_ id: PrintRecord.ID) -> URL? {
+        folder?.appendingPathComponent("\(id.uuidString).png")
+    }
+
+    // MARK: Adding
+
+    /// Adds a sheet (its raster stored first); returns the new record.
+    @discardableResult
+    func add(_ record: PrintRecord, sheet: PrintRaster.Bitmap) throws -> PrintRecord {
+        guard let folder, let url = sheetURL(record.id) else { throw StoreError.noFolder }
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        do {
+            try Self.write(sheet, to: url)
+        } catch {
+            throw StoreError.unwritable(record.title)
+        }
+        var stored = record
+        stored.hasSheet = true
+        records.append(stored)
+        if stored.state != .queued, stored.state != .failed { supplies.consume() }
+        prune()
+        save()
+        return stored
+    }
+
+    /// A sheet already stored, as a new record (a reprint, or the same sheet queued again).
+    @discardableResult
+    func duplicate(_ id: PrintRecord.ID, as state: PrintRecord.State, printer: String? = nil, paper: String? = nil,
+                   at date: Date = Date()) throws -> PrintRecord {
+        guard let original = record(id) else { throw StoreError.missingSheet("") }
+        guard original.hasSheet, let source = sheetURL(id), FileManager.default.fileExists(atPath: source.path) else {
+            throw StoreError.missingSheet(original.title)
+        }
+        var copy = original
+        copy.id = UUID()
+        copy.created = date
+        copy.state = state
+        copy.sent = state == .queued ? nil : date
+        copy.finished = nil
+        copy.problem = nil
+        if let printer { copy.printer = printer }
+        if let paper { copy.paper = paper }
+        guard let target = sheetURL(copy.id) else { throw StoreError.noFolder }
+        do {
+            try FileManager.default.copyItem(at: source, to: target)
+        } catch {
+            throw StoreError.unwritable(original.title)
+        }
+        records.append(copy)
+        if state != .queued, state != .failed { supplies.consume() }
+        prune()
+        save()
+        return copy
+    }
+
+    // MARK: State
+
+    /// A queued sheet was handed to the print system.
+    func markSent(_ id: PrintRecord.ID, printer: String, paper: String, at date: Date = Date()) {
+        guard let index = records.firstIndex(where: { $0.id == id }) else { return }
+        let wasCounted = records[index].state != .queued && records[index].state != .failed
+        records[index].state = .sent
+        records[index].sent = date
+        records[index].printer = printer
+        records[index].paper = paper
+        records[index].finished = nil
+        records[index].problem = nil
+        if !wasCounted { supplies.consume() }
+        prune()
+        save()
+    }
+
+    /// How a sent sheet ended: printed, or not (the supplies counted for it are given back).
+    func markFinished(_ id: PrintRecord.ID, printed: Bool, problem: String? = nil, at date: Date = Date()) {
+        guard let index = records.firstIndex(where: { $0.id == id }), records[index].state == .sent else { return }
+        records[index].state = printed ? .printed : .failed
+        records[index].finished = date
+        records[index].problem = printed ? nil : problem
+        if !printed { supplies.giveBack() }
+        save()
+    }
+
+    // MARK: Queue order
+
+    /// Moves a queued sheet one place up (negative) or down (positive) in the queue.
+    func move(_ id: PrintRecord.ID, by offset: Int) {
+        let queued = records.indices.filter { records[$0].state == .queued }
+        guard let position = queued.firstIndex(where: { records[$0].id == id }) else { return }
+        let target = position + offset
+        guard queued.indices.contains(target) else { return }
+        records.swapAt(queued[position], queued[target])
+        save()
+    }
+
+    /// Removes records and their sheets.
+    func remove(_ ids: Set<PrintRecord.ID>) {
+        guard !ids.isEmpty else { return }
+        for id in ids { if let url = sheetURL(id) { try? FileManager.default.removeItem(at: url) } }
+        records.removeAll { ids.contains($0.id) }
+        save()
+    }
+
+    /// Empties the history (the queue stays).
+    func clearHistory() {
+        remove(Set(records.filter { $0.state != .queued }.map(\.id)))
+    }
+
+    // MARK: Supplies
+
+    func updateSupplies(_ change: (inout Supplies) -> Void) {
+        change(&supplies)
+        save()
+    }
+
+    // MARK: Sheets
+
+    /// The stored sheet, as the 8-bit sRGB values it was made of.
+    func loadSheet(_ id: PrintRecord.ID) throws -> PrintRaster.Bitmap {
+        let title = record(id)?.title ?? ""
+        guard let url = sheetURL(id), let bitmap = Self.read(url) else { throw StoreError.missingSheet(title) }
+        return bitmap
+    }
+
+    /// Writes the raster losslessly (PNG), tagged with the profile the print raster carries.
+    nonisolated static func write(_ bitmap: PrintRaster.Bitmap, to url: URL) throws {
+        let image = try PrintRaster.image(from: bitmap)
+        guard let destination = CGImageDestinationCreateWithURL(url as CFURL, UTType.png.identifier as CFString, 1, nil) else {
+            throw StoreError.unwritable(url.lastPathComponent)
+        }
+        CGImageDestinationAddImage(destination, image, nil)
+        guard CGImageDestinationFinalize(destination) else { throw StoreError.unwritable(url.lastPathComponent) }
+    }
+
+    /// Reads a raster written by `write`: its values are taken as they are (sRGB), never converted.
+    nonisolated static func read(_ url: URL) -> PrintRaster.Bitmap? {
+        guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
+              let image = CGImageSourceCreateImageAtIndex(source, 0, nil) else { return nil }
+        let tagged = image.copy(colorSpace: PrintRaster.outputSpace) ?? image
+        return try? PrintRaster.bitmap(from: tagged)
+    }
+
+    // MARK: Keeping
+
+    /// Lets go of the oldest printed sheets' rasters beyond `keptSheets`, and of the oldest
+    /// records beyond `keptRecords`. Queued sheets are always kept.
+    private func prune() {
+        let done = history
+        for record in done.dropFirst(max(1, keptSheets)) where record.hasSheet {
+            if let url = sheetURL(record.id) { try? FileManager.default.removeItem(at: url) }
+            if let index = records.firstIndex(where: { $0.id == record.id }) { records[index].hasSheet = false }
+        }
+        let dropped = Set(done.dropFirst(keptRecords).map(\.id))
+        if !dropped.isEmpty {
+            for id in dropped { if let url = sheetURL(id) { try? FileManager.default.removeItem(at: url) } }
+            records.removeAll { dropped.contains($0.id) }
+        }
+    }
+
+    // MARK: Storage
+
+    private var indexURL: URL? { folder?.appendingPathComponent("records.json") }
+
+    private func load() {
+        guard let indexURL, FileManager.default.fileExists(atPath: indexURL.path) else { return }
+        do {
+            let stored = try Self.decode(Data(contentsOf: indexURL))
+            records = stored.records
+            supplies = stored.supplies
+            markMissingSheets()
+            prune()
+        } catch {
+            // Kept aside, never deleted: a new list starts.
+            let aside = indexURL.deletingLastPathComponent().appendingPathComponent("records-unreadable-\(Int(Date().timeIntervalSince1970)).json")
+            try? FileManager.default.moveItem(at: indexURL, to: aside)
+            storageWarning = trf("The print queue and history could not be read, so they start empty. The old file was kept as “%@”.", aside.lastPathComponent)
+        }
+    }
+
+    /// A sheet whose file went away cannot be printed again; a queued one is dropped.
+    private func markMissingSheets() {
+        for index in records.indices where records[index].hasSheet {
+            if let url = sheetURL(records[index].id), !FileManager.default.fileExists(atPath: url.path) {
+                records[index].hasSheet = false
+            }
+        }
+        records.removeAll { $0.state == .queued && !$0.hasSheet }
+    }
+
+    private static func decode(_ data: Data) throws -> Stored {
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        return try decoder.decode(Stored.self, from: data)
+    }
+
+    private static func encode(_ stored: Stored) throws -> Data {
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        return try encoder.encode(stored)
+    }
+
+    private func save() {
+        guard let folder, let indexURL else { return }
+        do {
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            try Self.encode(Stored(records: records, supplies: supplies)).write(to: indexURL, options: .atomic)
+            storageWarning = nil
+        } catch {
+            storageWarning = trf("The print queue and history could not be saved: %@", error.localizedDescription)
+        }
+    }
+}

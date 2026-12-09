@@ -13,8 +13,19 @@ enum PrintQueue {
         /// IPP printer-state-reasons, without "none".
         var reasons: [String]
         var makeAndModel: String
+        /// The supplies the queue reports (marker-names, marker-levels), if any.
+        var markers: [Marker] = []
 
         var isPaused: Bool { state == .stopped || reasons.contains("paused") }
+    }
+
+    /// A supply as the printer reports it over IPP (an ink cassette, a ribbon, the paper).
+    struct Marker: Equatable, Sendable {
+        var name: String
+        /// Percent left, 0...100; nil when the printer gives no level.
+        var level: Int?
+        /// IPP -3: the printer only says that some is left.
+        var someLeft: Bool
     }
 
     struct Job: Equatable, Sendable {
@@ -41,7 +52,8 @@ enum PrintQueue {
         }
         return Status(queue: text(info.queue), state: state,
                       accepting: info.accepting < 0 ? nil : info.accepting == 1,
-                      reasons: reasons(text(info.reasons)), makeAndModel: text(info.make_and_model))
+                      reasons: reasons(text(info.reasons)), makeAndModel: text(info.make_and_model),
+                      markers: markers(names: text(info.marker_names), levels: text(info.marker_levels)))
     }
 
     /// The user's jobs on a queue, newest first; nil when the print system could not be asked.
@@ -70,6 +82,18 @@ enum PrintQueue {
     static func job(titled title: String, on queue: String, sentAt sent: Date) -> Job?? {
         guard let jobs = jobs(on: queue) else { return nil }
         return .some(jobs.first { $0.title == title && $0.created >= sent.addingTimeInterval(-5) })
+    }
+
+    /// Pairs marker-names with marker-levels (both comma-separated, in the same order).
+    static func markers(names: String, levels: String) -> [Marker] {
+        let nameList = names.split(separator: ",", omittingEmptySubsequences: false).map { $0.trimmingCharacters(in: .whitespaces) }
+        let levelList = levels.split(separator: ",", omittingEmptySubsequences: false).map { Int($0.trimmingCharacters(in: .whitespaces)) }
+        return nameList.enumerated().compactMap { index, name in
+            guard !name.isEmpty else { return nil }
+            let raw = index < levelList.count ? levelList[index] : nil
+            let level = raw.flatMap { (0...100).contains($0) ? $0 : nil }
+            return Marker(name: name, level: level, someLeft: raw == -3)
+        }
     }
 
     /// Splits printer-state-reasons; "none" means no reason.

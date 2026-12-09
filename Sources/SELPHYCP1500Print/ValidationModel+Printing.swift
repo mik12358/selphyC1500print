@@ -232,6 +232,7 @@ extension ValidationModel {
 
     private func markPrinted(_ code: String, sheet: PrintService.SentSheet) {
         data.printed[code] = PrintedSheet(date: Date(), printer: sheet.printer, paper: sheet.paper)
+        sheetPrinted?()
     }
 
     /// Before every sheet: the Image Optimize setting on the printer, in a sheet of the window.

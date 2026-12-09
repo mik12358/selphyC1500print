@@ -31,7 +31,8 @@ printer profile, add the photos, generate then print or save — with the one to
 evidence. Then it has three columns:
 
 - **Photos** (left; hide or show it with the sidebar button or ⌃⌘S): add JPEG, JPEG XL, HEIC (as an iPhone
-  takes them), AVIF, WebP, PNG or TIFF files with **+**, **File > Add Photos…** (⌘O) or by dragging them in; ↑ and ↓ move through
+  takes them), AVIF, WebP, PNG or TIFF files with **+**, **File > Add Photos…** (⌘O) or by dragging them in, or send
+  them from other apps (see *Photos from other apps and from the iPhone* below); ↑ and ↓ move through
   the list, ⌫ removes a photo (the trash button at the foot removes them all). Originals are never
   modified. Once the copies are made, each photo says *Copy ready*, or *Settings
   changed* when the rendering intent, the format or the profile changed after they were made.
@@ -71,6 +72,33 @@ judged against a neutral surround, as in darktable. *Light* and *Dark* follow th
 colours; the photo keeps the middle grey around it, but the light or dark window around the preview
 still changes how its colours look, so judge them in the neutral grey theme or in the full-screen
 view.
+
+### Photos from other apps and from the iPhone
+
+- **Share menu.** In Photos, the Finder, Preview, Safari (an image, not a page) and the other apps
+  with a **Share** button or menu, choose **SELPHY CP1500 Print**: the app opens (or comes to the
+  front) with the photos added to the list, as if they had been dropped on it. The photos arrive
+  exactly as the sharing app hands them over (Photos gives the original, HEIC included, unless
+  its own sharing options say otherwise); the app never changes them. If the entry is missing,
+  turn it on in **System Settings > General > Login Items & Extensions > Sharing** (it appears
+  after the app has been opened once from the Applications folder).
+- **Open With and the Dock.** In the Finder, **right-click a photo > Open With > SELPHY CP1500
+  Print**, or drop photos on the app's icon in the Dock. The app is only offered: it never becomes
+  the default app for your photos.
+- **AirDrop from the iPhone.** The photos AirDrop receives go to the **Downloads** folder (macOS
+  does not let you change that). To have them added by themselves, turn on **Settings > Files > AirDrop >
+  Add the photos received with AirDrop** and choose Downloads once: while the app is open, every
+  photo that arrives there *with AirDrop* joins the list within a couple of seconds. The other
+  downloads and the files already there are left alone, and nothing in the folder is moved or
+  deleted. With the option off (the default), or with the app closed, open them from Downloads:
+  the Finder shows them selected, so **Share > SELPHY CP1500 Print**, Open With, the Dock icon or
+  a drag into the window.
+- The status line says how many photos were added; files that are not photos the app reads are
+  left out, and it says so.
+- Originals stay read-only. A photo that another app only lends for a moment (Photos and the Share
+  menu hand over temporary files) is copied first into the app's own folder of received photos,
+  which is emptied at the next launch; a photo in your folders (Downloads, Pictures, a disk) is
+  used where it is.
 
 ## 3. Full-screen view
 
@@ -128,6 +156,10 @@ and only resampled when its size differs (once, with Lanczos in linear light); a
 is turned a quarter turn without resampling. macOS then has nothing left to scale or convert.
 A photo is never stretched: *Fit the whole image* (default) leaves white margins where its
 proportions differ from the paper's; *Fill the paper* covers the sheet by cropping the edges.
+With *Fill the paper*, drag the photo in the **Postcard layout** view to choose which part stays
+on the sheet (the dimmed part is cut off); **Centre** puts the crop back in the middle. Only the
+crop moves: the photo keeps its size and proportions. The position is kept for each photo until
+it is removed from the list, and the print uses it.
 
 **Photos per sheet** (inspector): 1, 2 or 4. With two or four, the photos of the list go on the
 sheets in order (a last sheet with fewer photos leaves its other places white). The **Postcard
@@ -144,6 +176,48 @@ Before printing, the app looks at the printer's queue: a paused queue, no paper,
 cassette or a printer that cannot be reached are reported, and you can still print anyway. After
 sending, the status line follows each copy until it has come out, or says why it stopped. If the
 state of the queue cannot be read, printing works as before, without these checks.
+
+### Print queue, history, ink and paper
+
+**Window > Print Queue and History** (⇧⌘P, or the tray button in the toolbar) keeps what you
+print and what you want to print later.
+
+- **Queue.** With the corrected copies ready, **File > Add to Print Queue** (⌥⌘P, or *Add to print
+  queue* in the banner of the copies) keeps the sheets as they would print now: the printer's own
+  raster, made with the current settings (intent, BPC, photos per sheet, placement) for the
+  printer and paper the print dialog would propose. They stay in the queue across launches, also
+  after the temporary copies are removed. Change their order with the arrows, print one, or
+  **Print n sheets…** to print them all in order.
+- **History.** Every sheet printed from the main window or from the queue is listed with its
+  photos, settings, printer, paper and time, and whether it came out (*Printed*), did not
+  (*Not printed*, with the reason) or could not be followed (*Sent*). **Print again…** sends the
+  same sheet again, dot for dot: nothing is converted, corrected, cropped or rescaled again. The
+  15 most recent sheets are kept for printing again (about 3–5 MB each; from 1 to 200 in
+  Settings); older ones stay listed.
+  *Add to the queue again* puts a copy of a sheet back in the queue.
+- **On another paper.** A kept sheet is made for one paper (normally the borderless Postcard).
+  If you choose another paper in the print dialog, the whole sheet is fitted into it, proportions
+  kept, and the status line says so.
+- **Ink and paper left.** Tell the app when you load a **new ink cassette** (36 prints for
+  KP-36IP and KP-108IN, 54 for RP-54 and RP-108, 18 for the Card-size label sets) and how many
+  sheets you put in the **paper cassette** (up to 18). The app then counts one print and one sheet
+  for every sheet it sends, gives them back when the print system reports that a sheet did not
+  print, and warns before printing more sheets than are left. Sheets printed from other apps or
+  from the printer itself are not counted: correct the count with the small arrows. Validation
+  sheets printed by the assistant are counted too.
+- **What the printer reports.** The window also shows the ink and paper levels the printer
+  itself reports over AirPrint, if it reports any (many photo printers do not).
+
+The queue and the history are kept in the app's own folder (inside the app's sandbox:
+`~/Library/Containers/it.spinolo.selphycp1500print/Data/Library/Application Support/SELPHY CP1500 Print/Print records`).
+In **Settings > Files > Print queue and history** you can choose another folder: the app then keeps them
+in a subfolder named "SELPHY CP1500 Print records" inside it, and moves what it already has there
+(a list found there from an earlier choice is kept and merged). *Use the app's folder* moves them
+back. If the chosen folder cannot be reached at launch (a disk not connected), the app's own
+folder is used until it is back, and the window says so. In the same section, choose how many
+printed sheets are kept for printing again (15 by default); lowering the number deletes the
+oldest kept sheets at once. Deleting a line or clearing the history deletes only the sheets kept
+there, never the originals or the copies you saved.
 
 ## 6. Print validation assistant (Advanced menu)
 
@@ -169,7 +243,7 @@ and the assistant says so.
    made from, and one that cannot reproduce them (such as a matrix-only profile made from a TIFF)
    is flagged. **How to set up the scanning software** gives the settings for VueScan 9.8 and the
    ArgyllCMS commands for the profile. The scanner profile you choose is remembered and proposed
-   in every new session (it can also be chosen or removed in **Settings > Scanner profile**); the
+   in every new session (it can also be chosen or removed in **Settings > Colour**); the
    report records its name and SHA-256, so that it is clear which profile measured the prints.
 
 *Session 2 · Printing*
@@ -247,13 +321,32 @@ Let prints rest 24 hours before scanning.
 
 ## 7. Settings
 
-Profile, rendering intent and black point compensation (BPC is always on for Perceptual and
-Saturation with a v4 profile, as the ICC specification requires), the folder for the temporary
-copies (the system one by default; a chosen folder gets a subfolder "SELPHY CP1500 Print
-temporary", and only the app's own sessions older than 24 hours are ever removed from it), the
-scanner profile of the validation assistant, language (English / Italiano), interface theme
-(**neutral grey**, the default — darktable's grey, recommended when judging colours — light or
-dark), the neutral grey behind the photo in the preview, and the reminder shown before printing.
+Three tabs:
+
+- **Colour**: the printer profile (the included Farbenwerk one, or another you choose), rendering
+  intent and black point compensation (BPC is always on for Perceptual and Saturation with a v4
+  profile, as the ICC specification requires), and the scanner profile of the validation assistant.
+- **Files**: the folder for the temporary copies (the system one by default; a chosen folder gets
+  a subfolder "SELPHY CP1500 Print temporary", and only the app's own sessions older than 24 hours
+  are ever removed from it) and the photos received with AirDrop (off by default; see *Photos
+  from other apps and from the iPhone*).
+- **General**: language (English / Italiano), interface theme (**neutral grey**, the default —
+  darktable's grey, recommended when judging colours — light or dark), the neutral grey behind the
+  photo in the preview, the reminder shown before printing, and **Updates**: the daily check for a
+  new version (on by default) and *Check Now*.
+
+### Updates
+
+Once a day, when the app starts, it asks GitHub whether a new version has been published (only
+the list of releases is requested; nothing about you or your photos is sent). You can also ask at
+any time with **SELPHY CP1500 Print > Check for Updates…** or **Check Now** in Settings > General.
+When there is a new version, a window shows its number and what changed (the release notes, in
+English). **Download** saves the new zip to your Downloads folder, checked against its published
+checksum; **Show in Finder** then shows it. Nothing is installed by itself: quit the app, open the
+zip and move the new app to Applications, replacing the old one (your settings are kept; the first
+time, right-click it and choose **Open**). **Skip This Version** stops the daily check from
+showing that version again; **Later** asks again the next day. To stop the daily check, switch it
+off in Settings > General.
 
 ## 8. Limits
 
@@ -262,6 +355,8 @@ dark), the neutral grey behind the photo in the preview, and the reminder shown 
 - The preview depends on your display's profile; an uncalibrated screen limits what it can show.
 - Copies are 8-bit files (the printer receives 8 bits); conversions run at 16 bits.
 - Very large photos take a few seconds at full resolution (full-screen view, export).
+- The ink and paper count is the app's own: it does not know about sheets printed elsewhere,
+  and a sheet that jams may have used its print anyway.
 
 ## 9. Troubleshooting
 
@@ -270,6 +365,7 @@ dark), the neutral grey behind the photo in the preview, and the reminder shown 
 | "can't be opened because Apple cannot check it" | right-click → Open, or the `xattr` command above |
 | no preview, message about the profile | the profile you chose may have moved: choose it again, or **Use the built-in profile** in Settings |
 | thumbnails stay grey | the file cannot be decoded by macOS; check it opens in Preview |
+| *SELPHY CP1500 Print* missing from the Share menu | open the app once from the Applications folder, then turn it on in System Settings > General > Login Items & Extensions > Sharing |
 | prints look washed out or too contrasty | check Image Optimize on the printer (it turns itself back on) |
 | scanner check far above 5 ΔE00 | read the findings under the result: profile applied twice / not at all, a profile that misses its own patches, wrong chart edition, an automatic scan correction on |
 | "ColorChecker again" differs from the scanner check | a setting of the scanning software changed: compare it with the help in the scanner check before scanning the prints |

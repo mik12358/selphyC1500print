@@ -519,27 +519,37 @@ final class InterfaceTests: XCTestCase {
         let window = HostedView(SettingsView().environment(settings), size: CGSize(width: 540, height: 900))
         defer { window.close() }
         XCTAssertTrue(window.shows(settings.profileDisplayName), window.dump())
+        // The scanner profile sits with the other colour profiles (owner, 2026-12-09).
+        XCTAssertTrue(window.shows(tr("Scanner profile (print validation)")), window.dump())
 
         let bpc = settings.blackPointCompensation
         window.press(tr("Black point compensation (BPC)"))
         XCTAssertEqual(settings.blackPointCompensation, !bpc, window.dump())
 
+        // The General tab (the window has three tabs, so that none is taller than the screen).
+        let general = HostedView(SettingsView(tab: .general).environment(settings), size: CGSize(width: 540, height: 900))
+        defer { general.close() }
         let notice = settings.hidePrintNotice
-        window.press(tr("Show the notice before printing"))
-        XCTAssertEqual(settings.hidePrintNotice, !notice)
+        general.press(tr("Show the notice before printing"))
+        XCTAssertEqual(settings.hidePrintNotice, !notice, general.dump())
+
+        XCTAssertTrue(settings.checkForUpdates, "the update check is on by default")
+        general.press(tr("Check for updates automatically (once a day)"))
+        XCTAssertFalse(settings.checkForUpdates, general.dump())
+        XCTAssertTrue(general.shows(tr("Not checked yet")), general.dump())
 
         XCTAssertEqual(settings.theme, .neutralGrey, "the default")
-        window.choose(AppTheme.dark.title)
+        general.choose(AppTheme.dark.title)
         XCTAssertEqual(settings.theme, .dark)
-        XCTAssertTrue(window.waitUntil { window.shows(AppTheme.dark.explanation) }, window.dump())
-        window.choose(AppTheme.neutralGrey.title)
+        XCTAssertTrue(general.waitUntil { general.shows(AppTheme.dark.explanation) }, general.dump())
+        general.choose(AppTheme.neutralGrey.title)
         XCTAssertEqual(settings.theme, .neutralGrey)
-        XCTAssertTrue(window.waitUntil { window.shows(AppTheme.neutralGrey.explanation) }, window.dump())
+        XCTAssertTrue(general.waitUntil { general.shows(AppTheme.neutralGrey.explanation) }, general.dump())
 
-        window.choose(AppLanguage.italian.nativeName)
+        general.choose(AppLanguage.italian.nativeName)
         XCTAssertEqual(settings.language, .italian)
-        XCTAssertTrue(window.waitUntil { window.shows(tr("Interface theme")) }, window.dump())
-        window.choose(AppLanguage.english.nativeName)
+        XCTAssertTrue(general.waitUntil { general.shows(tr("Interface theme")) }, general.dump())
+        general.choose(AppLanguage.english.nativeName)
         XCTAssertEqual(settings.language, .english)
 
         let name = settings.profileDisplayName
@@ -559,6 +569,30 @@ final class InterfaceTests: XCTestCase {
         XCTAssertEqual(settings.renderingIntent, .perceptual)
         // The Farbenwerk profile is ICC v4: BPC always applies with Perceptual.
         XCTAssertTrue(window.waitUntil { window.control(tr("Black point compensation (BPC)"))?.enabled == false }, window.dump())
+    }
+
+    // MARK: Software update window
+
+    func testTheUpdateWindowShowsTheNotesAndDownloadsTheZip() throws {
+        let settings = try interfaceSettings(profile: false)
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("selphy-update-ui-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let zipURL = ReleaseFixtures.zipURL("1.0.2")
+        let network = StubNetwork(answers: [zipURL: ReleaseFixtures.zip,
+                                            URL(string: zipURL.absoluteString + ".sha256")!: ReleaseFixtures.checksum(of: ReleaseFixtures.zip)])
+        let updates = UpdateChecker(settings: settings, currentVersion: "1.0.1", network: network, downloadsFolder: { folder })
+        let releases = try UpdateCheck.releases(from: ReleaseFixtures.json([
+            ReleaseFixtures.release("1.0.2", body: "### Changed\n- The scanner profile is in the Colour tab.")]))
+        updates.present(try XCTUnwrap(UpdateCheck.offer(releases: releases, current: try XCTUnwrap(AppVersion("1.0.1")))))
+        let window = HostedView(UpdateView().environment(settings).environment(updates), size: CGSize(width: 600, height: 560))
+        defer { window.close() }
+        XCTAssertTrue(window.shows(trf("Version %@ is out; you have version %@. What changed:", "1.0.2", "1.0.1")), window.dump())
+        XCTAssertTrue(window.shows("The scanner profile is in the Colour tab."), window.dump())
+
+        window.press(trf("Download %@", "1.0.2"))
+        XCTAssertTrue(window.waitUntil { window.shows(tr("Show in Finder")) }, window.dump())
+        XCTAssertEqual(try Data(contentsOf: folder.appendingPathComponent("SELPHY-CP1500-Print-1.0.2-macOS.zip")), ReleaseFixtures.zip)
     }
 
     // MARK: Statistics window
@@ -596,6 +630,38 @@ final class InterfaceTests: XCTestCase {
             XCTAssertTrue(window.waitUntil { window.shows(trf("Rendering intent in use: %@", suggested.intent.title)) }, window.dump())
             XCTAssertTrue(window.waitUntil(timeout: 40) { window.control(suggested.label)?.enabled == false }, window.dump())
         }
+    }
+
+    // MARK: Print queue window
+
+    func testThePrintQueueListsTheSheetsAndCountsTheSupplies() throws {
+        let settings = try interfaceSettings(profile: false)
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("selphy-queue-\(UUID().uuidString)", isDirectory: true)
+        addTeardownBlock { try? FileManager.default.removeItem(at: folder) }
+        let store = PrintRecordStore(folder: folder)
+        let area = PrintRaster.PixelRect(x: 0, y: 0, width: 30, height: 44)
+        func entry(_ title: String, _ state: PrintRecord.State) -> PrintRecord {
+            PrintRecord(title: title, photos: ["\(title).jpg"], intent: RenderingIntent.perceptual.rawValue, blackPointCompensation: true,
+                        profile: "", layout: 1, fit: PrintFit.fit.rawValue, printer: "Canon SELPHY CP1500",
+                        paper: PrinterSetup.borderlessPostcard, area: area, created: Date(), state: state,
+                        sent: state == .queued ? nil : Date())
+        }
+        let white = PrintRaster.Bitmap(white: 30, 44)
+        try store.add(entry("Waiting-A", .queued), sheet: white)
+        try store.add(entry("Waiting-B", .queued), sheet: white)
+        try store.add(entry("Done-C", .sent), sheet: white)
+        let window = HostedView(PrintQueueView(model: PrintQueueModel(store: store)).environment(settings), size: CGSize(width: 760, height: 900))
+        defer { window.close() }
+        XCTAssertTrue(window.waitUntil { ["Waiting-A", "Waiting-B", "Done-C"].allSatisfy(window.shows) }, window.dump())
+        XCTAssertEqual(window.control(trn(2, one: "Print 1 sheet…", other: "Print %d sheets…"))?.enabled, true, window.dump())
+        XCTAssertTrue(window.shows(tr("Ink cassette: not counted (choose New ink cassette when you load one)")), window.dump())
+
+        // Loading a cassette (as the menu does) shows the count; the sheet sent already counts from now on.
+        store.updateSupplies { $0.loadInk(prints: 36) }
+        XCTAssertTrue(window.waitUntil { window.shows(trf("Ink cassette: %d of %d prints left", 36, 36)) }, window.dump())
+        store.remove([try XCTUnwrap(store.queue.first).id])
+        XCTAssertTrue(window.waitUntil { !window.shows("Waiting-A") }, window.dump())
+        XCTAssertEqual(window.control(trn(1, one: "Print 1 sheet…", other: "Print %d sheets…"))?.enabled, true, window.dump())
     }
 
     func testTheStatisticsWithoutPhotosSayWhatToDo() throws {

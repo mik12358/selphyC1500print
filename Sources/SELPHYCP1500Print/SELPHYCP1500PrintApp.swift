@@ -3,9 +3,26 @@ import SwiftUI
 
 /// A single-window utility: closing the last window quits the app. Without this the process stayed
 /// alive with no window (the "New Window" command is removed), and could not be reopened.
+@MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
+    /// Where photos opened from outside go (tests give their own).
+    var incoming: IncomingPhotos = .shared
+
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
         true
+    }
+
+    /// The photos received in an earlier session are no longer in any list.
+    func applicationWillFinishLaunching(_ notification: Notification) {
+        incoming.clearFolder()
+    }
+
+    /// Photos opened with the app from the Finder (Open With, the Dock icon, the files AirDrop
+    /// received) or sent from another app's Share menu through the Share extension: they join the
+    /// list of the main window. Implemented here, so that SwiftUI does not open a window per file.
+    func application(_ application: NSApplication, open urls: [URL]) {
+        incoming.receive(urls)
+        application.activate()
     }
 }
 
@@ -15,11 +32,28 @@ struct SELPHYCP1500PrintApp: App {
     @State private var settings: AppSettings
     @State private var selection = PhotoSelection()
     @State private var validation: ValidationModel
+    @State private var printQueue: PrintQueueModel
+    @State private var updates: UpdateChecker
 
     init() {
         let settings = AppSettings()
         _settings = State(initialValue: settings)
-        _validation = State(initialValue: ValidationModel(settings: settings))
+        let records: PrintRecordStore
+        do {
+            records = PrintRecordStore(folder: PrintRecordStore.folder(in: try settings.printRecordsFolder()),
+                                       keptSheets: settings.keptSheetsForReprint)
+        } catch {
+            // The chosen folder is not reachable (a disk not connected): the app's own folder for now.
+            records = PrintRecordStore(keptSheets: settings.keptSheetsForReprint)
+            records.warn(trf("The folder chosen for the print queue and history (%@) cannot be reached: the app's own folder is used until it is back.",
+                             settings.printRecordsFolderDisplayName))
+        }
+        let validation = ValidationModel(settings: settings)
+        // The validation sheets use ink and paper too.
+        validation.sheetPrinted = { records.updateSupplies { $0.consume() } }
+        _validation = State(initialValue: validation)
+        _printQueue = State(initialValue: PrintQueueModel(store: records))
+        _updates = State(initialValue: UpdateChecker(settings: settings))
     }
 
     var body: some Scene {
@@ -27,13 +61,17 @@ struct SELPHYCP1500PrintApp: App {
             ContentView()
                 .environment(settings)
                 .environment(selection)
+                .environment(printQueue.store)
                 .onAppear { AppTheme.apply(settings.theme) }
                 .onChange(of: settings.theme) { AppTheme.apply(settings.theme) }
+                .modifier(AutomaticUpdateCheck(updates: updates))
         }
         .defaultSize(width: 1240, height: 780)
         .commands {
+            UpdateCommands(updates: updates)
             FileCommands()
             HelpCommands()
+            PrintQueueCommands()
             CommandGroup(after: .toolbar) {
                 Button(tr("Full-screen view")) {
                     FullScreenController.shared.toggle(settings: settings, selection: selection)
@@ -59,9 +97,26 @@ struct SELPHYCP1500PrintApp: App {
         .defaultSize(width: 1040, height: 760)
         .windowResizability(.contentMinSize)
         .commands { AdvancedCommands() }
+        // Window > Print Queue and History: sheets waiting, sheets printed, ink and paper left.
+        Window(tr("Print Queue and History"), id: PrintQueueView.windowID) {
+            PrintQueueView(model: printQueue)
+                .environment(settings)
+        }
+        .defaultSize(width: 760, height: 720)
+        .windowResizability(.contentMinSize)
+        // Software update: a newer release on GitHub, its notes and the download of its zip.
+        Window(tr("Software Update"), id: UpdateView.windowID) {
+            UpdateView()
+                .environment(settings)
+                .environment(updates)
+        }
+        .windowResizability(.contentSize)
+        .defaultPosition(.center)
         Settings {
             SettingsView()
                 .environment(settings)
+                .environment(printQueue.store)
+                .environment(updates)
         }
     }
 }
@@ -72,6 +127,7 @@ struct MainWindowActions {
     var generate: (() -> Void)?
     var save: (() -> Void)?
     var print: (() -> Void)?
+    var addToQueue: (() -> Void)?
 }
 
 extension FocusedValues {
@@ -100,6 +156,22 @@ struct FileCommands: Commands {
             Button(tr("Print Corrected Copies…")) { actions?.print?() }
                 .keyboardShortcut("p")
                 .disabled(actions?.print == nil)
+            Button(tr("Add to Print Queue")) { actions?.addToQueue?() }
+                .keyboardShortcut("p", modifiers: [.command, .option])
+                .disabled(actions?.addToQueue == nil)
+        }
+    }
+}
+
+/// Window > Print Queue and History.
+struct PrintQueueCommands: Commands {
+    @Environment(\.openWindow) private var openWindow
+
+    var body: some Commands {
+        CommandGroup(before: .windowList) {
+            Button(tr("Print Queue and History")) { openWindow(id: PrintQueueView.windowID) }
+                .keyboardShortcut("p", modifiers: [.command, .shift])
+            Divider()
         }
     }
 }

@@ -126,6 +126,22 @@ final class AppSettings {
         didSet { defaults.set(scannerProfileName, forKey: Keys.scannerProfileName) }
     }
 
+    /// Whether the app looks for a newer release on GitHub by itself, at most once a day (on by
+    /// default; "Check now" works either way).
+    var checkForUpdates: Bool {
+        didSet { defaults.set(checkForUpdates, forKey: Keys.checkForUpdates) }
+    }
+
+    /// When the app last asked GitHub for the releases (nil = never).
+    var lastUpdateCheck: Date? {
+        didSet { defaults.set(lastUpdateCheck, forKey: Keys.lastUpdateCheck) }
+    }
+
+    /// The release the user chose to skip ("" = none): not offered again by the automatic check.
+    var skippedUpdateVersion: String {
+        didSet { defaults.set(skippedUpdateVersion, forKey: Keys.skippedUpdateVersion) }
+    }
+
     /// Interface theme: neutral grey by default (for judging colours); light or dark on request.
     var theme: AppTheme {
         didSet { defaults.set(theme.rawValue, forKey: Keys.theme) }
@@ -165,6 +181,41 @@ final class AppSettings {
         didSet { defaults.set(temporaryFolderDisplayName, forKey: Keys.temporaryFolderDisplayName) }
     }
 
+    /// Folder for the print queue and history (nil = the app's own folder in Application Support).
+    private(set) var printRecordsFolderBookmark: Data? {
+        didSet { defaults.set(printRecordsFolderBookmark, forKey: Keys.printRecordsFolderBookmark) }
+    }
+
+    private(set) var printRecordsFolderDisplayName: String {
+        didSet { defaults.set(printRecordsFolderDisplayName, forKey: Keys.printRecordsFolderDisplayName) }
+    }
+
+    /// How many printed sheets are kept for printing again (the oldest are let go first); within
+    /// `keptSheetsRange` (the Settings stepper keeps it there, the store clamps it too).
+    var keptSheetsForReprint: Int {
+        didSet { defaults.set(keptSheetsForReprint, forKey: Keys.keptSheetsForReprint) }
+    }
+
+    static let defaultKeptSheets = 15
+    static let keptSheetsRange = 1...200
+
+    @ObservationIgnored private var openPrintRecordsFolder: URL?
+    /// The folder watched for photos received with AirDrop (Downloads), nil = not watched (1.1).
+    private(set) var airDropFolderBookmark: Data? {
+        didSet { defaults.set(airDropFolderBookmark, forKey: Keys.airDropFolderBookmark) }
+    }
+
+    private(set) var airDropFolderDisplayName: String {
+        didSet { defaults.set(airDropFolderDisplayName, forKey: Keys.airDropFolderDisplayName) }
+    }
+
+    @ObservationIgnored private var openAirDropFolder: URL?
+
+    /// Grows when the AirDrop folder is chosen or the option is turned off: the watch restarts on
+    /// it. Not on the bookmark itself, which `airDropFolder()` renews when it is stale (a watch
+    /// keyed on it restarted for ever, forgetting what it had seen).
+    private(set) var airDropFolderChanges = 0
+
     /// The chosen temporary folder with its security-scoped access kept open for the whole run:
     /// the copies written there must stay readable for printing, saving and the Finder.
     @ObservationIgnored private var openTemporaryFolder: URL?
@@ -187,12 +238,20 @@ final class AppSettings {
         static let photosPerSheet = "photosPerSheet"
         static let scannerProfileBookmark = "scannerProfileBookmark"
         static let scannerProfileName = "scannerProfileName"
+        static let checkForUpdates = "checkForUpdates"
+        static let lastUpdateCheck = "lastUpdateCheck"
+        static let skippedUpdateVersion = "skippedUpdateVersion"
         static let profileBookmark = "profileBookmark"
         static let profileDisplayName = "profileDisplayName"
         static let saveFolderBookmark = "saveFolderBookmark"
         static let saveFolderDisplayName = "saveFolderDisplayName"
         static let temporaryFolderBookmark = "temporaryFolderBookmark"
+        static let printRecordsFolderBookmark = "printRecordsFolderBookmark"
+        static let printRecordsFolderDisplayName = "printRecordsFolderDisplayName"
+        static let keptSheetsForReprint = "keptSheetsForReprint"
         static let temporaryFolderDisplayName = "temporaryFolderDisplayName"
+        static let airDropFolderBookmark = "airDropFolderBookmark"
+        static let airDropFolderDisplayName = "airDropFolderDisplayName"
     }
 
     /// The Farbenwerk profile shipped inside the app (nil when running outside the app bundle, as in
@@ -219,12 +278,21 @@ final class AppSettings {
         self.photosPerSheet = SheetLayout(rawValue: defaults.integer(forKey: Keys.photosPerSheet)) ?? .one
         self.scannerProfileBookmark = defaults.data(forKey: Keys.scannerProfileBookmark)
         self.scannerProfileName = defaults.string(forKey: Keys.scannerProfileName) ?? ""
+        self.checkForUpdates = defaults.object(forKey: Keys.checkForUpdates) as? Bool ?? true
+        self.lastUpdateCheck = defaults.object(forKey: Keys.lastUpdateCheck) as? Date
+        self.skippedUpdateVersion = defaults.string(forKey: Keys.skippedUpdateVersion) ?? ""
         self.profileBookmark = defaults.data(forKey: Keys.profileBookmark)
         self.profileDisplayName = defaults.string(forKey: Keys.profileDisplayName) ?? ""
         self.saveFolderBookmark = defaults.data(forKey: Keys.saveFolderBookmark)
         self.saveFolderDisplayName = defaults.string(forKey: Keys.saveFolderDisplayName) ?? ""
         self.temporaryFolderBookmark = defaults.data(forKey: Keys.temporaryFolderBookmark)
         self.temporaryFolderDisplayName = defaults.string(forKey: Keys.temporaryFolderDisplayName) ?? ""
+        self.printRecordsFolderBookmark = defaults.data(forKey: Keys.printRecordsFolderBookmark)
+        self.printRecordsFolderDisplayName = defaults.string(forKey: Keys.printRecordsFolderDisplayName) ?? ""
+        let kept = defaults.object(forKey: Keys.keptSheetsForReprint) as? Int ?? Self.defaultKeptSheets
+        self.keptSheetsForReprint = min(max(kept, Self.keptSheetsRange.lowerBound), Self.keptSheetsRange.upperBound)
+        self.airDropFolderBookmark = defaults.data(forKey: Keys.airDropFolderBookmark)
+        self.airDropFolderDisplayName = defaults.string(forKey: Keys.airDropFolderDisplayName) ?? ""
     }
 
     /// Whether a printer profile is available: the one the user chose, or the built-in one.
@@ -340,6 +408,96 @@ final class AppSettings {
         }
         if opened { openTemporaryFolder = url }
         return url
+    }
+
+    /// Remembers the folder chosen for the print queue and history.
+    func choosePrintRecordsFolder(at url: URL) throws {
+        let hasAccess = url.startAccessingSecurityScopedResource()
+        defer { if hasAccess { url.stopAccessingSecurityScopedResource() } }
+        let bookmark = try url.bookmarkData(options: [.withSecurityScope], includingResourceValuesForKeys: nil, relativeTo: nil)
+        closePrintRecordsFolder()
+        printRecordsFolderBookmark = bookmark
+        printRecordsFolderDisplayName = url.path
+    }
+
+    /// Back to the app's own folder.
+    func clearPrintRecordsFolder() {
+        closePrintRecordsFolder()
+        printRecordsFolderBookmark = nil
+        printRecordsFolderDisplayName = ""
+    }
+
+    /// The chosen folder for the print queue and history, opened for access (kept open for the
+    /// whole run), or nil when none is chosen. Throws when it cannot be reached.
+    func printRecordsFolder() throws -> URL? {
+        guard let printRecordsFolderBookmark else { return nil }
+        if let openPrintRecordsFolder { return openPrintRecordsFolder }
+        var isStale = false
+        let url = try URL(resolvingBookmarkData: printRecordsFolderBookmark, options: [.withSecurityScope],
+                          relativeTo: nil, bookmarkDataIsStale: &isStale)
+        var isDirectory: ObjCBool = false
+        let opened = url.startAccessingSecurityScopedResource()
+        guard FileManager.default.fileExists(atPath: url.path, isDirectory: &isDirectory), isDirectory.boolValue else {
+            if opened { url.stopAccessingSecurityScopedResource() }
+            throw CocoaError(.fileNoSuchFile, userInfo: [NSFilePathErrorKey: url.path])
+        }
+        if isStale, let renewed = try? url.bookmarkData(options: [.withSecurityScope], includingResourceValuesForKeys: nil, relativeTo: nil) {
+            self.printRecordsFolderBookmark = renewed
+        }
+        if opened { openPrintRecordsFolder = url }
+        return url
+    }
+
+    private func closePrintRecordsFolder() {
+        openPrintRecordsFolder?.stopAccessingSecurityScopedResource()
+        openPrintRecordsFolder = nil
+    }
+
+    /// Starts watching `url` (the folder AirDrop saves to) for received photos.
+    func chooseAirDropFolder(at url: URL) throws {
+        let hasAccess = url.startAccessingSecurityScopedResource()
+        defer { if hasAccess { url.stopAccessingSecurityScopedResource() } }
+        let bookmark = try url.bookmarkData(options: [.withSecurityScope, .securityScopeAllowOnlyReadAccess],
+                                            includingResourceValuesForKeys: nil, relativeTo: nil)
+        closeAirDropFolder()
+        airDropFolderBookmark = bookmark
+        airDropFolderDisplayName = url.path
+        airDropFolderChanges += 1
+    }
+
+    /// Stops watching for photos received with AirDrop.
+    func clearAirDropFolder() {
+        closeAirDropFolder()
+        airDropFolderBookmark = nil
+        airDropFolderDisplayName = ""
+        airDropFolderChanges += 1
+    }
+
+    /// The watched AirDrop folder, opened for (read) access for the whole run, or nil when none
+    /// is chosen. Throws when it cannot be reached.
+    func airDropFolder() throws -> URL? {
+        guard let airDropFolderBookmark else { return nil }
+        if let openAirDropFolder { return openAirDropFolder }
+        var isStale = false
+        let url = try URL(resolvingBookmarkData: airDropFolderBookmark, options: [.withSecurityScope],
+                          relativeTo: nil, bookmarkDataIsStale: &isStale)
+        let opened = url.startAccessingSecurityScopedResource()
+        var isDirectory: ObjCBool = false
+        guard FileManager.default.fileExists(atPath: url.path, isDirectory: &isDirectory), isDirectory.boolValue else {
+            if opened { url.stopAccessingSecurityScopedResource() }
+            throw CocoaError(.fileNoSuchFile, userInfo: [NSFilePathErrorKey: url.path])
+        }
+        if isStale, let renewed = try? url.bookmarkData(options: [.withSecurityScope, .securityScopeAllowOnlyReadAccess],
+                                                        includingResourceValuesForKeys: nil, relativeTo: nil) {
+            self.airDropFolderBookmark = renewed
+        }
+        if opened { openAirDropFolder = url }
+        return url
+    }
+
+    private func closeAirDropFolder() {
+        openAirDropFolder?.stopAccessingSecurityScopedResource()
+        openAirDropFolder = nil
     }
 
     private func closeTemporaryFolder() {
