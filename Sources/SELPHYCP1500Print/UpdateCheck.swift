@@ -97,7 +97,7 @@ struct UpdateOffer: Sendable, Equatable {
 /// The pure parts of the update check: which releases count, when to ask, the checksum.
 enum UpdateCheck {
     /// The project's published releases (the release workflow publishes only from `main`).
-    static let releasesURL = URL(string: "https://api.github.com/repos/mspinolo/selphyC1500print/releases?per_page=30")!
+    static let releasesURL = URL(string: "https://api.github.com/repos/mik12358/selphyC1500print/releases?per_page=30")!
     /// The automatic check asks at most once in this interval.
     static let interval: TimeInterval = 24 * 60 * 60
 

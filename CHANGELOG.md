@@ -5,6 +5,15 @@ checklist in `Documentation/RELEASE.md` is fully ticked.
 
 ## [Unreleased]
 
+## [1.0.3] - 2026-12-09
+The project moved to github.com/mik12358/selphyC1500print: the update check and the app's links now point there.
+
+### Changed
+- **New repository address** (owner, 2026-12-09): the owner's GitHub account was renamed from
+  `mspinolo` to `mik12358`. The update check, the Help menu links, the README and the
+  documentation now use `github.com/mik12358/selphyC1500print`. GitHub redirects the old address
+  for now, but only until someone else takes the old name, so 1.0.2 should be updated.
+
 ## [1.0.2] - 2026-12-09
 The scanner profile is in Settings > Colour, and the app tells you when a new version is out, with its release notes and a button that downloads it.
 
