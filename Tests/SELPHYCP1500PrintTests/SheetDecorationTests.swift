@@ -28,6 +28,20 @@ final class SheetDecorationTests: XCTestCase {
                                greetingYear: 2026, language: .italian)
     }
 
+    /// Temporary: prints a digest of every framed sheet, to compare two builds.
+    func testPrintFrameDigests() throws {
+        for style in SheetStyle.allCases {
+            for (layout, source) in [(SheetLayout.one, photo(width: 400, height: 600)), (.one, photo(width: 600, height: 400)),
+                                     (.two, photo(width: 600, height: 400)), (.four, photo(width: 300, height: 450))] {
+                let places: [PrintRaster.Bitmap?] = (0..<layout.rawValue).map { $0 == layout.rawValue - 1 && layout != .one ? nil : source }
+                let sheet = try PrintRaster.renderDecorated(places: places, layout: layout, area: postcard, fit: .fit, decoration: decoration(style))
+                var hash: UInt64 = 0xcbf29ce484222325
+                for byte in sheet.pixels { hash = (hash ^ UInt64(byte)) &* 0x100000001b3 }
+                print("FRAME-DIGEST \(style) \(layout) \(source.width)x\(source.height) \(String(hash, radix: 16))")
+            }
+        }
+    }
+
     /// Every frame, on a place that lies like the photo: the photo's pixels in the framed place
     /// are exactly the photo scaled to the window the frame leaves.
     func testEveryFrameLeavesThePhotoUntouched() throws {
