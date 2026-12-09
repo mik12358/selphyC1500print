@@ -15,11 +15,13 @@ struct SELPHYCP1500PrintApp: App {
     @State private var settings: AppSettings
     @State private var selection = PhotoSelection()
     @State private var validation: ValidationModel
+    @State private var updates: UpdateChecker
 
     init() {
         let settings = AppSettings()
         _settings = State(initialValue: settings)
         _validation = State(initialValue: ValidationModel(settings: settings))
+        _updates = State(initialValue: UpdateChecker(settings: settings))
     }
 
     var body: some Scene {
@@ -29,9 +31,11 @@ struct SELPHYCP1500PrintApp: App {
                 .environment(selection)
                 .onAppear { AppTheme.apply(settings.theme) }
                 .onChange(of: settings.theme) { AppTheme.apply(settings.theme) }
+                .modifier(AutomaticUpdateCheck(updates: updates))
         }
         .defaultSize(width: 1240, height: 780)
         .commands {
+            UpdateCommands(updates: updates)
             FileCommands()
             HelpCommands()
             CommandGroup(after: .toolbar) {
@@ -59,9 +63,18 @@ struct SELPHYCP1500PrintApp: App {
         .defaultSize(width: 1040, height: 760)
         .windowResizability(.contentMinSize)
         .commands { AdvancedCommands() }
+        // Software update: a newer release on GitHub, its notes and the download of its zip.
+        Window(tr("Software Update"), id: UpdateView.windowID) {
+            UpdateView()
+                .environment(settings)
+                .environment(updates)
+        }
+        .windowResizability(.contentSize)
+        .defaultPosition(.center)
         Settings {
             SettingsView()
                 .environment(settings)
+                .environment(updates)
         }
     }
 }

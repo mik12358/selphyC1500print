@@ -9,5 +9,9 @@
     <key>com.apple.security.files.bookmarks.app-scope</key><true/>
     <!-- Printing through the system print dialog (AirPrint). -->
     <key>com.apple.security.print</key><true/>
+    <!-- Update check: the list of releases on GitHub (api.github.com) and the download of the zip. -->
+    <key>com.apple.security.network.client</key><true/>
+    <!-- The downloaded zip of a new version goes to the Downloads folder. -->
+    <key>com.apple.security.files.downloads.read-write</key><true/>
 </dict>
 </plist>

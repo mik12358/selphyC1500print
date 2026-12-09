@@ -6,7 +6,9 @@
 ## Sandbox and permissions
 The app is sandboxed (`com.apple.security.app-sandbox`) and only reaches files the user
 picks (`files.user-selected.read-write`). The ICC profile and the save folder are remembered
-with security-scoped bookmarks, hence `files.bookmarks.app-scope`. No network access.
+with security-scoped bookmarks, hence `files.bookmarks.app-scope`. The update check asks
+GitHub's API for the releases and downloads the new zip on request (`network.client`) into the
+Downloads folder (`files.downloads.read-write`); no other network access.
 
 ## Signing: ad-hoc only, no notarisation (owner decision)
 There is no Developer ID and the app is not notarised. The CI signs ad-hoc

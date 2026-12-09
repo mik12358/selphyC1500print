@@ -67,7 +67,9 @@ step by step in the [user guide](Documentation/USER_GUIDE.md).
 - For the best results, give the app the photo as it leaves your editor (16 bits, profile
   embedded), judge colours on a calibrated display, and print from the app rather than from
   the saved copies. More tips in [How it works](Documentation/HOW_IT_WORKS.md).
-- Nothing is sent over the network.
+- Nothing about you or your photos is sent over the network. Once a day the app asks GitHub
+  whether a new version is out (you can turn it off in Settings > General); if there is one it
+  shows what changed and downloads the new zip when you ask. Nothing is installed by itself.
 
 ## ☕ Support the project
 

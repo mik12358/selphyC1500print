@@ -2,10 +2,13 @@ import SwiftUI
 import AppKit
 import UniformTypeIdentifiers
 
-/// The Settings window (⌘,): profile, rendering intent and black point compensation, language,
-/// print notice. The rendering intent is the same setting as the picker in the main window.
+/// The Settings window (⌘,): profile, rendering intent and black point compensation, scanner
+/// profile, temporary folder, language, theme, print notice, update check. The rendering intent is the same setting as the picker in the main window.
 struct SettingsView: View {
     @Environment(AppSettings.self) private var settings
+    /// Absent where the window is shown on its own (tests): then the "Check Now" button is hidden.
+    @Environment(UpdateChecker.self) private var updates: UpdateChecker?
+    @Environment(\.openWindow) private var openWindow
     @State private var showingProfilePicker = false
     @State private var profileReport: ICCProfileReport?
     @State private var profileMessage: String?
@@ -131,6 +134,31 @@ struct SettingsView: View {
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
+
+                    Section(tr("Scanner profile (print validation)")) {
+                        HStack(spacing: Design.s) {
+                            VStack(alignment: .leading, spacing: Design.xxs) {
+                                Text(settings.scannerProfileName.isEmpty ? tr("None: the profile embedded in the scans is used") : settings.scannerProfileName)
+                                    .lineLimit(1)
+                                    .truncationMode(.middle)
+                                    .foregroundStyle(settings.scannerProfileName.isEmpty ? .secondary : .primary)
+                                Text(tr("The ICC profile of your scanner, used by the print validation assistant to measure the scanned prints. It is proposed in every new session; a session already started keeps its own."))
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                            Spacer()
+                            if !settings.scannerProfileName.isEmpty {
+                                Button(tr("Remove"), role: .destructive) { settings.clearScannerProfile() }
+                            }
+                            Button(tr("Choose…")) { chooseScannerProfile() }
+                        }
+                        if let scannerProfileMessage {
+                            Label(scannerProfileMessage, systemImage: "exclamationmark.triangle")
+                                .foregroundStyle(.orange)
+                                .font(.caption)
+                        }
+                    }
                 }
             case .files:
                 page {
@@ -160,31 +188,6 @@ struct SettingsView: View {
                                 .font(.caption)
                         }
                     }
-
-                    Section(tr("Scanner profile (print validation)")) {
-                        HStack(spacing: Design.s) {
-                            VStack(alignment: .leading, spacing: Design.xxs) {
-                                Text(settings.scannerProfileName.isEmpty ? tr("None: the profile embedded in the scans is used") : settings.scannerProfileName)
-                                    .lineLimit(1)
-                                    .truncationMode(.middle)
-                                    .foregroundStyle(settings.scannerProfileName.isEmpty ? .secondary : .primary)
-                                Text(tr("The ICC profile of your scanner, used by the print validation assistant to measure the scanned prints. It is proposed in every new session; a session already started keeps its own."))
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                                    .fixedSize(horizontal: false, vertical: true)
-                            }
-                            Spacer()
-                            if !settings.scannerProfileName.isEmpty {
-                                Button(tr("Remove"), role: .destructive) { settings.clearScannerProfile() }
-                            }
-                            Button(tr("Choose…")) { chooseScannerProfile() }
-                        }
-                        if let scannerProfileMessage {
-                            Label(scannerProfileMessage, systemImage: "exclamationmark.triangle")
-                                .foregroundStyle(.orange)
-                                .font(.caption)
-                        }
-                    }
                 }
             case .general:
                 page {
@@ -207,6 +210,27 @@ struct SettingsView: View {
                             get: { !settings.hidePrintNotice },
                             set: { settings.hidePrintNotice = !$0 }
                         ))
+                    }
+
+                    Section(tr("Updates")) {
+                        Toggle(tr("Check for updates automatically (once a day)"), isOn: Bindable(settings).checkForUpdates)
+                        HStack(alignment: .firstTextBaseline) {
+                            Text(settings.lastUpdateCheck.map { trf("Last check: %@", $0.formatted(date: .abbreviated, time: .shortened)) }
+                                 ?? tr("Not checked yet"))
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                            Spacer()
+                            if let updates {
+                                Button(tr("Check Now")) {
+                                    openWindow(id: UpdateView.windowID)
+                                    Task { await updates.checkNow() }
+                                }
+                            }
+                        }
+                        Text(tr("The app asks GitHub for the list of published releases; nothing about you or your photos is sent. A new version is never installed by itself: you download it and replace the app."))
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
                 }
             }

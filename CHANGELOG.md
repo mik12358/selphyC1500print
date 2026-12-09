@@ -5,6 +5,21 @@ checklist in `Documentation/RELEASE.md` is fully ticked.
 
 ## [Unreleased]
 
+### Changed
+- **Scanner profile in Settings > Colour** (owner, 2026-12-09): the scanner profile of the print
+  validation moved from the Files tab to the Colour tab, next to the printer profile.
+
+### Added
+- **Check for updates** (owner, 2026-12-09): once a day at launch (Settings > General, on by
+  default, can be turned off) or with *SELPHY CP1500 Print > Check for Updates…*, the app asks
+  GitHub for the published releases. When there is a newer one, a window shows its version and the
+  release notes of every newer release, with a button that downloads the new zip to the Downloads
+  folder (checked against its published SHA-256; never over an existing file) and *Show in
+  Finder*. Nothing is installed by itself: you replace the app. *Skip This Version* stops the
+  automatic check from showing that release again. Only the list of releases is requested; nothing
+  about the user or the photos is sent. The app gains the sandbox entitlements
+  `network.client` and `files.downloads.read-write` for this.
+
 ## [1.0.1] - 2026-12-08
 The Settings window fits the screen again: its settings are in three tabs (Colour, Files, General).
 
