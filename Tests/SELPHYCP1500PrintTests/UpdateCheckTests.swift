@@ -24,7 +24,7 @@ enum ReleaseFixtures {
     static let zip = Data("the new app".utf8)
 
     static func zipURL(_ version: String) -> URL {
-        URL(string: "https://github.com/mspinolo/selphyC1500print/releases/download/v\(version)/SELPHY-CP1500-Print-\(version)-macOS.zip")!
+        URL(string: "https://github.com/mik12358/selphyC1500print/releases/download/v\(version)/SELPHY-CP1500-Print-\(version)-macOS.zip")!
     }
 
     static func release(_ version: String, draft: Bool = false, prerelease: Bool = false, zip: Bool = true,
@@ -37,7 +37,7 @@ enum ReleaseFixtures {
                            "browser_download_url": zipURL(version).absoluteString + ".sha256"])
         }
         return ["tag_name": "v\(version)", "name": "v\(version)", "body": body, "draft": draft, "prerelease": prerelease,
-                "html_url": "https://github.com/mspinolo/selphyC1500print/releases/tag/v\(version)",
+                "html_url": "https://github.com/mik12358/selphyC1500print/releases/tag/v\(version)",
                 "published_at": "2026-12-10T09:30:00Z", "assets": assets, "author": ["login": "someone"]]
     }
 

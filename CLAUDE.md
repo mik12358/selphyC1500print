@@ -8,7 +8,7 @@ vendored LittleCMS in `Sources/CLittleCMS`). What the app does: `README.md`; how
 history: `CHANGELOG.md`; versions and releases: `Documentation/RELEASE.md`.
 
 ## The owner
-- The owner is Michele (GitHub `mspinolo`). Talk to him in **Italian**; code, comments, commit
+- The owner is Michele (GitHub `mik12358`). Talk to him in **Italian**; code, comments, commit
   messages and documentation are in **English**.
 - He decides what is built. For a large or ambiguous change, propose first and wait; for a clear
   request, do it.
@@ -30,7 +30,7 @@ history: `CHANGELOG.md`; versions and releases: `Documentation/RELEASE.md`.
 1. Bump `CFBundleShortVersionString` in `Packaging/Info.plist` and turn `## [Unreleased]` in
    `CHANGELOG.md` into `## [x.y.z] - date` with a one-line summary (it becomes the release notes).
 2. Commit on `next`, CI green, `git push origin next:main`.
-3. `gh workflow run "macOS build" --repo mspinolo/selphyC1500print --ref main -f release=true`.
+3. `gh workflow run "macOS build" --repo mik12358/selphyC1500print --ref main -f release=true`.
    The workflow reuses the app built and verified on `next` for the same commit, runs the 24 MP
    image tests, creates the tag and publishes the zip and its SHA-256.
 4. Since 1.0.0 (2026-12-08) releases are full releases; still ad-hoc signed and not notarised,

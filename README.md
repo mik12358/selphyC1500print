@@ -8,7 +8,7 @@ the printer's own ICC profile, measured by Farbenwerk, to pre-correct each photo
 processing, shows you on screen what the print will look like, and sends it to the printer
 at the printer's native 300 dpi, without rescaling or converting it again.
 
-[**Download the latest version**](https://github.com/mspinolo/selphyC1500print/releases) ·
+[**Download the latest version**](https://github.com/mik12358/selphyC1500print/releases) ·
 [User guide](Documentation/USER_GUIDE.md)
 
 <a href="https://buymeacoffee.com/mich12358"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy me a coffee" height="50"></a>
@@ -56,7 +56,7 @@ Goodman (CC0) and a copyright-free portrait among leaves (details and licences i
 ## Get started
 
 1. **Download** `SELPHY-CP1500-Print-<version>-macOS.zip` from
-   [Releases](https://github.com/mspinolo/selphyC1500print/releases) and unzip it. The app needs
+   [Releases](https://github.com/mik12358/selphyC1500print/releases) and unzip it. The app needs
    **macOS 27** or later. It is free, signed ad hoc and not notarised, so the first time
    right-click it and choose **Open**.
 2. **Add the printer** in System Settings > Printers & Scanners. It prints through AirPrint over

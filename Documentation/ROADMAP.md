@@ -6,7 +6,7 @@ Working plan for `selphyC1500print`. The repository is the source of truth; upda
 
 A native macOS utility that pre-corrects photos for the Canon SELPHY CP1500 using the Farbenwerk CP1500 ICC profile, with a transparent, reproducible colour pipeline and safe handling of originals. The colour model comes from the vendor (Farbenwerk profile); the physical track (P) checked it on real prints, measured with a scanner, and the owner confirmed every physical and real-Mac check (2026-12-08): the "experimental" label is dropped for 1.0.
 
-## Where the project stands (2026-12-09, release 1.0.2)
+## Where the project stands (2026-12-09, release 1.0.3)
 
 The plan beyond the pre-releases (1.0, 1.1, 1.2 and the non-goals) is under "Future releases", after the milestones.
 
@@ -275,6 +275,9 @@ After trying 1.0.1. Not carried into the 1.1 and 1.2 branches until the owner is
 - [x] **Scanner profile in Settings > Colour**, next to the printer profile (it was in Files).
 - [x] **Check for updates**: at launch at most once a day (option in Settings > General, on by default) and on *Check for Updates…* (app menu) or *Check Now* (Settings). Reads the published releases from GitHub's REST API (drafts and pre-releases ignored); a newer release opens the Software Update window with the notes of every newer release, *Download* (zip to the Downloads folder, verified against the published SHA-256, never over an existing file, then *Show in Finder*), *Later* and *Skip This Version*. No automatic installation (owner decision, 2026-12-09). New sandbox entitlements: `network.client`, `files.downloads.read-write`.
 - Evidence level: implemented and tested in CI with a stand-in for GitHub (versions, filtering, once a day, skipped version, checksum, download, the window and the Settings switch); checked by the owner on his Mac with the test build (2026-12-09: "works correctly").
+
+#### 1.0e - New repository address (owner, 2026-12-09; released in 1.0.3)
+- [x] The owner's GitHub account was renamed `mspinolo` -> `mik12358`. The update check (GitHub REST API), the Help menu links, the README and the documentation use `github.com/mik12358/selphyC1500print`. GitHub redirects the old address only until the name is taken again, so 1.0.2 users should update. Carried into the 1.1 and 1.2 branches.
 
 ### 1.1 - Photos from other apps and from the iPhone
 **Ready (owner, 2026-12-08), plus the crop position added the same day; released after the 1.0 Settings fix.** Get photos into the app without first saving them as files. Implemented on a feature branch started from `next` while the 1.0 checks are under way (owner, 2026-12-06), tested in CI, merged into `next` only after 1.0 is published.
