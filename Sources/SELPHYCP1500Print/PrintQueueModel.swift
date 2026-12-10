@@ -49,7 +49,8 @@ final class PrintQueueModel {
     var statusKind: MessageKind = .info
     /// The supplies the printer reports; nil: not asked yet or the print system cannot be asked.
     private(set) var printerSupplies: PrinterSupplies?
-    private var following: Task<Void, Never>?
+    /// The newest batch followed: the one that writes in the status line.
+    @ObservationIgnored private var followRun = 0
 
     struct PrinterSupplies: Equatable {
         var printer: String
@@ -64,9 +65,10 @@ final class PrintQueueModel {
     func printQueue(_ ids: Set<PrintRecord.ID>? = nil, settings: AppSettings, in window: NSWindow?) async {
         let items = store.queue.filter { ids?.contains($0.id) ?? true }
         guard !items.isEmpty, !isPrinting else { return }
-        let sheets: [(raster: PrintRaster.Bitmap, title: String)]
+        // Each sheet is read when its turn comes; here only whether all are still there.
+        let sheets: [(file: URL, title: String)]
         do {
-            sheets = try items.map { (raster: try store.loadSheet($0.id), title: $0.title) }
+            sheets = try items.map { (file: try store.storedSheet($0.id), title: $0.title) }
         } catch {
             report(error.localizedDescription, .error)
             return
@@ -90,16 +92,16 @@ final class PrintQueueModel {
     /// Prints a sheet of the history again, exactly as it was made; it goes in the history as a new line.
     func printAgain(_ id: PrintRecord.ID, settings: AppSettings, in window: NSWindow?) async {
         guard let record = store.record(id), !isPrinting else { return }
-        let raster: PrintRaster.Bitmap
+        let file: URL
         do {
-            raster = try store.loadSheet(id)
+            file = try store.storedSheet(id)
         } catch {
             report(error.localizedDescription, .error)
             return
         }
         guard await confirm(sheets: 1, settings: settings) else { return }
         isPrinting = true
-        let outcome = await printService.print(stored: [(raster: raster, title: record.title)], remembered: settings.printChoice, in: window)
+        let outcome = await printService.print(stored: [(file: file, title: record.title)], remembered: settings.printChoice, in: window)
         isPrinting = false
         if let last = outcome.sent.last { settings.printChoice = PrintChoice(printer: last.printer, paper: last.paper) }
         guard let sheet = outcome.sent.first else {
@@ -139,14 +141,19 @@ final class PrintQueueModel {
     // MARK: Following
 
     /// Follows the sheets until each is printed or cannot be followed, recording how each ended.
+    /// A new print does not stop following the sheets of an earlier one: each batch is followed to
+    /// its end, and only the newest one speaks in the status line.
     private func follow(_ sheets: [(PrintRecord.ID, PrintService.SentSheet)]) {
         guard !sheets.isEmpty else { return }
-        following?.cancel()
+        followRun += 1
+        let run = followRun
         let store = self.store
-        following = Task { [weak self] in
+        Task { [weak self] in
+            var notPrinted: [String] = []
+            var unfollowed = 0
             for (index, (id, sheet)) in sheets.enumerated() {
                 let result = await PrintMonitor.follow(sheet) { progress in
-                    guard case .printing(let explanation) = progress else { return }
+                    guard case .printing(let explanation) = progress, self?.followRun == run else { return }
                     let line = trf("Printing sheet %d of %d…", index + 1, sheets.count)
                     self?.report(explanation.map { line + " " + $0 } ?? line, .progress)
                 }
@@ -155,14 +162,18 @@ final class PrintQueueModel {
                     store.markFinished(id, printed: true)
                 case .failed(let reason):
                     store.markFinished(id, printed: false, problem: reason)
-                    self?.report(trf("Sheet %d of %d was not printed: %@", index + 1, sheets.count, reason), .error)
-                    return
+                    notPrinted.append(trf("Sheet %d of %d was not printed: %@", index + 1, sheets.count, reason))
                 case .printing, .unknown:
-                    // Cannot be followed: the history says "sent".
-                    return
+                    // Cannot be followed: the history says "sent". The next sheets are still followed.
+                    unfollowed += 1
                 }
             }
-            self?.report(trn(sheets.count, one: "1 sheet printed.", other: "%d sheets printed."), .success)
+            guard let self, self.followRun == run else { return }
+            if !notPrinted.isEmpty {
+                self.report(notPrinted.joined(separator: " "), .error)
+            } else if unfollowed == 0 {
+                self.report(trn(sheets.count, one: "1 sheet printed.", other: "%d sheets printed."), .success)
+            }
         }
     }
 

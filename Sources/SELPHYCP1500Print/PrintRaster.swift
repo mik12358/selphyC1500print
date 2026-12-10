@@ -307,9 +307,19 @@ enum PrintRaster {
 
     /// The same with the photo of each place given (nil: the place stays white).
     static func renderSheet(places sources: [Bitmap?], layout: SheetLayout, area: PixelRect, spacing: Spacing = .standard) throws -> Bitmap {
+        try renderSheet(lazy: sources.map { source -> PlaceSource? in source.map { bitmap in { bitmap } } }, layout: layout, area: area, spacing: spacing)
+    }
+
+    /// A photo made only when its place is drawn, and let go once it is placed: a sheet of four
+    /// large photos never holds more than one of them at full size.
+    typealias PlaceSource = () throws -> Bitmap
+
+    /// The same with each photo made when its place is drawn.
+    static func renderSheet(lazy sources: [PlaceSource?], layout: SheetLayout, area: PixelRect, spacing: Spacing = .standard) throws -> Bitmap {
         var sheet = Bitmap(white: area.width, area.height)
         for (place, cell) in zip(sources, cells(for: layout, width: area.width, height: area.height, spacing: spacing)) {
-            guard let source = place else { continue }
+            guard let make = place else { continue }
+            let source = try make()
             let picture = needsTurn(width: source.width, height: source.height, area: cell) ? turned(source) : source
             let size = placedSize(width: picture.width, height: picture.height, area: cell, fit: .fit)
             let placed = try resampled(picture, width: size.width, height: size.height)

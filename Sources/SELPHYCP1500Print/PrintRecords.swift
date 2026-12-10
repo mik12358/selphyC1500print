@@ -157,17 +157,49 @@ final class PrintRecordStore {
         }
     }
 
-    private struct Stored: Codable {
+    struct Stored: Codable {
         var version = 1
         var records: [PrintRecord]
         var supplies: Supplies
+        /// Records left out on reading because they could not be read (not written).
+        var unreadable = 0
+
+        enum CodingKeys: String, CodingKey { case version, records, supplies }
+
+        init(records: [PrintRecord], supplies: Supplies) {
+            self.records = records
+            self.supplies = supplies
+        }
+
+        /// One record that cannot be read (a hand edit, a newer app's state) is left out, not the
+        /// whole list; supplies that cannot be read start uncounted.
+        init(from decoder: Decoder) throws {
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            version = try container.decodeIfPresent(Int.self, forKey: .version) ?? 1
+            let lossy = try container.decode([Lossy].self, forKey: .records)
+            records = lossy.compactMap(\.record)
+            unreadable = lossy.count - records.count
+            supplies = (try? container.decodeIfPresent(Supplies.self, forKey: .supplies)) ?? Supplies()
+        }
+
+        private struct Lossy: Decodable {
+            var record: PrintRecord?
+            init(from decoder: Decoder) throws { record = try? PrintRecord(from: decoder) }
+        }
     }
 
     /// Every record, in queue order for the queued ones (the others are shown by date).
     private(set) var records: [PrintRecord] = []
     private(set) var supplies = Supplies()
-    /// Set when the store could not be read or saved, or its folder could not be reached.
-    private(set) var storageWarning: String?
+    /// Set when the store could not be read or saved, or its folder could not be reached. A
+    /// problem on reading or with the folder stays for the whole run (a later save that works does
+    /// not hide it); a problem on saving goes once a save works again.
+    var storageWarning: String? {
+        let parts = [notice, saveProblem].compactMap { $0 }
+        return parts.isEmpty ? nil : parts.joined(separator: " ")
+    }
+    private var notice: String?
+    private var saveProblem: String?
     /// Where the list and the sheets are kept (see `relocate(to:)`).
     private(set) var folder: URL?
 
@@ -200,7 +232,7 @@ final class PrintRecordStore {
     }
 
     /// A problem to show (for example: the chosen folder cannot be reached).
-    func warn(_ text: String) { storageWarning = text }
+    func warn(_ text: String) { notice = text }
 
     /// Moves the list and the sheets to `target`. A list already there (a folder used before) is
     /// kept and merged. The old files are deleted only once everything is in the new place; on
@@ -243,7 +275,58 @@ final class PrintRecordStore {
             }
             try? fileManager.removeItem(at: old.appendingPathComponent("records.json"))
         }
-        storageWarning = nil
+        notice = nil
+    }
+
+    /// Takes back the sheets that were kept in `other` (the app's own folder) while the chosen
+    /// folder could not be reached at launch: they join this list, their files are moved here.
+    /// Returns how many records came back; on any error nothing changes.
+    @discardableResult
+    func takeIn(from other: URL) throws -> Int {
+        let fileManager = FileManager.default
+        guard let folder, folder.standardizedFileURL.path != other.standardizedFileURL.path else { return 0 }
+        let otherIndex = other.appendingPathComponent("records.json")
+        guard fileManager.fileExists(atPath: otherIndex.path) else { return 0 }
+        let there = try Self.decode(Data(contentsOf: otherIndex))
+        let known = Set(records.map(\.id))
+        let arrivals = there.records.filter { !known.contains($0.id) }
+        try fileManager.createDirectory(at: folder, withIntermediateDirectories: true)
+        var copied: [URL] = []
+        do {
+            for record in arrivals where record.hasSheet {
+                let source = other.appendingPathComponent("\(record.id.uuidString).png")
+                let destination = folder.appendingPathComponent(source.lastPathComponent)
+                guard fileManager.fileExists(atPath: source.path), !fileManager.fileExists(atPath: destination.path) else { continue }
+                try fileManager.copyItem(at: source, to: destination)
+                copied.append(destination)
+            }
+        } catch {
+            copied.forEach { try? fileManager.removeItem(at: $0) }
+            throw error
+        }
+        records.append(contentsOf: arrivals)
+        // The newer list counted the latest sheets.
+        func modified(_ url: URL?) -> Date? {
+            guard let url, let attributes = try? fileManager.attributesOfItem(atPath: url.path) else { return nil }
+            return attributes[.modificationDate] as? Date
+        }
+        let otherDate = modified(otherIndex)
+        let ownDate = modified(indexURL)
+        if let otherDate, otherDate > (ownDate ?? .distantPast) { supplies = there.supplies }
+        markMissingSheets()
+        prune()
+        save()
+        guard saveProblem == nil else { return 0 }
+        for record in there.records {
+            try? fileManager.removeItem(at: other.appendingPathComponent("\(record.id.uuidString).png"))
+        }
+        try? fileManager.removeItem(at: otherIndex)
+        if !arrivals.isEmpty {
+            notice = trn(arrivals.count,
+                         one: "1 sheet kept in the app's own folder while the chosen folder could not be reached is back in the print queue and history.",
+                         other: "%d sheets kept in the app's own folder while the chosen folder could not be reached are back in the print queue and history.")
+        }
+        return arrivals.count
     }
 
     nonisolated static var defaultFolder: URL? {
@@ -278,6 +361,36 @@ final class PrintRecordStore {
         } catch {
             throw StoreError.unwritable(record.title)
         }
+        return insert(record)
+    }
+
+    /// The same, with the sheet's file written off the main thread (the window stays responsive
+    /// while a batch of sheets is stored).
+    @discardableResult
+    func add(_ record: PrintRecord, writing sheet: PrintRaster.Bitmap) async throws -> PrintRecord {
+        guard let folder, let url = sheetURL(record.id) else { throw StoreError.noFolder }
+        let title = record.title
+        try await Task.detached(priority: .userInitiated) {
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            do {
+                try Self.write(sheet, to: url)
+            } catch {
+                throw StoreError.unwritable(title)
+            }
+        }.value
+        // The list moved to another folder meanwhile (Settings): the file follows it.
+        if let now = sheetURL(record.id), now != url {
+            do {
+                try FileManager.default.moveItem(at: url, to: now)
+            } catch {
+                try? FileManager.default.removeItem(at: url)
+                throw StoreError.unwritable(title)
+            }
+        }
+        return insert(record)
+    }
+
+    private func insert(_ record: PrintRecord) -> PrintRecord {
         var stored = record
         stored.hasSheet = true
         records.append(stored)
@@ -378,6 +491,15 @@ final class PrintRecordStore {
 
     // MARK: Sheets
 
+    /// The file of a stored sheet (checked to be there), to be read when it is printed.
+    func storedSheet(_ id: PrintRecord.ID) throws -> URL {
+        let title = record(id)?.title ?? ""
+        guard record(id)?.hasSheet ?? false, let url = sheetURL(id), FileManager.default.fileExists(atPath: url.path) else {
+            throw StoreError.missingSheet(title)
+        }
+        return url
+    }
+
     /// The stored sheet, as the 8-bit sRGB values it was made of.
     func loadSheet(_ id: PrintRecord.ID) throws -> PrintRaster.Bitmap {
         let title = record(id)?.title ?? ""
@@ -430,13 +552,22 @@ final class PrintRecordStore {
             let stored = try Self.decode(Data(contentsOf: indexURL))
             records = stored.records
             supplies = stored.supplies
+            if stored.unreadable > 0 {
+                // The whole file is kept aside as it was, then the readable records are saved.
+                let aside = Self.asideURL(for: indexURL)
+                try? FileManager.default.copyItem(at: indexURL, to: aside)
+                notice = trn(stored.unreadable,
+                             one: "1 sheet of the print queue and history could not be read and was left out. The old file was kept as “%@”.",
+                             other: "%d sheets of the print queue and history could not be read and were left out. The old file was kept as “%@”.",
+                             aside.lastPathComponent)
+            }
             markMissingSheets()
             prune()
         } catch {
             // Kept aside, never deleted: a new list starts.
-            let aside = indexURL.deletingLastPathComponent().appendingPathComponent("records-unreadable-\(Int(Date().timeIntervalSince1970)).json")
+            let aside = Self.asideURL(for: indexURL)
             try? FileManager.default.moveItem(at: indexURL, to: aside)
-            storageWarning = trf("The print queue and history could not be read, so they start empty. The old file was kept as “%@”.", aside.lastPathComponent)
+            notice = trf("The print queue and history could not be read, so they start empty. The old file was kept as “%@”.", aside.lastPathComponent)
         }
     }
 
@@ -450,7 +581,20 @@ final class PrintRecordStore {
         records.removeAll { $0.state == .queued && !$0.hasSheet }
     }
 
-    private static func decode(_ data: Data) throws -> Stored {
+    /// Where a list that could not be read is kept aside (never over an earlier one).
+    private static func asideURL(for indexURL: URL) -> URL {
+        let folder = indexURL.deletingLastPathComponent()
+        let stamp = Int(Date().timeIntervalSince1970)
+        var url = folder.appendingPathComponent("records-unreadable-\(stamp).json")
+        var number = 2
+        while FileManager.default.fileExists(atPath: url.path) {
+            url = folder.appendingPathComponent("records-unreadable-\(stamp)-\(number).json")
+            number += 1
+        }
+        return url
+    }
+
+    static func decode(_ data: Data) throws -> Stored {
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
         return try decoder.decode(Stored.self, from: data)
@@ -468,9 +612,9 @@ final class PrintRecordStore {
         do {
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
             try Self.encode(Stored(records: records, supplies: supplies)).write(to: indexURL, options: .atomic)
-            storageWarning = nil
+            saveProblem = nil
         } catch {
-            storageWarning = trf("The print queue and history could not be saved: %@", error.localizedDescription)
+            saveProblem = trf("The print queue and history could not be saved: %@", error.localizedDescription)
         }
     }
 }

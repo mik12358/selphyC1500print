@@ -35,10 +35,12 @@ final class PhotoCaptions {
 }
 
 enum PhotoMetadata {
-    /// When the photo was taken: Exif DateTimeOriginal, else DateTimeDigitized, else the TIFF date.
+    /// When the photo was taken (from the file's primary image, as the photo itself is read):
+    /// Exif DateTimeOriginal, else DateTimeDigitized, else the TIFF date.
     nonisolated static func dateTaken(_ url: URL) -> Date? {
         guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
-              let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any] else { return nil }
+              let properties = CGImageSourceCopyPropertiesAtIndex(source, PhotoFiles.primaryIndex(source), nil) as? [CFString: Any]
+        else { return nil }
         let exif = properties[kCGImagePropertyExifDictionary] as? [CFString: Any]
         let tiff = properties[kCGImagePropertyTIFFDictionary] as? [CFString: Any]
         let candidates = [exif?[kCGImagePropertyExifDateTimeOriginal], exif?[kCGImagePropertyExifDateTimeDigitized],

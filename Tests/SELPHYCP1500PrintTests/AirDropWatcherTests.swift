@@ -106,6 +106,17 @@ final class AirDropWatcherTests: XCTestCase {
         XCTAssertEqual(watch.scan().map(\.lastPathComponent), ["air-1.jpg", "air-2.jpg"])
     }
 
+    func testAFolderThatGoesAwayIsReportedUnreadable() throws {
+        let watched = try folder()
+        var watcher = AirDropWatcher(folder: watched, deliveredByAirDrop: { _ in true })
+        XCTAssertEqual(watcher.scan(), [])
+        XCTAssertTrue(watcher.lastScanReadable)
+        try FileManager.default.removeItem(at: watched)
+        XCTAssertNil(AirDropWatcher.listing(of: watched))
+        XCTAssertEqual(watcher.scan(), [])
+        XCTAssertFalse(watcher.lastScanReadable)
+    }
+
     func testTheQuarantineAgentTellsAirDropFromOtherDownloads() {
         XCTAssertTrue(AirDropWatcher.isFromAirDrop(quarantine: "0081;6571a3c2;sharingd;3F2504E0-4F89-11D3-9A0C-0305E82C3301"))
         XCTAssertTrue(AirDropWatcher.isFromAirDrop(quarantine: "0082;6571a3c2;AirDrop;"))

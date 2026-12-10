@@ -78,10 +78,24 @@ enum PrintQueue {
         .sorted { $0.id > $1.id }
     }
 
-    /// The job made by printing `title` at `sent` (the newest with that title, not older than the sending).
-    static func job(titled title: String, on queue: String, sentAt sent: Date) -> Job?? {
+    /// The job made by printing `title` at `sent`: the oldest job with that title, not older than
+    /// the sending, that no other sheet has taken (`taken`: job ids). Two sheets with the same
+    /// title (the same photo printed twice, a sheet printed again) each get their own job.
+    static func job(titled title: String, on queue: String, sentAt sent: Date, excluding taken: Set<Int> = []) -> Job?? {
         guard let jobs = jobs(on: queue) else { return nil }
-        return .some(jobs.first { $0.title == title && $0.created >= sent.addingTimeInterval(-5) })
+        return .some(matchingJob(in: jobs, titled: title, sentAt: sent, excluding: taken))
+    }
+
+    /// The job with id `id`; `.some(nil)`: it is no longer listed.
+    static func job(id: Int, on queue: String) -> Job?? {
+        guard let jobs = jobs(on: queue) else { return nil }
+        return .some(jobs.first { $0.id == id })
+    }
+
+    /// See `job(titled:on:sentAt:excluding:)`.
+    static func matchingJob(in jobs: [Job], titled title: String, sentAt sent: Date, excluding taken: Set<Int>) -> Job? {
+        jobs.filter { $0.title == title && $0.created >= sent.addingTimeInterval(-5) && !taken.contains($0.id) }
+            .min { $0.id < $1.id }
     }
 
     /// Pairs marker-names with marker-levels (both comma-separated, in the same order).

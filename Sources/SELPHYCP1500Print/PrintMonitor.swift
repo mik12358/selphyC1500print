@@ -27,6 +27,10 @@ enum PrintMonitor {
         return PrintQueue.explanation(of: status.reasons)
     }
 
+    /// The jobs already followed for a sheet, by queue, so that two sheets with the same title
+    /// never follow the same job.
+    @MainActor private static var takenJobs: [String: Set<Int>] = [:]
+
     /// Follows the sheet until it is printed, fails or cannot be followed; `update` receives every
     /// change while it prints. Stops (`.unknown`) when the task is cancelled.
     @MainActor
@@ -37,16 +41,32 @@ enum PrintMonitor {
         guard let found = status, let queue = found?.queue else { return .unknown }
         var last: Progress?
         var missing = 0
+        // The job, once found, is followed by its id and taken: no other sheet follows it.
+        var jobID: Int?
         while !Task.isCancelled {
             let title = sheet.title, sent = sheet.sentAt
-            let lookup = await Task.detached { PrintQueue.job(titled: title, on: queue, sentAt: sent) }.value
+            let lookup: PrintQueue.Job??
+            if let jobID {
+                lookup = await Task.detached { PrintQueue.job(id: jobID, on: queue) }.value
+            } else {
+                let taken = takenJobs[queue, default: []]
+                lookup = await Task.detached { PrintQueue.job(titled: title, on: queue, sentAt: sent, excluding: taken) }.value
+                // Another sheet may have taken it while the list was read: read again.
+                if let found = lookup.flatMap({ $0 }), takenJobs[queue, default: []].contains(found.id) { continue }
+            }
             guard let lookup else { return .unknown }
             guard let job = lookup else {
+                // A job followed by its id that is no longer listed: the print system let go of it.
+                if jobID != nil { return .unknown }
                 // The job appears once the sheet has been spooled; give up after half a minute.
                 missing += 1
                 if Double(missing) * interval.seconds > 30 { return .unknown }
                 try? await Task.sleep(for: interval)
                 continue
+            }
+            if jobID == nil {
+                jobID = job.id
+                takenJobs[queue, default: []].insert(job.id)
             }
             switch job.state {
             case .completed:

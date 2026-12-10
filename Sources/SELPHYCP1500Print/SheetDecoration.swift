@@ -84,11 +84,18 @@ extension PrintRaster {
     /// and texts around it. With no decoration, the same sheet as `renderSheet` / `render`.
     static func renderDecorated(places sources: [Bitmap?], layout: SheetLayout, area: PixelRect, fit: PrintFit,
                                 decoration: SheetDecoration) throws -> Bitmap {
+        try renderDecorated(lazy: sources.map { source -> PlaceSource? in source.map { bitmap in { bitmap } } }, layout: layout, area: area, fit: fit,
+                            decoration: decoration)
+    }
+
+    /// The same with each photo made only when its place is drawn (see `PlaceSource`).
+    static func renderDecorated(lazy sources: [PlaceSource?], layout: SheetLayout, area: PixelRect, fit: PrintFit,
+                                decoration: SheetDecoration) throws -> Bitmap {
         if decoration.isPlain {
-            if layout == .one, let first = sources.first, let photo = first {
-                return try render(photo, area: area, fit: fit)
+            if layout == .one, let first = sources.first, let make = first {
+                return try render(make(), area: area, fit: fit)
             }
-            return try renderSheet(places: sources, layout: layout, area: area, spacing: decoration.spacing)
+            return try renderSheet(lazy: sources, layout: layout, area: area, spacing: decoration.spacing)
         }
         let painter = SheetPainter(decoration: decoration, layout: layout)
         var sheet = Bitmap(white: area.width, area.height)
@@ -96,7 +103,7 @@ extension PrintRaster {
         for (index, cell) in cells(for: layout, width: area.width, height: area.height, spacing: decoration.spacing).enumerated() {
             guard index < sources.count else { break }
             let texts = index < decoration.texts.count ? decoration.texts[index] : SheetTexts()
-            let framed = try painter.framedCell(photo: sources[index], cell: cell, texts: texts, index: index)
+            let framed = try painter.framedCell(photo: try sources[index]?(), cell: cell, texts: texts, index: index)
             sheet.paste(framed, x: cell.x, y: cell.y)
         }
         return sheet
@@ -900,8 +907,11 @@ struct SheetPainter {
         guard let runs = CTLineGetGlyphRuns(line) as? [CTRun] else { return nil }
         for run in runs {
             let attributes = CTRunGetAttributes(run) as NSDictionary
-            guard let fontValue = attributes[kCTFontAttributeName as String] else { continue }
-            let font = fontValue as! CTFont
+            // Checked, not forced: a run without a font is skipped instead of stopping the app.
+            guard let value = attributes[kCTFontAttributeName as String] else { continue }
+            let fontValue = value as CFTypeRef
+            guard CFGetTypeID(fontValue) == CTFontGetTypeID() else { continue }
+            let font = unsafeDowncast(fontValue, to: CTFont.self)
             let count = CTRunGetGlyphCount(run)
             var glyphs = [CGGlyph](repeating: 0, count: count)
             var positions = [CGPoint](repeating: .zero, count: count)

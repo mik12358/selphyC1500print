@@ -266,7 +266,7 @@ final class PrintRecordsTests: XCTestCase {
         XCTAssertEqual(raster.bitmap, sheet, "the same dots go to the printer again")
     }
 
-    func testSheetsAreMadeForTheQueueAsPrintingWouldMakeThem() throws {
+    func testSheetsAreMadeForTheQueueAsPrintingWouldMakeThem() async throws {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let urls = try (0..<3).map { index -> URL in
             let url = folder.appendingPathComponent("copy\(index).png")
@@ -275,7 +275,7 @@ final class PrintRecordsTests: XCTestCase {
         }
         let service = PrintService()
         let remembered = PrintChoice(printer: "no such printer \(UUID().uuidString)", paper: "")
-        let prepared = try service.prepareSheets([[urls[0], urls[1]], [nil, urls[2]]], fit: .fit, layout: .two, remembered: remembered)
+        let prepared = try await service.prepareSheets([[urls[0], urls[1]], [nil, urls[2]]], fit: .fit, layout: .two, remembered: remembered)
         XCTAssertEqual(prepared.map(\.title), ["copy0 +1", "copy2"])
         XCTAssertEqual(prepared.map(\.files), [[urls[0], urls[1]], [urls[2]]])
         // The same sheet as the print operation makes for the same paper.
@@ -288,8 +288,93 @@ final class PrintRecordsTests: XCTestCase {
         }
         XCTAssertEqual(prepared[0].raster.width, prepared[0].area.width)
         XCTAssertEqual(prepared[0].raster.height, prepared[0].area.height)
-        XCTAssertThrowsError(try service.prepareSheets([[folder.appendingPathComponent("missing.png")]], fit: .fit, layout: .one,
-                                                       remembered: remembered))
+        do {
+            _ = try await service.prepareSheets([[folder.appendingPathComponent("missing.png")]], fit: .fit, layout: .one,
+                                                remembered: remembered)
+            XCTFail("a missing copy cannot be made into a sheet")
+        } catch {}
+    }
+
+    // MARK: Robustness (1.2)
+
+    func testAProblemWithTheFolderStaysAfterASaveThatWorks() throws {
+        let store = PrintRecordStore(folder: folder)
+        store.warn("The chosen folder cannot be reached.")
+        try store.add(record("q", state: .queued), sheet: noisyBitmap())
+        XCTAssertEqual(store.storageWarning, "The chosen folder cannot be reached.", "a save that works does not hide it")
+    }
+
+    func testAnUnreadableRecordIsLeftOutNotTheWholeList() throws {
+        let store = PrintRecordStore(folder: folder)
+        let kept = try store.add(record("kept", state: .queued), sheet: noisyBitmap(seed: 4))
+        let index = folder.appendingPathComponent("records.json")
+        // A second record that this app cannot read (an unknown state, as a newer app might write).
+        var json = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: index)) as? [String: Any])
+        var list = try XCTUnwrap(json["records"] as? [[String: Any]])
+        var odd = list[0]
+        odd["id"] = UUID().uuidString
+        odd["state"] = "teleported"
+        list.append(odd)
+        json["records"] = list
+        try JSONSerialization.data(withJSONObject: json).write(to: index)
+
+        let reopened = PrintRecordStore(folder: folder)
+        XCTAssertEqual(reopened.records.map(\.id), [kept.id], "the readable record is kept")
+        XCTAssertEqual(try reopened.loadSheet(kept.id), noisyBitmap(seed: 4))
+        XCTAssertNotNil(reopened.storageWarning)
+        let names = try FileManager.default.contentsOfDirectory(atPath: folder.path)
+        XCTAssertTrue(names.contains { $0.hasPrefix("records-unreadable-") }, "the old file is kept aside: \(names)")
+    }
+
+    func testSheetsKeptInTheAppsFolderComeBackToTheChosenFolder() throws {
+        let own = folder.appendingPathComponent("own", isDirectory: true)
+        let chosen = folder.appendingPathComponent("chosen", isDirectory: true)
+        let there = PrintRecordStore(folder: chosen)
+        let before = try there.add(record("before", state: .queued), sheet: noisyBitmap(seed: 1))
+        // A launch with the chosen folder unreachable: the app's own folder is used.
+        let fallback = PrintRecordStore(folder: own)
+        let meanwhile = try fallback.add(record("meanwhile", state: .queued), sheet: noisyBitmap(seed: 2))
+
+        let back = PrintRecordStore(folder: chosen)
+        XCTAssertEqual(try back.takeIn(from: own), 1)
+        XCTAssertEqual(back.queue.map(\.id), [before.id, meanwhile.id])
+        XCTAssertEqual(try back.loadSheet(meanwhile.id), noisyBitmap(seed: 2))
+        XCTAssertNotNil(back.storageWarning, "the user is told")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: own.appendingPathComponent("records.json").path))
+        XCTAssertEqual(PrintRecordStore(folder: chosen).queue.count, 2)
+        XCTAssertEqual(try back.takeIn(from: own), 0, "nothing left to take")
+    }
+
+    func testASheetStoredInTheBackgroundIsTheSameSheet() async throws {
+        let store = PrintRecordStore(folder: folder)
+        let entry = try await store.add(record("bg", state: .queued), writing: noisyBitmap(seed: 5))
+        XCTAssertEqual(try store.loadSheet(entry.id), noisyBitmap(seed: 5))
+        XCTAssertEqual(try store.storedSheet(entry.id), store.sheetURL(entry.id))
+        try FileManager.default.removeItem(at: try XCTUnwrap(store.sheetURL(entry.id)))
+        XCTAssertThrowsError(try store.storedSheet(entry.id))
+    }
+
+    func testEachSheetFollowsItsOwnJobWhenTitlesAreTheSame() {
+        let sent = Date(timeIntervalSince1970: 1_000_000)
+        let jobs = [PrintQueue.Job(id: 12, state: .pending, title: "IMG_1", created: sent.addingTimeInterval(40)),
+                    PrintQueue.Job(id: 11, state: .processing, title: "IMG_1", created: sent.addingTimeInterval(1)),
+                    PrintQueue.Job(id: 9, state: .completed, title: "IMG_1", created: sent.addingTimeInterval(-3600)),
+                    PrintQueue.Job(id: 10, state: .completed, title: "Other", created: sent)]
+        let first = PrintQueue.matchingJob(in: jobs, titled: "IMG_1", sentAt: sent, excluding: [])
+        XCTAssertEqual(first?.id, 11, "the oldest job since the sending, not the newest")
+        let second = PrintQueue.matchingJob(in: jobs, titled: "IMG_1", sentAt: sent, excluding: [11])
+        XCTAssertEqual(second?.id, 12, "a job already followed is not taken twice")
+        XCTAssertNil(PrintQueue.matchingJob(in: jobs, titled: "IMG_1", sentAt: sent, excluding: [11, 12]))
+    }
+
+    func testASheetOfSeveralPhotosIsTheSameWhenEachIsMadeInTurn() throws {
+        let photos = [noisyBitmap(width: 90, height: 60, seed: 1), noisyBitmap(width: 40, height: 70, seed: 2)]
+        let area = PrintRaster.PixelRect(x: 0, y: 0, width: 300, height: 450)
+        let expected = try PrintRaster.renderSheet(places: [photos[0], nil, photos[1], nil], layout: .four, area: area)
+        let images: [CGImage?] = [try PrintRaster.image(from: photos[0]), nil, try PrintRaster.image(from: photos[1]), nil]
+        let made = try PrintImageView.makeRaster(places: images, layout: .four, fit: .fit, position: .centre,
+                                                 decoration: SheetDecoration(), area: area)
+        XCTAssertEqual(made, expected)
     }
 
     // MARK: What the printer reports

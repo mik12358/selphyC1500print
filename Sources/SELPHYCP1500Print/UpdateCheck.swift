@@ -135,6 +135,17 @@ enum UpdateCheck {
     static func sha256(_ data: Data) -> String {
         SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
     }
+
+    /// The same for a file, read a megabyte at a time.
+    static func sha256(fileAt url: URL) throws -> String {
+        let handle = try FileHandle(forReadingFrom: url)
+        defer { try? handle.close() }
+        var hasher = SHA256()
+        while let chunk = try handle.read(upToCount: 1 << 20), !chunk.isEmpty {
+            hasher.update(data: chunk)
+        }
+        return hasher.finalize().map { String(format: "%02x", $0) }.joined()
+    }
 }
 
 /// The release notes (Markdown, as written in the CHANGELOG) in blocks the window can show:
@@ -186,7 +197,8 @@ enum ReleaseNotes {
 protocol UpdateNetwork: Sendable {
     func data(from url: URL) async throws -> Data
     /// Downloads a file, reporting the fraction received (0...1) from time to time.
-    func download(from url: URL, progress: @escaping @Sendable (Double) -> Void) async throws -> Data
+    /// Downloads `url` into a temporary file that the caller then owns (moves or deletes).
+    func download(from url: URL, progress: @escaping @Sendable (Double) -> Void) async throws -> URL
 }
 
 enum UpdateError: LocalizedError, Equatable {
@@ -229,29 +241,75 @@ struct GitHubNetwork: UpdateNetwork {
         return data
     }
 
-    func download(from url: URL, progress: @escaping @Sendable (Double) -> Void) async throws -> Data {
-        let request = request(url)
-        // Off the main actor: the bytes are counted one by one.
-        return try await Task.detached(priority: .userInitiated) {
-            let (bytes, response) = try await URLSession.shared.bytes(for: request)
-            try Self.check(response)
-            let expected = response.expectedContentLength
-            var data = Data()
-            if expected > 0 { data.reserveCapacity(Int(expected)) }
-            var chunk: [UInt8] = []
-            chunk.reserveCapacity(1 << 16)
-            for try await byte in bytes {
-                chunk.append(byte)
-                if chunk.count == 1 << 16 {
-                    data.append(contentsOf: chunk)
-                    chunk.removeAll(keepingCapacity: true)
-                    if expected > 0 { progress(min(1, Double(data.count) / Double(expected))) }
-                }
+    /// Straight to a file, by the system's downloader: the zip is never held in memory, and its
+    /// progress comes from the bytes written.
+    func download(from url: URL, progress: @escaping @Sendable (Double) -> Void) async throws -> URL {
+        try await FileDownload(progress: progress).run(request(url))
+    }
+}
+
+/// One download to a temporary file, with its progress (URLSession's download task).
+private final class FileDownload: NSObject, URLSessionDownloadDelegate, @unchecked Sendable {
+    private let progress: @Sendable (Double) -> Void
+    /// Guards the three below (the session calls from its own queue).
+    private let lock = NSLock()
+    private var continuation: CheckedContinuation<URL, Error>?
+    private var file: URL?
+    private var failure: Error?
+
+    init(progress: @escaping @Sendable (Double) -> Void) {
+        self.progress = progress
+    }
+
+    func run(_ request: URLRequest) async throws -> URL {
+        let session = URLSession(configuration: .ephemeral, delegate: self, delegateQueue: nil)
+        defer { session.finishTasksAndInvalidate() }
+        return try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { continuation in
+                lock.withLock { self.continuation = continuation }
+                session.downloadTask(with: request).resume()
             }
-            data.append(contentsOf: chunk)
+        } onCancel: {
+            session.invalidateAndCancel()
+        }
+    }
+
+    func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask, didWriteData bytesWritten: Int64,
+                    totalBytesWritten: Int64, totalBytesExpectedToWrite: Int64) {
+        guard totalBytesExpectedToWrite > 0 else { return }
+        progress(min(1, Double(totalBytesWritten) / Double(totalBytesExpectedToWrite)))
+    }
+
+    /// The file given here is deleted when this returns: it is moved to a temporary file of our own.
+    func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask, didFinishDownloadingTo location: URL) {
+        if let http = downloadTask.response as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
+            lock.withLock { failure = UpdateError.http(http.statusCode) }
+            return
+        }
+        let kept = FileManager.default.temporaryDirectory.appendingPathComponent("update-\(UUID().uuidString).zip")
+        do {
+            try FileManager.default.moveItem(at: location, to: kept)
+            lock.withLock { file = kept }
+        } catch {
+            lock.withLock { failure = error }
+        }
+    }
+
+    func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
+        let (continuation, file, failure) = lock.withLock {
+            let taken = (self.continuation, self.file, self.failure)
+            self.continuation = nil
+            return taken
+        }
+        if let problem = failure ?? error {
+            if let file { try? FileManager.default.removeItem(at: file) }
+            continuation?.resume(throwing: problem)
+        } else if let file {
             progress(1)
-            return data
-        }.value
+            continuation?.resume(returning: file)
+        } else {
+            continuation?.resume(throwing: URLError(.cannotCreateFile))
+        }
     }
 }
 
@@ -345,22 +403,26 @@ final class UpdateChecker {
         if case .running = download { return }
         download = .running(0)
         do {
-            let data = try await network.download(from: zip.browserDownloadURL) { [weak self] fraction in
+            let file = try await network.download(from: zip.browserDownloadURL) { [weak self] fraction in
                 Task { @MainActor in
                     guard let self, case .running = self.download else { return }
                     self.download = .running(fraction)
                 }
             }
+            // The temporary file goes away whatever happens next, unless it was moved into place.
+            defer { try? FileManager.default.removeItem(at: file) }
             if let checksum = release.checksum {
                 let text = String(decoding: try await network.data(from: checksum.browserDownloadURL), as: UTF8.self)
-                guard let expected = UpdateCheck.expectedChecksum(text), expected == UpdateCheck.sha256(data) else {
+                let actual = try await Task.detached(priority: .userInitiated) { try UpdateCheck.sha256(fileAt: file) }.value
+                guard let expected = UpdateCheck.expectedChecksum(text), expected == actual else {
                     throw UpdateError.checksumMismatch
                 }
             }
             guard let folder = downloadsFolder() else { throw UpdateError.noDownloadsFolder }
             let baseName = (zip.name as NSString).deletingPathExtension
             let destination = ExportService.uniqueURL(in: folder, baseName: baseName, pathExtension: "zip")
-            try data.write(to: destination, options: .withoutOverwriting)
+            // Never over an existing file: moving fails if one is there.
+            try FileManager.default.moveItem(at: file, to: destination)
             download = .finished(destination)
         } catch {
             download = .failed(error.localizedDescription)

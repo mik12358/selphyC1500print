@@ -23,8 +23,7 @@ struct PrintQueueView: View {
                 .padding(Design.l)
             }
             Divider()
-            StatusLine(text: model.status ?? store.storageWarning ?? defaultStatus,
-                       kind: model.isPrinting ? .progress : (model.status != nil ? model.statusKind : (store.storageWarning != nil ? .warning : .info)))
+            StatusLine(text: statusText, kind: statusKind)
                 .padding(.horizontal, Design.l)
                 .padding(.vertical, Design.s)
         }
@@ -37,6 +36,19 @@ struct PrintQueueView: View {
         } message: {
             Text(tr("The printed sheets kept for printing again are deleted. The queue, the originals and the saved copies are not touched."))
         }
+    }
+
+    /// The latest message, and any problem with the stored queue and history next to it (it
+    /// stays until the problem is gone, also after other messages).
+    private var statusText: String {
+        let parts = [model.status, store.storageWarning].compactMap { $0 }
+        return parts.isEmpty ? defaultStatus : parts.joined(separator: " ")
+    }
+
+    private var statusKind: MessageKind {
+        if model.isPrinting { return .progress }
+        let kind = model.status != nil ? model.statusKind : .info
+        return store.storageWarning != nil && (kind == .info || kind == .success) ? .warning : kind
     }
 
     private var defaultStatus: String {
@@ -70,10 +82,10 @@ struct PrintQueueView: View {
                     RecordRow(record: record, sheetURL: store.sheetURL(record.id)) {
                         Button { store.move(record.id, by: -1) } label: { Image(systemName: "chevron.up") }
                             .help(tr("Move up"))
-                            .disabled(index == 0)
+                            .disabled(index == 0 || model.isPrinting)
                         Button { store.move(record.id, by: 1) } label: { Image(systemName: "chevron.down") }
                             .help(tr("Move down"))
-                            .disabled(index == queue.count - 1)
+                            .disabled(index == queue.count - 1 || model.isPrinting)
                         Button {
                             Task { await model.printQueue([record.id], settings: settings, in: NSApp.keyWindow) }
                         } label: { Image(systemName: "printer") }
@@ -81,6 +93,8 @@ struct PrintQueueView: View {
                             .disabled(model.isPrinting)
                         Button { store.remove([record.id]) } label: { Image(systemName: "trash") }
                             .help(tr("Remove from the queue"))
+                            // Not while the queue prints: a sheet sent would leave the history.
+                            .disabled(model.isPrinting)
                     }
                 }
             }

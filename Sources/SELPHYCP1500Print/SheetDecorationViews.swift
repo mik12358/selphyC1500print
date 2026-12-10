@@ -109,7 +109,14 @@ struct DecoratedSheetPreview: View {
             }
         }
         .task(id: Key(decoration: decoration, layout: layout, image: ObjectIdentifier(image))) {
-            rendered = await Self.render(image: image, layout: layout, decoration: decoration)
+            // While a caption is typed, every key changes the sheet: wait for a pause, so that
+            // only the last text is drawn (a task replaced by a newer one is cancelled here).
+            if rendered != nil {
+                try? await Task.sleep(for: .milliseconds(250))
+                if Task.isCancelled { return }
+            }
+            let sheet = await Self.render(image: image, layout: layout, decoration: decoration)
+            if !Task.isCancelled { rendered = sheet }
         }
     }
 

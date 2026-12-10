@@ -26,6 +26,38 @@ checklist in `Documentation/RELEASE.md` is fully ticked.
 - Frame colours and artwork are drawn in sRGB and not corrected with the printer profile; the
   photo's colour pipeline is unchanged.
 
+### Fixed (1.2: robustness, no new features)
+- A print started while the sheets of an earlier one were still printing stopped the app from
+  following them: they stayed *Sent* in the history and the ink and paper of a sheet that did not
+  print were not given back. Every print is now followed to its end (the newest one speaks in the
+  status line), also past a sheet that did not print.
+- Two sheets with the same title (the same photo printed twice, a sheet printed again) could be
+  matched to the same print job: each sheet now takes its own job (the oldest one since it was
+  sent that no other sheet follows) and follows it by its id.
+- Sheets queued or printed while the chosen folder of the queue and history could not be reached
+  stayed in the app's own folder, out of sight, once the folder was back: they now return to it.
+- Warnings about the stored queue and history (folder not reachable, list not readable) are no
+  longer hidden by the next save or by the next message in the status line.
+- While the queue prints, its sheets cannot be moved or removed (a sheet being printed could leave
+  the history).
+- One record of the stored list that cannot be read no longer empties the queue and history: only
+  that record is left out, and the old file is kept aside.
+- The outline of a frame's gold text no longer force-casts the font of a text run.
+- The date of a photo is read from the file's primary image (some HEIC files hold other images first).
+
+### Changed (1.2: performance and memory)
+- *Add to Print Queue* makes and stores the sheets one at a time off the main thread, with progress
+  in the status line: the window no longer freezes.
+- Printing the queue reads each stored sheet when its turn comes instead of all of them first.
+- Sheets of two or four photos make each photo into a bitmap only when its place is drawn, and the
+  photos are no longer kept decoded during the print operation: one large photo at full size at a
+  time instead of all of them. The sheets are the same, dot for dot (tested).
+- The framed preview waits for a pause while a caption is typed instead of redrawing the whole
+  sheet at every key.
+- The update download goes straight to a file and its SHA-256 is computed a megabyte at a time,
+  instead of reading the zip one byte at a time into memory.
+- The AirDrop watch lists the watched folder once per check instead of twice.
+
 ## [1.2.0] - 2026-12-09 (experimental branch, not released from main)
 Built on 1.1.0 (which includes 1.0.2): print queue, history and ink and paper count. Captions,
 dates and frames are not in it yet.

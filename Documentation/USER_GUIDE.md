@@ -196,8 +196,10 @@ own colours are drawn as they are, without the printer correction.
 
 Before printing, the app looks at the printer's queue: a paused queue, no paper, an empty ink
 cassette or a printer that cannot be reached are reported, and you can still print anyway. After
-sending, the status line follows each copy until it has come out, or says why it stopped. If the
-state of the queue cannot be read, printing works as before, without these checks.
+sending, the status line follows each copy until it has come out, or says why it stopped. A new
+print does not stop the app from following the earlier one: the history still records how each of
+its sheets ended. If the state of the queue cannot be read, printing works as before, without
+these checks.
 
 ### Print queue, history, ink and paper
 
@@ -208,8 +210,9 @@ print and what you want to print later.
   queue* in the banner of the copies) keeps the sheets as they would print now: the printer's own
   raster, made with the current settings (intent, BPC, photos per sheet, placement) for the
   printer and paper the print dialog would propose. They stay in the queue across launches, also
-  after the temporary copies are removed. Change their order with the arrows, print one, or
-  **Print n sheets…** to print them all in order.
+  after the temporary copies are removed; the window stays usable while they are made. Change
+  their order with the arrows, print one, or **Print n sheets…** to print them all in order
+  (while the queue prints, its sheets cannot be moved or removed).
 - **History.** Every sheet printed from the main window or from the queue is listed with its
   photos, settings, printer, paper and time, and whether it came out (*Printed*), did not
   (*Not printed*, with the reason) or could not be followed (*Sent*). **Print again…** sends the
@@ -236,7 +239,9 @@ In **Settings > Files > Print queue and history** you can choose another folder:
 in a subfolder named "SELPHY CP1500 Print records" inside it, and moves what it already has there
 (a list found there from an earlier choice is kept and merged). *Use the app's folder* moves them
 back. If the chosen folder cannot be reached at launch (a disk not connected), the app's own
-folder is used until it is back, and the window says so. In the same section, choose how many
+folder is used until it is back, and the window says so; the sheets queued or printed meanwhile
+return to the chosen folder at the next launch that reaches it. If a line of the stored list
+cannot be read, only that line is left out (the old file is kept aside and the window says so). In the same section, choose how many
 printed sheets are kept for printing again (15 by default); lowering the number deletes the
 oldest kept sheets at once. Deleting a line or clearing the history deletes only the sheets kept
 there, never the originals or the copies you saved.

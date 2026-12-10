@@ -50,8 +50,10 @@ struct AirDropWatcher {
     /// is open; any other photo gets `markWait` seconds for its mark before it is left alone.
     mutating func scan(now: Date = Date()) -> [URL] {
         var ready: [URL] = []
-        lastScanReadable = (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) != nil
-        for url in Self.entries(in: folder) where !seen.contains(url.path) {
+        // The folder is listed once per scan (Downloads can hold thousands of items).
+        let listed = Self.listing(of: folder)
+        lastScanReadable = listed != nil
+        for url in listed ?? [] where !seen.contains(url.path) {
             let path = url.path
             let size = Self.size(of: url)
             if size == 0 && pending[path] == nil && PhotoImport.isSupported(url) { bornEmpty.insert(path) }
@@ -77,11 +79,16 @@ struct AirDropWatcher {
     /// minutes (AirDrop can put several items received together into a folder of their own).
     /// Hidden files and partial downloads are skipped.
     static func entries(in folder: URL, now: Date = Date()) -> [URL] {
+        listing(of: folder, now: now) ?? []
+    }
+
+    /// The same, nil when the folder cannot be listed.
+    static func listing(of folder: URL, now: Date = Date()) -> [URL]? {
         let files = FileManager.default
         let options: FileManager.DirectoryEnumerationOptions = [.skipsHiddenFiles, .skipsPackageDescendants]
         let keys: [URLResourceKey] = [.isDirectoryKey, .contentModificationDateKey]
         guard let top = try? files.contentsOfDirectory(at: folder, includingPropertiesForKeys: keys, options: options) else {
-            return []
+            return nil
         }
         var result: [URL] = []
         for url in top where !["download", "crdownload", "part"].contains(url.pathExtension.lowercased()) {

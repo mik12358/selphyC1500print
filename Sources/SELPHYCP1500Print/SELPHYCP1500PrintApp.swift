@@ -40,8 +40,18 @@ struct SELPHYCP1500PrintApp: App {
         _settings = State(initialValue: settings)
         let records: PrintRecordStore
         do {
-            records = PrintRecordStore(folder: PrintRecordStore.folder(in: try settings.printRecordsFolder()),
-                                       keptSheets: settings.keptSheetsForReprint)
+            let chosen = try settings.printRecordsFolder()
+            records = PrintRecordStore(folder: PrintRecordStore.folder(in: chosen), keptSheets: settings.keptSheetsForReprint)
+            // Sheets queued or printed while the chosen folder could not be reached (at an
+            // earlier launch) were kept in the app's own folder: they come back into the list.
+            if chosen != nil, let own = PrintRecordStore.defaultFolder {
+                do {
+                    try records.takeIn(from: own)
+                } catch {
+                    records.warn(trf("The sheets kept in the app's own folder while the chosen folder could not be reached could not be moved back: %@",
+                                     error.localizedDescription))
+                }
+            }
         } catch {
             // The chosen folder is not reachable (a disk not connected): the app's own folder for now.
             records = PrintRecordStore(keptSheets: settings.keptSheetsForReprint)

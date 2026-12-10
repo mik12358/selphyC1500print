@@ -11,11 +11,13 @@ struct StubNetwork: UpdateNetwork {
         return data
     }
 
-    func download(from url: URL, progress: @escaping @Sendable (Double) -> Void) async throws -> Data {
+    func download(from url: URL, progress: @escaping @Sendable (Double) -> Void) async throws -> URL {
         let data = try await data(from: url)
         progress(0.5)
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent("stub-download-\(UUID().uuidString).zip")
+        try data.write(to: file)
         progress(1)
-        return data
+        return file
     }
 }
 
@@ -208,6 +210,15 @@ final class UpdateCheckTests: XCTestCase {
                                     network: StubNetwork(answers: [UpdateCheck.releasesURL: Data("<html>".utf8)]))
         await garbled.checkNow()
         guard case .failed = garbled.status else { return XCTFail("\(garbled.status)") }
+    }
+
+    func testTheChecksumOfAFileIsReadInPiecesAndMatchesTheWholeData() throws {
+        var data = Data(count: (1 << 20) * 2 + 12345)
+        for index in data.indices { data[index] = UInt8(truncatingIfNeeded: index &* 31 &+ 7) }
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent("checksum-\(UUID().uuidString).bin")
+        try data.write(to: file)
+        defer { try? FileManager.default.removeItem(at: file) }
+        XCTAssertEqual(try UpdateCheck.sha256(fileAt: file), UpdateCheck.sha256(data))
     }
 
     func testTheDownloadIsVerifiedAndNeverOverwritesAFile() async throws {

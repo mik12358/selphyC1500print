@@ -47,8 +47,12 @@ struct ContentView: View {
     @State private var generatedCopies: [URL] = []
     @State private var printService = PrintService()
     @State private var isPrinting = false
+    /// Sheets are being made and stored for the print queue.
+    @State private var isQueueing = false
     /// Follows the copies last sent until they are printed (cancelled by the next print).
-    @State private var followingPrint: Task<Void, Never>?
+    /// Counts the prints: only the newest one speaks in the status line while it is followed
+    /// (earlier ones are still followed to their end, so that the history says how they ended).
+    @State private var printRun = 0
     @State private var generatedFolder: URL?
     @State private var generatedSummary = ""
     @State private var showingSaveFolderPicker = false
@@ -206,10 +210,10 @@ struct ContentView: View {
     private var actions: MainWindowActions {
         MainWindowActions(
             addPhotos: { showingPhotoPicker = true },
-            generate: generateUnavailableReason == nil && !isPreparing ? { prepareCopies() } : nil,
+            generate: generateUnavailableReason == nil && !isPreparing && !isQueueing ? { prepareCopies() } : nil,
             save: generatedCopies.isEmpty || copiesOutdated ? nil : { saveCopies() },
-            print: generatedCopies.isEmpty || isPrinting || copiesOutdated ? nil : { printCopies() },
-            addToQueue: generatedCopies.isEmpty || isPrinting || copiesOutdated || records == nil ? nil : { addToQueue() }
+            print: generatedCopies.isEmpty || isPrinting || isQueueing || copiesOutdated ? nil : { printCopies() },
+            addToQueue: generatedCopies.isEmpty || isPrinting || isQueueing || copiesOutdated || records == nil ? nil : { addToQueue() }
         )
     }
 
@@ -241,7 +245,7 @@ struct ContentView: View {
             Button { printCopies() } label: {
                 Label(tr("Print…"), systemImage: "printer")
             }
-            .disabled(generatedCopies.isEmpty || isPrinting || copiesOutdated)
+            .disabled(generatedCopies.isEmpty || isPrinting || isQueueing || copiesOutdated)
             .help(tr("Print the corrected copies on the SELPHY (Command-P)"))
             saveMenu
         }
@@ -371,7 +375,7 @@ struct ContentView: View {
                     if records != nil {
                         Button(tr("Add to print queue")) { addToQueue() }
                             .buttonStyle(.link)
-                            .disabled(copiesOutdated || isPrinting)
+                            .disabled(copiesOutdated || isPrinting || isQueueing)
                             .help(tr("Keeps the sheets, exactly as they would print now, in the print queue (Option-Command-P)"))
                     }
                     Button(tr("Show in Finder")) {
@@ -490,10 +494,11 @@ struct ContentView: View {
     /// Sends the generated copies to the macOS print dialog (AirPrint is the only path for the
     /// CP1500), keeps each sheet sent in the history, then follows them until they are printed.
     private func printCopies() {
-        guard !generatedCopies.isEmpty, !isPrinting else { return }
+        guard !generatedCopies.isEmpty, !isPrinting, !isQueueing else { return }
         if !PrintAlerts.confirmNotice(settings: settings) { return }
         isPrinting = true
-        followingPrint?.cancel()
+        printRun += 1
+        let run = printRun
         let fit = settings.printFit
         let layout = settings.photosPerSheet
         let sheets = copySheets.filter { $0.contains { $0 != nil } }
@@ -516,8 +521,9 @@ struct ContentView: View {
             for sheet in outcome.sent {
                 guard let records, let raster = sheet.raster, let area = sheet.area else { recorded.append(nil); continue }
                 do {
-                    let entry = try records.add(record(title: sheet.title, files: sheet.files, printer: sheet.printer, paper: sheet.paper,
-                                                       area: area, state: .sent, sent: sheet.sentAt), sheet: raster)
+                    let entry = try await records.add(record(title: sheet.title, files: sheet.files, printer: sheet.printer,
+                                                             paper: sheet.paper, area: area, state: .sent, sent: sheet.sentAt),
+                                                      writing: raster)
                     recorded.append(entry.id)
                 } catch {
                     recorded.append(nil)
@@ -544,40 +550,70 @@ struct ContentView: View {
             }
             isPrinting = false
             let sent = outcome.sent
-            if !sent.isEmpty { followingPrint = Task { await follow(sent, records: recorded) } }
+            if !sent.isEmpty { Task { await follow(sent, records: recorded, run: run) } }
         }
     }
 
     /// Keeps the sheets of the copies on hand in the print queue, made now exactly as printing
-    /// them now would make them (for the printer and paper the print dialog would propose).
+    /// them now would make them (for the printer and paper the print dialog would propose). The
+    /// sheets are made and stored one at a time, off the main thread: the window stays responsive.
     private func addToQueue() {
-        guard let records, !generatedCopies.isEmpty, !isPrinting, !copiesOutdated else { return }
-        let sheets = copySheets
-        do {
-            let prepared = try printService.prepareSheets(sheets, fit: settings.printFit, layout: settings.photosPerSheet,
-                                                          remembered: settings.printChoice, positions: copyCropPositions,
-                                                          decorations: decorations(for: sheets))
-            for sheet in prepared {
-                try records.add(record(title: sheet.title, files: sheet.files, printer: sheet.printer, paper: sheet.paper,
-                                       area: sheet.area, state: .queued, sent: nil), sheet: sheet.raster)
+        guard let records, !generatedCopies.isEmpty, !isPrinting, !isQueueing, !copiesOutdated else { return }
+        let sheets = copySheets.filter { $0.contains { $0 != nil } }
+        guard !sheets.isEmpty else { return }
+        let sheetDecorations = decorations(for: sheets)
+        let positions = copyCropPositions
+        let fit = settings.printFit
+        let layout = settings.photosPerSheet
+        let target = printService.sheetTarget(remembered: settings.printChoice)
+        // The record of each sheet is made now, with the settings of the copies on hand.
+        let made = sheets.map { places in
+            record(title: "", files: places.compactMap { $0 }, printer: target.printer, paper: target.paper, area: target.area,
+                   state: .queued, sent: nil)
+        }
+        isQueueing = true
+        Task {
+            var added = 0
+            do {
+                for (index, places) in sheets.enumerated() {
+                    statusMessage = trf("Adding sheet %d of %d to the print queue…", index + 1, sheets.count)
+                    statusKind = .progress
+                    let position = places.compactMap { $0 }.first.flatMap { positions[$0] } ?? .centre
+                    guard let sheet = try await PrintService.prepareSheet(places, fit: fit, layout: layout, position: position,
+                                                                          decoration: sheetDecorations[index], target: target)
+                    else { continue }
+                    var entry = made[index]
+                    entry.title = sheet.title
+                    try await records.add(entry, writing: sheet.raster)
+                    added += 1
+                }
+                statusMessage = trn(added, one: "Added 1 sheet to the print queue (Window > Print Queue and History).",
+                                    other: "Added %d sheets to the print queue (Window > Print Queue and History).")
+                statusKind = .success
+            } catch {
+                statusMessage = trf("The sheets could not be added to the print queue: %@", error.localizedDescription)
+                if added > 0 {
+                    statusMessage += " " + trn(added, one: "1 sheet was added before the problem.",
+                                               other: "%d sheets were added before the problem.")
+                }
+                statusKind = .error
             }
-            statusMessage = trn(prepared.count, one: "Added 1 sheet to the print queue (Window > Print Queue and History).",
-                                other: "Added %d sheets to the print queue (Window > Print Queue and History).")
-            statusKind = .success
-        } catch {
-            statusMessage = trf("The sheets could not be added to the print queue: %@", error.localizedDescription)
-            statusKind = .error
+            isQueueing = false
         }
     }
 
     /// Reports in the status line how the sent copies print, until the last one is out, and
-    /// records in the history how each ended.
-    private func follow(_ sheets: [PrintService.SentSheet], records ids: [PrintRecord.ID?]) async {
+    /// records in the history how each ended. Every sheet is followed, also after one that did not
+    /// print; a newer print takes the status line over (`run`), but this one is still followed.
+    private func follow(_ sheets: [PrintService.SentSheet], records ids: [PrintRecord.ID?], run: Int) async {
+        let several = sheets.count > 1 && sheets.contains(where: { $0.files.count > 1 })
+        var notPrinted: [String] = []
+        var unfollowed = 0
         for (index, sheet) in sheets.enumerated() {
             let id = index < ids.count ? ids[index] : nil
             let result = await PrintMonitor.follow(sheet) { progress in
-                guard case .printing(let explanation) = progress else { return }
-                let line = sheets.count > 1 && sheets.contains(where: { $0.files.count > 1 })
+                guard case .printing(let explanation) = progress, printRun == run else { return }
+                let line = several
                     ? trf("Printing sheet %d of %d…", index + 1, sheets.count)
                     : trf("Printing copy %d of %d…", index + 1, sheets.count)
                 statusMessage = explanation.map { line + " " + $0 } ?? line
@@ -586,25 +622,27 @@ struct ContentView: View {
             switch result {
             case .completed:
                 if let id { records?.markFinished(id, printed: true) }
-                continue
             case .failed(let reason):
                 if let id { records?.markFinished(id, printed: false, problem: reason) }
-                statusMessage = sheet.files.count > 1
+                notPrinted.append(sheet.files.count > 1
                     ? trf("Sheet %d of %d was not printed: %@", index + 1, sheets.count, reason)
-                    : trf("Copy %d of %d was not printed: %@", index + 1, sheets.count, reason)
-                statusKind = .error
-                return
+                    : trf("Copy %d of %d was not printed: %@", index + 1, sheets.count, reason))
             case .printing, .unknown:
-                // Cannot be followed (or no longer followed): the status line keeps "sent".
-                return
+                // Cannot be followed: the status line keeps "sent"; the next sheets are still followed.
+                unfollowed += 1
             }
         }
-        statusMessage = sheets.contains(where: { $0.files.count > 1 })
-            ? trn(sheets.count, one: "1 sheet printed.", other: "%d sheets printed.")
-            : trn(sheets.count, one: "1 copy printed.", other: "%d copies printed.")
-        statusKind = .success
+        guard printRun == run else { return }
+        if !notPrinted.isEmpty {
+            statusMessage = notPrinted.joined(separator: " ")
+            statusKind = .error
+        } else if unfollowed == 0 {
+            statusMessage = sheets.contains(where: { $0.files.count > 1 })
+                ? trn(sheets.count, one: "1 sheet printed.", other: "%d sheets printed.")
+                : trn(sheets.count, one: "1 copy printed.", other: "%d copies printed.")
+            statusKind = .success
+        }
     }
-
 
     private func saveToRememberedFolder() {
         do {
@@ -741,6 +779,8 @@ struct ContentView: View {
     }
 
     private func prepareCopies() {
+        // Not while sheets are made for the queue from the copies on hand.
+        guard !isQueueing else { return }
         do {
             guard let profileURL = try settings.resolveProfileURL() else {
                 statusMessage = tr("First select the Farbenwerk ICC profile.")

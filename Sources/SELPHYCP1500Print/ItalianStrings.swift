@@ -940,5 +940,14 @@ enum ItalianStrings {
         "border %@ / %@ mm": "bordo %@ / %@ mm",
         "With a frame the whole photo is always printed, made smaller.": "Con una cornice la foto viene sempre stampata intera, rimpicciolita.",
         "The selected photo in its frame; the other photos take the same frame.": "La foto selezionata nella sua cornice; le altre foto hanno la stessa cornice.",
+        // 1.2 robustness
+        "Adding sheet %d of %d to the print queue…": "Aggiunta del foglio %d di %d alla coda di stampa…",
+        "1 sheet was added before the problem.": "Prima del problema è stato aggiunto 1 foglio.",
+        "%d sheets were added before the problem.": "Prima del problema sono stati aggiunti %d fogli.",
+        "1 sheet kept in the app's own folder while the chosen folder could not be reached is back in the print queue and history.": "1 foglio conservato nella cartella dell'app mentre la cartella scelta non era raggiungibile è tornato nella coda di stampa e nello storico.",
+        "%d sheets kept in the app's own folder while the chosen folder could not be reached are back in the print queue and history.": "%d fogli conservati nella cartella dell'app mentre la cartella scelta non era raggiungibile sono tornati nella coda di stampa e nello storico.",
+        "The sheets kept in the app's own folder while the chosen folder could not be reached could not be moved back: %@": "I fogli conservati nella cartella dell'app mentre la cartella scelta non era raggiungibile non sono stati riportati indietro: %@",
+        "1 sheet of the print queue and history could not be read and was left out. The old file was kept as “%@”.": "1 foglio della coda di stampa e dello storico non è leggibile ed è stato escluso. Il vecchio file è stato conservato come “%@”.",
+        "%d sheets of the print queue and history could not be read and were left out. The old file was kept as “%@”.": "%d fogli della coda di stampa e dello storico non sono leggibili e sono stati esclusi. Il vecchio file è stato conservato come “%@”.",
     ]
 }
