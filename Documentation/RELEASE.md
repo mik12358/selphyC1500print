@@ -46,8 +46,9 @@ every release's notes.
   without the macOS jobs (`CLAUDE.md`, the working rules for Claude sessions, counts as documentation).
 - The macOS jobs run side by side: `test` (the Swift tests that compute, in parallel, one
   process per test), `windows` (the tests that open windows, one after another as before),
-  `package` (the .app) and, on `next` and pull requests, `snapshots` (the windows rendered for
-  design review, published to the `ui-snapshots` branch). The classes that open windows are named once, in the
+  then, on `next` and pull requests, the window snapshots (the windows rendered for design review,
+  published to the `ui-snapshots` branch) with the build it has already made) and `package` (the
+  .app). The classes that open windows are named once, in the
   workflow's `WINDOW_TESTS`; each job checks that every test it owns ran exactly once, so no test
   can be lost between the two. Timings and model checks printed by the tests are collected through
   `SELPHY_TEST_DIAGNOSTICS` into the summary annotation.

@@ -5,6 +5,12 @@ checklist in `Documentation/RELEASE.md` is fully ticked.
 
 ## [Unreleased]
 
+### Changed
+- **CI** (owner, 2026-12-10): a commit already verified on `next` is again reused on `main` and
+  by the release (for 1.0.3 the run on `next` was not found and everything was built twice); the
+  window snapshots are rendered in the job `windows` with the build it has already made, so every
+  run uses one macOS runner less. Same checks as before.
+
 ## [1.0.3] - 2026-12-09
 The project moved to github.com/mik12358/selphyC1500print: the update check and the app's links now point there.
 
