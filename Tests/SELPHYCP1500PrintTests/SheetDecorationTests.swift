@@ -36,14 +36,35 @@ final class SheetDecorationTests: XCTestCase {
         XCTAssertEqual(SheetStyle.Group.allCases.flatMap(\.styles).count, SheetStyle.allCases.count)
         XCTAssertEqual(SheetStyle.Group.noFrame.styles, [.plain])
         XCTAssertTrue(SheetStyle.Group.allCases.allSatisfy { !$0.styles.isEmpty }, "no empty submenu")
+        XCTAssertEqual(SheetStyle.Group.allCases.count, 7, "a new submenu needs its own frame tests below")
         XCTAssertEqual(SheetStyle.stampPostmark.usesPlace, true)
         XCTAssertEqual(SheetStyle.washi.usesCaption, false)
     }
 
+    // The two checks below draw every frame at print size: one test per submenu, so that the
+    // parallel runner in CI spreads them over its processes (one test of all the frames took
+    // a minute and a half and ran last). Every style belongs to a submenu (testEveryStyleHasADesign).
+
+    func testEveryCaptionLeavesThePhotoUntouched() throws { try checkPhotoUntouched(SheetStyle.Group.captions.styles) }
+    func testEveryStampLeavesThePhotoUntouched() throws { try checkPhotoUntouched(SheetStyle.Group.stamps.styles) }
+    func testEveryClassicFrameLeavesThePhotoUntouched() throws { try checkPhotoUntouched(SheetStyle.Group.classic.styles) }
+    func testTheCalendarLeavesThePhotoUntouched() throws { try checkPhotoUntouched(SheetStyle.Group.calendar.styles) }
+    func testEveryChristmasFrameLeavesThePhotoUntouched() throws { try checkPhotoUntouched(SheetStyle.Group.christmas.styles) }
+    func testEveryOccasionFrameLeavesThePhotoUntouched() throws { try checkPhotoUntouched(SheetStyle.Group.occasions.styles) }
+
+    func testWholeSheetsWithoutFrameHaveThePrintableSizeAndAreTheSameEveryTime() throws { try checkWholeSheets(SheetStyle.Group.noFrame.styles) }
+    func testWholeSheetsWithCaptionsHaveThePrintableSizeAndAreTheSameEveryTime() throws { try checkWholeSheets(SheetStyle.Group.captions.styles) }
+    func testWholeSheetsWithStampsHaveThePrintableSizeAndAreTheSameEveryTime() throws { try checkWholeSheets(SheetStyle.Group.stamps.styles) }
+    func testWholeSheetsWithClassicFramesHaveThePrintableSizeAndAreTheSameEveryTime() throws { try checkWholeSheets(SheetStyle.Group.classic.styles) }
+    func testWholeCalendarSheetsHaveThePrintableSizeAndAreTheSameEveryTime() throws { try checkWholeSheets(SheetStyle.Group.calendar.styles) }
+    func testWholeChristmasSheetsHaveThePrintableSizeAndAreTheSameEveryTime() throws { try checkWholeSheets(SheetStyle.Group.christmas.styles) }
+    func testWholeOccasionSheetsHaveThePrintableSizeAndAreTheSameEveryTime() throws { try checkWholeSheets(SheetStyle.Group.occasions.styles) }
+
     /// Every frame, on a place that lies like the photo: the photo's pixels in the framed place
     /// are exactly the photo scaled to the window the frame leaves.
-    func testEveryFrameLeavesThePhotoUntouched() throws {
-        for style in SheetStyle.allCases where style != .plain {
+    private func checkPhotoUntouched(_ styles: [SheetStyle]) throws {
+        XCTAssertFalse(styles.isEmpty)
+        for style in styles where style != .plain {
             for (layout, source) in [(SheetLayout.one, photo(width: 400, height: 600)), (.two, photo(width: 600, height: 400)),
                                      (.four, photo(width: 300, height: 450))] {
                 let painter = SheetPainter(decoration: decoration(style), layout: layout)
@@ -76,9 +97,10 @@ final class SheetDecorationTests: XCTestCase {
         }
     }
 
-    func testWholeSheetsHaveThePrintableSizeAndAreTheSameEveryTime() throws {
+    private func checkWholeSheets(_ styles: [SheetStyle]) throws {
+        XCTAssertFalse(styles.isEmpty)
         let landscape = photo(width: 600, height: 400)
-        for style in SheetStyle.allCases {
+        for style in styles {
             for layout in SheetLayout.allCases {
                 let places = Array(repeating: Optional(landscape), count: layout.rawValue)
                 let a = try PrintRaster.renderDecorated(places: places, layout: layout, area: postcard, fit: .fit, decoration: decoration(style))
