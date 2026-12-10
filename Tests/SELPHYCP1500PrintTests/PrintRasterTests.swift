@@ -259,4 +259,21 @@ final class PrintRasterTests: XCTestCase {
         }
         XCTAssertEqual(largest, 0, "\(differing) values differ: the job resamples or converts the picture")
     }
+
+    // MARK: Turned while resampled (1.2)
+
+    func testTurningWhileResamplingGivesTheSameDotsAsTurningFirst() throws {
+        for (width, height, targetWidth, targetHeight) in [(90, 60, 40, 61), (37, 23, 23, 37), (64, 48, 120, 160), (50, 30, 30, 50)] {
+            var state: UInt64 = UInt64(width * 1000 + height)
+            var pixels = [UInt8](repeating: 255, count: width * height * 4)
+            for index in pixels.indices where index % 4 != 3 {
+                state = state &* 6364136223846793005 &+ 1442695040888963407
+                pixels[index] = UInt8(truncatingIfNeeded: state >> 33)
+            }
+            let bitmap = PrintRaster.Bitmap(width: width, height: height, pixels: pixels)
+            let expected = try PrintRaster.resampled(PrintRaster.turned(bitmap), width: targetWidth, height: targetHeight)
+            let made = try PrintRaster.resampled(bitmap, turningFirst: true, width: targetWidth, height: targetHeight)
+            XCTAssertEqual(made, expected, "\(width)x\(height) -> \(targetWidth)x\(targetHeight)")
+        }
+    }
 }

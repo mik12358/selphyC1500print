@@ -57,9 +57,12 @@ enum PrintQueue {
     }
 
     /// The user's jobs on a queue, newest first; nil when the print system could not be asked.
-    static func jobs(on queue: String) -> [Job]? {
+    static func jobs(on queue: String, activeOnly: Bool = false) -> [Job]? {
         var buffer = [selphy_job_info](repeating: selphy_job_info(), count: 200)
-        let count = buffer.withUnsafeMutableBufferPointer { selphy_queue_jobs(queue, $0.baseAddress, Int32($0.count)) }
+        let count = buffer.withUnsafeMutableBufferPointer {
+            activeOnly ? selphy_queue_active_jobs(queue, $0.baseAddress, Int32($0.count))
+                       : selphy_queue_jobs(queue, $0.baseAddress, Int32($0.count))
+        }
         guard count >= 0 else { return nil }
         return buffer.prefix(Int(count)).map { job in
             let state: Job.State = switch job.state {
@@ -81,14 +84,23 @@ enum PrintQueue {
     /// The job made by printing `title` at `sent`: the oldest job with that title, not older than
     /// the sending, that no other sheet has taken (`taken`: job ids). Two sheets with the same
     /// title (the same photo printed twice, a sheet printed again) each get their own job.
+    /// The whole history is read here (a job that already finished must be found too), but only
+    /// until the sheet's job is found: from then on it is followed by id (`job(id:on:)`).
     static func job(titled title: String, on queue: String, sentAt sent: Date, excluding taken: Set<Int> = []) -> Job?? {
         guard let jobs = jobs(on: queue) else { return nil }
         return .some(matchingJob(in: jobs, titled: title, sentAt: sent, excluding: taken))
     }
 
-    /// The job with id `id`; `.some(nil)`: it is no longer listed.
+    /// The job with id `id`; `.some(nil)`: it is no longer listed. Looked for among the jobs not
+    /// finished first; the whole history is read only once it has finished.
     static func job(id: Int, on queue: String) -> Job?? {
-        guard let jobs = jobs(on: queue) else { return nil }
+        job(id: id, active: jobs(on: queue, activeOnly: true), all: { jobs(on: queue) })
+    }
+
+    /// See `job(id:on:)`: `all` is asked only when the job is not among the `active` ones.
+    static func job(id: Int, active: [Job]?, all: () -> [Job]?) -> Job?? {
+        if let found = active?.first(where: { $0.id == id }) { return .some(found) }
+        guard let jobs = all() else { return nil }
         return .some(jobs.first { $0.id == id })
     }
 

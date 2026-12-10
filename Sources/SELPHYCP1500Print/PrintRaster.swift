@@ -185,8 +185,16 @@ enum PrintRaster {
     /// Resamples to `width` x `height` with Lanczos (vImage high-quality resampling) in linear
     /// light, one channel at a time to keep the memory of a large photo low.
     static func resampled(_ bitmap: Bitmap, width: Int, height: Int) throws -> Bitmap {
-        if bitmap.width == width && bitmap.height == height { return bitmap }
-        let sourceCount = bitmap.width * bitmap.height
+        try resampled(bitmap, turningFirst: false, width: width, height: height)
+    }
+
+    /// The same as `resampled(turned(bitmap), width:height:)`, dot for dot, without making the
+    /// turned picture at full size first: the quarter turn is applied while each channel is read.
+    static func resampled(_ bitmap: Bitmap, turningFirst turn: Bool, width: Int, height: Int) throws -> Bitmap {
+        let sourceWidth = turn ? bitmap.height : bitmap.width
+        let sourceHeight = turn ? bitmap.width : bitmap.height
+        if sourceWidth == width && sourceHeight == height { return turn ? turned(bitmap) : bitmap }
+        let sourceCount = sourceWidth * sourceHeight
         let targetCount = width * height
         var out = [UInt8](repeating: 255, count: targetCount * 4)
         var plane = [Float](repeating: 0, count: sourceCount)
@@ -196,14 +204,22 @@ enum PrintRaster {
             bitmap.pixels.withUnsafeBufferPointer { src in
                 table.withUnsafeBufferPointer { lut in
                     plane.withUnsafeMutableBufferPointer { dst in
-                        for index in 0..<sourceCount { dst[index] = lut[Int(src[index * 4 + channel])] }
+                        if turn {
+                            // As `turned`: (x, y) goes to (y, w - 1 - x) on the turned picture, h wide.
+                            let w = bitmap.width, h = bitmap.height
+                            for y in 0..<h {
+                                for x in 0..<w { dst[(w - 1 - x) * h + y] = lut[Int(src[(y * w + x) * 4 + channel])] }
+                            }
+                        } else {
+                            for index in 0..<sourceCount { dst[index] = lut[Int(src[index * 4 + channel])] }
+                        }
                     }
                 }
             }
             let status: vImage_Error = plane.withUnsafeMutableBytes { planeBytes in
                 scaled.withUnsafeMutableBytes { scaledBytes in
-                    var source = vImage_Buffer(data: planeBytes.baseAddress, height: vImagePixelCount(bitmap.height),
-                                               width: vImagePixelCount(bitmap.width), rowBytes: bitmap.width * 4)
+                    var source = vImage_Buffer(data: planeBytes.baseAddress, height: vImagePixelCount(sourceHeight),
+                                               width: vImagePixelCount(sourceWidth), rowBytes: sourceWidth * 4)
                     var target = vImage_Buffer(data: scaledBytes.baseAddress, height: vImagePixelCount(height),
                                                width: vImagePixelCount(width), rowBytes: width * 4)
                     return vImageScale_PlanarF(&source, &target, nil, vImage_Flags(kvImageHighQualityResampling))
@@ -224,9 +240,9 @@ enum PrintRaster {
     /// or with `.fill` where `position` (on the photo's own axes) puts the crop.
     static func render(_ source: Bitmap, area: PixelRect, fit: PrintFit, position: CropPosition = .centre) throws -> Bitmap {
         let turn = needsTurn(width: source.width, height: source.height, area: area)
-        let picture = turn ? turned(source) : source
-        let size = placedSize(width: picture.width, height: picture.height, area: area, fit: fit)
-        let placed = try resampled(picture, width: size.width, height: size.height)
+        let size = placedSize(width: turn ? source.height : source.width, height: turn ? source.width : source.height, area: area, fit: fit)
+        // Turned while it is resampled: no full-size turned copy of a large photo.
+        let placed = try resampled(source, turningFirst: turn, width: size.width, height: size.height)
         var sheet = Bitmap(white: area.width, area.height)
         let p = fit == .fill ? (turn ? position.turned : position) : .centre
         // A negative offset (fill) crops the overflow.
@@ -320,9 +336,9 @@ enum PrintRaster {
         for (place, cell) in zip(sources, cells(for: layout, width: area.width, height: area.height, spacing: spacing)) {
             guard let make = place else { continue }
             let source = try make()
-            let picture = needsTurn(width: source.width, height: source.height, area: cell) ? turned(source) : source
-            let size = placedSize(width: picture.width, height: picture.height, area: cell, fit: .fit)
-            let placed = try resampled(picture, width: size.width, height: size.height)
+            let turn = needsTurn(width: source.width, height: source.height, area: cell)
+            let size = placedSize(width: turn ? source.height : source.width, height: turn ? source.width : source.height, area: cell, fit: .fit)
+            let placed = try resampled(source, turningFirst: turn, width: size.width, height: size.height)
             sheet.paste(placed, x: cell.x + (cell.width - placed.width) / 2, y: cell.y + (cell.height - placed.height) / 2)
         }
         return sheet

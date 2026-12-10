@@ -61,6 +61,15 @@ checklist in `Documentation/RELEASE.md` is fully ticked.
 - The update download goes straight to a file and its SHA-256 is computed a megabyte at a time,
   instead of reading the zip one byte at a time into memory.
 - The AirDrop watch lists the watched folder once per check instead of twice.
+- Generating copies writes each corrected photo (PNG or JPEG, one core) while the next one is
+  converted (every core): batches take less time; the files are the same (tested).
+- A photo that lies the other way is turned while it is resampled for the printer's raster,
+  without a full-size turned copy first (about 96 MB less for a 24 MP photo; same dots, tested).
+- The thumbnail cache is limited to about 64 MB as well as to 300 thumbnails.
+- The AirDrop watch lists the folder only when macOS reports a change in it, while a file is
+  arriving, or every 30 seconds, instead of every two seconds.
+- Following a sheet that prints asks the print system for the unfinished jobs only; the whole job
+  history is read just to find the sheet's job and once it has finished.
 
 ## [1.2.0] - 2026-12-09 (experimental branch, not released from main)
 Built on 1.1.0 (which includes 1.0.2): print queue, history and ink and paper count. Captions,

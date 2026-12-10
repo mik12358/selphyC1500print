@@ -70,11 +70,19 @@ final class ThumbnailCache: @unchecked Sendable {
         init(_ image: CGImage) { self.image = image }
     }
 
+    /// At most 300 thumbnails and about 64 MB of pixels: large thumbnails (the Postcard layout
+    /// view asks for 400 px) would otherwise reach some 190 MB.
+    static let byteLimit = 64 << 20
+
     private let cache: NSCache<NSString, Entry> = {
         let cache = NSCache<NSString, Entry>()
         cache.countLimit = 300
+        cache.totalCostLimit = ThumbnailCache.byteLimit
         return cache
     }()
+
+    /// The memory a thumbnail takes, as the cache counts it.
+    static func cost(of image: CGImage) -> Int { image.bytesPerRow * image.height }
 
     static func key(url: URL, maxPixel: Int) -> String {
         // Read from the file system: URL objects cache resource values.
@@ -84,7 +92,9 @@ final class ThumbnailCache: @unchecked Sendable {
 
     func image(for key: String) -> CGImage? { cache.object(forKey: key as NSString)?.image }
 
-    func insert(_ image: CGImage, for key: String) { cache.setObject(Entry(image), forKey: key as NSString) }
+    func insert(_ image: CGImage, for key: String) {
+        cache.setObject(Entry(image), forKey: key as NSString, cost: Self.cost(of: image))
+    }
 
     func removeAll() { cache.removeAllObjects() }
 

@@ -377,6 +377,25 @@ final class PrintRecordsTests: XCTestCase {
         XCTAssertEqual(made, expected)
     }
 
+    func testAJobFollowedByIdIsLookedForInTheWholeHistoryOnlyOnceFinished() {
+        let sent = Date()
+        let active = [PrintQueue.Job(id: 7, state: .processing, title: "A", created: sent)]
+        var askedAll = 0
+        let found = PrintQueue.job(id: 7, active: active, all: { askedAll += 1; return [] })
+        XCTAssertEqual(found??.id, 7)
+        XCTAssertEqual(askedAll, 0, "while it prints, the short list is enough")
+        let done = PrintQueue.job(id: 7, active: [], all: { askedAll += 1; return [PrintQueue.Job(id: 7, state: .completed, title: "A", created: sent)] })
+        XCTAssertEqual(done??.state, .completed)
+        XCTAssertEqual(askedAll, 1)
+        XCTAssertNil(PrintQueue.job(id: 7, active: nil, all: { nil }), "the print system could not be asked")
+    }
+
+    func testThumbnailsAreCountedByTheirMemory() throws {
+        let image = try PrintRaster.image(from: noisyBitmap(width: 40, height: 30))
+        XCTAssertEqual(ThumbnailCache.cost(of: image), image.bytesPerRow * 30)
+        XCTAssertGreaterThanOrEqual(ThumbnailCache.cost(of: image), 40 * 30 * 4)
+    }
+
     // MARK: What the printer reports
 
     func testThePrintersSuppliesAreReadFromItsMarkers() {

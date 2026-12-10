@@ -863,6 +863,23 @@ final class ColorCorrectionIntegrationTests: XCTestCase {
         XCTAssertFalse(result.effectiveBlackPointCompensation)
     }
 
+    func testABatchWritesTheSameFilesAsOnePhotoAtATime() throws {
+        // The batch converts a photo while it writes the previous one: the files must not change.
+        let profileURL = try realProfileURL()
+        let urls = try (0..<3).map { _ in try makeRGBJPEG() }
+        defer { urls.forEach { try? FileManager.default.removeItem(at: $0) } }
+        let batch = try ColorCorrectionService.prepareCopies(
+            from: urls, printerProfileURL: profileURL, intent: .perceptual, blackPointCompensation: true)
+        defer { try? FileManager.default.removeItem(at: batch.folder) }
+        XCTAssertEqual(batch.files.count, 3)
+        for (url, file) in zip(urls, batch.files) {
+            let single = try ColorCorrectionService.prepareCopies(
+                from: [url], printerProfileURL: profileURL, intent: .perceptual, blackPointCompensation: true)
+            defer { try? FileManager.default.removeItem(at: single.folder) }
+            XCTAssertEqual(try Data(contentsOf: file), try Data(contentsOf: single.files[0]), file.lastPathComponent)
+        }
+    }
+
     func testProgressIsReportedAndCancellationCleansUp() throws {
         let profileURL = try realProfileURL()
         let urls = try (0..<3).map { _ in try makeRGBJPEG() }

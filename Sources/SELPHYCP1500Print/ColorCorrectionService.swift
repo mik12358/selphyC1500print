@@ -152,6 +152,17 @@ enum ColorCorrectionService {
         var assumedSRGB: [URL] = []
         var converted: [URL] = []
 
+        // A one-photo pipeline: while a corrected photo is written (PNG/JPEG encoding uses one
+        // core), the next one is decoded and converted (on every core). At most one photo waits to
+        // be written; the files are the same as writing each one before converting the next.
+        let writer = DispatchQueue(label: "SELPHY copy writer", qos: .userInitiated)
+        let writing = DispatchGroup()
+        let writeFailure = WriteFailure()
+        func waitForWriter() throws {
+            writing.wait()
+            if let error = writeFailure.error { throw error }
+        }
+
         do {
             progress?(0, sourceURLs.count)
             for sourceURL in sourceURLs {
@@ -171,7 +182,7 @@ enum ColorCorrectionService {
                     pathExtension: outputFormat.fileExtension
                 )
 
-                let interpretation = try correct(
+                let corrected = try correct(
                     sourceURL: sourceURL,
                     outputURL: outputURL,
                     printerICC: printerICC,
@@ -180,15 +191,30 @@ enum ColorCorrectionService {
                     outputFormat: outputFormat,
                     transformCache: &transformCache
                 )
+                // The previous photo is written by now (one waiting at most).
+                try waitForWriter()
+                if !outputs.isEmpty { progress?(outputs.count, sourceURLs.count) }
+                // Reserved now, so that the next photo of the same name gets another one.
+                FileManager.default.createFile(atPath: outputURL.path, contents: nil)
                 outputs.append(outputURL)
-                progress?(outputs.count, sourceURLs.count)
-                switch interpretation {
+                writer.async(group: writing) {
+                    do {
+                        try corrected.write()
+                    } catch {
+                        writeFailure.error = error
+                    }
+                }
+                switch corrected.interpretation {
                 case .embeddedProfile: break
                 case .assumedSRGB: assumedSRGB.append(sourceURL)
                 case .convertedToSRGB: converted.append(sourceURL)
                 }
             }
+            try waitForWriter()
+            if !outputs.isEmpty { progress?(outputs.count, sourceURLs.count) }
         } catch {
+            // A photo still being written is finished before the folder goes.
+            writing.wait()
             try? FileManager.default.removeItem(at: sessionFolder)
             throw error
         }
@@ -385,7 +411,7 @@ enum ColorCorrectionService {
         blackPointCompensation: Bool,
         outputFormat: OutputFormat,
         transformCache: inout [Data: ColorTransform]
-    ) throws -> SourceInterpretation {
+    ) throws -> CorrectedPhoto {
         var loaded = try loadSource(from: sourceURL)
 
         let cacheKey = loaded.embeddedICC ?? Data()
@@ -423,16 +449,6 @@ enum ColorCorrectionService {
         let sRGB = CGColorSpace(name: CGColorSpace.sRGB)!
         let correctedImage = try makeImage(rgbx: correctedPixels, width: outputWidth, height: outputHeight, colorSpace: sRGB)
 
-        let outputType: UTType = outputFormat == .png ? .png : .jpeg
-        guard let destination = CGImageDestinationCreateWithURL(
-            outputURL as CFURL,
-            outputType.identifier as CFString,
-            1,
-            nil
-        ) else {
-            throw CorrectionError.imageEncoding(outputURL)
-        }
-
         // PNG is the default because it is lossless: a precision pre-correction should not
         // be followed by a lossy codec. JPEG is offered for smaller files.
         var encodingOptions: [CFString: Any] = [:]
@@ -446,11 +462,38 @@ enum ColorCorrectionService {
             encodingOptions[kCGImagePropertyDPIWidth] = swapped ? dpi.height : dpi.width
             encodingOptions[kCGImagePropertyDPIHeight] = swapped ? dpi.width : dpi.height
         }
-        CGImageDestinationAddImage(destination, correctedImage, encodingOptions as CFDictionary)
-        guard CGImageDestinationFinalize(destination) else {
-            throw CorrectionError.imageEncoding(outputURL)
+        return CorrectedPhoto(image: correctedImage, outputURL: outputURL, type: outputFormat == .png ? .png : .jpeg,
+                              options: encodingOptions as CFDictionary, interpretation: interpretation)
+    }
+
+    /// The first error of the copy writer (set on its queue, read after waiting for it).
+    private final class WriteFailure: @unchecked Sendable {
+        private let lock = NSLock()
+        private var stored: Error?
+        var error: Error? {
+            get { lock.withLock { stored } }
+            set { lock.withLock { if stored == nil { stored = newValue } } }
         }
-        return interpretation
+    }
+
+    /// A corrected photo ready to be written (see the pipeline in `prepareCopies`). Immutable
+    /// once made: the image, its file and how it is encoded.
+    struct CorrectedPhoto: @unchecked Sendable {
+        let image: CGImage
+        let outputURL: URL
+        let type: UTType
+        let options: CFDictionary
+        let interpretation: SourceInterpretation
+
+        func write() throws {
+            guard let destination = CGImageDestinationCreateWithURL(outputURL as CFURL, type.identifier as CFString, 1, nil) else {
+                throw CorrectionError.imageEncoding(outputURL)
+            }
+            CGImageDestinationAddImage(destination, image, options)
+            guard CGImageDestinationFinalize(destination) else {
+                throw CorrectionError.imageEncoding(outputURL)
+            }
+        }
     }
 
     /// Resolution from the source metadata, if present and sensible.

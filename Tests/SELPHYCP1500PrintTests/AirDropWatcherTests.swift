@@ -117,6 +117,42 @@ final class AirDropWatcherTests: XCTestCase {
         XCTAssertFalse(watcher.lastScanReadable)
     }
 
+    func testTheFolderIsListedOnlyWhenSomethingChangedOrIsArriving() throws {
+        let start = Date()
+        XCTAssertFalse(AirDropWatcher.shouldScan(changed: false, deciding: false, lastScan: start, now: start.addingTimeInterval(2)))
+        XCTAssertTrue(AirDropWatcher.shouldScan(changed: true, deciding: false, lastScan: start, now: start.addingTimeInterval(2)))
+        XCTAssertTrue(AirDropWatcher.shouldScan(changed: false, deciding: true, lastScan: start, now: start.addingTimeInterval(2)))
+        XCTAssertTrue(AirDropWatcher.shouldScan(changed: false, deciding: false, lastScan: start,
+                                                now: start.addingTimeInterval(AirDropWatcher.safetyInterval)), "the safety check")
+
+        let watched = try folder()
+        let changes = FolderChanges(folder: watched)
+        XCTAssertTrue(changes.isWatching)
+        XCTAssertTrue(changes.consume(), "the first check always lists the folder")
+        XCTAssertFalse(changes.consume())
+        try Data("x".utf8).write(to: watched.appendingPathComponent("new.jpg"))
+        var noticed = false
+        for _ in 0..<40 where !noticed {
+            Thread.sleep(forTimeInterval: 0.05)
+            noticed = changes.consume()
+        }
+        XCTAssertTrue(noticed, "a new file is noticed")
+        XCTAssertTrue(FolderChanges(folder: watched.appendingPathComponent("missing")).consume(), "not watchable: always listed")
+    }
+
+    func testAFileBeingDecidedKeepsTheWatchLooking() throws {
+        let watched = try folder()
+        var watcher = AirDropWatcher(folder: watched, deliveredByAirDrop: { _ in true })
+        XCTAssertFalse(watcher.isDeciding)
+        let photo = watched.appendingPathComponent("IMG_1.jpg")
+        FileManager.default.createFile(atPath: photo.path, contents: Data())
+        _ = watcher.scan()
+        XCTAssertTrue(watcher.isDeciding, "an empty photo is an AirDrop transfer in progress")
+        try FileManager.default.removeItem(at: photo)
+        _ = watcher.scan()
+        XCTAssertFalse(watcher.isDeciding, "a file that went away is no longer waited for")
+    }
+
     func testTheQuarantineAgentTellsAirDropFromOtherDownloads() {
         XCTAssertTrue(AirDropWatcher.isFromAirDrop(quarantine: "0081;6571a3c2;sharingd;3F2504E0-4F89-11D3-9A0C-0305E82C3301"))
         XCTAssertTrue(AirDropWatcher.isFromAirDrop(quarantine: "0082;6571a3c2;AirDrop;"))

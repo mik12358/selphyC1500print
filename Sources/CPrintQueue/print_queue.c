@@ -57,10 +57,10 @@ int selphy_queue_status(const char *name, selphy_queue_info *out) {
     return 1;
 }
 
-int selphy_queue_jobs(const char *queue, selphy_job_info *out, int max) {
+static int queue_jobs(const char *queue, selphy_job_info *out, int max, int which) {
     if (!queue || !out || max <= 0) return -1;
     cups_job_t *jobs = NULL;
-    int count = cupsGetJobs2(CUPS_HTTP_DEFAULT, &jobs, queue, 1, CUPS_WHICHJOBS_ALL);
+    int count = cupsGetJobs2(CUPS_HTTP_DEFAULT, &jobs, queue, 1, which);
     if (count < 0) return -1;
     /* The list holds the whole job history, oldest first: keep the newest `max`. */
     int written = 0;
@@ -75,4 +75,12 @@ int selphy_queue_jobs(const char *queue, selphy_job_info *out, int max) {
     }
     if (jobs) cupsFreeJobs(count, jobs);
     return written;
+}
+
+int selphy_queue_jobs(const char *queue, selphy_job_info *out, int max) {
+    return queue_jobs(queue, out, max, CUPS_WHICHJOBS_ALL);
+}
+
+int selphy_queue_active_jobs(const char *queue, selphy_job_info *out, int max) {
+    return queue_jobs(queue, out, max, CUPS_WHICHJOBS_ACTIVE);
 }

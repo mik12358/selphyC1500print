@@ -734,12 +734,17 @@ struct ContentView: View {
         var added = 0
         let already = watcher.seenCount
         AirDropWatcher.log.info("Watching \(folder.path, privacy: .public): \(already) items already there")
+        // The folder is listed only when it changed, while a file is arriving, or every 30 s.
+        let changes = FolderChanges(folder: folder)
+        var lastScan = Date()
         while !Task.isCancelled {
             try? await Task.sleep(for: .seconds(2))
+            guard AirDropWatcher.shouldScan(changed: changes.consume(), deciding: watcher.isDeciding, lastScan: lastScan) else { continue }
+            lastScan = Date()
             let photos = watcher.scan()
             added += photos.count
             if !photos.isEmpty { incoming.receive(photos) }
-            incoming.airDropStatus = AirDropStatus(lastCheck: Date(), readable: watcher.lastScanReadable, added: added)
+            incoming.airDropStatus = AirDropStatus(lastCheck: lastScan, readable: watcher.lastScanReadable, added: added)
         }
     }
 

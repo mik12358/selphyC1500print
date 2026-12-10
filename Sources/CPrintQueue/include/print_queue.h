@@ -41,6 +41,9 @@ int selphy_queue_status(const char *name, selphy_queue_info *out);
 /* The current user's jobs on `queue` (queue name), all states; at most `max`. Returns the number
    written, or -1 when the print system could not be asked. */
 int selphy_queue_jobs(const char *queue, selphy_job_info *out, int max);
+/* The same, only the jobs not finished yet (pending, held, processing, stopped): a short list,
+   for following a sheet while it prints. */
+int selphy_queue_active_jobs(const char *queue, selphy_job_info *out, int max);
 
 #ifdef __cplusplus
 }
