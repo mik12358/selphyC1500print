@@ -5,6 +5,10 @@ checklist in `Documentation/RELEASE.md` is fully ticked.
 
 ## [Unreleased]
 - Merged 1.0.3 from `main`: the repository moved to `github.com/mik12358/selphyC1500print` (update check, Help menu links, documentation).
+- CI (from `next`, 2026-12-10): a commit already verified on `next` is reused again on `main` and
+  by the release; the window snapshots are rendered in the job `windows` with its build (one macOS
+  runner less per run); the two tests that draw every frame are split by submenu, so that the
+  parallel runner spreads them. Same checks as before.
 
 ### Added (1.2, part two: captions, dates and frames)
 - **Frame** (inspector, Postcard layout): captions and dates (Polaroid, Classic, Typewriter,
