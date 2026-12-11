@@ -940,6 +940,12 @@ enum ItalianStrings {
         "border %@ / %@ mm": "bordo %@ / %@ mm",
         "With a frame the whole photo is always printed, made smaller.": "Con una cornice la foto viene sempre stampata intera, rimpicciolita.",
         "The selected photo in its frame; the other photos take the same frame.": "La foto selezionata nella sua cornice; le altre foto hanno la stessa cornice.",
+        // 1.2 Correction by ΔE view
+        "Correction by ΔE": "Correzione per ΔE",
+        "The original photo, with the predicted print with correction in place of the pixels whose ΔE00 is above the slider: lower it to see where the print departs most, worst first.": "La foto originale, con la stampa prevista con correzione al posto dei pixel il cui ΔE00 supera il valore del cursore: abbassalo per vedere dove la stampa si allontana di più, partendo dai casi peggiori.",
+        "Corrected above ΔE00": "Corretta sopra ΔE00",
+        "Back to the photo's largest ΔE00: the whole original.": "Torna al ΔE00 massimo della foto: tutta originale.",
+        "Corrected: %.1f%% of pixels; the largest ΔE00 of this photo is %.1f.": "Corretto: %.1f%% dei pixel; il ΔE00 massimo di questa foto è %.1f.",
         // 1.2 Statistics window in tabs
         "Summary": "Riepilogo",
         "Distribution": "Distribuzione",

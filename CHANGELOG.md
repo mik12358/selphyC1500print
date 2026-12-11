@@ -30,6 +30,12 @@ checklist in `Documentation/RELEASE.md` is fully ticked.
 - Frame colours and artwork are drawn in sRGB and not corrected with the printer profile; the
   photo's colour pipeline is unchanged.
 
+### Added (1.2: Correction by ΔE view)
+- New preview view *Correction by ΔE*: the original photo with a ΔE00 slider that starts at the
+  photo's largest ΔE00; lowering it shows the expected print with correction in place of the pixels
+  whose ΔE00 is above the slider, worst first, with the share of pixels replaced. Display only: the
+  colour pipeline and the copies are unchanged.
+
 ### Changed (1.2: Statistics window easier to read)
 - The Statistics window no longer stacks everything on one long scrolling page with the table in
   a split to resize: the photos are listed on the left (median ΔE00 and a small box plot each, on a shared scale; a click selects

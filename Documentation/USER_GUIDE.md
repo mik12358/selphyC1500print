@@ -40,6 +40,11 @@ evidence. Then it has three columns:
   - *Original* — the photo with its own colours (wide-gamut files keep their gamut);
   - *Without correction* — the expected print if the photo is sent as it is;
   - *With correction* — the expected print of the corrected copy;
+  - *Correction by ΔE* — the original photo, with a ΔE00 slider that starts at the photo's largest
+    ΔE00: lowering it replaces, worst first, the pixels whose ΔE00 is above it with the expected
+    print with correction (at 0 the whole photo is the corrected print). Beside the slider, the
+    share of pixels replaced. The ΔE00 comes from the reduced analysis copy, so the replaced areas
+    have soft edges rather than following single pixels;
   - *Compare* — the two expected prints with a draggable divider;
   - *ΔE map* — where the corrected print still deviates (adjustable scale);
   - *Dark zones* — shadows darker than the printer's deepest black;

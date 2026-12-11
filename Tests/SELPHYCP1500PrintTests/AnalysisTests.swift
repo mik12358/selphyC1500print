@@ -75,6 +75,23 @@ final class AnalysisTests: XCTestCase {
         XCTAssertNotNil(Overlays.gamutMask(maps, minimumLoss: 5))
     }
 
+    func testCorrectionByDeltaEReplacesThePixelsAboveTheThreshold() throws {
+        let maps = makeMaps()   // dE 0.5, 2, 4, 8
+        XCTAssertEqual(Overlays.revealStart(maps), 8)
+        XCTAssertEqual(Overlays.revealShare(maps, above: Overlays.revealStart(maps)), 0, "starts as the whole original")
+        XCTAssertEqual(Overlays.revealShare(maps, above: 3), 0.5, accuracy: 1e-9, "the worst pixels first")
+        XCTAssertEqual(Overlays.revealShare(maps, above: 0), 1, accuracy: 1e-9, "at 0, the whole corrected print")
+        XCTAssertFalse(Overlays.showsCorrected(deltaE: 4, above: 4), "not above the threshold")
+        XCTAssertFalse(Overlays.showsCorrected(deltaE: .nan, above: 0), "no deviation known: the original")
+        let mask = try XCTUnwrap(Overlays.revealMask(maps, above: 3))
+        XCTAssertEqual(mask.width, 2)
+        XCTAssertEqual(mask.height, 2)
+        let odd = PixelMaps(width: 3, height: 1, deltaE: [1.23, .infinity, .nan],
+                            intendedLab: [Float](repeating: 50, count: 9), predictedLab: [Float](repeating: 50, count: 9))
+        XCTAssertEqual(Overlays.revealStart(odd), 1.3, accuracy: 1e-9, "rounded up to the slider step, finite values only")
+        XCTAssertEqual(Overlays.revealShare(odd, above: Overlays.revealStart(odd)), 0)
+    }
+
     func testHeatMapHasTheMapSize() throws {
         let image = try XCTUnwrap(Overlays.heatMap(makeMaps(), scale: DeltaEScale(low: 1, high: 8)))
         XCTAssertEqual(image.width, 2)

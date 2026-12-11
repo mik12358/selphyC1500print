@@ -26,7 +26,7 @@ struct PreviewPanel: View {
     }
 
     enum Mode: String, CaseIterable, Identifiable {
-        case original, uncorrected, corrected, compare, heatMap, shadows, gamut, layout
+        case original, uncorrected, corrected, reveal, compare, heatMap, shadows, gamut, layout
 
         var id: String { rawValue }
 
@@ -35,6 +35,7 @@ struct PreviewPanel: View {
             case .original: tr("Original")
             case .uncorrected: tr("Without correction")
             case .corrected: tr("With correction")
+            case .reveal: tr("Correction by ΔE")
             case .compare: tr("Compare")
             case .heatMap: tr("ΔE map")
             case .shadows: tr("Dark zones")
@@ -78,6 +79,10 @@ struct PreviewPanel: View {
     @State private var deltaEScale = DeltaEScale.standard
     @State private var shadowMargin = 0.0
     @State private var gamutLoss = 8.0
+    /// *Correction by ΔE*: pixels whose ΔE00 is above this show the corrected print. Starts at the
+    /// photo's largest ΔE00 (`revealStart`, all original) with every new preview.
+    @State private var revealThreshold = 0.0
+    @State private var revealStart = 0.0
     @State private var overlay: CGImage?
     /// Share of highlighted pixels in the Dark zones / Out of gamut views, computed with the overlay.
     @State private var overlayShare: Double?
@@ -105,6 +110,7 @@ struct PreviewPanel: View {
         var scale: DeltaEScale
         var margin: Double
         var gamutLoss: Double
+        var revealThreshold: Double
         var generation: Int
     }
 
@@ -122,7 +128,8 @@ struct PreviewPanel: View {
     }
 
     private var overlayKey: OverlayKey {
-        OverlayKey(mode: mode, scale: deltaEScale, margin: shadowMargin, gamutLoss: gamutLoss, generation: generation)
+        OverlayKey(mode: mode, scale: deltaEScale, margin: shadowMargin, gamutLoss: gamutLoss,
+                   revealThreshold: revealThreshold, generation: generation)
     }
 
     var body: some View {
@@ -153,12 +160,21 @@ struct PreviewPanel: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
+            if mode == .reveal {
+                Text(Self.revealHint)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
             if let preview, preview.usedSRGBFallback {
                 Label(tr("Monitor profile unusable: the preview uses sRGB."), systemImage: "exclamationmark.triangle.fill")
                     .font(.caption)
                     .foregroundStyle(.orange)
             }
         }
+    }
+
+    static var revealHint: String {
+        tr("The original photo, with the predicted print with correction in place of the pixels whose ΔE00 is above the slider: lower it to see where the print departs most, worst first.")
     }
 
     private func placeholder(_ text: String, symbol: String) -> some View {
@@ -265,6 +281,24 @@ struct PreviewPanel: View {
                         .frame(maxWidth: 180)
                     Text(String(format: "C* %.0f", gamutLoss)).font(.caption.monospacedDigit())
                     Text(trf("Highlighted: colours the print makes duller by more than this: %.0f%% of pixels.", share * 100))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            }
+        case .reveal:
+            if preview != nil {
+                let share = overlayShare ?? 0
+                HStack(spacing: 10) {
+                    Text(tr("Corrected above ΔE00")).font(.caption)
+                    Slider(value: $revealThreshold, in: 0...max(0.1, revealStart), step: 0.1)
+                        .frame(maxWidth: 220)
+                        .accessibilityLabel(tr("Corrected above ΔE00"))
+                    Text(String(format: "%.1f", revealThreshold)).font(.caption.monospacedDigit())
+                    Button(tr("Reset")) { revealThreshold = revealStart }
+                        .controlSize(.small)
+                        .disabled(revealThreshold == revealStart)
+                        .help(tr("Back to the photo's largest ΔE00: the whole original."))
+                    Text(trf("Corrected: %.1f%% of pixels; the largest ΔE00 of this photo is %.1f.", share * 100, revealStart))
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
@@ -389,6 +423,15 @@ struct PreviewPanel: View {
             ImageFit(image: preview.uncorrected)
         case .corrected, .layout:
             ImageFit(image: preview.corrected)
+        case .reveal:
+            // The mask comes from the reduced analysis maps, stretched over the image: soft edges.
+            ZStack {
+                ImageFit(image: preview.original)
+                if let overlay {
+                    ImageFit(image: preview.corrected)
+                        .mask { ImageFit(image: overlay) }
+                }
+            }
         case .heatMap, .shadows, .gamut:
             ZStack {
                 ImageFit(image: preview.original).opacity(mode == .heatMap ? 0.45 : 0.6)
@@ -425,6 +468,9 @@ struct PreviewPanel: View {
         case .gamut:
             overlay = Overlays.gamutMask(preview.maps, minimumLoss: Float(gamutLoss))
             overlayShare = Overlays.gamutShare(preview.maps, minimumLoss: Float(gamutLoss))
+        case .reveal:
+            overlay = Overlays.revealMask(preview.maps, above: revealThreshold)
+            overlayShare = Overlays.revealShare(preview.maps, above: revealThreshold)
         default:
             overlay = nil
             overlayShare = nil
@@ -456,6 +502,8 @@ struct PreviewPanel: View {
             if Task.isCancelled { return }
             preview = result
             analysis?.preview = result
+            revealStart = Overlays.revealStart(result.maps)
+            revealThreshold = revealStart
             generation += 1
             errorMessage = nil
         } catch {

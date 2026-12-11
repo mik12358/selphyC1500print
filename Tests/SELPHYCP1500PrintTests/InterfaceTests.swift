@@ -468,6 +468,12 @@ final class InterfaceTests: XCTestCase {
         XCTAssertTrue(window.waitUntil(timeout: 20) { window.shows(compareHint) }, window.dump())
         window.choose(tr("Original"))
         XCTAssertTrue(window.waitUntil { !window.shows(compareHint) }, window.dump())
+        // Correction by ΔE: the slider starts at the photo's largest ΔE00, with no pixel corrected.
+        window.choose(tr("Correction by ΔE"))
+        XCTAssertTrue(window.waitUntil(timeout: 20) { window.shows(PreviewPanel.revealHint) }, window.dump())
+        let noneCorrected = String(trf("Corrected: %.1f%% of pixels; the largest ΔE00 of this photo is %.1f.", 0.0, 0.0)
+            .prefix { $0 != ";" })
+        XCTAssertTrue(window.waitUntil { window.shows(noneCorrected) }, window.dump())
     }
 
     func testThePostcardLayoutControlsStayInTheirPlace() throws {

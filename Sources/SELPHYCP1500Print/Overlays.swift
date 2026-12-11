@@ -99,4 +99,33 @@ enum Overlays {
         for i in 0..<maps.count where maps.chromaLoss(at: i) > minimumLoss { hits += 1 }
         return Double(hits) / Double(maps.count)
     }
+
+    // MARK: Original -> corrected by ΔE00
+
+    /// The largest finite ΔE00 of the maps (0 if none): where the *Correction by ΔE* slider starts,
+    /// rounded up to its 0.1 steps so that at the start no pixel is above it.
+    static func revealStart(_ maps: PixelMaps) -> Double {
+        let largest = maps.deltaE.lazy.filter(\.isFinite).max() ?? 0
+        return (Double(max(0, largest)) * 10).rounded(.up) / 10
+    }
+
+    /// A pixel of the *Correction by ΔE* view shows the corrected print when its ΔE00 is above the
+    /// threshold, the original otherwise (and when not finite).
+    static func showsCorrected(deltaE: Float, above threshold: Double) -> Bool {
+        deltaE.isFinite && Double(deltaE) > threshold
+    }
+
+    /// Opaque where the corrected print replaces the original: the mask of the corrected image.
+    static func revealMask(_ maps: PixelMaps, above threshold: Double) -> CGImage? {
+        image(width: maps.width, height: maps.height) {
+            showsCorrected(deltaE: maps.deltaE[$0], above: threshold) ? (255, 255, 255, 255) : clear
+        }
+    }
+
+    static func revealShare(_ maps: PixelMaps, above threshold: Double) -> Double {
+        guard maps.count > 0 else { return 0 }
+        var hits = 0
+        for i in 0..<maps.count where showsCorrected(deltaE: maps.deltaE[i], above: threshold) { hits += 1 }
+        return Double(hits) / Double(maps.count)
+    }
 }
