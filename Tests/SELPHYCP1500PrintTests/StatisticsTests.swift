@@ -27,8 +27,22 @@ final class StatisticsTests: XCTestCase {
         XCTAssertEqual(s.median, 4)
         XCTAssertEqual(s.max, 9)
         XCTAssertEqual(s.p95, 9)
+        // The box of the photo list's box plot: nearest ranks 3 and 8 of 10.
+        XCTAssertEqual(s.p25, 2)
+        XCTAssertEqual(s.p75, 7)
         // thresholds 1, 2, 3, 6: pixels above are 8, 7, 6, 3 of 10
         XCTAssertEqual(s.shareAbove, [0.8, 0.7, 0.6, 0.3])
+    }
+
+    func testTheBoxPlotScaleFitsTheWorstWhiskerWithinLimits() {
+        func stats(p95: Double) -> DeviationStatistics {
+            DeviationStatistics(pixelCount: 1, mean: 1, median: 1, p95: p95, p99: p95, max: 40, thresholds: [],
+                                shareAbove: [], histogram: [], zones: [])
+        }
+        XCTAssertEqual(DeviationBoxPlot.scale(for: []), 4)
+        XCTAssertEqual(DeviationBoxPlot.scale(for: [stats(p95: 1), stats(p95: 2)]), 4)
+        XCTAssertEqual(DeviationBoxPlot.scale(for: [stats(p95: 2), stats(p95: 8)]), 9.2, accuracy: 1e-9)
+        XCTAssertEqual(DeviationBoxPlot.scale(for: [stats(p95: 30)]), 12)
     }
 
     func testHistogramSharesSumToOneAndTheLastBinCollectsTheTail() {

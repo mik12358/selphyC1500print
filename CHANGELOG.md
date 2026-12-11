@@ -32,7 +32,7 @@ checklist in `Documentation/RELEASE.md` is fully ticked.
 
 ### Changed (1.2: Statistics window easier to read)
 - The Statistics window no longer stacks everything on one long scrolling page with the table in
-  a split to resize: the photos are listed on the left (mean ΔE00 and a bar each; a click selects
+  a split to resize: the photos are listed on the left (median ΔE00 and a small box plot each, on a shared scale; a click selects
   the photo here and in the main window) and the views come one at a time from tabs at the top:
   *Summary* (key numbers in large tiles, histogram, lightness zones, intents compared),
   *Distribution*, *Gamut* and *All photos* (the table over the whole window). The window

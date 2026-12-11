@@ -119,7 +119,9 @@ when the full resolution is ready (the view on screen is computed first).
 ## 4. Statistics
 
 Toolbar button with the bar chart. A separate window that follows the photo in the preview. On
-the left, the loaded photos with their mean ΔE00 and a bar that makes the worst ones stand out:
+the left, the loaded photos, each with its median ΔE00 and a small box plot on a scale shared by
+the list (box: the middle half of the pixels with a line at the median; whisker: up to the 95th
+percentile; dot: the largest deviation; a tick at ΔE00 3), so the worst ones stand out:
 click one to show it here and in the main window. At the top, four views, one at a time (the
 window remembers the last one):
 

@@ -54,6 +54,9 @@ struct DeviationStatistics: Equatable, Sendable {
     var shareAbove: [Double]
     var histogram: [Bin]
     var zones: [Zone]
+    /// Quartiles (25th and 75th percentile): the box of the photo list's box plot.
+    var p25 = 0.0
+    var p75 = 0.0
 
     /// Nearest-rank percentile of a sorted array (q in 0...1).
     static func percentile(sorted values: [Float], _ q: Double) -> Double {
@@ -62,11 +65,13 @@ struct DeviationStatistics: Equatable, Sendable {
         return Double(values[Swift.min(values.count - 1, Swift.max(0, rank - 1))])
     }
 
-    private static func summary(_ values: [Float]) -> (mean: Double, median: Double, p95: Double, p99: Double, max: Double) {
-        guard !values.isEmpty else { return (0, 0, 0, 0, 0) }
+    private static func summary(_ values: [Float])
+        -> (mean: Double, p25: Double, median: Double, p75: Double, p95: Double, p99: Double, max: Double) {
+        guard !values.isEmpty else { return (0, 0, 0, 0, 0, 0, 0) }
         let sorted = values.sorted()
         let sum = sorted.reduce(0.0) { $0 + Double($1) }
-        return (sum / Double(sorted.count), percentile(sorted: sorted, 0.5), percentile(sorted: sorted, 0.95),
+        return (sum / Double(sorted.count), percentile(sorted: sorted, 0.25), percentile(sorted: sorted, 0.5),
+                percentile(sorted: sorted, 0.75), percentile(sorted: sorted, 0.95),
                 percentile(sorted: sorted, 0.99), Double(sorted[sorted.count - 1]))
     }
 
@@ -106,7 +111,9 @@ struct DeviationStatistics: Equatable, Sendable {
             histogram: counts.enumerated().map {
                 Bin(lower: Double(Float($0.offset) * binWidth), upper: Double(Float($0.offset + 1) * binWidth), share: Double($0.element) / total)
             },
-            zones: zones
+            zones: zones,
+            p25: overall.p25,
+            p75: overall.p75
         )
     }
 }

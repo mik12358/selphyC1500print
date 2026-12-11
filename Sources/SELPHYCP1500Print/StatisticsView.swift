@@ -332,26 +332,27 @@ struct StatisticsView: View {
 
     // MARK: Photos and tabs
 
-    /// The loaded photos, in the main window's order, with their mean ΔE00: a click selects one
-    /// here and in the main window.
+    /// The loaded photos, in the main window's order, each with its median ΔE00 and a small box
+    /// plot on a scale shared by the whole list: a click selects one here and in the main window.
     private var photoList: some View {
-        let largest = max(1, model.rows.compactMap { $0.statistics?.mean }.max() ?? 1)
+        let scale = DeviationBoxPlot.scale(for: model.rows.compactMap(\.statistics))
         return VStack(alignment: .leading, spacing: 6) {
-            Text(trn(photos.count, one: "1 photo · mean ΔE00", other: "%d photos · mean ΔE00"))
+            Text(trn(photos.count, one: "1 photo · median ΔE00", other: "%d photos · median ΔE00"))
                 .font(.caption)
                 .foregroundStyle(.secondary)
+                .help(DeviationBoxPlot.explanation)
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 2) {
                     ForEach(photos, id: \.self) { url in
-                        photoRow(url, largest: largest)
+                        photoRow(url, scale: scale)
                     }
                 }
             }
         }
     }
 
-    private func photoRow(_ url: URL, largest: Double) -> some View {
-        let mean = model.rows.first { $0.url == url }?.statistics?.mean
+    private func photoRow(_ url: URL, scale: Double) -> some View {
+        let statistics = model.rows.first { $0.url == url }?.statistics
         let isSelected = url == selected
         return Button {
             selection.selected = url
@@ -363,19 +364,12 @@ struct StatisticsView: View {
                         .lineLimit(1)
                         .truncationMode(.middle)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                    Text(mean.map { String(format: "%.1f", $0) } ?? "—")
+                    Text(statistics.map { String(format: "%.1f", $0.median) } ?? "—")
                         .font(.callout.monospacedDigit().weight(.semibold))
                 }
-                // The mean against the largest of the list: the worst photos stand out.
-                GeometryReader { geometry in
-                    Capsule().fill(Color.secondary.opacity(0.25))
-                        .overlay(alignment: .leading) {
-                            Capsule().fill(Color.accentColor.opacity(0.8))
-                                .frame(width: geometry.size.width * CGFloat((mean ?? 0) / largest))
-                        }
-                }
-                .frame(height: 3)
-                .padding(.leading, 36)
+                DeviationBoxPlot(statistics: statistics, scale: scale)
+                    .frame(height: 9)
+                    .padding(.leading, 36)
             }
             .padding(.horizontal, 6)
             .padding(.vertical, 5)
@@ -383,8 +377,12 @@ struct StatisticsView: View {
             .background(RoundedRectangle(cornerRadius: 6).fill(isSelected ? Color.secondary.opacity(0.28) : Color.clear))
         }
         .buttonStyle(.plain)
+        .help(DeviationBoxPlot.explanation)
         .accessibilityLabel(url.lastPathComponent)
-        .accessibilityValue(mean.map { trf("mean ΔE00 %.1f", $0) } ?? "")
+        .accessibilityValue(statistics.map {
+            trf("median ΔE00 %.1f, middle half %.1f to %.1f, 95th percentile %.1f, maximum %.1f",
+                $0.median, $0.p25, $0.p75, $0.p95, $0.max)
+        } ?? "")
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 
@@ -891,5 +889,55 @@ struct StatisticsPhotoView: View {
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(tr("The original photo: what you explore in the plots is shown on it."))
+    }
+}
+
+/// A photo's ΔE00 at a glance, for the Statistics photo list: the box spans the middle half of the
+/// pixels (25th to 75th percentile) with a line at the median, the whisker reaches the 95th
+/// percentile and a dot marks the maximum (hollow at the edge when beyond the scale). A faint tick
+/// marks ΔE00 3, the threshold of "not reproducible".
+struct DeviationBoxPlot: View {
+    let statistics: DeviationStatistics?
+    /// ΔE00 at the right edge, the same for every photo of the list.
+    let scale: Double
+
+    static var explanation: String {
+        tr("Box: the middle half of the pixels, with a line at the median. Whisker: up to the 95th percentile. Dot: the largest deviation. The tick marks ΔE00 3. All photos share the same scale.")
+    }
+
+    /// Room for the worst 95th percentile of the list (at least ΔE00 4, at most 12): a single
+    /// extreme pixel does not squash every box.
+    static func scale(for statistics: [DeviationStatistics]) -> Double {
+        let widest = statistics.map(\.p95).max() ?? 0
+        return min(12, max(4, widest * 1.15))
+    }
+
+    var body: some View {
+        Canvas { context, size in
+            let x = { (value: Double) -> CGFloat in size.width * CGFloat(min(1, max(0, value / scale))) }
+            let mid = size.height / 2
+            context.fill(Path(roundedRect: CGRect(x: 0, y: mid - 1, width: size.width, height: 2), cornerRadius: 1),
+                         with: .color(.secondary.opacity(0.18)))
+            let threshold = x(Double(DeviationStatistics.zoneThreshold))
+            context.fill(Path(CGRect(x: threshold - 0.5, y: 0, width: 1, height: size.height)),
+                         with: .color(.secondary.opacity(0.45)))
+            guard let s = statistics else { return }
+            let tint = Color.accentColor
+            context.fill(Path(CGRect(x: x(s.p75), y: mid - 0.5, width: max(0, x(s.p95) - x(s.p75)), height: 1)),
+                         with: .color(tint))
+            context.fill(Path(CGRect(x: x(s.p95) - 0.5, y: mid - 2.5, width: 1, height: 5)), with: .color(tint))
+            let box = CGRect(x: x(s.p25), y: 1, width: max(1.5, x(s.p75) - x(s.p25)), height: size.height - 2)
+            context.fill(Path(roundedRect: box, cornerRadius: 1.5), with: .color(tint.opacity(0.55)))
+            context.stroke(Path(roundedRect: box, cornerRadius: 1.5), with: .color(tint), lineWidth: 1)
+            context.fill(Path(CGRect(x: x(s.median) - 1, y: 0, width: 2, height: size.height)), with: .color(.primary))
+            let dot = CGRect(x: x(s.max) - 2.5, y: mid - 2.5, width: 5, height: 5)
+                .offsetBy(dx: s.max > scale ? -2.5 : 0, dy: 0)
+            if s.max > scale {
+                context.stroke(Path(ellipseIn: dot), with: .color(tint), lineWidth: 1)
+            } else {
+                context.fill(Path(ellipseIn: dot), with: .color(tint))
+            }
+        }
+        .accessibilityHidden(true)
     }
 }
