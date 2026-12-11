@@ -603,19 +603,21 @@ final class InterfaceTests: XCTestCase {
         let selection = PhotoSelection()
         selection.photos = photos
         selection.selected = photos[0]
-        let window = HostedView(StatisticsView().environment(settings).environment(selection), size: CGSize(width: 920, height: 900))
+        UserDefaults.standard.set(StatisticsTab.summary.rawValue, forKey: "statisticsTab")
+        let window = HostedView(StatisticsView().environment(settings).environment(selection), size: CGSize(width: 1000, height: 900))
         defer { window.close() }
+        func showsSelected(_ url: URL) -> Bool { window.shows(trf("Selected photo: %@", url.lastPathComponent)) }
         XCTAssertTrue(window.waitUntil(timeout: 30) { photos.allSatisfy { window.shows($0.lastPathComponent) } },
                       window.dump())
-        XCTAssertEqual(window.value(of: tr("Photo")), photos[0].lastPathComponent, window.dump())
+        XCTAssertTrue(showsSelected(photos[0]), window.dump())
 
         // Selecting elsewhere (main window) -> the statistics follow.
         selection.selected = photos[2]
-        XCTAssertTrue(window.waitUntil { window.value(of: tr("Photo")) == photos[2].lastPathComponent },
-                      window.dump())
-        // Choosing here -> the main window follows.
-        window.choose(photos[1].lastPathComponent)
+        XCTAssertTrue(window.waitUntil { showsSelected(photos[2]) }, window.dump())
+        // Choosing here, in the list of photos -> the main window follows.
+        window.press(photos[1].lastPathComponent)
         XCTAssertEqual(selection.selected, photos[1])
+        XCTAssertTrue(window.waitUntil { showsSelected(photos[1]) }, window.dump())
 
         // The intent comparison suggests the best intent: "Use <intent>", disabled when it is the
         // one in use; pressing it changes the setting for every window.
@@ -662,6 +664,36 @@ final class InterfaceTests: XCTestCase {
         store.remove([try XCTUnwrap(store.queue.first).id])
         XCTAssertTrue(window.waitUntil { !window.shows("Waiting-A") }, window.dump())
         XCTAssertEqual(window.control(trn(1, one: "Print 1 sheet…", other: "Print %d sheets…"))?.enabled, true, window.dump())
+    }
+
+    func testTheStatisticsShowOneViewAtATime() throws {
+        let settings = try interfaceSettings(profile: true)
+        let photos = try interfacePhotos(2)
+        let selection = PhotoSelection()
+        selection.photos = photos
+        selection.selected = photos[0]
+        UserDefaults.standard.set(StatisticsTab.summary.rawValue, forKey: "statisticsTab")
+        defer { UserDefaults.standard.removeObject(forKey: "statisticsTab") }
+        let window = HostedView(StatisticsView().environment(settings).environment(selection), size: CGSize(width: 1000, height: 800))
+        defer { window.close() }
+        XCTAssertTrue(window.waitUntil(timeout: 30) { window.shows(tr("ΔE00 of the pixels")) }, window.dump())
+        XCTAssertFalse(window.shows(tr("How to read these plots")), "the gamut is on its own tab")
+
+        // The gamut, with the photo next to the plots.
+        window.choose(tr("Gamut"))
+        XCTAssertTrue(window.waitUntil(timeout: 30) { window.shows(tr("How to read these plots")) }, window.dump())
+        XCTAssertTrue(window.shows(tr("The original photo: what you explore in the plots is shown on it.")), window.dump())
+        XCTAssertFalse(window.shows(tr("ΔE00 of the pixels")))
+
+        // The distribution, with the photo as well.
+        window.choose(tr("Distribution"))
+        XCTAssertTrue(window.waitUntil { window.shows(tr("ΔE00 distribution (selected photo)")) }, window.dump())
+        XCTAssertTrue(window.shows(tr("The original photo: what you explore in the plots is shown on it.")), window.dump())
+
+        // Every photo in one table, the whole height of the window.
+        window.choose(tr("All photos"))
+        XCTAssertTrue(window.waitUntil { window.shows(tr("All loaded photos")) }, window.dump())
+        XCTAssertFalse(window.shows(trf("Selected photo: %@", photos[0].lastPathComponent)), "no photo list beside the table")
     }
 
     func testTheStatisticsWithoutPhotosSayWhatToDo() throws {

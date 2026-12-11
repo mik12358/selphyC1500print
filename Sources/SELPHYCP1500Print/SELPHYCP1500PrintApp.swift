@@ -96,7 +96,7 @@ struct SELPHYCP1500PrintApp: App {
                 .environment(settings)
                 .environment(selection)
         }
-        .defaultSize(width: 920, height: 760)
+        .defaultSize(width: 1100, height: 780)
         .windowResizability(.contentMinSize)
         // Advanced > Print validation assistant: the physical test, step by step (M3.3).
         Window(tr("Print validation assistant"), id: ValidationAssistantView.windowID) {

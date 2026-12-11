@@ -118,26 +118,33 @@ when the full resolution is ready (the view on screen is computed first).
 
 ## 4. Statistics
 
-Toolbar button with the bar chart. A separate window that follows the photo in the preview:
+Toolbar button with the bar chart. A separate window that follows the photo in the preview. On
+the left, the loaded photos with their mean ΔE00 and a bar that makes the worst ones stand out:
+click one to show it here and in the main window. At the top, four views, one at a time (the
+window remembers the last one):
 
-- deviation statistics (mean, median, 95th and 99th percentile, maximum ΔE00) with a histogram
-  coloured like the ΔE map, and the deviation by lightness zone;
-- **ΔE00 distribution** — a waveform-like plot of the deviation along the image width or height,
-  or against lightness L* (which tones print worst) or hue (which colours); hovering a strip in
-  the width/height plots marks it on the preview;
-- **colours and printer gamut** — the a*-b* outline of what the printer can reach against sRGB,
-  with the photo's colours and the ones the print makes duller. Seen from above, lightness is
-  flattened; **click a hue** (or choose it with the slider) to see the **slice at that hue**:
-  lightness against chroma, with the printer's and sRGB's boundaries and the photo's colours of
-  that hue, so that you see whether a colour is out of reach because it is too saturated, too
-  light or too dark. **Arrows** lead from a colour to the one the model predicts in print, with
-  or without the correction: with the Perceptual intent the colours move a little everywhere,
-  with Relative colorimetric only the ones outside. The selected hue — and, if you **drag over
-  the slice**, a region of lightness and chroma — stays bright on the main window's preview while
+- **Summary** — the key numbers in large tiles (mean, median, 95th and 99th percentile, maximum
+  ΔE00, and the share of pixels above 3; the pointer over a tile explains it), the histogram
+  coloured like the ΔE map, the deviation by lightness zone, and the three rendering intents
+  compared on the selected photo, with a suggestion and **Use**;
+- **Distribution** — a waveform-like plot of the deviation along the image width or height, or
+  against lightness L* (which tones print worst) or hue (which colours); hovering a strip in the
+  width/height plots marks it on the small photo beside the plot and on the main preview;
+- **Gamut** — the a*-b* outline of what the printer can reach against sRGB, with the photo's
+  colours and the ones the print makes duller. Seen from above, lightness is flattened; **click a
+  hue** (or choose it with the slider) to see the **slice at that hue**: lightness against chroma,
+  with the printer's and sRGB's boundaries and the photo's colours of that hue, so that you see
+  whether a colour is out of reach because it is too saturated, too light or too dark. **Arrows**
+  lead from a colour to the one the model predicts in print, with or without the correction: with
+  the Perceptual intent the colours move a little everywhere, with Relative colorimetric only the
+  ones outside. The selected hue — and, if you **drag over the slice**, a region of lightness and
+  chroma — stays bright on the small photo under the plots and on the main window's preview while
   the rest is dimmed; the badge on the preview, **Clear selection** or closing the Statistics
-  window clears it;
-- the three rendering intents compared on the selected photo, with a suggestion and **Use**;
-- a sortable table of all loaded photos (click a row to preview it) and CSV / PDF export.
+  window clears it. *How to read these plots* explains them when the pointer rests on it;
+- **All photos** — a sortable table of every loaded photo over the whole window (click a row to
+  preview it).
+
+CSV / PDF export is at the top right in every view.
 
 All figures are predictions of the profile's model computed on a reduced copy, not measurements.
 

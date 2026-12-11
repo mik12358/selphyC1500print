@@ -30,6 +30,18 @@ checklist in `Documentation/RELEASE.md` is fully ticked.
 - Frame colours and artwork are drawn in sRGB and not corrected with the printer profile; the
   photo's colour pipeline is unchanged.
 
+### Changed (1.2: Statistics window easier to read)
+- The Statistics window no longer stacks everything on one long scrolling page with the table in
+  a split to resize: the photos are listed on the left (mean ΔE00 and a bar each; a click selects
+  the photo here and in the main window) and the views come one at a time from tabs at the top:
+  *Summary* (key numbers in large tiles, histogram, lightness zones, intents compared),
+  *Distribution*, *Gamut* and *All photos* (the table over the whole window). The window
+  remembers the last view.
+- *Distribution* and *Gamut* show a small copy of the photo beside the plots, with the strip under
+  the pointer or the colours selected marked on it, as on the main window's preview (unchanged).
+- The long explanation of the gamut plots appears when the pointer rests on *How to read these
+  plots*. No figure is computed differently.
+
 ### Fixed (1.2: robustness, no new features)
 - A print started while the sheets of an earlier one were still printing stopped the app from
   following them: they stayed *Sent* in the history and the ink and paper of a sheet that did not

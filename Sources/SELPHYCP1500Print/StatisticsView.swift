@@ -162,9 +162,28 @@ final class StatisticsModel {
     }
 }
 
-/// The Statistics window: deviation distribution of the selected photo, the comparison of the three
-/// rendering intents, a sortable table of all the loaded photos (a click selects the photo in the
-/// main window too), and CSV/PDF export. It can stay open next to the main window.
+/// The views of the Statistics window, one at a time (1.2: no long scrolling page).
+enum StatisticsTab: String, CaseIterable, Identifiable {
+    case summary, distribution, gamut, allPhotos
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .summary: tr("Summary")
+        case .distribution: tr("Distribution")
+        case .gamut: tr("Gamut")
+        case .allPhotos: tr("All photos")
+        }
+    }
+}
+
+/// The Statistics window: the loaded photos on the left, and for the selected one, in tabs, the
+/// summary (key numbers, histogram, lightness zones, the three rendering intents compared), the ΔE
+/// distribution along the photo, its lightness or hue, and the colours against the printer gamut,
+/// each next to a small copy of the photo that shows the strip or colours explored; a further tab
+/// holds the sortable table of all the photos. A click selects the photo in the main window too.
+/// CSV/PDF export. It can stay open next to the main window.
 struct StatisticsView: View {
     static let windowID = "statistics"
 
@@ -177,6 +196,7 @@ struct StatisticsView: View {
     @State private var sortOrder = [KeyPathComparator(\PhotoAnalysisRow.sortMean, order: .reverse)]
     @AppStorage("scopeAxis") private var scopeAxis: ScopeAxis = .width
     @AppStorage("gamutPrintShift") private var printShift: PrintShift = .corrected
+    @AppStorage("statisticsTab") private var tab: StatisticsTab = .summary
     private let highlight = GamutHighlight.shared
 
     private struct RowsKey: Equatable {
@@ -219,31 +239,24 @@ struct StatisticsView: View {
             }
             if photos.isEmpty {
                 placeholder
+            } else if tab == .allPhotos {
+                table
             } else {
-                VSplitView {
+                HStack(alignment: .top, spacing: 14) {
+                    photoList
+                        .frame(width: 220)
+                    Divider()
                     ScrollView {
-                        VStack(alignment: .leading, spacing: 14) {
-                            detail
-                            scopeSection
-                            gamutSection
-                            intents
-                            Text(tr("Computed on a reduced copy of each photo, from the printer profile's model: estimates, not print measurements."))
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                        }
-                        .padding(.trailing, 6)
-                        .padding(.bottom, 8)
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                        tabContent
+                            .padding(.trailing, 6)
+                            .padding(.bottom, 8)
+                            .frame(maxWidth: .infinity, alignment: .leading)
                     }
-                    .frame(minHeight: 260)
-                    table
-                        .padding(.top, 8)
-                        .frame(minHeight: 150)
                 }
             }
         }
         .padding(16)
-        .frame(minWidth: 760, minHeight: 560)
+        .frame(minWidth: 900, minHeight: 600)
         // Its own, appearance-aware background: without it the view had none when drawn outside a
         // real window (the light-mode snapshot came out dark), as happened to the main pane.
         .background(settings.theme.palette.windowBackground)
@@ -281,10 +294,17 @@ struct StatisticsView: View {
 
     private var header: some View {
         HStack(spacing: 10) {
+            Picker(tr("View"), selection: $tab) {
+                ForEach(StatisticsTab.allCases) { tab in Text(tab.title).tag(tab) }
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .fixedSize()
+            .disabled(photos.isEmpty)
+            Spacer()
             Text(trf("Rendering intent in use: %@", settings.renderingIntent.title))
                 .font(.callout)
                 .foregroundStyle(.secondary)
-            Spacer()
             if model.isWorking {
                 ProgressView(value: Double(model.done), total: Double(max(1, model.total)))
                     .frame(width: 90)
@@ -309,49 +329,128 @@ struct StatisticsView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
+
+    // MARK: Photos and tabs
+
+    /// The loaded photos, in the main window's order, with their mean ΔE00: a click selects one
+    /// here and in the main window.
+    private var photoList: some View {
+        let largest = max(1, model.rows.compactMap { $0.statistics?.mean }.max() ?? 1)
+        return VStack(alignment: .leading, spacing: 6) {
+            Text(trn(photos.count, one: "1 photo · mean ΔE00", other: "%d photos · mean ΔE00"))
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 2) {
+                    ForEach(photos, id: \.self) { url in
+                        photoRow(url, largest: largest)
+                    }
+                }
+            }
+        }
+    }
+
+    private func photoRow(_ url: URL, largest: Double) -> some View {
+        let mean = model.rows.first { $0.url == url }?.statistics?.mean
+        let isSelected = url == selected
+        return Button {
+            selection.selected = url
+        } label: {
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(spacing: 8) {
+                    ThumbnailView(url: url, side: 28)
+                    Text(url.lastPathComponent)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    Text(mean.map { String(format: "%.1f", $0) } ?? "—")
+                        .font(.callout.monospacedDigit().weight(.semibold))
+                }
+                // The mean against the largest of the list: the worst photos stand out.
+                GeometryReader { geometry in
+                    Capsule().fill(Color.secondary.opacity(0.25))
+                        .overlay(alignment: .leading) {
+                            Capsule().fill(Color.accentColor.opacity(0.8))
+                                .frame(width: geometry.size.width * CGFloat((mean ?? 0) / largest))
+                        }
+                }
+                .frame(height: 3)
+                .padding(.leading, 36)
+            }
+            .padding(.horizontal, 6)
+            .padding(.vertical, 5)
+            .contentShape(Rectangle())
+            .background(RoundedRectangle(cornerRadius: 6).fill(isSelected ? Color.secondary.opacity(0.28) : Color.clear))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(url.lastPathComponent)
+        .accessibilityValue(mean.map { trf("mean ΔE00 %.1f", $0) } ?? "")
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+
+    @ViewBuilder
+    private var tabContent: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(selected?.lastPathComponent ?? "")
+                .font(.headline)
+                .lineLimit(1)
+                .truncationMode(.middle)
+                .accessibilityLabel(trf("Selected photo: %@", selected?.lastPathComponent ?? ""))
+            switch tab {
+            case .summary:
+                detail
+                intents
+            case .distribution:
+                HStack(alignment: .top, spacing: 14) {
+                    scopeSection
+                    StatisticsPhotoView(photo: selected)
+                        .frame(width: 220)
+                }
+            case .gamut:
+                gamutSection
+            case .allPhotos:
+                EmptyView()
+            }
+            Text(tr("Computed on a reduced copy of each photo, from the printer profile's model: estimates, not print measurements."))
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
+    }
+
     // MARK: Sections
 
     @ViewBuilder
     private var detail: some View {
-        GroupBox {
-            VStack(alignment: .leading, spacing: 10) {
-                if let row = selectedRow, let s = row.statistics {
-                    HStack(spacing: 18) {
-                        metric(tr("Mean"), s.mean, help: tr("Average predicted ΔE00 over the pixels of the photo."))
-                        metric(tr("Median"), s.median, help: tr("Half of the pixels deviate less than this."))
-                        metric(tr("95th pct"), s.p95, help: tr("95% of the pixels deviate less than this: it describes the worst areas."))
-                        metric(tr("99th pct"), s.p99, help: tr("99% of the pixels deviate less than this."))
-                        metric(tr("Max"), s.max, help: tr("The largest deviation of a single pixel, often an isolated saturated colour."))
+        if let row = selectedRow, let s = row.statistics {
+            VStack(alignment: .leading, spacing: 12) {
+                HStack(spacing: 10) {
+                    metric(tr("Mean"), String(format: "%.1f", s.mean), help: tr("Average predicted ΔE00 over the pixels of the photo."))
+                    metric(tr("Median"), String(format: "%.1f", s.median), help: tr("Half of the pixels deviate less than this."))
+                    metric(tr("95th pct"), String(format: "%.1f", s.p95), help: tr("95% of the pixels deviate less than this: it describes the worst areas."))
+                    metric(tr("99th pct"), String(format: "%.1f", s.p99), help: tr("99% of the pixels deviate less than this."))
+                    metric(tr("Max"), String(format: "%.1f", s.max), help: tr("The largest deviation of a single pixel, often an isolated saturated colour."))
+                    metric(tr("ΔE > 3"), String(format: "%.0f%%", row.shareNotReproducible * 100),
+                           help: zip(s.thresholds, s.shareAbove).map { trf("ΔE00 above %.0f: %.0f%%", Double($0), $1 * 100) }.joined(separator: "\n"))
+                }
+                GroupBox {
+                    VStack(alignment: .leading, spacing: 10) {
+                        histogram(s)
+                        Text(tr("As a guide: ΔE00 around 1 is at the limit of visibility, 2 to 3 is visible side by side, above 6 the colour looks clearly different."))
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                        zones(s)
                     }
-                    HStack(spacing: 14) {
-                        ForEach(Array(zip(s.thresholds, s.shareAbove)), id: \.0) { threshold, share in
-                            Text(trf("ΔE00 above %.0f: %.0f%%", Double(threshold), share * 100)).font(.caption)
-                        }
-                    }
-                    histogram(s)
-                    Text(tr("As a guide: ΔE00 around 1 is at the limit of visibility, 2 to 3 is visible side by side, above 6 the colour looks clearly different."))
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                    zones(s)
-                } else if let error = selectedRow?.error {
-                    Label(error, systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
-                } else {
-                    Text(tr("Computing…")).foregroundStyle(.secondary)
+                    .padding(.vertical, 4)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                } label: {
+                    Text(tr("ΔE00 of the pixels"))
                 }
             }
-            .padding(.vertical, 4)
-            .frame(maxWidth: .infinity, alignment: .leading)
-        } label: {
-            if photos.count > 1 {
-                Picker(tr("Photo"), selection: Bindable(selection).selected) {
-                    ForEach(photos, id: \.self) { url in
-                        Text(url.lastPathComponent).tag(Optional(url))
-                    }
-                }
-                .frame(maxWidth: 380)
-            } else {
-                Text(selected?.lastPathComponent ?? tr("Photo"))
-            }
+        } else if let error = selectedRow?.error {
+            Label(error, systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
+        } else {
+            Text(tr("Computing…")).foregroundStyle(.secondary)
         }
     }
 
@@ -585,12 +684,18 @@ struct StatisticsView: View {
         Text(text ?? "—").monospacedDigit()
     }
 
-    private func metric(_ title: String, _ value: Double, help: String) -> some View {
+    /// A key number in a tile of its own, large enough to read at a glance.
+    private func metric(_ title: String, _ value: String, help: String) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(title).font(.caption).foregroundStyle(.secondary)
-            Text(String(format: "%.1f", value)).font(.title3.monospacedDigit())
+            Text(value).font(.title2.monospacedDigit().weight(.semibold))
         }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 6)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(RoundedRectangle(cornerRadius: 8).fill(Color.secondary.opacity(0.14)))
         .help(help)
+        .accessibilityElement(children: .combine)
     }
 
     // MARK: Profile and export
@@ -680,17 +785,31 @@ struct GamutSectionView: View {
                         .frame(maxWidth: 400, alignment: .topLeading)
                     }
                     gamutControls
+                    // The photo here too: the colours selected stay bright, the rest is dimmed.
+                    HStack(alignment: .top, spacing: 14) {
+                        StatisticsPhotoView(photo: selectedPhoto)
+                            .frame(width: 240)
+                        howToRead
+                    }
                 } else {
                     Text(tr("Computing…")).foregroundStyle(.secondary)
                 }
-                Text(tr("Seen from above, lightness is flattened: for each hue the most saturated colour the printer reaches at any lightness, against sRGB, with a sample of the photo's colours, so a colour inside the outline may still be out of reach at its own lightness. The slice at one hue shows that: a colour outside the printer's boundary there is out of reach. Drag over the slice to select a region of lightness and chroma; the selected colours stay bright on the preview in the main window and the rest is dimmed. The arrows lead from a colour of the photo to the colour the model predicts in print (lightness and chroma; a small change of hue is not shown)."))
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
             }
             .padding(.vertical, 4)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
+    }
+
+    /// The long explanation, on demand (pointer over it) instead of always on the page.
+    private var howToRead: some View {
+        Label(tr("How to read these plots"), systemImage: "info.circle")
+            .font(.caption)
+            .foregroundStyle(.secondary)
+            .help(Self.explanation)
+    }
+
+    private static var explanation: String {
+        tr("Seen from above, lightness is flattened: for each hue the most saturated colour the printer reaches at any lightness, against sRGB, with a sample of the photo's colours, so a colour inside the outline may still be out of reach at its own lightness. The slice at one hue shows that: a colour outside the printer's boundary there is out of reach. Drag over the slice to select a region of lightness and chroma; the selected colours stay bright on the photo next to the plots and on the preview in the main window, and the rest is dimmed. The arrows lead from a colour of the photo to the colour the model predicts in print (lightness and chroma; a small change of hue is not shown).")
     }
 
     private var gamutControls: some View {
@@ -728,5 +847,49 @@ struct GamutSectionView: View {
         guard var selection = highlight.selection else { return }
         selection.region = region
         highlight.selection = selection
+    }
+}
+
+/// A small copy of the selected photo in the Statistics window, with what is explored on it: the
+/// strip under the pointer in the ΔE distribution, the colours selected in the gamut (the rest
+/// dimmed). The same marks as on the main window's preview, which is unchanged.
+struct StatisticsPhotoView: View {
+    let photo: URL?
+    @State private var image: CGImage?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            ZStack {
+                RoundedRectangle(cornerRadius: 6).fill(ThemePalette.middleGrey)
+                if let image {
+                    let aspect = CGFloat(image.width) / CGFloat(max(1, image.height))
+                    ZStack {
+                        Image(decorative: image, scale: 1)
+                            .resizable()
+                            .interpolation(.medium)
+                            .aspectRatio(aspect, contentMode: .fit)
+                        GamutMaskOverlay(photo: photo, aspect: aspect)
+                        ScopeMarkerOverlay(photo: photo, aspect: aspect)
+                    }
+                    .padding(6)
+                } else {
+                    ProgressView().controlSize(.small)
+                }
+            }
+            .aspectRatio(1.4, contentMode: .fit)
+            .clipShape(RoundedRectangle(cornerRadius: 6))
+            Text(tr("The original photo: what you explore in the plots is shown on it."))
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .task(id: photo) {
+            guard let photo else { image = nil; return }
+            image = await Task.detached(priority: .userInitiated) {
+                ThumbnailCache.shared.thumbnail(url: photo, maxPixel: 640)
+            }.value
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(tr("The original photo: what you explore in the plots is shown on it."))
     }
 }

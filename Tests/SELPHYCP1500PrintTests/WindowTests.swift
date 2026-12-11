@@ -254,11 +254,20 @@ final class WindowTests: XCTestCase {
         let statistics = PhotoSelection()
         statistics.photos = files
         statistics.selected = files[0]
+        UserDefaults.standard.set(StatisticsTab.summary.rawValue, forKey: "statisticsTab")
         try snapshot(StatisticsView().environment(settings).environment(statistics),
-                     size: CGSize(width: 920, height: 760), name: "10-statistics-grey", dark: true, wait: 8, to: out)
+                     size: CGSize(width: 1100, height: 780), name: "10-statistics-grey", dark: true, wait: 8, to: out)
+        // The other views of the window, each with the photo beside the plots where they explore it.
+        for (tab, name) in [(StatisticsTab.distribution, "10b-statistics-distribution-grey"), (.gamut, "10c-statistics-gamut-grey"),
+                            (.allPhotos, "10d-statistics-all-photos-grey")] {
+            UserDefaults.standard.set(tab.rawValue, forKey: "statisticsTab")
+            try snapshot(StatisticsView().environment(settings).environment(statistics),
+                         size: CGSize(width: 1100, height: 780), name: name, dark: true, wait: 6, to: out)
+        }
+        UserDefaults.standard.set(StatisticsTab.summary.rawValue, forKey: "statisticsTab")
         settings.theme = .light
         try snapshot(StatisticsView().environment(settings).environment(statistics),
-                     size: CGSize(width: 920, height: 760), name: "11-statistics-light", wait: 4, to: out)
+                     size: CGSize(width: 1100, height: 780), name: "11-statistics-light", wait: 4, to: out)
         settings.theme = .neutralGrey
 
         // The print queue and history window, with sheets waiting and printed, and the supplies counted.
@@ -330,7 +339,7 @@ final class WindowTests: XCTestCase {
             readmeStatistics.photos = examples
             readmeStatistics.selected = examples[0]
             try snapshot(StatisticsView().environment(settings).environment(readmeStatistics),
-                         size: CGSize(width: 920, height: 760), name: "readme-4-statistics-dark", dark: true, wait: 12, to: out)
+                         size: CGSize(width: 1100, height: 780), name: "readme-4-statistics-dark", dark: true, wait: 12, to: out)
             settings.theme = .neutralGrey
         }
 
