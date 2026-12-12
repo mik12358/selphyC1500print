@@ -30,6 +30,10 @@ checklist in `Documentation/RELEASE.md` is fully ticked.
 - Frame colours and artwork are drawn in sRGB and not corrected with the printer profile; the
   photo's colour pipeline is unchanged.
 
+### Added (1.2: why the edge border starts at 2 mm)
+- A tooltip on *At the edge* (two or four photos per sheet) explains the 2 mm minimum: the
+  borderless print trims a little of each edge, and not always the same amount.
+
 ### Added (1.2: Correction by ΔE view)
 - New preview view *Correction by ΔE*: the original photo with a ΔE00 slider that starts at the
   photo's largest ΔE00; lowering it shows the expected print with correction in place of the pixels

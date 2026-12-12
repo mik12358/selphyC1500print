@@ -70,7 +70,9 @@ struct MainInspector: View {
                         field(tr("At the edge")) {
                             millimetreStepper(Bindable(settings).sheetGapEdge, range: PrintRaster.Spacing.edgeRange,
                                               label: tr("White border at the edge of the sheet"))
+                                .help(Self.edgeMinimumHelp)
                         }
+                        .help(Self.edgeMinimumHelp)
                         caption(tr("Each photo scaled whole into its part of the sheet with a white border around it: never cropped or stretched. By default the photos of the list in order; in the Postcard layout view you see every sheet and can move the photos between places and sheets."))
                     }
                 }
@@ -100,6 +102,11 @@ struct MainInspector: View {
 
     /// A labelled control: the label above, the control the full width of the inspector, so that
     /// every menu lines up whatever the length of its title or language.
+    /// Why the border at the edge of a sheet of several photos starts at 2 mm.
+    static var edgeMinimumHelp: String {
+        tr("At least 2 mm: the SELPHY prints borderless by enlarging the image slightly past the paper and cutting off what overflows, and the cut varies a little from print to print. A thinner border could vanish on one side and stay on the other.")
+    }
+
     private func field<Control: View>(_ label: String, @ViewBuilder control: () -> Control) -> some View {
         VStack(alignment: .leading, spacing: Design.xs) {
             Text(label).font(.callout)

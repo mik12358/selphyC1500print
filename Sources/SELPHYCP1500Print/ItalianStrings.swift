@@ -940,6 +940,8 @@ enum ItalianStrings {
         "border %@ / %@ mm": "bordo %@ / %@ mm",
         "With a frame the whole photo is always printed, made smaller.": "Con una cornice la foto viene sempre stampata intera, rimpicciolita.",
         "The selected photo in its frame; the other photos take the same frame.": "La foto selezionata nella sua cornice; le altre foto hanno la stessa cornice.",
+        // 1.2 Edge border minimum
+        "At least 2 mm: the SELPHY prints borderless by enlarging the image slightly past the paper and cutting off what overflows, and the cut varies a little from print to print. A thinner border could vanish on one side and stay on the other.": "Almeno 2 mm: la SELPHY stampa senza bordi ingrandendo leggermente l'immagine oltre il foglio e tagliando ciò che sborda, e il taglio varia un po' da una stampa all'altra. Un bordo più sottile potrebbe sparire su un lato e restare sull'altro.",
         // 1.2 Correction by ΔE view
         "Correction by ΔE": "Correzione per ΔE",
         "The original photo, with the predicted print with correction in place of the pixels whose ΔE00 is above the slider: lower it to see where the print departs most, worst first.": "La foto originale, con la stampa prevista con correzione al posto dei pixel il cui ΔE00 supera il valore del cursore: abbassalo per vedere dove la stampa si allontana di più, partendo dai casi peggiori.",
