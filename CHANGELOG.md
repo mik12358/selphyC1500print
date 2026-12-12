@@ -4,6 +4,11 @@ Versioning: `0.0.x` pre-releases while verification is incomplete; `1.0.0` only 
 checklist in `Documentation/RELEASE.md` is fully ticked.
 
 ## [Unreleased]
+
+## [1.1.1] - 2026-12-12
+1.1.0 with 1.0.3 (new repository address github.com/mik12358/selphyC1500print for the update check and the links). Pre-release from the 1.1 branch, not yet on main.
+
+### Changed
 - Merged 1.0.3 from `main`: the repository moved to `github.com/mik12358/selphyC1500print` (update check, Help menu links, documentation).
 - CI (from `next`, 2026-12-10): a commit already verified on `next` is reused again on `main` and
   by the release; the window snapshots are rendered in the job `windows` with its build (one macOS
