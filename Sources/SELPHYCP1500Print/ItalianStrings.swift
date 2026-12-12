@@ -912,7 +912,6 @@ enum ItalianStrings {
         "Date only": "Solo la data",
         "Date taken: %@": "Data di scatto: %@",
         "Deckle-edged print": "Bordo smerlato d'epoca",
-        "Frame": "Cornice",
         "Gallery mat": "Passe-partout",
         "Green and gold": "Verde e oro",
         "Holly": "Agrifoglio",
@@ -928,7 +927,6 @@ enum ItalianStrings {
         "Stamp with postmark": "Francobollo con annullo",
         "Stamp": "Francobollo",
         "The photo has no date taken: none is printed.": "La foto non ha la data di scatto: non ne viene stampata nessuna.",
-        "The photo is made smaller to leave room for the frame: never cropped, its colours unchanged.": "La foto viene rimpicciolita per fare spazio alla cornice: mai ritagliata, con i colori invariati.",
         "Typewriter": "Macchina da scrivere",
         "Valentine's Day": "San Valentino",
         "Washi tape": "Nastro washi",
@@ -939,7 +937,11 @@ enum ItalianStrings {
         "%@ mm": "%@ mm",
         "border %@ / %@ mm": "bordo %@ / %@ mm",
         "With a frame the whole photo is always printed, made smaller.": "Con una cornice la foto viene sempre stampata intera, rimpicciolita.",
-        "The selected photo in its frame; the other photos take the same frame.": "La foto selezionata nella sua cornice; le altre foto hanno la stessa cornice.",
+        // 1.2 Frames as pictures, a frame per photo
+        "Click a frame for every photo, or drag it onto one photo of a sheet for that photo only (right-click the photo to give it back the frame of all). The photos are made smaller, never cropped, their colours unchanged.": "Fai clic su una cornice per tutte le foto, oppure trascinala su una foto di un foglio per quella foto soltanto (clic destro sulla foto per ridarle la cornice di tutte). Le foto vengono rimpicciolite, mai ritagliate, con i colori invariati.",
+        "Click a frame to choose it. The photo is made smaller to leave room for the frame: never cropped, its colours unchanged.": "Fai clic su una cornice per sceglierla. La foto viene rimpicciolita per far posto alla cornice: mai ritagliata, con i colori invariati.",
+        "Its own frame: %@": "Cornice propria: %@",
+        "Use the frame of all photos": "Usa la cornice di tutte le foto",
         // 1.2 Edge border minimum
         "At least 2 mm: the SELPHY prints borderless by enlarging the image slightly past the paper and cutting off what overflows, and the cut varies a little from print to print. A thinner border could vanish on one side and stay on the other.": "Almeno 2 mm: la SELPHY stampa senza bordi ingrandendo leggermente l'immagine oltre il foglio e tagliando ciò che sborda, e il taglio varia un po' da una stampa all'altra. Un bordo più sottile potrebbe sparire su un lato e restare sull'altro.",
         // 1.2 Correction by ΔE view

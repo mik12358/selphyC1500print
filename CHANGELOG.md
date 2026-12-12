@@ -30,6 +30,18 @@ checklist in `Documentation/RELEASE.md` is fully ticked.
 - Frame colours and artwork are drawn in sRGB and not corrected with the printer profile; the
   photo's colour pipeline is unchanged.
 
+### Added (1.2: frames chosen from pictures, a frame per photo)
+- The Frame menu is now a strip of small pictures of the frames, by group: a click gives the
+  frame to every photo; with two or four photos per sheet a picture dragged onto one photo gives
+  that photo a frame of its own (right-click the photo to give it back the frame of all). Each
+  part of a sheet takes the background of its own frame; the history keeps each photo's frame.
+
+### Fixed (1.2: frames with two or four photos per sheet)
+- With a frame and two or four photos per sheet, the Postcard layout view showed only the selected
+  photo, the other places empty in the frame's background (black with *35 mm film*); printing was
+  right. The view now shows every sheet with each photo in its frame, and the photos can be
+  rearranged between places and sheets with a frame too.
+
 ### Added (1.2: why the edge border starts at 2 mm)
 - A tooltip on *At the edge* (two or four photos per sheet) explains the 2 mm minimum: the
   borderless print trims a little of each edge, and not always the same amount.

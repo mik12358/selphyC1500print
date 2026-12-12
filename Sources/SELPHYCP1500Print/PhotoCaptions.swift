@@ -34,6 +34,35 @@ final class PhotoCaptions {
     }
 }
 
+/// The frames chosen for single photos (1.2): a frame dragged onto a photo of the sheet replaces,
+/// for that photo, the frame of all the others (`AppSettings.sheetStyle`). Kept while the app
+/// is open, like the captions.
+@MainActor
+@Observable
+final class PhotoFrames {
+    static let shared = PhotoFrames()
+
+    private var own: [URL: SheetStyle] = [:]
+
+    /// The photo's own frame, if it has one.
+    func ownStyle(for photo: URL?) -> SheetStyle? { photo.flatMap { own[$0] } }
+
+    /// The frame a photo prints with: its own, or the one of all photos.
+    func style(for photo: URL?, default common: SheetStyle) -> SheetStyle { ownStyle(for: photo) ?? common }
+
+    /// Gives a photo a frame of its own; the frame of all photos takes the photo back to it.
+    func set(_ style: SheetStyle, for photo: URL, common: SheetStyle) {
+        own[photo] = style == common ? nil : style
+    }
+
+    func clear(_ photo: URL) { own[photo] = nil }
+
+    /// Every photo back to the frame of all photos.
+    func clearAll() { own.removeAll() }
+
+    var hasOwnFrames: Bool { !own.isEmpty }
+}
+
 enum PhotoMetadata {
     /// When the photo was taken (from the file's primary image, as the photo itself is read):
     /// Exif DateTimeOriginal, else DateTimeDigitized, else the TIFF date.

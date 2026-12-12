@@ -188,8 +188,14 @@ with two per sheet, 554 × 838 with four (1181 × 1748 for a whole borderless Po
 
 ### Frames, captions and dates
 
-In the **Postcard layout** view, **Frame** chooses what is drawn around the photos (*No frame* by
-default):
+In the **Postcard layout** view, a strip of small pictures shows every frame, by group, drawn
+around a sample photo (*No frame* by default; the name appears when the pointer rests on one).
+**Click** a picture to give that frame to every photo; with two or four photos per sheet,
+**drag** a picture onto one photo of a sheet to give that photo a frame of its own (a small frame
+badge marks it; right-click the photo and choose *Use the frame of all photos* to undo it, and a
+click on a picture gives every photo the same frame again). Photos with different frames share a
+sheet: each part of the sheet takes the background of its own frame, and the white border you
+set stays the same. Own frames are kept until the app quits, like the captions. The frames:
 - **Captions and dates**: *Polaroid* (handwritten caption and date on a wide bottom band),
   *Classic* (serif italic caption, month and year), *Typewriter*, *Discreet date* (date only).
 - **Stamps** on a light backdrop: *Classic*, *With value* (caption and year), *With postmark*
@@ -200,12 +206,12 @@ default):
 - **Christmas** (*Holly*, *Snowflakes*, *Candy cane*, *Green and gold*, with the greeting in the
   interface language) and **Occasions** (*Birthday* with "Happy Birthday!", *Valentine's Day*).
 
-For the frames that use them, write a **caption** and a **place** for the selected photo; the
+For the frames that use them (the frame of the selected photo), write a **caption** and a **place** for the selected photo; the
 **date** is the one the photo was taken (EXIF), shown below them, and is left out when the photo
 has none. The texts are kept until the app quits. With a frame the photo is always
 printed whole, only made smaller (*Fill the paper* does not apply), with its colours and pixels
-exactly as without one; the preview shows the sheet as it prints, with the selected photo in its
-place (with two or four photos per sheet, choose *No frame* to rearrange the sheets). The frame's
+exactly as without one; the preview shows every sheet as it prints, each photo in its frame
+(drawn from the thumbnails), and the photos can still be dragged between places and sheets. The frame's
 own colours are drawn as they are, without the printer correction.
 
 Before printing, the app looks at the printer's queue: a paused queue, no paper, an empty ink

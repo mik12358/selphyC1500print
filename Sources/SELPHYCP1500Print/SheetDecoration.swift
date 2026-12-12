@@ -63,7 +63,10 @@ struct SheetTexts: Equatable, Sendable {
 
 /// Everything that decorates a sheet, beyond the photos.
 struct SheetDecoration: Equatable, Sendable {
+    /// The frame of every photo of the sheet, unless `styles` gives a photo its own.
     var style: SheetStyle = .plain
+    /// A frame of its own for some places, in the order of the places (nil or missing: `style`).
+    var styles: [SheetStyle?] = []
     /// The texts of each place, in the order of the places (missing: no text).
     var texts: [SheetTexts] = []
     /// The month of the calendar.
@@ -76,7 +79,25 @@ struct SheetDecoration: Equatable, Sendable {
     /// The white border of a sheet of several photos (not part of the frame: plain sheets use it too).
     var spacing: PrintRaster.Spacing = .standard
 
-    var isPlain: Bool { style == .plain }
+    var isPlain: Bool { style == .plain && styles.allSatisfy { ($0 ?? .plain) == .plain } }
+
+    /// The frame of the photo in place `index`.
+    func style(at index: Int) -> SheetStyle {
+        index < styles.count ? styles[index] ?? style : style
+    }
+
+    /// The decoration as one place sees it: its own frame for the whole sheet.
+    func forPlace(_ index: Int) -> SheetDecoration {
+        var place = self
+        place.style = style(at: index)
+        place.styles = []
+        return place
+    }
+
+    /// Whether every place has the same frame.
+    func isUniform(places: Int) -> Bool {
+        (0..<places).allSatisfy { style(at: $0) == style(at: 0) }
+    }
 }
 
 extension PrintRaster {
@@ -97,11 +118,20 @@ extension PrintRaster {
             }
             return try renderSheet(lazy: sources, layout: layout, area: area, spacing: decoration.spacing)
         }
-        let painter = SheetPainter(decoration: decoration, layout: layout)
+        let places = cells(for: layout, width: area.width, height: area.height, spacing: decoration.spacing)
         var sheet = Bitmap(white: area.width, area.height)
-        painter.paintSheetBackground(&sheet)
-        for (index, cell) in cells(for: layout, width: area.width, height: area.height, spacing: decoration.spacing).enumerated() {
+        if decoration.isUniform(places: places.count) {
+            SheetPainter(decoration: decoration.forPlace(0), layout: layout).paintSheetBackground(&sheet)
+        } else {
+            // Frames of their own: each part of the sheet takes the colour behind its own frame.
+            let parts = regions(of: places, width: area.width, height: area.height)
+            for index in places.indices {
+                SheetPainter(decoration: decoration.forPlace(index), layout: layout).paintBackground(&sheet, in: parts[index])
+            }
+        }
+        for (index, cell) in places.enumerated() {
             guard index < sources.count else { break }
+            let painter = SheetPainter(decoration: decoration.forPlace(index), layout: layout)
             let texts = index < decoration.texts.count ? decoration.texts[index] : SheetTexts()
             let framed = try painter.framedCell(photo: try sources[index]?(), cell: cell, texts: texts, index: index)
             sheet.paste(framed, x: cell.x, y: cell.y)
@@ -154,6 +184,16 @@ struct SheetPainter {
 
     /// The colour around the cells of a sheet of several photos (and behind each frame).
     var backdrop: CGColor? { style.design.backdrop.map { color($0) } }
+
+    /// The colour behind this frame over one part of a sheet of several photos (frames of their own).
+    func paintBackground(_ sheet: inout PrintRaster.Bitmap, in part: PrintRaster.PixelRect) {
+        guard layout != .one, let backdrop else { return }
+        let rect = CGRect(x: part.x, y: part.y, width: part.width, height: part.height)
+        SheetCanvas.draw(on: &sheet) { ctx in
+            ctx.setFillColor(backdrop)
+            ctx.fill(rect)
+        }
+    }
 
     func paintSheetBackground(_ sheet: inout PrintRaster.Bitmap) {
         guard layout != .one, let backdrop else { return }

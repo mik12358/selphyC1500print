@@ -464,9 +464,13 @@ struct ContentView: View {
     private func decorations(for sheets: [[URL?]]) -> [SheetDecoration] {
         let style = settings.sheetStyle
         let year = Calendar(identifier: .gregorian).component(.year, from: Date())
+        let frames = PhotoFrames.shared
         return sheets.map { places in
-            SheetDecoration(style: style,
-                            texts: style == .plain ? [] : places.map { PhotoCaptions.shared.texts(for: $0.flatMap(original(of:))) },
+            let originals = places.map { $0.flatMap(original(of:)) }
+            let own = originals.map { frames.ownStyle(for: $0) }
+            let plain = style == .plain && own.allSatisfy { ($0 ?? .plain) == .plain }
+            return SheetDecoration(style: style, styles: own.contains { $0 != nil } ? own : [],
+                            texts: plain ? [] : originals.map { PhotoCaptions.shared.texts(for: $0) },
                             calendarYear: settings.calendarYear, calendarMonth: settings.calendarMonth,
                             greetingYear: year, language: settings.language, spacing: settings.sheetSpacing)
         }
@@ -480,6 +484,13 @@ struct ContentView: View {
         return copy.lastPathComponent
     }
 
+    /// The frame of each photo of a sheet, when some photo has a frame of its own (nil otherwise).
+    private func ownFrames(of files: [URL]) -> [String]? {
+        let originals = files.map(original(of:))
+        guard originals.contains(where: { PhotoFrames.shared.ownStyle(for: $0) != nil }) else { return nil }
+        return originals.map { PhotoFrames.shared.style(for: $0, default: settings.sheetStyle).rawValue }
+    }
+
     /// A record of the history or of the queue for a sheet of the copies on hand.
     private func record(title: String, files: [URL], printer: String, paper: String, area: PrintRaster.PixelRect,
                         state: PrintRecord.State, sent: Date?) -> PrintRecord {
@@ -488,7 +499,8 @@ struct ContentView: View {
                            blackPointCompensation: made.blackPointCompensation, profile: settings.activeProfileName,
                            layout: settings.photosPerSheet.rawValue, fit: settings.printFit.rawValue,
                            printer: printer, paper: paper, area: area, created: sent ?? Date(), state: state, sent: sent,
-                           frame: settings.sheetStyle.rawValue, gapBetween: settings.sheetGapBetween, gapEdge: settings.sheetGapEdge)
+                           frame: settings.sheetStyle.rawValue, gapBetween: settings.sheetGapBetween, gapEdge: settings.sheetGapEdge,
+                           frames: ownFrames(of: files))
     }
 
     /// Sends the generated copies to the macOS print dialog (AirPrint is the only path for the

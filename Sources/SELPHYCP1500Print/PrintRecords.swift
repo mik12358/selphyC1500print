@@ -50,6 +50,19 @@ struct PrintRecord: Codable, Identifiable, Equatable, Sendable {
     var frame: String?
     var gapBetween: Double?
     var gapEdge: Double?
+    /// The frame of each photo, in the order of `photos`, when some photo had a frame of its own
+    /// (1.2); nil: every photo had `frame`.
+    var frames: [String]? = nil
+
+    /// The frames drawn, each named once (none: empty).
+    var frameStyles: [SheetStyle] {
+        let names = frames ?? [frame ?? SheetStyle.plain.rawValue]
+        var seen: [SheetStyle] = []
+        for style in names.compactMap(SheetStyle.init(rawValue:)) where style != .plain && !seen.contains(style) {
+            seen.append(style)
+        }
+        return seen
+    }
 
     /// The settings used, in words (in the language chosen now).
     var settingsSummary: String {
@@ -57,7 +70,7 @@ struct PrintRecord: Codable, Identifiable, Equatable, Sendable {
         let sheet = SheetLayout(rawValue: layout)?.title ?? ""
         let bpc = blackPointCompensation ? tr("yes") : tr("no")
         var parts = [trf("%@ · BPC %@", intentTitle, bpc), sheet]
-        if layout == 1, fit == PrintFit.fill.rawValue, frame.flatMap(SheetStyle.init(rawValue:)) ?? .plain == .plain {
+        if layout == 1, fit == PrintFit.fill.rawValue, frameStyles.isEmpty {
             parts.append(PrintFit.fill.title)
         }
         if layout > 1, let gapBetween, let gapEdge {
@@ -65,7 +78,7 @@ struct PrintRecord: Codable, Identifiable, Equatable, Sendable {
             func mm(_ value: Double) -> String { value.formatted(.number.precision(.fractionLength(1)).locale(locale)) }
             parts.append(trf("border %@ / %@ mm", mm(gapBetween), mm(gapEdge)))
         }
-        if let style = frame.flatMap(SheetStyle.init(rawValue:)), style != .plain { parts.append(style.title) }
+        parts.append(contentsOf: frameStyles.map(\.title))
         return parts.filter { !$0.isEmpty }.joined(separator: " · ")
     }
 

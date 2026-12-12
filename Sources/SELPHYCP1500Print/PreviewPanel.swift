@@ -312,9 +312,7 @@ struct PreviewPanel: View {
                 .pickerStyle(.segmented)
                 .labelsHidden()
                 .fixedSize()
-                Text(settings.sheetStyle == .plain
-                     ? tr("Every sheet as it will print, each photo whole in its place.")
-                     : tr("The selected photo in its frame; the other photos take the same frame."))
+                Text(tr("Every sheet as it will print, each photo whole in its place."))
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .lineLimit(3)
@@ -335,8 +333,8 @@ struct PreviewPanel: View {
                 // Its own width: a narrower slot does not shrink a segmented control, it spills
                 // out of it, over the text beside it and past the leading edge.
                 .fixedSize()
-                .disabled(settings.sheetStyle != .plain)
-                Text(settings.sheetStyle != .plain
+                .disabled(photoStyle != .plain)
+                Text(photoStyle != .plain
                      ? tr("With a frame the whole photo is always printed, made smaller.")
                      : settings.printFit == .fill && cropPosition != nil
                      ? tr("Drag the photo to choose which part stays on the sheet; the dimmed part is cut off.")
@@ -345,7 +343,7 @@ struct PreviewPanel: View {
                     .foregroundStyle(.secondary)
                     .lineLimit(3)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                if settings.sheetStyle == .plain, settings.printFit == .fill, let cropPosition, cropPosition.wrappedValue != .centre {
+                if photoStyle == .plain, settings.printFit == .fill, let cropPosition, cropPosition.wrappedValue != .centre {
                     Button(tr("Centre")) { cropPosition.wrappedValue = .centre }
                         .help(tr("Put the crop back in the middle of the photo."))
                 }
@@ -364,15 +362,18 @@ struct PreviewPanel: View {
         ZStack {
             if let preview {
                 if mode == .layout {
-                    if settings.sheetStyle != .plain {
-                        DecoratedSheetPreview(image: preview.corrected, photo: photo, layout: settings.photosPerSheet)
-                    } else if settings.photosPerSheet != .one, let sheets {
+                    if settings.photosPerSheet != .one, let sheets {
                         SheetsLayoutView(arrangement: sheets.arrangement, layout: settings.photosPerSheet, listPhotos: sheets.photos,
                                          current: photo, onChange: sheets.change, select: sheets.select,
-                                         spacing: settings.sheetSpacing)
+                                         spacing: settings.sheetSpacing, decoration: commonDecoration,
+                                         setFrame: { style, photo in PhotoFrames.shared.set(style, for: photo, common: settings.sheetStyle) })
+                    } else if photoStyle != .plain {
+                        DecoratedSheetPreview(image: preview.corrected, photo: photo, layout: settings.photosPerSheet)
+                            .dropDestination(for: String.self) { items, _ in dropFrame(items) }
                     } else {
                         PostcardLayoutView(image: preview.corrected, fit: settings.printFit, layout: settings.photosPerSheet,
                                            position: cropPosition, spacing: settings.sheetSpacing)
+                            .dropDestination(for: String.self) { items, _ in dropFrame(items) }
                     }
                 } else {
                     ZoomContainer(
@@ -408,6 +409,24 @@ struct PreviewPanel: View {
         // Behind the photo: the middle grey (L* 50) in every theme, unless switched off; then the
         // theme's own colour.
         .background(surround)
+    }
+
+    /// The frame of the photo on screen: its own, or the one of all photos.
+    private var photoStyle: SheetStyle { PhotoFrames.shared.style(for: photo, default: settings.sheetStyle) }
+
+    /// What every sheet shares: the frame of all photos, the calendar, the language, the border.
+    private var commonDecoration: SheetDecoration {
+        SheetDecoration(style: settings.sheetStyle, calendarYear: settings.calendarYear, calendarMonth: settings.calendarMonth,
+                        greetingYear: Calendar(identifier: .gregorian).component(.year, from: Date()), language: settings.language,
+                        spacing: settings.sheetSpacing)
+    }
+
+    /// A frame dropped on the sheet of one photo: the same as a click on it.
+    private func dropFrame(_ items: [String]) -> Bool {
+        guard let style = items.first.flatMap(FrameDrag.style(from:)) else { return false }
+        PhotoFrames.shared.clearAll()
+        settings.sheetStyle = style
+        return true
     }
 
     private var surround: Color {

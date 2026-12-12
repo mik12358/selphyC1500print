@@ -85,6 +85,11 @@ struct SheetsLayoutView: View {
     var select: (URL) -> Void = { _ in }
     /// The white border between the photos and at the edge, as it will print.
     var spacing: PrintRaster.Spacing = .standard
+    /// The frames (1.2): the frame of all photos, the calendar month and the language printed;
+    /// each photo takes its own frame if it has one. Plain: the photos alone, as before.
+    var decoration = SheetDecoration()
+    /// A frame dragged onto a photo: that photo's own frame.
+    var setFrame: (SheetStyle, URL) -> Void = { _, _ in }
 
     @State private var thumbnails: [URL: CGImage] = [:]
     @State private var target: Int?
@@ -148,13 +153,25 @@ struct SheetsLayoutView: View {
         let scale = height / dots.height
         let size = CGSize(width: dots.width * scale, height: height)
         let cells = PrintRaster.cells(for: layout, width: PrintRaster.postcardWidth, height: PrintRaster.postcardHeight, spacing: spacing)
+        let decorated = sheetDecoration(for: places)
+        let parts = PrintRaster.regions(of: cells, width: PrintRaster.postcardWidth, height: PrintRaster.postcardHeight)
         return ZStack(alignment: .topLeading) {
             Rectangle().fill(Color.white)
+            // The colour behind each place's frame, over its part of the sheet.
+            ForEach(parts.indices, id: \.self) { index in
+                if let backdrop = decorated.style(at: index).design.backdrop {
+                    let part = parts[index]
+                    Rectangle().fill(Self.colour(backdrop))
+                        .frame(width: CGFloat(part.width) * scale, height: CGFloat(part.height) * scale)
+                        .offset(x: CGFloat(part.x) * scale, y: CGFloat(part.y) * scale)
+                }
+            }
             ForEach(cells.indices, id: \.self) { index in
                 let cell = cells[index]
                 let rect = CGRect(x: CGFloat(cell.x) * scale, y: CGFloat(cell.y) * scale,
                                   width: CGFloat(cell.width) * scale, height: CGFloat(cell.height) * scale)
-                place(index < places.count ? places[index] : nil, number: first + index, cell: cell, scale: scale)
+                place(index < places.count ? places[index] : nil, number: first + index, cell: cell, scale: scale,
+                      decoration: decorated, index: index)
                     .frame(width: rect.width, height: rect.height)
                     .offset(x: rect.minX, y: rect.minY)
             }
@@ -163,14 +180,35 @@ struct SheetsLayoutView: View {
         .overlay(Rectangle().stroke(Color.secondary, lineWidth: 1))
     }
 
+    /// The sheet's decoration: the frame of all photos, and their own frames.
+    private func sheetDecoration(for places: [URL?]) -> SheetDecoration {
+        var sheet = decoration
+        let own = places.map { PhotoFrames.shared.ownStyle(for: $0) }
+        sheet.styles = own.contains { $0 != nil } ? own : []
+        sheet.texts = places.map { PhotoCaptions.shared.texts(for: $0) }
+        return sheet
+    }
+
+    static func colour(_ hex: Int) -> Color {
+        Color(.sRGB, red: Double((hex >> 16) & 0xFF) / 255, green: Double((hex >> 8) & 0xFF) / 255, blue: Double(hex & 0xFF) / 255)
+    }
+
     @ViewBuilder
-    private func place(_ photo: URL?, number: Int, cell: PrintRaster.PixelRect, scale: CGFloat) -> some View {
+    private func place(_ photo: URL?, number: Int, cell: PrintRaster.PixelRect, scale: CGFloat,
+                       decoration: SheetDecoration, index: Int) -> some View {
         let targeted = target == number
+        let style = decoration.style(at: index)
         ZStack {
             if let photo {
                 Group {
                     if let image = thumbnails[photo] {
-                        placed(image, in: cell, scale: scale)
+                        if style == .plain {
+                            placed(image, in: cell, scale: scale)
+                        } else {
+                            FramedPlaceView(thumbnail: image, cell: cell, decoration: decoration.forPlace(index),
+                                            texts: index < decoration.texts.count ? decoration.texts[index] : SheetTexts(),
+                                            layout: layout, index: index)
+                        }
                     } else {
                         Rectangle().fill(Color.gray.opacity(0.25))
                     }
@@ -180,8 +218,24 @@ struct SheetsLayoutView: View {
                         Rectangle().strokeBorder(Color.accentColor, lineWidth: 2)
                     }
                 }
+                .overlay(alignment: .topLeading) {
+                    if PhotoFrames.shared.ownStyle(for: photo) != nil {
+                        Image(systemName: "photo.artframe")
+                            .font(.system(size: 10, weight: .bold))
+                            .foregroundStyle(.white)
+                            .padding(3)
+                            .background(Circle().fill(Color.accentColor))
+                            .padding(4)
+                            .help(trf("Its own frame: %@", style.title))
+                    }
+                }
                 .contentShape(Rectangle())
                 .onTapGesture { select(photo) }
+                .contextMenu {
+                    if PhotoFrames.shared.ownStyle(for: photo) != nil {
+                        Button(tr("Use the frame of all photos")) { PhotoFrames.shared.clear(photo) }
+                    }
+                }
                 .draggable(String(number)) {
                     if let image = thumbnails[photo] {
                         Image(decorative: image, scale: 1).resizable().aspectRatio(contentMode: .fit).frame(width: 80)
@@ -189,6 +243,7 @@ struct SheetsLayoutView: View {
                 }
                 .accessibilityElement()
                 .accessibilityLabel(trf("Place %d: %@", number % layout.rawValue + 1, photo.lastPathComponent))
+                .accessibilityValue(style == .plain ? "" : style.title)
             } else {
                 RoundedRectangle(cornerRadius: 3)
                     .strokeBorder(Color.gray.opacity(0.6), style: StrokeStyle(lineWidth: 1, dash: [4, 3]))
@@ -201,6 +256,11 @@ struct SheetsLayoutView: View {
             }
         }
         .dropDestination(for: String.self) { items, _ in
+            if let frame = items.first.flatMap(FrameDrag.style(from:)) {
+                guard let photo else { return false }
+                setFrame(frame, photo)
+                return true
+            }
             guard let from = items.first.flatMap(Int.init) else { return false }
             var changed = arrangement
             changed.swapPlaces(from, number)
@@ -233,5 +293,52 @@ struct SheetsLayoutView: View {
             if Task.isCancelled { return }
             if let made { thumbnails[photo] = made }
         }
+    }
+}
+
+/// One photo of a sheet in its frame, drawn as the print draws it (from the thumbnail), reduced
+/// for the screen.
+struct FramedPlaceView: View {
+    let thumbnail: CGImage
+    let cell: PrintRaster.PixelRect
+    let decoration: SheetDecoration
+    let texts: SheetTexts
+    let layout: SheetLayout
+    let index: Int
+
+    @State private var framed: CGImage?
+
+    private struct Key: Equatable {
+        var thumbnail: ObjectIdentifier
+        var cell: PrintRaster.PixelRect
+        var decoration: SheetDecoration
+        var texts: SheetTexts
+        var layout: SheetLayout
+        var index: Int
+    }
+
+    var body: some View {
+        Group {
+            if let framed {
+                Image(decorative: framed, scale: 1).resizable().interpolation(.high)
+            } else {
+                Rectangle().fill(Color.gray.opacity(0.25))
+            }
+        }
+        .task(id: Key(thumbnail: ObjectIdentifier(thumbnail), cell: cell, decoration: decoration, texts: texts, layout: layout, index: index)) {
+            let (thumbnail, cell, decoration, texts, layout, index) = (thumbnail, cell, decoration, texts, layout, index)
+            let made = await Task.detached(priority: .userInitiated) {
+                Self.render(thumbnail: thumbnail, cell: cell, decoration: decoration, texts: texts, layout: layout, index: index)
+            }.value
+            if !Task.isCancelled { framed = made }
+        }
+    }
+
+    nonisolated static func render(thumbnail: CGImage, cell: PrintRaster.PixelRect, decoration: SheetDecoration, texts: SheetTexts,
+                                   layout: SheetLayout, index: Int) -> CGImage? {
+        guard let bitmap = try? PrintRaster.bitmap(from: thumbnail),
+              let placed = try? SheetPainter(decoration: decoration, layout: layout).framedCell(photo: bitmap, cell: cell, texts: texts, index: index),
+              let image = try? PrintRaster.image(from: placed) else { return nil }
+        return FrameIcons.reduced(image, height: min(image.height, 700))
     }
 }

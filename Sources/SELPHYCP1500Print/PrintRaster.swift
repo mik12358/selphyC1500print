@@ -313,6 +313,30 @@ enum PrintRaster {
         }
     }
 
+    /// The part of the sheet that belongs to each place: the place, the half of the white border
+    /// towards its neighbours and the whole border towards the edges. The parts tile the sheet.
+    static func regions(of places: [PixelRect], width: Int, height: Int) -> [PixelRect] {
+        guard let first = places.first else { return [] }
+        let minX = places.map(\.x).min() ?? first.x, minY = places.map(\.y).min() ?? first.y
+        let maxX = places.map { $0.x + $0.width }.max() ?? width, maxY = places.map { $0.y + $0.height }.max() ?? height
+        return places.map { place in
+            // Towards a neighbour the border is split where the neighbour's half starts.
+            func lower(_ start: Int, _ edge: Int, _ neighbourEnds: [Int]) -> Int {
+                guard start != edge, let end = neighbourEnds.filter({ $0 <= start }).max() else { return 0 }
+                return end + (start - end) / 2
+            }
+            func upper(_ end: Int, _ edge: Int, _ total: Int, _ neighbourStarts: [Int]) -> Int {
+                guard end != edge, let start = neighbourStarts.filter({ $0 >= end }).min() else { return total }
+                return end + (start - end) / 2
+            }
+            let x0 = lower(place.x, minX, places.map { $0.x + $0.width })
+            let y0 = lower(place.y, minY, places.map { $0.y + $0.height })
+            let x1 = upper(place.x + place.width, maxX, width, places.map(\.x))
+            let y1 = upper(place.y + place.height, maxY, height, places.map(\.y))
+            return PixelRect(x: x0, y: y0, width: x1 - x0, height: y1 - y0)
+        }
+    }
+
     /// A sheet of several photos, in list order: each turned to lie like its part if needed, scaled
     /// whole into it (never cropped, never stretched: one side fills the part, the other keeps the
     /// photo's proportions), centred; white everywhere else. A sheet with fewer photos than parts
