@@ -938,6 +938,11 @@ enum ItalianStrings {
         "border %@ / %@ mm": "bordo %@ / %@ mm",
         "With a frame the whole photo is always printed, made smaller.": "Con una cornice la foto viene sempre stampata intera, rimpicciolita.",
         // 1.2 Frames as pictures, a frame per photo
+        "Frame pictures": "Anteprime delle cornici",
+        "Selected photo in each frame": "Foto selezionata in ogni cornice",
+        "Drawings of the frames": "Disegni delle cornici",
+        "The pictures of the frames show the photo on screen in each frame, as it prints.": "Le anteprime delle cornici mostrano la foto a schermo in ogni cornice, come verrà stampata.",
+        "The pictures of the frames are simple drawings: each frame's mark and colours, easy to read.": "Le anteprime delle cornici sono disegni semplici: il segno e i colori di ogni cornice, facili da leggere.",
         "Click a frame for every photo, or drag it onto one photo of a sheet for that photo only (right-click the photo to give it back the frame of all). The photos are made smaller, never cropped, their colours unchanged.": "Fai clic su una cornice per tutte le foto, oppure trascinala su una foto di un foglio per quella foto soltanto (clic destro sulla foto per ridarle la cornice di tutte). Le foto vengono rimpicciolite, mai ritagliate, con i colori invariati.",
         "Click a frame to choose it. The photo is made smaller to leave room for the frame: never cropped, its colours unchanged.": "Fai clic su una cornice per sceglierla. La foto viene rimpicciolita per far posto alla cornice: mai ritagliata, con i colori invariati.",
         "Its own frame: %@": "Cornice propria: %@",

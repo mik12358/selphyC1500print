@@ -290,6 +290,14 @@ struct SettingsView: View {
                             .font(.caption)
                             .foregroundStyle(.secondary)
                         Toggle(tr("Neutral grey behind the photo in the preview"), isOn: Bindable(settings).previewNeutralSurround)
+                        Picker(tr("Frame pictures"), selection: Bindable(settings).frameThumbnails) {
+                            ForEach(FrameThumbnailStyle.allCases) { style in
+                                Text(style.title).tag(style)
+                            }
+                        }
+                        Text(settings.frameThumbnails.explanation)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
                         Toggle(tr("Show the notice before printing"), isOn: Binding(
                             get: { !settings.hidePrintNotice },
                             set: { settings.hidePrintNotice = !$0 }

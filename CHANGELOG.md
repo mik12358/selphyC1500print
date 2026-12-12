@@ -3,6 +3,14 @@
 Versioning: `0.0.x` pre-releases while verification is incomplete; `1.0.0` only once the
 checklist in `Documentation/RELEASE.md` is fully ticked.
 
+## [1.2.1] - 2026-12-12
+Clearer frame pictures: cards with the frame's name, showing either the photo on screen in each frame or simple drawings of the frames (Settings > General). Pre-release from the 1.2 branch.
+
+### Changed (1.2: frame pictures)
+- The frame strip shows larger cards with the frame's name and a clearer selection. Its pictures
+  are, by choice in *Settings > General > Frame pictures*, the photo on screen in each frame as it
+  prints (the default) or simple, sharp drawings of each frame's mark and colours.
+
 ## [1.2.0] - 2026-12-12
 Print queue and history, ink and paper count, frames, captions and dates (chosen from pictures, one per photo if you like), a clearer Statistics window and the Correction by ΔE view. Pre-release from the 1.2 branch (includes 1.1.0 and 1.0.3), not yet on main.
 - Merged 1.0.3 from `main`: the repository moved to `github.com/mik12358/selphyC1500print` (update check, Help menu links, documentation).

@@ -64,7 +64,7 @@ paper that hugs the photo) and what it draws around the photo. To add one:
 3. add its line to `SheetStyle.design` (the compiler asks for it);
 4. add the Italian name to `ItalianStrings.swift`.
 
-The strip of frame pictures (`FrameStrip`, pictures made once by `FrameIcons` around a sample photo), the inspector's text fields, the preview, printing and the queue pick it up by
+The strip of frame cards (`FrameStrip`; pictures made by `FrameIcons` around the photo on screen, or the drawings of `FrameDrawings`, by setting), the inspector's text fields, the preview, printing and the queue pick it up by
 themselves, and `SheetDecorationTests` checks it with one, two and four photos per sheet: the
 photo's pixels exactly as without a frame, its proportions kept, something drawn around it, the
 same sheet every time. Lengths are in millimetres of a one-photo sheet and shrink by themselves

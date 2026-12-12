@@ -152,21 +152,47 @@ enum FrameDrag {
     }
 }
 
-/// The frames as small pictures, by group, in place of a menu: a click gives the frame to every
-/// photo; a picture dragged onto a photo of a sheet gives that photo its own frame.
+/// How the frame strip shows the frames (owner's choice, 2026-12-12: both, chosen in Settings).
+enum FrameThumbnailStyle: String, CaseIterable, Identifiable, Sendable {
+    /// The selected photo in each frame, as it prints.
+    case photo
+    /// A drawing of each frame: its mark and its colours, sharp at any size.
+    case drawing
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .photo: tr("Selected photo in each frame")
+        case .drawing: tr("Drawings of the frames")
+        }
+    }
+
+    var explanation: String {
+        switch self {
+        case .photo: tr("The pictures of the frames show the photo on screen in each frame, as it prints.")
+        case .drawing: tr("The pictures of the frames are simple drawings: each frame's mark and colours, easy to read.")
+        }
+    }
+}
+
+/// The frames as cards with their names, by group, in place of a menu: a click gives the frame to
+/// every photo; a card dragged onto a photo of a sheet gives that photo its own frame.
 struct FrameStrip: View {
     @Environment(AppSettings.self) private var settings
     let photo: URL?
     private let icons = FrameIcons.shared
 
+    static let cardSize = CGSize(width: 128, height: 88)
+
     var body: some View {
         let own = PhotoFrames.shared.ownStyle(for: photo)
         ScrollView(.horizontal) {
-            HStack(alignment: .top, spacing: 14) {
+            HStack(alignment: .top, spacing: 18) {
                 ForEach(SheetStyle.Group.allCases, id: \.self) { group in
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(group.title).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
-                        HStack(spacing: 6) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(group.title).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                        HStack(alignment: .top, spacing: 8) {
                             ForEach(group.styles) { style in
                                 tile(style, common: style == settings.sheetStyle, own: style == own)
                             }
@@ -174,54 +200,76 @@ struct FrameStrip: View {
                     }
                 }
             }
-            .padding(.vertical, 3)
-            .padding(.horizontal, 2)
+            .padding(.vertical, 4)
+            .padding(.horizontal, 3)
         }
         .scrollIndicators(.visible)
-        .task(id: IconKey(language: settings.language, year: settings.calendarYear, month: settings.calendarMonth)) {
-            await icons.prepare(language: settings.language, calendarYear: settings.calendarYear, calendarMonth: settings.calendarMonth)
+        .task(id: IconKey(photo: settings.frameThumbnails == .photo ? photo : nil, style: settings.frameThumbnails,
+                          language: settings.language, year: settings.calendarYear, month: settings.calendarMonth)) {
+            if settings.frameThumbnails == .photo {
+                await icons.prepare(photo: photo, language: settings.language, calendarYear: settings.calendarYear,
+                                    calendarMonth: settings.calendarMonth)
+            }
         }
     }
 
     private struct IconKey: Equatable {
+        var photo: URL?
+        var style: FrameThumbnailStyle
         var language: AppLanguage
         var year: Int
         var month: Int
     }
 
-    /// One frame: the picture, outlined when it is the frame of all photos, with a dot when it is
-    /// the photo on screen's own frame.
+    private func picture(_ style: SheetStyle) -> CGImage? {
+        settings.frameThumbnails == .photo ? icons.icon(for: style) : icons.drawing(for: style)
+    }
+
+    /// One frame: a card with its picture and its name; outlined in the accent colour when it is the
+    /// frame of all photos, with a badge when it is the photo on screen's own frame.
     private func tile(_ style: SheetStyle, common: Bool, own: Bool) -> some View {
-        let height: CGFloat = 58
-        return ZStack(alignment: .topTrailing) {
-            Group {
-                if let icon = icons.icon(for: style) {
-                    Image(decorative: icon, scale: 1).resizable().interpolation(.high).aspectRatio(contentMode: .fit)
+        let card = Self.cardSize
+        return VStack(spacing: 4) {
+            ZStack {
+                RoundedRectangle(cornerRadius: 8).fill(Color.primary.opacity(common ? 0.13 : 0.07))
+                if let image = picture(style) {
+                    Image(decorative: image, scale: 1)
+                        .resizable()
+                        .interpolation(.high)
+                        .aspectRatio(contentMode: .fit)
+                        .shadow(color: .black.opacity(0.35), radius: 1.5, y: 1)
+                        .padding(7)
                 } else {
-                    RoundedRectangle(cornerRadius: 3).fill(Color.secondary.opacity(0.15))
-                        .aspectRatio(CGFloat(PrintRaster.postcardHeight) / CGFloat(PrintRaster.postcardWidth), contentMode: .fit)
+                    ProgressView().controlSize(.small)
                 }
             }
-            .frame(height: height)
-            .padding(3)
-            .background(RoundedRectangle(cornerRadius: 5).fill(common ? Color.accentColor.opacity(0.18) : Color.clear))
-            .overlay(RoundedRectangle(cornerRadius: 5).strokeBorder(common ? Color.accentColor : Color.secondary.opacity(0.35),
-                                                                    lineWidth: common ? 2 : 1))
-            if own {
-                Image(systemName: "photo.artframe")
-                    .font(.system(size: 9, weight: .bold))
-                    .foregroundStyle(.white)
-                    .padding(3)
-                    .background(Circle().fill(Color.accentColor))
-                    .offset(x: 4, y: -4)
-                    .accessibilityHidden(true)
+            .frame(width: card.width, height: card.height)
+            .overlay(RoundedRectangle(cornerRadius: 8)
+                .strokeBorder(common ? Color.accentColor : Color.primary.opacity(0.12), lineWidth: common ? 2.5 : 1))
+            .overlay(alignment: .topTrailing) {
+                if own {
+                    Image(systemName: "photo.artframe")
+                        .font(.system(size: 10, weight: .bold))
+                        .foregroundStyle(.white)
+                        .padding(4)
+                        .background(Circle().fill(Color.accentColor))
+                        .offset(x: 5, y: -5)
+                        .accessibilityHidden(true)
+                }
             }
+            Text(style.title)
+                .font(.caption)
+                .fontWeight(common ? .semibold : .regular)
+                .foregroundStyle(common ? Color.primary : Color.secondary)
+                .lineLimit(1)
+                .truncationMode(.tail)
+                .frame(width: card.width)
         }
         .contentShape(Rectangle())
         .onTapGesture { choose(style) }
         .draggable(FrameDrag.payload(style)) {
-            if let icon = icons.icon(for: style) {
-                Image(decorative: icon, scale: 1).resizable().aspectRatio(contentMode: .fit).frame(height: 70)
+            if let image = picture(style) {
+                Image(decorative: image, scale: 1).resizable().aspectRatio(contentMode: .fit).frame(height: 80)
             }
         }
         .help(style.title)
@@ -238,32 +286,47 @@ struct FrameStrip: View {
     }
 }
 
-/// The small pictures of the frames: each frame drawn once around a sample photo (a soft
-/// landscape), as it prints on one sheet, then reduced. Made in the background, kept while the
-/// language and the calendar month stay the same.
+/// The pictures of the frames. With the photo: each frame drawn around the photo on screen (a
+/// sample landscape when there is none), as it prints on one sheet, then reduced; made in the
+/// background each time the photo changes. As drawings: `FrameDrawings`, made once.
 @MainActor
 @Observable
 final class FrameIcons {
     static let shared = FrameIcons()
 
     private var icons: [SheetStyle: CGImage] = [:]
+    @ObservationIgnored private var drawings: [SheetStyle: CGImage] = [:]
     @ObservationIgnored private var madeFor: String?
-    @ObservationIgnored private var making = false
 
     func icon(for style: SheetStyle) -> CGImage? { icons[style] }
 
-    func prepare(language: AppLanguage, calendarYear: Int, calendarMonth: Int) async {
-        let key = "\(language.rawValue)-\(calendarYear)-\(calendarMonth)"
-        guard madeFor != key, !making else { return }
-        making = true
-        defer { making = false }
+    func drawing(for style: SheetStyle) -> CGImage? {
+        if let made = drawings[style] { return made }
+        let made = FrameDrawings.image(style)
+        drawings[style] = made
+        return made
+    }
+
+    /// Draws every frame around `photo`; a newer call (another photo) stops this one.
+    func prepare(photo: URL?, language: AppLanguage, calendarYear: Int, calendarMonth: Int) async {
+        let key = "\(photo?.path ?? "-")|\(language.rawValue)|\(calendarYear)|\(calendarMonth)"
+        guard madeFor != key else { return }
         madeFor = key
-        var decoration = SheetDecoration(texts: [Self.sampleTexts(language)], calendarYear: calendarYear, calendarMonth: calendarMonth,
+        let source = await Task.detached(priority: .utility) { () -> CGImage? in
+            photo.flatMap { ThumbnailCache.shared.thumbnail(url: $0, maxPixel: 480) } ?? Self.samplePhoto()
+        }.value
+        guard let source, !Task.isCancelled else { if madeFor == key { madeFor = nil }; return }
+        var texts = photo.map { PhotoCaptions.shared.texts(for: $0) } ?? Self.sampleTexts(language)
+        if texts.caption.isEmpty { texts.caption = Self.sampleTexts(language).caption }
+        if texts.place.isEmpty { texts.place = Self.sampleTexts(language).place }
+        var decoration = SheetDecoration(texts: [texts], calendarYear: calendarYear, calendarMonth: calendarMonth,
                                          greetingYear: calendarYear, language: language)
         for style in SheetStyle.allCases {
+            if Task.isCancelled { if madeFor == key { madeFor = nil }; return }
             decoration.style = style
             let made = decoration
-            if let icon = await Task.detached(priority: .utility, operation: { Self.makeIcon(made) }).value {
+            if let icon = await Task.detached(priority: .utility, operation: { Self.makeIcon(made, photo: source) }).value,
+               madeFor == key {
                 icons[style] = icon
             }
         }
@@ -275,38 +338,25 @@ final class FrameIcons {
                    place: language == .italian ? "Roma" : "Rome")
     }
 
-    /// A soft landscape (sky, hills, sun): the stand-in photo of the pictures.
+    /// A soft landscape (sky, hills, sun): the stand-in photo when there is none.
     nonisolated static func samplePhoto() -> CGImage? {
-        let width = 300, height = 200
-        guard let space = CGColorSpace(name: CGColorSpace.sRGB),
-              let ctx = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0, space: space,
-                                  bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
-        let sky = CGGradient(colorsSpace: space, colors: [CGColor(srgbRed: 0.98, green: 0.80, blue: 0.55, alpha: 1),
-                                                          CGColor(srgbRed: 0.45, green: 0.66, blue: 0.86, alpha: 1)] as CFArray,
-                             locations: [0, 1])!
-        ctx.drawLinearGradient(sky, start: CGPoint(x: 0, y: 60), end: CGPoint(x: 0, y: CGFloat(height)), options: [.drawsBeforeStartLocation, .drawsAfterEndLocation])
-        ctx.setFillColor(CGColor(srgbRed: 1, green: 0.93, blue: 0.7, alpha: 1))
-        ctx.fillEllipse(in: CGRect(x: 200, y: 120, width: 38, height: 38))
-        ctx.setFillColor(CGColor(srgbRed: 0.36, green: 0.55, blue: 0.36, alpha: 1))
-        ctx.move(to: CGPoint(x: 0, y: 0))
-        ctx.addLine(to: CGPoint(x: 0, y: 95))
-        ctx.addCurve(to: CGPoint(x: 300, y: 70), control1: CGPoint(x: 90, y: 140), control2: CGPoint(x: 190, y: 40))
-        ctx.addLine(to: CGPoint(x: 300, y: 0))
-        ctx.fillPath()
-        return ctx.makeImage()
+        var bitmap = PrintRaster.Bitmap(white: 300, 200)
+        SheetCanvas.draw(on: &bitmap) { ctx in FrameDrawings.landscape(ctx, CGRect(x: 0, y: 0, width: 300, height: 200)) }
+        return try? PrintRaster.image(from: bitmap)
     }
 
-    /// The frame on one sheet around the sample photo, shown the way it is held, about 120 dots tall.
-    nonisolated static func makeIcon(_ decoration: SheetDecoration) -> CGImage? {
-        guard let photo = samplePhoto(), let bitmap = try? PrintRaster.bitmap(from: photo) else { return nil }
+    /// The frame on one sheet around the photo, shown the way it is held, 240 dots on its long side.
+    nonisolated static func makeIcon(_ decoration: SheetDecoration, photo: CGImage? = nil) -> CGImage? {
+        guard let photo = photo ?? samplePhoto(), let bitmap = try? PrintRaster.bitmap(from: photo) else { return nil }
         let area = PrintRaster.PixelRect(x: 0, y: 0, width: PrintRaster.postcardWidth, height: PrintRaster.postcardHeight)
         guard var sheet = try? PrintRaster.renderDecorated(places: [bitmap], layout: .one, area: area, fit: .fit, decoration: decoration)
         else { return nil }
-        if decoration.style != .calendar {
+        if decoration.style != .calendar, bitmap.width > bitmap.height {
             sheet = PrintRaster.turned(PrintRaster.turned(PrintRaster.turned(sheet)))
         }
         guard let image = try? PrintRaster.image(from: sheet) else { return nil }
-        return reduced(image, height: 120)
+        let scale = 240 / CGFloat(max(image.width, image.height))
+        return reduced(image, height: Int((CGFloat(image.height) * scale).rounded()))
     }
 
     nonisolated static func reduced(_ image: CGImage, height: Int) -> CGImage? {
@@ -317,5 +367,273 @@ final class FrameIcons {
         ctx.interpolationQuality = .high
         ctx.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
         return ctx.makeImage()
+    }
+}
+
+/// Simple, sharp drawings of the frames (owner's choice C, 2026-12-12): a plain landscape for the
+/// photo and, around it, only what tells each frame apart, in its own colours. Not the print.
+enum FrameDrawings {
+    static let size = CGSize(width: 240, height: 162)
+
+    static func image(_ style: SheetStyle) -> CGImage? {
+        var bitmap = PrintRaster.Bitmap(white: Int(size.width), Int(size.height))
+        SheetCanvas.draw(on: &bitmap) { ctx in draw(style, in: ctx, CGRect(origin: .zero, size: size)) }
+        return try? PrintRaster.image(from: bitmap)
+    }
+
+    private static let painter = SheetPainter(decoration: SheetDecoration(), layout: .one)
+
+    private static func color(_ hex: Int, _ alpha: CGFloat = 1) -> CGColor { painter.color(hex, alpha: alpha) }
+
+    private static func fill(_ ctx: CGContext, _ rect: CGRect, _ hex: Int, _ alpha: CGFloat = 1) {
+        ctx.setFillColor(color(hex, alpha))
+        ctx.fill(rect)
+    }
+
+    /// Sky, sun and a hill: the photo.
+    static func landscape(_ ctx: CGContext, _ r: CGRect) {
+        ctx.saveGState()
+        ctx.clip(to: r)
+        if let sky = CGGradient(colorsSpace: PrintRaster.outputSpace, colors: [color(0x8CBFF2), color(0xD9E6FA)] as CFArray, locations: [0, 1]) {
+            ctx.drawLinearGradient(sky, start: CGPoint(x: r.minX, y: r.minY), end: CGPoint(x: r.minX, y: r.maxY), options: [])
+        }
+        ctx.setFillColor(color(0xFFD159))
+        ctx.fillEllipse(in: painter.circle(CGPoint(x: r.minX + r.width * 0.72, y: r.minY + r.height * 0.32), r.height * 0.13))
+        ctx.setFillColor(color(0x549E61))
+        ctx.move(to: CGPoint(x: r.minX, y: r.minY + r.height * 0.72))
+        ctx.addCurve(to: CGPoint(x: r.maxX, y: r.minY + r.height * 0.6), control1: CGPoint(x: r.minX + r.width * 0.3, y: r.minY + r.height * 0.45),
+                     control2: CGPoint(x: r.minX + r.width * 0.6, y: r.minY + r.height * 0.85))
+        ctx.addLine(to: CGPoint(x: r.maxX, y: r.maxY))
+        ctx.addLine(to: CGPoint(x: r.minX, y: r.maxY))
+        ctx.closePath()
+        ctx.fillPath()
+        ctx.restoreGState()
+    }
+
+    /// A rectangle in fractions of the picture.
+    private static func part(_ b: CGRect, _ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat) -> CGRect {
+        CGRect(x: b.minX + b.width * x, y: b.minY + b.height * y, width: b.width * w, height: b.height * h)
+    }
+
+    private static func label(_ ctx: CGContext, _ text: String, _ point: CGPoint, size: CGFloat, font: SheetFont, _ hex: Int,
+                              align: SheetPainter.Align = .left) {
+        _ = painter.text(ctx, text, at: point, size: size, font: font, color: hex, align: align)
+    }
+
+    private static func heart(_ ctx: CGContext, _ c: CGPoint, _ s: CGFloat) {
+        ctx.move(to: CGPoint(x: c.x, y: c.y + s * 0.3))
+        ctx.addCurve(to: CGPoint(x: c.x, y: c.y - s * 0.45), control1: CGPoint(x: c.x - s, y: c.y - s * 0.4), control2: CGPoint(x: c.x - s * 0.4, y: c.y - s * 1.1))
+        ctx.addCurve(to: CGPoint(x: c.x, y: c.y + s * 0.3), control1: CGPoint(x: c.x + s * 0.4, y: c.y - s * 1.1), control2: CGPoint(x: c.x + s, y: c.y - s * 0.4))
+        ctx.closePath()
+        ctx.fillPath()
+    }
+
+    // swiftlint:disable:next cyclomatic_complexity function_body_length
+    static func draw(_ style: SheetStyle, in ctx: CGContext, _ b: CGRect) {
+        let w = b.width, h = b.height
+        switch style {
+        case .plain:
+            fill(ctx, b, 0xFFFFFF)
+            landscape(ctx, part(b, 0.05, 0.07, 0.9, 0.86))
+        case .polaroid:
+            fill(ctx, b, 0xE6E6E6)
+            fill(ctx, part(b, 0.2, 0.06, 0.6, 0.88), 0xFFFFFF)
+            landscape(ctx, part(b, 0.25, 0.12, 0.5, 0.56))
+            ctx.setStrokeColor(color(0x3A3A6A))
+            ctx.setLineWidth(2.4)
+            ctx.move(to: CGPoint(x: b.minX + w * 0.3, y: b.minY + h * 0.82))
+            for i in 0..<8 {
+                let x0 = b.minX + w * 0.3 + CGFloat(i) * w * 0.05
+                ctx.addCurve(to: CGPoint(x: x0 + w * 0.05, y: b.minY + h * 0.82), control1: CGPoint(x: x0 + w * 0.015, y: b.minY + h * 0.76),
+                             control2: CGPoint(x: x0 + w * 0.035, y: b.minY + h * 0.88))
+            }
+            ctx.strokePath()
+        case .classic, .typewriter, .dateOnly:
+            fill(ctx, b, 0xFFFFFF)
+            landscape(ctx, part(b, 0.1, 0.08, 0.8, style == .dateOnly ? 0.84 : 0.62))
+            switch style {
+            case .classic:
+                fill(ctx, part(b, 0.25, 0.8, 0.5, 0.025), 0x333333)
+                fill(ctx, part(b, 0.36, 0.89, 0.28, 0.018), 0x777777)
+            case .typewriter:
+                for i in 0..<8 { fill(ctx, part(b, 0.18 + CGFloat(i) * 0.082, 0.8, 0.055, 0.08), 0x222222) }
+            default:
+                label(ctx, "’26", CGPoint(x: b.minX + w * 0.86, y: b.minY + h * 0.86), size: h * 0.14, font: .sansBold, 0xE07A1F, align: .right)
+            }
+        case .stamp, .stampValue, .stampPostmark:
+            fill(ctx, b, 0xE7E2D6)
+            let s = part(b, 0.12, 0.12, style == .stampPostmark ? 0.6 : 0.76, 0.76)
+            fill(ctx, s, 0xFFFFFF)
+            ctx.setFillColor(color(0xE7E2D6))
+            let hole = w * 0.022
+            for i in 0...10 {
+                for y in [s.minY, s.maxY] { ctx.fillEllipse(in: painter.circle(CGPoint(x: s.minX + CGFloat(i) * s.width / 10, y: y), hole)) }
+            }
+            for j in 0...7 {
+                for x in [s.minX, s.maxX] { ctx.fillEllipse(in: painter.circle(CGPoint(x: x, y: s.minY + CGFloat(j) * s.height / 7), hole)) }
+            }
+            let photo = CGRect(x: s.minX + s.width * 0.1, y: s.minY + s.height * 0.1, width: s.width * 0.8,
+                               height: s.height * (style == .stampValue ? 0.6 : 0.8))
+            landscape(ctx, photo)
+            if style == .stampValue {
+                label(ctx, "26", CGPoint(x: photo.maxX, y: s.maxY - s.height * 0.07), size: h * 0.15, font: .serifBold, 0x8A2B2B, align: .right)
+            }
+            if style == .stampPostmark {
+                ctx.setStrokeColor(color(0x2A2A33, 0.85))
+                ctx.setLineWidth(2)
+                ctx.strokeEllipse(in: painter.circle(CGPoint(x: b.minX + w * 0.8, y: b.minY + h * 0.33), h * 0.17))
+                for k in 0..<3 {
+                    let y = b.minY + h * (0.6 + CGFloat(k) * 0.1)
+                    ctx.move(to: CGPoint(x: b.minX + w * 0.62, y: y))
+                    for i in 1...12 { ctx.addLine(to: CGPoint(x: b.minX + w * (0.62 + CGFloat(i) * 0.028), y: y + sin(CGFloat(i) * 1.4) * 2)) }
+                    ctx.strokePath()
+                }
+            }
+        case .mat:
+            fill(ctx, b, 0xF6F3EC)
+            fill(ctx, part(b, 0.14, 0.12, 0.72, 0.68), 0xDCD5C8)
+            landscape(ctx, part(b, 0.18, 0.17, 0.64, 0.58))
+        case .film:
+            fill(ctx, b, 0x141414)
+            ctx.setFillColor(color(0xFFFFFF))
+            for i in 0..<9 {
+                for y in [0.06, 0.84] {
+                    ctx.addPath(CGPath(roundedRect: part(b, 0.05 + CGFloat(i) * 0.1, CGFloat(y), 0.055, 0.1), cornerWidth: 2, cornerHeight: 2, transform: nil))
+                }
+            }
+            ctx.fillPath()
+            landscape(ctx, part(b, 0.12, 0.23, 0.76, 0.54))
+        case .deckle:
+            fill(ctx, b, 0xF2EEE6)
+            let p = part(b, 0.14, 0.12, 0.72, 0.76)
+            ctx.setFillColor(color(0xFFFFFF))
+            ctx.fill(p)
+            let r = p.width / 24
+            var x = p.minX + r
+            while x <= p.maxX - r + 0.5 {
+                ctx.fillEllipse(in: painter.circle(CGPoint(x: x, y: p.minY), r))
+                ctx.fillEllipse(in: painter.circle(CGPoint(x: x, y: p.maxY), r))
+                x += 2 * r
+            }
+            var y = p.minY + r
+            while y <= p.maxY - r + 0.5 {
+                ctx.fillEllipse(in: painter.circle(CGPoint(x: p.minX, y: y), r))
+                ctx.fillEllipse(in: painter.circle(CGPoint(x: p.maxX, y: y), r))
+                y += 2 * r
+            }
+            landscape(ctx, p.insetBy(dx: w * 0.06, dy: h * 0.08))
+        case .album:
+            fill(ctx, b, 0x1C1C1B)
+            landscape(ctx, part(b, 0.16, 0.14, 0.68, 0.72))
+            ctx.setFillColor(color(0xDDD8CC))
+            let a = w * 0.13
+            let (x0, y0, x1, y1) = (b.minX + w * 0.13, b.minY + h * 0.11, b.minX + w * 0.87, b.minY + h * 0.89)
+            for (cx, cy, sx, sy) in [(x0, y0, 1.0, 1.0), (x1, y0, -1.0, 1.0), (x0, y1, 1.0, -1.0), (x1, y1, -1.0, -1.0)] {
+                ctx.move(to: CGPoint(x: cx, y: cy))
+                ctx.addLine(to: CGPoint(x: cx + sx * a, y: cy))
+                ctx.addLine(to: CGPoint(x: cx, y: cy + sy * a))
+                ctx.closePath()
+                ctx.fillPath()
+            }
+        case .washi:
+            fill(ctx, b, 0xF4F1EA)
+            fill(ctx, part(b, 0.14, 0.12, 0.72, 0.76), 0xFFFFFF)
+            landscape(ctx, part(b, 0.18, 0.17, 0.64, 0.66))
+            for (x, angle, hex) in [(0.2, -0.6, 0xE9A6B8), (0.8, 0.6, 0x8EC3D6)] {
+                ctx.saveGState()
+                ctx.translateBy(x: b.minX + w * CGFloat(x), y: b.minY + h * 0.13)
+                ctx.rotate(by: CGFloat(angle))
+                ctx.setFillColor(color(hex, 0.92))
+                ctx.fill(CGRect(x: -w * 0.11, y: -h * 0.05, width: w * 0.22, height: h * 0.1))
+                ctx.restoreGState()
+            }
+        case .calendar:
+            fill(ctx, b, 0xFFFFFF)
+            landscape(ctx, part(b, 0.08, 0.06, 0.84, 0.42))
+            for row in 0..<4 {
+                for column in 0..<7 {
+                    fill(ctx, part(b, 0.12 + CGFloat(column) * 0.11, 0.58 + CGFloat(row) * 0.09, 0.06, 0.05), column == 6 ? 0xC0392B : 0x555555)
+                }
+            }
+        case .holly, .snowflakes, .candyCane, .greenGold, .birthday, .valentine:
+            let backgrounds: [SheetStyle: Int] = [.holly: 0xFFFFFF, .snowflakes: 0x9E1B25, .candyCane: 0xFFFFFF, .greenGold: 0x0E3B2C,
+                                                  .birthday: 0xFFFFFF, .valentine: 0xF9DFE3]
+            fill(ctx, b, backgrounds[style] ?? 0xFFFFFF)
+            if style == .candyCane {
+                ctx.saveGState()
+                ctx.addRect(b)
+                ctx.addRect(part(b, 0.1, 0.1, 0.8, 0.8))
+                ctx.clip(using: .evenOdd)
+                ctx.setFillColor(color(0xC8102E))
+                for i in -12..<22 {
+                    let x = b.minX + CGFloat(i) * w * 0.1
+                    ctx.move(to: CGPoint(x: x, y: b.minY))
+                    ctx.addLine(to: CGPoint(x: x + w * 0.05, y: b.minY))
+                    ctx.addLine(to: CGPoint(x: x + w * 0.05 - h, y: b.maxY))
+                    ctx.addLine(to: CGPoint(x: x - h, y: b.maxY))
+                    ctx.closePath()
+                }
+                ctx.fillPath()
+                ctx.restoreGState()
+            }
+            if style == .greenGold {
+                ctx.setStrokeColor(color(0xC9A44C))
+                ctx.setLineWidth(2.4)
+                ctx.stroke(part(b, 0.07, 0.07, 0.86, 0.86))
+                ctx.setLineWidth(1.2)
+                ctx.stroke(part(b, 0.1, 0.1, 0.8, 0.8))
+            }
+            landscape(ctx, part(b, 0.15, 0.15, 0.7, style == .birthday ? 0.6 : 0.68))
+            switch style {
+            case .holly:
+                for (hx, hy, base) in [(0.15, 0.15, 0.0), (0.85, 0.83, CGFloat.pi)] {
+                    let c = CGPoint(x: b.minX + w * CGFloat(hx), y: b.minY + h * CGFloat(hy))
+                    for k in 0..<3 {
+                        ctx.saveGState()
+                        ctx.translateBy(x: c.x, y: c.y)
+                        ctx.rotate(by: CGFloat(base) + CGFloat(k) * 0.9 - 0.9)
+                        ctx.scaleBy(x: 1, y: 0.45)
+                        ctx.setFillColor(color(0x1E6B3A))
+                        ctx.fillEllipse(in: CGRect(x: 0, y: -w * 0.07, width: w * 0.14, height: w * 0.14))
+                        ctx.restoreGState()
+                    }
+                    ctx.setFillColor(color(0xC0182A))
+                    for (dx, dy) in [(-3.0, 3.0), (3.0, 4.0), (0.0, -2.0)] {
+                        ctx.fillEllipse(in: painter.circle(CGPoint(x: c.x + dx, y: c.y + dy), w * 0.022))
+                    }
+                }
+            case .snowflakes:
+                ctx.setStrokeColor(color(0xFFFFFF))
+                ctx.setLineWidth(1.6)
+                for (fx, fy) in [(0.07, 0.1), (0.93, 0.2), (0.08, 0.86), (0.92, 0.88), (0.5, 0.92), (0.3, 0.07), (0.7, 0.07)] {
+                    let c = CGPoint(x: b.minX + w * CGFloat(fx), y: b.minY + h * CGFloat(fy))
+                    for k in 0..<3 {
+                        let a = CGFloat(k) * .pi / 3
+                        ctx.move(to: CGPoint(x: c.x - cos(a) * 5, y: c.y - sin(a) * 5))
+                        ctx.addLine(to: CGPoint(x: c.x + cos(a) * 5, y: c.y + sin(a) * 5))
+                    }
+                    ctx.strokePath()
+                }
+            case .birthday:
+                let colours = [0xE74C3C, 0xF1C40F, 0x3498DB, 0x2ECC71, 0x9B59B6]
+                var random = SeededRandom(3)
+                var placed = 0
+                while placed < 26 {
+                    let x = random.uniform(0, 1), y = random.uniform(0, 0.8)
+                    if x > 0.12, x < 0.88, y > 0.12 { continue }
+                    ctx.setFillColor(color(colours[placed % colours.count]))
+                    ctx.fillEllipse(in: painter.circle(CGPoint(x: b.minX + w * x, y: b.minY + h * y), 2.4))
+                    placed += 1
+                }
+                label(ctx, "Happy Birthday!", CGPoint(x: b.midX, y: b.minY + h * 0.91), size: h * 0.1, font: .sansBold, 0xC0392B, align: .center)
+            case .valentine:
+                ctx.setFillColor(color(0xD6336C))
+                for (hx, hy, s) in [(0.08, 0.14, 8.0), (0.92, 0.12, 6.0), (0.9, 0.88, 9.0), (0.1, 0.86, 6.0), (0.5, 0.93, 5.0)] {
+                    heart(ctx, CGPoint(x: b.minX + w * CGFloat(hx), y: b.minY + h * CGFloat(hy)), CGFloat(s))
+                }
+            default:
+                break
+            }
+        }
     }
 }

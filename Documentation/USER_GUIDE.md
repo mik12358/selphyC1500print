@@ -188,8 +188,9 @@ with two per sheet, 554 × 838 with four (1181 × 1748 for a whole borderless Po
 
 ### Frames, captions and dates
 
-In the **Postcard layout** view, a strip of small pictures shows every frame, by group, drawn
-around a sample photo (*No frame* by default; the name appears when the pointer rests on one).
+In the **Postcard layout** view, a strip of cards shows every frame, by group, with its name
+(*No frame* by default): either the photo on screen in each frame, as it prints, or a simple
+drawing of each frame (its mark and colours), as chosen under *Settings > General > Frame pictures*.
 **Click** a picture to give that frame to every photo; with two or four photos per sheet,
 **drag** a picture onto one photo of a sheet to give that photo a frame of its own (a small frame
 badge marks it; right-click the photo and choose *Use the frame of all photos* to undo it, and a
@@ -379,7 +380,8 @@ Three tabs:
   from other apps and from the iPhone*).
 - **General**: language (English / Italiano), interface theme (**neutral grey**, the default —
   darktable's grey, recommended when judging colours — light or dark), the neutral grey behind the
-  photo in the preview, the reminder shown before printing, and **Updates**: the daily check for a
+  photo in the preview, **Frame pictures** (the selected photo in each frame, as it prints, or
+  simple drawings of the frames), the reminder shown before printing, and **Updates**: the daily check for a
   new version (on by default) and *Check Now*.
 
 ### Updates

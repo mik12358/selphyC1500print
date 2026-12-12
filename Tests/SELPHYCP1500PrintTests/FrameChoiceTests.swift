@@ -143,13 +143,43 @@ final class FrameChoiceTests: XCTestCase {
             var decoration = SheetDecoration(style: style, texts: [FrameIcons.sampleTexts(.italian)], language: .italian)
             decoration.calendarYear = 2027
             let icon = try XCTUnwrap(FrameIcons.makeIcon(decoration), "\(style)")
-            XCTAssertEqual(icon.height, 120)
+            XCTAssertEqual(max(icon.width, icon.height), 240)
             if style == .calendar {
                 XCTAssertLessThan(icon.width, icon.height, "the calendar stays upright")
             } else {
                 XCTAssertGreaterThan(icon.width, icon.height, "held the way the landscape photo lies")
             }
         }
+        // Around a portrait photo of one's own, the sheet stays upright.
+        let portrait = try XCTUnwrap(PrintRaster.image(from: photo(width: 200, height: 300)))
+        let upright = try XCTUnwrap(FrameIcons.makeIcon(SheetDecoration(style: .film), photo: portrait))
+        XCTAssertLessThan(upright.width, upright.height)
+    }
+
+    func testEveryFrameHasADrawing() throws {
+        var images: [Data] = []
+        for style in SheetStyle.allCases {
+            let image = try XCTUnwrap(FrameDrawings.image(style), "\(style)")
+            XCTAssertEqual(image.width, Int(FrameDrawings.size.width))
+            XCTAssertEqual(image.height, Int(FrameDrawings.size.height))
+            let bitmap = try PrintRaster.bitmap(from: image)
+            images.append(Data(bitmap.pixels))
+            // The same drawing every time (the confetti have a fixed seed).
+            XCTAssertEqual(try PrintRaster.bitmap(from: try XCTUnwrap(FrameDrawings.image(style))), bitmap, "\(style)")
+        }
+        XCTAssertEqual(Set(images).count, images.count, "every frame has a drawing of its own")
+        XCTAssertEqual(FrameThumbnailStyle.allCases.count, 2)
+    }
+
+    @MainActor
+    func testThePictureStyleIsRememberedAndPhotoByDefault() throws {
+        let suite = "FrameChoiceTests-\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let settings = AppSettings(defaults: defaults, builtInProfile: nil)
+        XCTAssertEqual(settings.frameThumbnails, .photo)
+        settings.frameThumbnails = .drawing
+        XCTAssertEqual(AppSettings(defaults: defaults, builtInProfile: nil).frameThumbnails, .drawing)
     }
 
     // MARK: History

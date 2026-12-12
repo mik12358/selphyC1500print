@@ -122,6 +122,12 @@ final class AppSettings {
         didSet { defaults.set(sheetStyle.rawValue, forKey: Keys.sheetStyle) }
     }
 
+    /// How the frames are shown in the frame strip (1.2): the selected photo in each frame, or a
+    /// drawing of each frame.
+    var frameThumbnails: FrameThumbnailStyle {
+        didSet { defaults.set(frameThumbnails.rawValue, forKey: Keys.frameThumbnails) }
+    }
+
     /// The month of the calendar frame (1 to 12) and its year.
     var calendarMonth: Int {
         didSet { defaults.set(calendarMonth, forKey: Keys.calendarMonth) }
@@ -266,6 +272,7 @@ final class AppSettings {
         static let previewNeutralSurround = "previewNeutralSurround"
         static let photosPerSheet = "photosPerSheet"
         static let sheetStyle = "sheetStyle"
+        static let frameThumbnails = "frameThumbnails"
         static let calendarMonth = "calendarMonth"
         static let calendarYear = "calendarYear"
         static let sheetGapBetween = "sheetGapBetween"
@@ -311,6 +318,7 @@ final class AppSettings {
         self.previewNeutralSurround = defaults.object(forKey: Keys.previewNeutralSurround) as? Bool ?? true
         self.photosPerSheet = SheetLayout(rawValue: defaults.integer(forKey: Keys.photosPerSheet)) ?? .one
         self.sheetStyle = defaults.string(forKey: Keys.sheetStyle).flatMap(SheetStyle.init(rawValue:)) ?? .plain
+        self.frameThumbnails = defaults.string(forKey: Keys.frameThumbnails).flatMap(FrameThumbnailStyle.init(rawValue:)) ?? .photo
         let today = Calendar(identifier: .gregorian).dateComponents([.year, .month], from: Date())
         let month = defaults.integer(forKey: Keys.calendarMonth)
         self.calendarMonth = (1...12).contains(month) ? month : (today.month ?? 1)
