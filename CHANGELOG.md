@@ -3,6 +3,13 @@
 Versioning: `0.0.x` pre-releases while verification is incomplete; `1.0.0` only once the
 checklist in `Documentation/RELEASE.md` is fully ticked.
 
+## [Unreleased]
+
+### Changed
+- CI (from `next`, 2026-12-12): a newer push on a branch cancels its older run (already so since
+  2026-12-06); releases and runs on `main` are now never cancelled, and a push that changes only
+  documentation skips the macOS jobs only when the previous commit was verified.
+
 ## [1.2.1] - 2026-12-12
 Clearer frame pictures: cards with the frame's name, showing either the photo on screen in each frame or simple drawings of the frames (Settings > General). Pre-release from the 1.2 branch.
 
