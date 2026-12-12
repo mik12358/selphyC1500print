@@ -211,7 +211,10 @@ final class PrintImageView: NSView {
     nonisolated static func makeRaster(places: [CGImage?], layout: SheetLayout, fit: PrintFit, position: CropPosition,
                                        decoration: SheetDecoration, area: PrintRaster.PixelRect) throws -> PrintRaster.Bitmap {
         let lazy = places.map { place -> PrintRaster.PlaceSource? in place.map { image in { try PrintRaster.bitmap(from: image) } } }
-        if !decoration.isPlain {
+        // One photo per sheet without a frame of its own prints as without frames (Fill and its
+        // crop position apply), even when the other photos have one.
+        let framed = layout == .one ? decoration.style(at: 0) != .plain : !decoration.isPlain
+        if framed {
             // A frame keeps the whole photo, made smaller: no crop, so no crop position.
             return try PrintRaster.renderDecorated(lazy: lazy, layout: layout, area: area, fit: fit, decoration: decoration)
         }

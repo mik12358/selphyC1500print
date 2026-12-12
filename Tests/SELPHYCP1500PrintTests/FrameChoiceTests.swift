@@ -105,6 +105,34 @@ final class FrameChoiceTests: XCTestCase {
         XCTAssertEqual(rgb(mixed, postcard.width - 4, postcard.height - 4), rgb(film))
     }
 
+    func testOnePhotoWithoutAFrameOfItsOwnPrintsLikeWithoutFrames() throws {
+        let source = photo(width: 600, height: 400)
+        let image = try PrintRaster.image(from: source)
+        var decoration = SheetDecoration(style: .film)
+        decoration.styles = [.plain]
+        for position in [CropPosition.centre, CropPosition(x: 0.1, y: 0.8)] {
+            let printed = try PrintImageView.makeRaster(places: [image], layout: .one, fit: .fill, position: position,
+                                                        decoration: decoration, area: postcard)
+            let plain = try PrintImageView.makeRaster(places: [image], layout: .one, fit: .fill, position: position,
+                                                      decoration: SheetDecoration(), area: postcard)
+            XCTAssertEqual(printed, plain, "Fill and its crop, as the preview shows")
+        }
+        // Its own frame on the frame of all: framed, as before.
+        decoration.styles = [.mat]
+        XCTAssertNotEqual(try PrintImageView.makeRaster(places: [image], layout: .one, fit: .fill, position: .centre,
+                                                        decoration: decoration, area: postcard),
+                          try PrintImageView.makeRaster(places: [image], layout: .one, fit: .fill, position: .centre,
+                                                        decoration: SheetDecoration(), area: postcard))
+    }
+
+    func testAPlacesPictureDependsOnItsOwnFrameOnly() {
+        var decoration = SheetDecoration(style: .film, texts: [SheetTexts(caption: "a"), SheetTexts(caption: "b")])
+        decoration.styles = [nil, .stamp]
+        let place = SheetsLayoutView.placeOnly(decoration, 1)
+        XCTAssertEqual(place.style, .stamp)
+        XCTAssertTrue(place.texts.isEmpty, "another photo's caption does not redraw this place")
+    }
+
     // MARK: Choosing
 
     @MainActor
@@ -154,6 +182,20 @@ final class FrameChoiceTests: XCTestCase {
         let portrait = try XCTUnwrap(PrintRaster.image(from: photo(width: 200, height: 300)))
         let upright = try XCTUnwrap(FrameIcons.makeIcon(SheetDecoration(style: .film), photo: portrait))
         XCTAssertLessThan(upright.width, upright.height)
+    }
+
+    func testThePicturesDrawnTogetherAreThePicturesDrawnOneByOne() throws {
+        let decoration = SheetDecoration(texts: [FrameIcons.sampleTexts(.english)], calendarYear: 2027, calendarMonth: 3,
+                                         greetingYear: 2026, language: .english)
+        let picture = try PrintRaster.image(from: photo(width: 400, height: 267))
+        let together = FrameIcons.makeIcons(decoration, photo: picture)
+        XCTAssertEqual(Set(together.keys), Set(SheetStyle.allCases))
+        for style in [SheetStyle.plain, .film, .birthday] {
+            var one = decoration
+            one.style = style
+            let alone = try XCTUnwrap(FrameIcons.makeIcon(one, photo: picture))
+            XCTAssertEqual(try PrintRaster.bitmap(from: try XCTUnwrap(together[style])), try PrintRaster.bitmap(from: alone), "\(style)")
+        }
     }
 
     func testEveryFrameHasADrawing() throws {

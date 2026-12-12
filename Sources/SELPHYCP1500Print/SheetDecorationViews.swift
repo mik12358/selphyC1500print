@@ -1,4 +1,5 @@
 import CoreGraphics
+import Foundation
 import SwiftUI
 
 /// The choice of captions, dates and frames, and the texts of the photo on screen (1.2).
@@ -204,8 +205,10 @@ struct FrameStrip: View {
             .padding(.horizontal, 3)
         }
         .scrollIndicators(.visible)
-        .task(id: IconKey(photo: settings.frameThumbnails == .photo ? photo : nil, style: settings.frameThumbnails,
-                          language: settings.language, year: settings.calendarYear, month: settings.calendarMonth)) {
+        .task(id: IconKey(photo: settings.frameThumbnails == .photo ? photo : nil,
+                          texts: settings.frameThumbnails == .photo ? photo.map { PhotoCaptions.shared.texts(for: $0) } : nil,
+                          style: settings.frameThumbnails, language: settings.language,
+                          year: settings.calendarYear, month: settings.calendarMonth)) {
             if settings.frameThumbnails == .photo {
                 await icons.prepare(photo: photo, language: settings.language, calendarYear: settings.calendarYear,
                                     calendarMonth: settings.calendarMonth)
@@ -215,6 +218,8 @@ struct FrameStrip: View {
 
     private struct IconKey: Equatable {
         var photo: URL?
+        /// The photo's caption, place and date: the pictures write them.
+        var texts: SheetTexts?
         var style: FrameThumbnailStyle
         var language: AppLanguage
         var year: Int
@@ -296,7 +301,9 @@ final class FrameIcons {
 
     private var icons: [SheetStyle: CGImage] = [:]
     @ObservationIgnored private var drawings: [SheetStyle: CGImage] = [:]
-    @ObservationIgnored private var madeFor: String?
+    /// What the pictures on show were drawn for (photo, texts, language, month).
+    @ObservationIgnored private var shown: String?
+    @ObservationIgnored private var recent: [(key: String, icons: [SheetStyle: CGImage])] = []
 
     func icon(for style: SheetStyle) -> CGImage? { icons[style] }
 
@@ -307,29 +314,62 @@ final class FrameIcons {
         return made
     }
 
-    /// Draws every frame around `photo`; a newer call (another photo) stops this one.
+    /// Draws every frame around `photo`, with its texts. The set on show changes only once the new
+    /// one is complete (never half one photo, half another); the sets of the last few photos are
+    /// kept, so that going back to a photo shows them at once. A call replaced by a newer one (the
+    /// view's task, cancelled) stops before drawing.
     func prepare(photo: URL?, language: AppLanguage, calendarYear: Int, calendarMonth: Int) async {
-        let key = "\(photo?.path ?? "-")|\(language.rawValue)|\(calendarYear)|\(calendarMonth)"
-        guard madeFor != key else { return }
-        madeFor = key
-        let source = await Task.detached(priority: .utility) { () -> CGImage? in
-            photo.flatMap { ThumbnailCache.shared.thumbnail(url: $0, maxPixel: 480) } ?? Self.samplePhoto()
-        }.value
-        guard let source, !Task.isCancelled else { if madeFor == key { madeFor = nil }; return }
         var texts = photo.map { PhotoCaptions.shared.texts(for: $0) } ?? Self.sampleTexts(language)
         if texts.caption.isEmpty { texts.caption = Self.sampleTexts(language).caption }
         if texts.place.isEmpty { texts.place = Self.sampleTexts(language).place }
-        var decoration = SheetDecoration(texts: [texts], calendarYear: calendarYear, calendarMonth: calendarMonth,
+        let key = [photo?.path ?? "-", language.rawValue, "\(calendarYear)-\(calendarMonth)", texts.caption, texts.place,
+                   texts.date.map { "\($0.timeIntervalSinceReferenceDate)" } ?? "-"].joined(separator: "|")
+        guard shown != key else { return }
+        if let index = recent.firstIndex(where: { $0.key == key }) {
+            let set = recent.remove(at: index)
+            recent.insert(set, at: 0)
+            icons = set.icons
+            shown = key
+            return
+        }
+        // A pause first: browsing through the photos, or typing a caption, starts nothing.
+        try? await Task.sleep(for: .milliseconds(300))
+        if Task.isCancelled { return }
+        let decoration = SheetDecoration(texts: [texts], calendarYear: calendarYear, calendarMonth: calendarMonth,
                                          greetingYear: calendarYear, language: language)
-        for style in SheetStyle.allCases {
-            if Task.isCancelled { if madeFor == key { madeFor = nil }; return }
-            decoration.style = style
-            let made = decoration
-            if let icon = await Task.detached(priority: .utility, operation: { Self.makeIcon(made, photo: source) }).value,
-               madeFor == key {
-                icons[style] = icon
+        let made = await Task.detached(priority: .utility) { () -> [SheetStyle: CGImage] in
+            guard let source = photo.flatMap({ ThumbnailCache.shared.thumbnail(url: $0, maxPixel: Self.photoPixels) }) ?? Self.samplePhoto()
+            else { return [:] }
+            return Self.makeIcons(decoration, photo: source)
+        }.value
+        if Task.isCancelled || made.isEmpty { return }
+        icons = made
+        shown = key
+        recent.insert((key, made), at: 0)
+        if recent.count > Self.keptPhotos { recent.removeLast(recent.count - Self.keptPhotos) }
+    }
+
+    /// The size of the photo drawn in the pictures: the one the sheets view uses, so the same
+    /// thumbnail serves both.
+    nonisolated static let photoPixels = 400
+    /// The sets of pictures kept for the last photos (about 3 MB each).
+    static let keptPhotos = 6
+
+    /// Every frame around the photo, drawn side by side on the processor's cores.
+    nonisolated static func makeIcons(_ decoration: SheetDecoration, photo: CGImage) -> [SheetStyle: CGImage] {
+        let styles = SheetStyle.allCases
+        var made = [CGImage?](repeating: nil, count: styles.count)
+        made.withUnsafeMutableBufferPointer { results in
+            let results = results
+            DispatchQueue.concurrentPerform(iterations: styles.count) { index in
+                var one = decoration
+                one.style = styles[index]
+                results[index] = makeIcon(one, photo: photo)
             }
         }
+        var icons: [SheetStyle: CGImage] = [:]
+        for (style, icon) in zip(styles, made) { icons[style] = icon }
+        return icons
     }
 
     nonisolated static func sampleTexts(_ language: AppLanguage) -> SheetTexts {

@@ -185,8 +185,20 @@ struct SheetsLayoutView: View {
         var sheet = decoration
         let own = places.map { PhotoFrames.shared.ownStyle(for: $0) }
         sheet.styles = own.contains { $0 != nil } ? own : []
-        sheet.texts = places.map { PhotoCaptions.shared.texts(for: $0) }
+        // The texts only where a frame writes them (reading a date opens the photo's file).
+        sheet.texts = places.indices.map { index in
+            let style = sheet.style(at: index)
+            return style.usesCaption || style.usesDate || style.usesPlace ? PhotoCaptions.shared.texts(for: places[index]) : SheetTexts()
+        }
         return sheet
+    }
+
+    /// What one place's picture depends on: its own frame, without the other places' texts (a
+    /// caption typed for one photo redraws that photo only).
+    nonisolated static func placeOnly(_ decoration: SheetDecoration, _ index: Int) -> SheetDecoration {
+        var place = decoration.forPlace(index)
+        place.texts = []
+        return place
     }
 
     static func colour(_ hex: Int) -> Color {
@@ -205,7 +217,7 @@ struct SheetsLayoutView: View {
                         if style == .plain {
                             placed(image, in: cell, scale: scale)
                         } else {
-                            FramedPlaceView(thumbnail: image, cell: cell, decoration: decoration.forPlace(index),
+                            FramedPlaceView(thumbnail: image, cell: cell, decoration: Self.placeOnly(decoration, index),
                                             texts: index < decoration.texts.count ? decoration.texts[index] : SheetTexts(),
                                             layout: layout, index: index)
                         }
@@ -286,6 +298,10 @@ struct SheetsLayoutView: View {
     }
 
     private func loadThumbnails() async {
+        // The dates the frames write, read off the main thread first.
+        if decoration.style != .plain || PhotoFrames.shared.hasOwnFrames {
+            await PhotoCaptions.shared.loadDates(for: arrangement.photos)
+        }
         for photo in arrangement.photos where thumbnails[photo] == nil {
             let made = await Task.detached(priority: .utility) {
                 ThumbnailCache.shared.thumbnail(url: photo, maxPixel: 400)
@@ -326,6 +342,11 @@ struct FramedPlaceView: View {
             }
         }
         .task(id: Key(thumbnail: ObjectIdentifier(thumbnail), cell: cell, decoration: decoration, texts: texts, layout: layout, index: index)) {
+            // While a caption is typed, wait for a pause: only the last text is drawn.
+            if framed != nil {
+                try? await Task.sleep(for: .milliseconds(250))
+                if Task.isCancelled { return }
+            }
             let (thumbnail, cell, decoration, texts, layout, index) = (thumbnail, cell, decoration, texts, layout, index)
             let made = await Task.detached(priority: .userInitiated) {
                 Self.render(thumbnail: thumbnail, cell: cell, decoration: decoration, texts: texts, layout: layout, index: index)

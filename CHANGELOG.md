@@ -10,6 +10,25 @@ checklist in `Documentation/RELEASE.md` is fully ticked.
   2026-12-06); releases and runs on `main` are now never cancelled, and a push that changes only
   documentation skips the macOS jobs only when the previous commit was verified.
 
+## [1.2.2] - 2026-12-12
+Review of 1.2.1: one print fix and faster frame pictures and sheets, nothing computed differently. Pre-release from the 1.2 branch.
+
+### Fixed (1.2: review of 1.2.1)
+- With one photo per sheet, a photo given *No frame* of its own while the other photos have a
+  frame printed (and queued) whole, ignoring *Fill the paper* and its crop that the preview showed;
+  it now prints as the preview shows.
+- The frame pictures that show the photo did not follow a caption or a place typed for it.
+- On changing photo, the frame pictures no longer show half the old photo and half the new one:
+  the new set appears complete.
+
+### Changed (1.2: review of 1.2.1, faster)
+- Frame pictures with the photo: drawn side by side on every core, after a short pause (browsing
+  the photos starts nothing), and kept for the last six photos.
+- The Postcard layout view reads the photos' dates only when a frame writes them, off the main
+  thread; a caption typed with two or four photos per sheet redraws only that photo's place, after
+  a pause; the pictures and the sheets share one thumbnail size; the Correction by ΔE mask and its
+  share are computed in one pass.
+
 ## [1.2.1] - 2026-12-12
 Clearer frame pictures: cards with the frame's name, showing either the photo on screen in each frame or simple drawings of the frames (Settings > General). Pre-release from the 1.2 branch.
 

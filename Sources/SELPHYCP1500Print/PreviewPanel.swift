@@ -488,8 +488,9 @@ struct PreviewPanel: View {
             overlay = Overlays.gamutMask(preview.maps, minimumLoss: Float(gamutLoss))
             overlayShare = Overlays.gamutShare(preview.maps, minimumLoss: Float(gamutLoss))
         case .reveal:
-            overlay = Overlays.revealMask(preview.maps, above: revealThreshold)
-            overlayShare = Overlays.revealShare(preview.maps, above: revealThreshold)
+            let reveal = Overlays.reveal(preview.maps, above: revealThreshold)
+            overlay = reveal.mask
+            overlayShare = reveal.share
         default:
             overlay = nil
             overlayShare = nil

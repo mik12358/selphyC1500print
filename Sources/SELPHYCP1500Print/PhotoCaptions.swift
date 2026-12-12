@@ -27,6 +27,15 @@ final class PhotoCaptions {
         return date
     }
 
+    /// Reads, off the main thread, the dates of the photos not read yet (before a view that shows
+    /// the texts of many photos at once).
+    func loadDates(for photos: [URL]) async {
+        let missing = Array(Set(photos.filter { dates[$0] == nil }))
+        guard !missing.isEmpty else { return }
+        let found = await Task.detached(priority: .utility) { missing.map { ($0, PhotoMetadata.dateTaken($0)) } }.value
+        for (photo, date) in found where dates[photo] == nil { dates[photo] = .some(date) }
+    }
+
     /// The texts of an original photo (nil: an empty place).
     func texts(for photo: URL?) -> SheetTexts {
         guard let photo else { return SheetTexts() }

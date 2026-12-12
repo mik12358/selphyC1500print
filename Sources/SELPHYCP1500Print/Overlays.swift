@@ -122,6 +122,17 @@ enum Overlays {
         }
     }
 
+    /// The mask and the share of pixels it lets through, in one pass over the maps.
+    static func reveal(_ maps: PixelMaps, above threshold: Double) -> (mask: CGImage?, share: Double) {
+        var hits = 0
+        let mask = image(width: maps.width, height: maps.height) {
+            guard showsCorrected(deltaE: maps.deltaE[$0], above: threshold) else { return clear }
+            hits += 1
+            return (255, 255, 255, 255)
+        }
+        return (mask, maps.count > 0 ? Double(hits) / Double(maps.count) : 0)
+    }
+
     static func revealShare(_ maps: PixelMaps, above threshold: Double) -> Double {
         guard maps.count > 0 else { return 0 }
         var hits = 0

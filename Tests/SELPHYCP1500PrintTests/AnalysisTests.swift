@@ -86,6 +86,11 @@ final class AnalysisTests: XCTestCase {
         let mask = try XCTUnwrap(Overlays.revealMask(maps, above: 3))
         XCTAssertEqual(mask.width, 2)
         XCTAssertEqual(mask.height, 2)
+        for threshold in [0.0, 1.0, 3.0, 8.0] {
+            let both = Overlays.reveal(maps, above: threshold)
+            XCTAssertEqual(both.share, Overlays.revealShare(maps, above: threshold), accuracy: 1e-12)
+            XCTAssertEqual(both.mask?.width, 2)
+        }
         let odd = PixelMaps(width: 3, height: 1, deltaE: [1.23, .infinity, .nan],
                             intendedLab: [Float](repeating: 50, count: 9), predictedLab: [Float](repeating: 50, count: 9))
         XCTAssertEqual(Overlays.revealStart(odd), 1.3, accuracy: 1e-9, "rounded up to the slider step, finite values only")
