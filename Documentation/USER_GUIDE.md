@@ -136,7 +136,7 @@ window remembers the last one):
   compared on the selected photo, with a suggestion and **Use**;
 - **Distribution** — a waveform-like plot of the deviation along the image width or height, or
   against lightness L* (which tones print worst) or hue (which colours); hovering a strip in the
-  width/height plots marks it on the small photo beside the plot and on the main preview;
+  width/height plots marks it on the photo under the plot and on the main preview;
 - **Gamut** — the a*-b* outline of what the printer can reach against sRGB, with the photo's
   colours and the ones the print makes duller. Seen from above, lightness is flattened; **click a
   hue** (or choose it with the slider) to see the **slice at that hue**: lightness against chroma,
@@ -145,7 +145,7 @@ window remembers the last one):
   lead from a colour to the one the model predicts in print, with or without the correction: with
   the Perceptual intent the colours move a little everywhere, with Relative colorimetric only the
   ones outside. The selected hue — and, if you **drag over the slice**, a region of lightness and
-  chroma — stays bright on the small photo under the plots and on the main window's preview while
+  chroma — stays bright on the photo right of the plots and on the main window's preview while
   the rest is dimmed; the badge on the preview, **Clear selection** or closing the Statistics
   window clears it. *How to read these plots* explains them when the pointer rests on it;
 - **All photos** — a sortable table of every loaded photo over the whole window (click a row to

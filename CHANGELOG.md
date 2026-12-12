@@ -47,7 +47,7 @@ checklist in `Documentation/RELEASE.md` is fully ticked.
   *Summary* (key numbers in large tiles, histogram, lightness zones, intents compared),
   *Distribution*, *Gamut* and *All photos* (the table over the whole window). The window
   remembers the last view.
-- *Distribution* and *Gamut* show a small copy of the photo beside the plots, with the strip under
+- *Distribution* and *Gamut* show a copy of the photo (under the distribution plot, as tall as the window allows; right of the two gamut plots), with the strip under
   the pointer or the colours selected marked on it, as on the main window's preview (unchanged).
 - The long explanation of the gamut plots appears when the pointer rests on *How to read these
   plots*. No figure is computed differently.

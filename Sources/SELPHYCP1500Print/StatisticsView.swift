@@ -246,11 +246,14 @@ struct StatisticsView: View {
                     photoList
                         .frame(width: 220)
                     Divider()
-                    ScrollView {
-                        tabContent
-                            .padding(.trailing, 6)
-                            .padding(.bottom, 8)
-                            .frame(maxWidth: .infinity, alignment: .leading)
+                    // The height of the visible area sizes the photo under the distribution plot.
+                    GeometryReader { viewport in
+                        ScrollView {
+                            tabContent(viewportHeight: viewport.size.height)
+                                .padding(.trailing, 6)
+                                .padding(.bottom, 8)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                        }
                     }
                 }
             }
@@ -386,8 +389,14 @@ struct StatisticsView: View {
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 
+    /// Under the distribution plot the photo takes the rest of the visible height (at least
+    /// 260 points): the plot, its captions and the footnote take about 470.
+    static func distributionPhotoHeight(viewportHeight: CGFloat) -> CGFloat {
+        max(260, viewportHeight - 470)
+    }
+
     @ViewBuilder
-    private var tabContent: some View {
+    private func tabContent(viewportHeight: CGFloat) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             Text(selected?.lastPathComponent ?? "")
                 .font(.headline)
@@ -399,10 +408,11 @@ struct StatisticsView: View {
                 detail
                 intents
             case .distribution:
-                HStack(alignment: .top, spacing: 14) {
+                VStack(alignment: .leading, spacing: 12) {
                     scopeSection
                     StatisticsPhotoView(photo: selected)
-                        .frame(width: 220)
+                        .frame(height: Self.distributionPhotoHeight(viewportHeight: viewportHeight))
+                        .frame(maxWidth: .infinity)
                 }
             case .gamut:
                 gamutSection
@@ -781,14 +791,15 @@ struct GamutSectionView: View {
                             }
                         }
                         .frame(maxWidth: 400, alignment: .topLeading)
+                        // The photo beside the plots, in the room left on the right: the colours
+                        // selected stay bright, the rest is dimmed. The plots keep their room first.
+                        StatisticsPhotoView(photo: selectedPhoto)
+                            .padding(.top, 20)
+                            .frame(minWidth: 220, idealWidth: 560, maxWidth: 760, alignment: .topLeading)
+                            .layoutPriority(-1)
                     }
                     gamutControls
-                    // The photo here too: the colours selected stay bright, the rest is dimmed.
-                    HStack(alignment: .top, spacing: 14) {
-                        StatisticsPhotoView(photo: selectedPhoto)
-                            .frame(width: 240)
-                        howToRead
-                    }
+                    howToRead
                 } else {
                     Text(tr("Computing…")).foregroundStyle(.secondary)
                 }
@@ -874,8 +885,10 @@ struct StatisticsPhotoView: View {
                     ProgressView().controlSize(.small)
                 }
             }
-            .aspectRatio(1.4, contentMode: .fit)
+            // The photo's own proportions (no empty grey bands), fitted to the room given.
+            .aspectRatio(image.map { CGFloat($0.width + 12) / CGFloat(max(1, $0.height + 12)) } ?? 1.5, contentMode: .fit)
             .clipShape(RoundedRectangle(cornerRadius: 6))
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             Text(tr("The original photo: what you explore in the plots is shown on it."))
                 .font(.caption)
                 .foregroundStyle(.secondary)
@@ -884,7 +897,7 @@ struct StatisticsPhotoView: View {
         .task(id: photo) {
             guard let photo else { image = nil; return }
             image = await Task.detached(priority: .userInitiated) {
-                ThumbnailCache.shared.thumbnail(url: photo, maxPixel: 640)
+                ThumbnailCache.shared.thumbnail(url: photo, maxPixel: 1200)
             }.value
         }
         .accessibilityElement(children: .ignore)
