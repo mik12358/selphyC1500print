@@ -410,7 +410,7 @@ struct StatisticsView: View {
             case .distribution:
                 VStack(alignment: .leading, spacing: 12) {
                     scopeSection
-                    StatisticsPhotoView(photo: selected)
+                    StatisticsPhotoView(photo: selected, marks: .distribution)
                         .frame(height: Self.distributionPhotoHeight(viewportHeight: viewportHeight))
                         .frame(maxWidth: .infinity)
                 }
@@ -793,7 +793,7 @@ struct GamutSectionView: View {
                         .frame(maxWidth: 400, alignment: .topLeading)
                         // The photo beside the plots, in the room left on the right: the colours
                         // selected stay bright, the rest is dimmed. The plots keep their room first.
-                        StatisticsPhotoView(photo: selectedPhoto)
+                        StatisticsPhotoView(photo: selectedPhoto, marks: .gamut)
                             .padding(.top, 20)
                             .frame(minWidth: 220, idealWidth: 560, maxWidth: 760, alignment: .topLeading)
                             .layoutPriority(-1)
@@ -863,7 +863,12 @@ struct GamutSectionView: View {
 /// strip under the pointer in the ΔE distribution, the colours selected in the gamut (the rest
 /// dimmed). The same marks as on the main window's preview, which is unchanged.
 struct StatisticsPhotoView: View {
+    /// What the photo shows: each tab only its own marks (the gamut selection is kept, for the
+    /// Gamut tab and the main preview, but not drawn under the distribution plot).
+    enum Marks { case distribution, gamut }
+
     let photo: URL?
+    let marks: Marks
     @State private var image: CGImage?
 
     var body: some View {
@@ -877,8 +882,10 @@ struct StatisticsPhotoView: View {
                             .resizable()
                             .interpolation(.medium)
                             .aspectRatio(aspect, contentMode: .fit)
-                        GamutMaskOverlay(photo: photo, aspect: aspect)
-                        ScopeMarkerOverlay(photo: photo, aspect: aspect)
+                        switch marks {
+                        case .gamut: GamutMaskOverlay(photo: photo, aspect: aspect)
+                        case .distribution: ScopeMarkerOverlay(photo: photo, aspect: aspect)
+                        }
                     }
                     .padding(6)
                 } else {

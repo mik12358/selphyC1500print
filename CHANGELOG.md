@@ -48,7 +48,8 @@ checklist in `Documentation/RELEASE.md` is fully ticked.
   *Distribution*, *Gamut* and *All photos* (the table over the whole window). The window
   remembers the last view.
 - *Distribution* and *Gamut* show a copy of the photo (under the distribution plot, as tall as the window allows; right of the two gamut plots), with the strip under
-  the pointer or the colours selected marked on it, as on the main window's preview (unchanged).
+  the pointer (Distribution) or the colours selected (Gamut) marked on it, each tab only its own,
+  as on the main window's preview (unchanged).
 - The long explanation of the gamut plots appears when the pointer rests on *How to read these
   plots*. No figure is computed differently.
 
