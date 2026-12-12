@@ -1,9 +1,15 @@
 name: macOS build
 
 concurrency:
-  # One run per branch and kind of event: a release started right after a push does not cancel it.
-  group: selphy-cp1500-ci-${{ github.ref }}-${{ github.event_name }}
-  cancel-in-progress: true
+  # One run per branch and kind of event: a newer push (or a newer check started by hand) on the
+  # same branch cancels the older run, so that macOS runners are not kept busy for a commit that
+  # is already outdated. Never cancelled: a release (each one has a group of its own, so it is
+  # neither cancelled nor replaced while it waits) and the runs on main (a run there only waits
+  # for the one before it, it does not stop it).
+  group: >-
+    selphy-cp1500-ci-${{ github.ref }}-${{ github.event_name }}${{
+    github.event_name == 'workflow_dispatch' && inputs.release && format('-release-{0}', github.run_id) || '' }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' && !(github.event_name == 'workflow_dispatch' && inputs.release) }}
 
 on:
   push:
@@ -65,7 +71,11 @@ jobs:
           fi
           if [ -n "$reuse" ]; then
             echo "::notice title=Already verified::$GITHUB_SHA passed every job in run $reuse: its app is used, nothing is built again."
-          elif [[ "$GITHUB_EVENT_NAME" == push && "$GITHUB_REF" == refs/heads/* && -n "$BEFORE" && "$BEFORE" != 0000000000000000000000000000000000000000 ]]; then
+          elif [[ "$GITHUB_EVENT_NAME" == push && "$GITHUB_REF" == refs/heads/* && -n "$BEFORE" && "$BEFORE" != 0000000000000000000000000000000000000000 ]] &&
+               # Only after a commit this branch has verified: when the run of the previous push was
+               # cancelled by this one (or failed), its changes to the app have not been checked yet.
+               [ -n "$(gh api "repos/$repo/actions/workflows/macos-build.yml/runs?head_sha=$BEFORE&branch=$GITHUB_REF_NAME&event=push&per_page=20" \
+                        -q '.workflow_runs[] | select(.conclusion == "success") | .id' || true)" ]; then
             if files=$(gh api "repos/$repo/compare/$BEFORE...$GITHUB_SHA" -q 'if (.files | length) < 300 then .files[].filename else "too-many" end'); then
               if [ -n "$files" ] && ! grep -qvE '^(README\.md|CHANGELOG\.md|CLAUDE\.md|VALIDATION_PLAN\.md|Documentation/.*)$' <<< "$files"; then
                 build=false

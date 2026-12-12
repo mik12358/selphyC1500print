@@ -10,6 +10,10 @@ checklist in `Documentation/RELEASE.md` is fully ticked.
   by the release (for 1.0.3 the run on `next` was not found and everything was built twice); the
   window snapshots are rendered in the job `windows` with the build it has already made, so every
   run uses one macOS runner less. Same checks as before.
+- **CI** (owner, 2026-12-12): a newer push on a branch cancels its older run (already so since
+  2026-12-06); releases and runs on `main` are now never cancelled, and a push that changes only
+  documentation skips the macOS jobs only when the previous commit was verified (its run may have
+  been cancelled by this push).
 
 ## [1.0.3] - 2026-12-09
 The project moved to github.com/mik12358/selphyC1500print: the update check and the app's links now point there.
