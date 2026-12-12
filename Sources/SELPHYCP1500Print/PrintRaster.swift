@@ -171,6 +171,25 @@ enum PrintRaster {
         return Bitmap(width: h, height: w, pixels: out)
     }
 
+    /// A quarter turn clockwise, in one pass: what three `turned` give, without the two copies
+    /// between them (a whole sheet is 8 MB).
+    static func turnedClockwise(_ bitmap: Bitmap) -> Bitmap {
+        let w = bitmap.width, h = bitmap.height
+        var out = [UInt8](repeating: 255, count: w * h * 4)
+        bitmap.pixels.withUnsafeBufferPointer { src in
+            out.withUnsafeMutableBufferPointer { dst in
+                for y in 0..<h {
+                    for x in 0..<w {
+                        // (x, y) goes to (h - 1 - y, x) on the turned picture, which is h wide.
+                        let s = (y * w + x) * 4, d = (x * h + (h - 1 - y)) * 4
+                        dst[d] = src[s]; dst[d + 1] = src[s + 1]; dst[d + 2] = src[s + 2]
+                    }
+                }
+            }
+        }
+        return Bitmap(width: h, height: w, pixels: out)
+    }
+
     private static let toLinear: [Float] = (0..<256).map { value in
         let c = Float(value) / 255
         return c <= 0.04045 ? c / 12.92 : powf((c + 0.055) / 1.055, 2.4)

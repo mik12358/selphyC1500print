@@ -196,7 +196,9 @@ drawing of each frame (its mark and colours), as chosen under *Settings > Genera
 badge marks it; right-click the photo and choose *Use the frame of all photos* to undo it, and a
 click on a picture gives every photo the same frame again). Photos with different frames share a
 sheet: each part of the sheet takes the background of its own frame, and the white border you
-set stays the same. Own frames are kept until the app quits, like the captions. The frames:
+set stays the same. A photo's own frame prints also with one photo per sheet: the preview then
+shows a label *Its own frame* in its corner, and the same right-click lets it go. Own frames are
+kept until the app quits, like the captions. The frames:
 - **Captions and dates**: *Polaroid* (handwritten caption and date on a wide bottom band),
   *Classic* (serif italic caption, month and year), *Typewriter*, *Discreet date* (date only).
 - **Stamps** on a light backdrop: *Classic*, *With value* (caption and year), *With postmark*

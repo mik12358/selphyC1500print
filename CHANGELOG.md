@@ -10,6 +10,25 @@ checklist in `Documentation/RELEASE.md` is fully ticked.
   2026-12-06); releases and runs on `main` are now never cancelled, and a push that changes only
   documentation skips the macOS jobs only when the previous commit was verified.
 
+## [1.2.3] - 2026-12-12
+Third review of 1.2: less memory for the frame pictures, no file reading on the main thread, drawings no longer wanted are stopped, and a photo's own frame is shown with one photo per sheet. Pre-release from the 1.2 branch.
+
+### Changed (1.2: third review, nothing computed differently)
+- Frame pictures with the photo: the photo is prepared once for all frames, at most four
+  pictures are drawn at a time (each holds a whole 300 dpi sheet), and a landscape sheet is turned
+  back in one step instead of three; the framed one-photo preview turns it the same way. Memory
+  at its peak drops from a few hundred MB to about a hundred.
+- The dates the frames write are read off the main thread everywhere: in the frame pictures, the
+  framed preview, the frame's date line, the Postcard layout view (also when a frame is chosen
+  after the view is open) and before printing or queueing.
+- A framed preview, a framed place of the Postcard layout view or a set of frame pictures that is
+  no longer wanted (another photo, another caption) stops drawing instead of running to the end.
+
+### Added (1.2: third review)
+- With one photo per sheet, a photo's own frame (given on a sheet of several photos) is shown by a
+  label in the preview's corner, and right-clicking the preview offers *Use the frame of all
+  photos*, as on the sheets of several photos.
+
 ## [1.2.2] - 2026-12-12
 Review of 1.2.1: one print fix and faster frame pictures and sheets, nothing computed differently. Pre-release from the 1.2 branch.
 

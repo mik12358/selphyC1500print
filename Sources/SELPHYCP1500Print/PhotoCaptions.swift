@@ -11,8 +11,9 @@ final class PhotoCaptions {
 
     private var captions: [URL: String] = [:]
     private var places: [URL: String] = [:]
-    /// Dates read once per photo (nil inside: the photo has none).
-    @ObservationIgnored private var dates: [URL: Date?] = [:]
+    /// Dates read once per photo (nil inside: the photo has none). Observed: the views that show
+    /// texts draw again once `loadDates` has read them in the background.
+    private var dates: [URL: Date?] = [:]
 
     func caption(for photo: URL) -> String { captions[photo] ?? "" }
     func place(for photo: URL) -> String { places[photo] ?? "" }
@@ -27,6 +28,10 @@ final class PhotoCaptions {
         return date
     }
 
+    /// The date of a photo if it has been read already (nil: not read yet), without opening its
+    /// file: for the views, which ask `loadDates` to read it.
+    func knownDate(for photo: URL) -> Date?? { dates[photo] }
+
     /// Reads, off the main thread, the dates of the photos not read yet (before a view that shows
     /// the texts of many photos at once).
     func loadDates(for photos: [URL]) async {
@@ -40,6 +45,13 @@ final class PhotoCaptions {
     func texts(for photo: URL?) -> SheetTexts {
         guard let photo else { return SheetTexts() }
         return SheetTexts(caption: caption(for: photo), date: date(for: photo), place: place(for: photo))
+    }
+
+    /// The texts as far as they are known, without reading a date on the main thread (no date until
+    /// `loadDates` has read it): what the views draw.
+    func shownTexts(for photo: URL?) -> SheetTexts {
+        guard let photo else { return SheetTexts() }
+        return SheetTexts(caption: caption(for: photo), date: knownDate(for: photo) ?? nil, place: place(for: photo))
     }
 }
 

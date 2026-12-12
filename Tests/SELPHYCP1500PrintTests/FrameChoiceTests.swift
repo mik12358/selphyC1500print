@@ -198,6 +198,53 @@ final class FrameChoiceTests: XCTestCase {
         }
     }
 
+    func testOneClockwiseTurnIsThreeTurns() {
+        let bitmap = photo(width: 37, height: 23)
+        let once = PrintRaster.turnedClockwise(bitmap)
+        XCTAssertEqual(once.width, 23)
+        XCTAssertEqual(once.height, 37)
+        XCTAssertEqual(once, PrintRaster.turned(PrintRaster.turned(PrintRaster.turned(bitmap))))
+        XCTAssertEqual(PrintRaster.turned(once), bitmap)
+    }
+
+    func testPicturesNoLongerWantedAreNotDrawn() throws {
+        let picture = try PrintRaster.image(from: photo(width: 300, height: 200))
+        let stop = StopFlag()
+        XCTAssertFalse(stop.isRaised)
+        stop.raise()
+        XCTAssertTrue(stop.isRaised)
+        XCTAssertTrue(FrameIcons.makeIcons(SheetDecoration(), photo: picture, stop: stop).isEmpty)
+    }
+
+    func testBackgroundWorkIsToldWhenItsCallerIsCancelled() async {
+        let started = StopFlag()
+        let task = Task {
+            await Background.run(priority: .utility) { stop -> Bool in
+                started.raise()
+                let limit = Date().addingTimeInterval(10)
+                while !stop.isRaised && Date() < limit { usleep(1_000) }
+                return stop.isRaised
+            }
+        }
+        while !started.isRaised { try? await Task.sleep(for: .milliseconds(5)) }
+        task.cancel()
+        let told = await task.value
+        XCTAssertTrue(told)
+    }
+
+    @MainActor
+    func testTheViewsDoNotReadADateUntilItIsLoaded() async {
+        let captions = PhotoCaptions.shared
+        let missing = FileManager.default.temporaryDirectory.appendingPathComponent("no-photo-\(UUID().uuidString).jpg")
+        XCTAssertNil(captions.knownDate(for: missing))
+        XCTAssertNil(captions.shownTexts(for: missing).date)
+        XCTAssertNil(captions.knownDate(for: missing), "shownTexts must not read the date")
+        await captions.loadDates(for: [missing])
+        let known = captions.knownDate(for: missing)
+        XCTAssertNotNil(known, "read")
+        XCTAssertNil(known ?? nil, "the file has no date")
+    }
+
     func testEveryFrameHasADrawing() throws {
         var images: [Data] = []
         for style in SheetStyle.allCases {

@@ -459,6 +459,13 @@ struct ContentView: View {
         return generatedSources[index]
     }
 
+    /// Reads the dates the frames write, off the main thread, before the sheets are made.
+    private func loadDates(of sheets: [[URL?]]) async {
+        let framed = settings.sheetStyle != .plain || PhotoFrames.shared.hasOwnFrames
+        guard framed else { return }
+        await PhotoCaptions.shared.loadDates(for: sheets.flatMap { $0 }.compactMap { $0.flatMap(original(of:)) })
+    }
+
     /// The frame, caption and date of each sheet, from the chosen style and each original photo's
     /// texts, and the white border of sheets of several photos.
     private func decorations(for sheets: [[URL?]]) -> [SheetDecoration] {
@@ -523,6 +530,7 @@ struct ContentView: View {
                 isPrinting = false
                 return
             }
+            await loadDates(of: sheets)
             let outcome = await printService.print(sheets: sheets, fit: fit, layout: layout, remembered: settings.printChoice,
                                                    positions: positions, decorations: decorations(for: sheets),
                                                    in: NSApp.keyWindow)
@@ -573,7 +581,6 @@ struct ContentView: View {
         guard let records, !generatedCopies.isEmpty, !isPrinting, !isQueueing, !copiesOutdated else { return }
         let sheets = copySheets.filter { $0.contains { $0 != nil } }
         guard !sheets.isEmpty else { return }
-        let sheetDecorations = decorations(for: sheets)
         let positions = copyCropPositions
         let fit = settings.printFit
         let layout = settings.photosPerSheet
@@ -585,6 +592,8 @@ struct ContentView: View {
         }
         isQueueing = true
         Task {
+            await loadDates(of: sheets)
+            let sheetDecorations = decorations(for: sheets)
             var added = 0
             do {
                 for (index, places) in sheets.enumerated() {

@@ -35,8 +35,8 @@ struct FrameControls: View {
                             .textFieldStyle(.roundedBorder)
                             .frame(maxWidth: 200)
                     }
-                    if style.usesDate {
-                        Text(captions.date(for: photo).map {
+                    if style.usesDate, let known = captions.knownDate(for: photo) {
+                        Text(known.map {
                             trf("Date taken: %@", $0.formatted(Date.FormatStyle(date: .long, time: .omitted).locale(settings.language.locale)))
                         } ?? tr("The photo has no date taken: none is printed."))
                             .font(.caption)
@@ -79,7 +79,7 @@ struct DecoratedSheetPreview: View {
 
     private var decoration: SheetDecoration {
         SheetDecoration(style: PhotoFrames.shared.style(for: photo, default: settings.sheetStyle),
-                        texts: [PhotoCaptions.shared.texts(for: photo)],
+                        texts: [PhotoCaptions.shared.shownTexts(for: photo)],
                         calendarYear: settings.calendarYear, calendarMonth: settings.calendarMonth,
                         greetingYear: Calendar(identifier: .gregorian).component(.year, from: Date()), language: settings.language,
                         spacing: settings.sheetSpacing)
@@ -102,14 +102,23 @@ struct DecoratedSheetPreview: View {
             }
         }
         .task(id: Key(decoration: decoration, layout: layout, image: ObjectIdentifier(image))) {
+            // The date, read in the background first (a date found changes the key: this task
+            // stops and a new one draws the sheet with it, once).
+            var decoration = decoration
+            if let photo, decoration.style.usesDate, PhotoCaptions.shared.knownDate(for: photo) == nil {
+                await PhotoCaptions.shared.loadDates(for: [photo])
+                if Task.isCancelled { return }
+                decoration = self.decoration
+            }
             // While a caption is typed, every key changes the sheet: wait for a pause, so that
-            // only the last text is drawn (a task replaced by a newer one is cancelled here).
+            // only the last text is drawn (a task replaced by a newer one is cancelled, and its
+            // drawing stopped).
             if rendered != nil {
                 try? await Task.sleep(for: .milliseconds(250))
                 if Task.isCancelled { return }
             }
             let sheet = await Self.render(image: image, layout: layout, decoration: decoration)
-            if !Task.isCancelled { rendered = sheet }
+            if !Task.isCancelled, let sheet { rendered = sheet }
         }
     }
 
@@ -121,20 +130,20 @@ struct DecoratedSheetPreview: View {
 
     /// The whole Postcard, as printing makes it (shown portrait or landscape as it is held).
     nonisolated static func render(image: CGImage, layout: SheetLayout, decoration: SheetDecoration) async -> CGImage? {
-        await Task.detached(priority: .userInitiated) {
-            guard let bitmap = try? PrintRaster.bitmap(from: image) else { return nil }
+        await Background.run(priority: .userInitiated) { stop in
+            guard let bitmap = try? PrintRaster.bitmap(from: image), !stop.isRaised else { return nil }
             var places: [PrintRaster.Bitmap?] = Array(repeating: nil, count: layout.rawValue)
             places[0] = bitmap
             let area = PrintRaster.PixelRect(x: 0, y: 0, width: PrintRaster.postcardWidth, height: PrintRaster.postcardHeight)
-            guard var sheet = try? PrintRaster.renderDecorated(places: places, layout: layout, area: area, fit: .fit, decoration: decoration)
+            guard var sheet = try? PrintRaster.renderDecorated(places: places, layout: layout, area: area, fit: .fit, decoration: decoration),
+                  !stop.isRaised
             else { return nil }
             // A single landscape photo prints turned on the portrait sheet: shown the way it is held.
             if layout == .one, decoration.style != .calendar, bitmap.width > bitmap.height {
-                sheet = PrintRaster.turned(sheet)
-                sheet = PrintRaster.turned(PrintRaster.turned(sheet))
+                sheet = PrintRaster.turnedClockwise(sheet)
             }
-            return try? PrintRaster.image(from: sheet)
-        }.value
+            return stop.isRaised ? nil : try? PrintRaster.image(from: sheet)
+        }
     }
 }
 
@@ -206,10 +215,16 @@ struct FrameStrip: View {
         }
         .scrollIndicators(.visible)
         .task(id: IconKey(photo: settings.frameThumbnails == .photo ? photo : nil,
-                          texts: settings.frameThumbnails == .photo ? photo.map { PhotoCaptions.shared.texts(for: $0) } : nil,
+                          texts: settings.frameThumbnails == .photo ? photo.map { PhotoCaptions.shared.shownTexts(for: $0) } : nil,
                           style: settings.frameThumbnails, language: settings.language,
                           year: settings.calendarYear, month: settings.calendarMonth)) {
             if settings.frameThumbnails == .photo {
+                // The photo's date, read in the background first (a date found changes the key:
+                // this task stops and a new one draws the pictures with it).
+                if let photo, PhotoCaptions.shared.knownDate(for: photo) == nil {
+                    await PhotoCaptions.shared.loadDates(for: [photo])
+                    if Task.isCancelled { return }
+                }
                 await icons.prepare(photo: photo, language: settings.language, calendarYear: settings.calendarYear,
                                     calendarMonth: settings.calendarMonth)
             }
@@ -319,7 +334,7 @@ final class FrameIcons {
     /// kept, so that going back to a photo shows them at once. A call replaced by a newer one (the
     /// view's task, cancelled) stops before drawing.
     func prepare(photo: URL?, language: AppLanguage, calendarYear: Int, calendarMonth: Int) async {
-        var texts = photo.map { PhotoCaptions.shared.texts(for: $0) } ?? Self.sampleTexts(language)
+        var texts = photo.map { PhotoCaptions.shared.shownTexts(for: $0) } ?? Self.sampleTexts(language)
         if texts.caption.isEmpty { texts.caption = Self.sampleTexts(language).caption }
         if texts.place.isEmpty { texts.place = Self.sampleTexts(language).place }
         let key = [photo?.path ?? "-", language.rawValue, "\(calendarYear)-\(calendarMonth)", texts.caption, texts.place,
@@ -337,11 +352,11 @@ final class FrameIcons {
         if Task.isCancelled { return }
         let decoration = SheetDecoration(texts: [texts], calendarYear: calendarYear, calendarMonth: calendarMonth,
                                          greetingYear: calendarYear, language: language)
-        let made = await Task.detached(priority: .utility) { () -> [SheetStyle: CGImage] in
+        let made = await Background.run(priority: .utility) { stop -> [SheetStyle: CGImage] in
             guard let source = photo.flatMap({ ThumbnailCache.shared.thumbnail(url: $0, maxPixel: Self.photoPixels) }) ?? Self.samplePhoto()
             else { return [:] }
-            return Self.makeIcons(decoration, photo: source)
-        }.value
+            return Self.makeIcons(decoration, photo: source, stop: stop)
+        }
         if Task.isCancelled || made.isEmpty { return }
         icons = made
         shown = key
@@ -355,22 +370,33 @@ final class FrameIcons {
     /// The sets of pictures kept for the last photos (about 3 MB each).
     static let keptPhotos = 6
 
-    /// Every frame around the photo, drawn side by side on the processor's cores.
-    nonisolated static func makeIcons(_ decoration: SheetDecoration, photo: CGImage) -> [SheetStyle: CGImage] {
+    /// Every frame around the photo, drawn side by side on a few of the processor's cores (each
+    /// drawing holds a whole 300 dpi sheet, 8 MB, while it is made); the photo is made a bitmap
+    /// once for all. Stops, with nothing, once `stop` is raised.
+    nonisolated static func makeIcons(_ decoration: SheetDecoration, photo: CGImage, stop: StopFlag? = nil) -> [SheetStyle: CGImage] {
+        guard let bitmap = try? PrintRaster.bitmap(from: photo) else { return [:] }
         let styles = SheetStyle.allCases
+        let workers = min(maxWorkers, styles.count)
         var made = [CGImage?](repeating: nil, count: styles.count)
         made.withUnsafeMutableBufferPointer { results in
             let results = results
-            DispatchQueue.concurrentPerform(iterations: styles.count) { index in
-                var one = decoration
-                one.style = styles[index]
-                results[index] = makeIcon(one, photo: photo)
+            DispatchQueue.concurrentPerform(iterations: workers) { worker in
+                for index in stride(from: worker, to: styles.count, by: workers) {
+                    if stop?.isRaised == true { return }
+                    var one = decoration
+                    one.style = styles[index]
+                    results[index] = makeIcon(one, bitmap: bitmap)
+                }
             }
         }
+        if stop?.isRaised == true { return [:] }
         var icons: [SheetStyle: CGImage] = [:]
         for (style, icon) in zip(styles, made) { icons[style] = icon }
         return icons
     }
+
+    /// How many pictures are drawn at once: enough for speed, few enough for memory.
+    nonisolated static let maxWorkers = 4
 
     nonisolated static func sampleTexts(_ language: AppLanguage) -> SheetTexts {
         SheetTexts(caption: language == .italian ? "Estate" : "Summer",
@@ -388,11 +414,15 @@ final class FrameIcons {
     /// The frame on one sheet around the photo, shown the way it is held, 240 dots on its long side.
     nonisolated static func makeIcon(_ decoration: SheetDecoration, photo: CGImage? = nil) -> CGImage? {
         guard let photo = photo ?? samplePhoto(), let bitmap = try? PrintRaster.bitmap(from: photo) else { return nil }
+        return makeIcon(decoration, bitmap: bitmap)
+    }
+
+    nonisolated static func makeIcon(_ decoration: SheetDecoration, bitmap: PrintRaster.Bitmap) -> CGImage? {
         let area = PrintRaster.PixelRect(x: 0, y: 0, width: PrintRaster.postcardWidth, height: PrintRaster.postcardHeight)
         guard var sheet = try? PrintRaster.renderDecorated(places: [bitmap], layout: .one, area: area, fit: .fit, decoration: decoration)
         else { return nil }
         if decoration.style != .calendar, bitmap.width > bitmap.height {
-            sheet = PrintRaster.turned(PrintRaster.turned(PrintRaster.turned(sheet)))
+            sheet = PrintRaster.turnedClockwise(sheet)
         }
         guard let image = try? PrintRaster.image(from: sheet) else { return nil }
         let scale = 240 / CGFloat(max(image.width, image.height))

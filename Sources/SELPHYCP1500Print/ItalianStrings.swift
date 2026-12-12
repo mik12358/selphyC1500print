@@ -947,6 +947,7 @@ enum ItalianStrings {
         "Click a frame to choose it. The photo is made smaller to leave room for the frame: never cropped, its colours unchanged.": "Fai clic su una cornice per sceglierla. La foto viene rimpicciolita per far posto alla cornice: mai ritagliata, con i colori invariati.",
         "Its own frame: %@": "Cornice propria: %@",
         "Use the frame of all photos": "Usa la cornice di tutte le foto",
+        "Right-click to use the frame of all photos.": "Clic destro per usare la cornice di tutte le foto.",
         // 1.2 Edge border minimum
         "At least 2 mm: the SELPHY prints borderless by enlarging the image slightly past the paper and cutting off what overflows, and the cut varies a little from print to print. A thinner border could vanish on one side and stay on the other.": "Almeno 2 mm: la SELPHY stampa senza bordi ingrandendo leggermente l'immagine oltre il foglio e tagliando ciò che sborda, e il taglio varia un po' da una stampa all'altra. Un bordo più sottile potrebbe sparire su un lato e restare sull'altro.",
         // 1.2 Correction by ΔE view

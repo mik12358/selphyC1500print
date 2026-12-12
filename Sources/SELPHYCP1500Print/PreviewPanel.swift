@@ -370,10 +370,12 @@ struct PreviewPanel: View {
                     } else if photoStyle != .plain {
                         DecoratedSheetPreview(image: preview.corrected, photo: photo, layout: settings.photosPerSheet)
                             .dropDestination(for: String.self) { items, _ in dropFrame(items) }
+                            .modifier(OwnFrameMarks(photo: photo))
                     } else {
                         PostcardLayoutView(image: preview.corrected, fit: settings.printFit, layout: settings.photosPerSheet,
                                            position: cropPosition, spacing: settings.sheetSpacing)
                             .dropDestination(for: String.self) { items, _ in dropFrame(items) }
+                            .modifier(OwnFrameMarks(photo: photo))
                     }
                 } else {
                     ZoomContainer(
@@ -803,5 +805,33 @@ private struct ReadoutLine: View {
         .font(.caption.monospacedDigit())
         .lineLimit(1)
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// On the sheet of one photo: a badge when the photo has its own frame (given on a sheet of
+/// several photos, it prints on its own sheet too), and the context menu that lets it go.
+private struct OwnFrameMarks: ViewModifier {
+    let photo: URL?
+
+    func body(content: Content) -> some View {
+        let own = PhotoFrames.shared.ownStyle(for: photo)
+        content
+            .overlay(alignment: .topLeading) {
+                if let own {
+                    Label(trf("Its own frame: %@", own.title), systemImage: "photo.artframe")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 4)
+                        .background(Capsule().fill(Color.accentColor))
+                        .padding(8)
+                        .help(tr("Right-click to use the frame of all photos."))
+                }
+            }
+            .contextMenu {
+                if own != nil, let photo {
+                    Button(tr("Use the frame of all photos")) { PhotoFrames.shared.clear(photo) }
+                }
+            }
     }
 }

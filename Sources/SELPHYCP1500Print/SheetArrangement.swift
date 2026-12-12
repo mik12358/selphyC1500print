@@ -109,7 +109,14 @@ struct SheetsLayoutView: View {
             let height = Self.sheetHeight(for: geometry.size, sheets: arrangement.sheets.count)
             content(sheetHeight: height, columns: Self.columns(for: geometry.size.width, sheetHeight: height))
         }
-        .task(id: arrangement.photos) { await loadThumbnails() }
+        // Again when a frame comes into use: its dates are read then (off the main thread).
+        .task(id: ThumbnailsKey(photos: arrangement.photos,
+                                framed: decoration.style != .plain || PhotoFrames.shared.hasOwnFrames)) { await loadThumbnails() }
+    }
+
+    private struct ThumbnailsKey: Equatable {
+        var photos: [URL]
+        var framed: Bool
     }
 
     /// How many sheets fit side by side.
@@ -180,7 +187,8 @@ struct SheetsLayoutView: View {
         .overlay(Rectangle().stroke(Color.secondary, lineWidth: 1))
     }
 
-    /// The sheet's decoration: the frame of all photos, and their own frames.
+    /// The sheet's decoration: the frame of all photos, and their own frames (the dates as far as
+    /// `loadThumbnails` has read them).
     private func sheetDecoration(for places: [URL?]) -> SheetDecoration {
         var sheet = decoration
         let own = places.map { PhotoFrames.shared.ownStyle(for: $0) }
@@ -188,7 +196,7 @@ struct SheetsLayoutView: View {
         // The texts only where a frame writes them (reading a date opens the photo's file).
         sheet.texts = places.indices.map { index in
             let style = sheet.style(at: index)
-            return style.usesCaption || style.usesDate || style.usesPlace ? PhotoCaptions.shared.texts(for: places[index]) : SheetTexts()
+            return style.usesCaption || style.usesDate || style.usesPlace ? PhotoCaptions.shared.shownTexts(for: places[index]) : SheetTexts()
         }
         return sheet
     }
@@ -348,17 +356,18 @@ struct FramedPlaceView: View {
                 if Task.isCancelled { return }
             }
             let (thumbnail, cell, decoration, texts, layout, index) = (thumbnail, cell, decoration, texts, layout, index)
-            let made = await Task.detached(priority: .userInitiated) {
-                Self.render(thumbnail: thumbnail, cell: cell, decoration: decoration, texts: texts, layout: layout, index: index)
-            }.value
-            if !Task.isCancelled { framed = made }
+            let made = await Background.run(priority: .userInitiated) { stop in
+                Self.render(thumbnail: thumbnail, cell: cell, decoration: decoration, texts: texts, layout: layout, index: index, stop: stop)
+            }
+            if !Task.isCancelled, let made { framed = made }
         }
     }
 
     nonisolated static func render(thumbnail: CGImage, cell: PrintRaster.PixelRect, decoration: SheetDecoration, texts: SheetTexts,
-                                   layout: SheetLayout, index: Int) -> CGImage? {
-        guard let bitmap = try? PrintRaster.bitmap(from: thumbnail),
+                                   layout: SheetLayout, index: Int, stop: StopFlag? = nil) -> CGImage? {
+        guard let bitmap = try? PrintRaster.bitmap(from: thumbnail), stop?.isRaised != true,
               let placed = try? SheetPainter(decoration: decoration, layout: layout).framedCell(photo: bitmap, cell: cell, texts: texts, index: index),
+              stop?.isRaised != true,
               let image = try? PrintRaster.image(from: placed) else { return nil }
         return FrameIcons.reduced(image, height: min(image.height, 700))
     }
