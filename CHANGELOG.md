@@ -3,7 +3,8 @@
 Versioning: `0.0.x` pre-releases while verification is incomplete; `1.0.0` only once the
 checklist in `Documentation/RELEASE.md` is fully ticked.
 
-## [Unreleased]
+## [1.2.0] - 2026-12-12
+Print queue and history, ink and paper count, frames, captions and dates (chosen from pictures, one per photo if you like), a clearer Statistics window and the Correction by ΔE view. Pre-release from the 1.2 branch (includes 1.1.0 and 1.0.3), not yet on main.
 - Merged 1.0.3 from `main`: the repository moved to `github.com/mik12358/selphyC1500print` (update check, Help menu links, documentation).
 - CI (from `next`, 2026-12-10): a commit already verified on `next` is reused again on `main` and
   by the release; the window snapshots are rendered in the job `windows` with its build (one macOS
@@ -105,10 +106,6 @@ checklist in `Documentation/RELEASE.md` is fully ticked.
   arriving, or every 30 seconds, instead of every two seconds.
 - Following a sheet that prints asks the print system for the unfinished jobs only; the whole job
   history is read just to find the sheet's job and once it has finished.
-
-## [1.2.0] - 2026-12-09 (experimental branch, not released from main)
-Built on 1.1.0 (which includes 1.0.2): print queue, history and ink and paper count. Captions,
-dates and frames are not in it yet.
 
 ### Added (1.2, part one)
 - **Print queue**: *File > Add to Print Queue* (⌥⌘P) keeps the sheets of the corrected copies
