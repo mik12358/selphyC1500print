@@ -5,7 +5,26 @@ checklist in `Documentation/RELEASE.md` is fully ticked.
 
 ## [Unreleased]
 
+## [1.2.5] - 2026-12-13
+1.1 and 1.2 together, as a full release after 1.0.3: photos from other apps and from the iPhone, print queue and history, ink and paper count, frames, captions and dates, a clearer Statistics window and the Correction by ΔE view. The same app as pre-release 1.2.4.
+
+### Added (since 1.0.3)
+- **Photos from other apps and from the iPhone** (1.1): *SELPHY CP1500 Print* in the Share menu
+  of Photos, the Finder, Preview and Safari; Open With and the Dock icon; photos received by
+  AirDrop added by themselves (*Settings > AirDrop*, off by default); with *Fill the paper*, the
+  crop moved by dragging the photo in the Postcard layout view.
+- **Print queue and history** (1.2): *File > Add to Print Queue* (⌥⌘P), a history of every sheet
+  printed with its settings, reprints of the same sheet, and the prints left in the ink cassette
+  and the paper.
+- **Frames, captions and dates** (1.2): captions and dates, stamps, Christmas and other frames,
+  chosen from pictures (a click for every photo, a drag onto a photo for that photo only); an
+  adjustable white border for two and four photos per sheet. The photo keeps its colours, its
+  whole picture and its proportions.
+- **Statistics window easier to read** and the **Correction by ΔE** preview view (1.2).
+
 ### Changed
+- Robustness, speed and memory reviews of 1.2 (details under 1.2.0 to 1.2.4); nothing computed
+  differently, the colour pipeline unchanged.
 - CI (from `next`, 2026-12-12): a newer push on a branch cancels its older run (already so since
   2026-12-06); releases and runs on `main` are now never cancelled, and a push that changes only
   documentation skips the macOS jobs only when the previous commit was verified.
