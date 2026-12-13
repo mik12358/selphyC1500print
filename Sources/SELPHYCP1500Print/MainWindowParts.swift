@@ -17,6 +17,8 @@ struct MainInspector: View {
     @Environment(\.palette) private var palette
     let analysis: PreviewAnalysis
     let openSettings: () -> Void
+    /// The photo on screen's pixels per inch on the sheet, when known (PrintResolution).
+    var resolution: Double? = nil
 
     // A scroll view of plain sections rather than a grouped Form: the Form's rows are AppKit table
     // cells, rebuilt whenever a section comes and goes (the analysis appears with each preview).
@@ -75,6 +77,9 @@ struct MainInspector: View {
                         .help(Self.edgeMinimumHelp)
                         caption(tr("Each photo scaled whole into its part of the sheet with a white border around it: never cropped or stretched. By default the photos of the list in order; in the Postcard layout view you see every sheet and can move the photos between places and sheets."))
                     }
+                    if let resolution {
+                        resolutionNote(resolution)
+                    }
                 }
                 section(tr("Preview")) {
                     Toggle(tr("Neutral grey behind the photo"), isOn: Bindable(settings).previewNeutralSurround)
@@ -105,6 +110,22 @@ struct MainInspector: View {
     /// Why the border at the edge of a sheet of several photos starts at 2 mm.
     static var edgeMinimumHelp: String {
         tr("At least 2 mm: the SELPHY prints borderless by enlarging the image slightly past the paper and cutting off what overflows, and the cut varies a little from print to print. A thinner border could vanish on one side and stay on the other.")
+    }
+
+    /// The photo on screen's resolution on the sheet, with a warning when it prints softer.
+    private func resolutionNote(_ ppi: Double) -> some View {
+        let value = Int(ppi.rounded())
+        return VStack(alignment: .leading, spacing: Design.xxs) {
+            Label(trf("This photo on the sheet: %d pixels per inch", value),
+                  systemImage: PrintResolution.isLow(ppi) ? "exclamationmark.triangle" : "checkmark.circle")
+                .font(.callout)
+                .foregroundStyle(PrintResolution.isLow(ppi) ? Color.orange : Color.secondary)
+            caption(PrintResolution.isLow(ppi)
+                    ? tr("Fewer pixels than its place on the sheet: the photo is enlarged more than 1.5 times and prints softer than the printer can (300 dots per inch).")
+                    : ppi < Double(PrintRaster.dpi)
+                    ? tr("Slightly enlarged on the sheet (at most 1.5 times): a little softer, usually hard to see.")
+                    : tr("At least as many pixels as the printer's dots: as sharp as the printer prints."))
+        }
     }
 
     private func field<Control: View>(_ label: String, @ViewBuilder control: () -> Control) -> some View {

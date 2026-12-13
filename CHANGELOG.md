@@ -5,6 +5,11 @@ checklist in `Documentation/RELEASE.md` is fully ticked.
 
 ## [Unreleased]
 
+### Added (1.3 branch)
+- **Resolution on the sheet**: the inspector shows the photo's pixels per inch on the place it
+  prints on now (photos per sheet, white border, Fit or Fill, frame), and the list marks
+  *Low resolution* the photos under 200 pixels per inch (enlarged more than 1.5 times).
+
 ### Changed
 - README: a *Printing* chapter with the settings for the printer and the print dialog (owner request).
 

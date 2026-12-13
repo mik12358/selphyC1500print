@@ -216,13 +216,8 @@ struct SheetPainter {
     /// portrait place is drawn landscape and turned, like the photo alone), frame first, photo last.
     func framedCell(photo source: PrintRaster.Bitmap?, cell: PrintRaster.PixelRect, texts: SheetTexts, index: Int) throws -> PrintRaster.Bitmap {
         let cellLandscape = cell.width > cell.height
-        let photoLandscape = source.map { $0.width > $0.height } ?? cellLandscape
-        // A design may keep the place's own orientation (the calendar: the photo above the month).
-        let upright = style.design.keepsPlaceOrientation ? cellLandscape : photoLandscape
-        let turn = upright != cellLandscape
-        let w = turn ? cell.height : cell.width, h = turn ? cell.width : cell.height
-        var canvas = PrintRaster.Bitmap(white: w, h)
-        let bounds = CGRect(x: 0, y: 0, width: w, height: h)
+        let (bounds, turn) = upright(cell: cell, photoLandscape: source.map { $0.width > $0.height } ?? cellLandscape)
+        var canvas = PrintRaster.Bitmap(white: Int(bounds.width), Int(bounds.height))
         var photoRect: PrintRaster.PixelRect?
         var placed: PrintRaster.Bitmap?
         if let source {
@@ -244,6 +239,22 @@ struct SheetPainter {
             canvas.paste(placed, x: photoRect.x, y: photoRect.y)
         }
         return turn ? PrintRaster.turned(canvas) : canvas
+    }
+
+    /// The place drawn upright for the photo: its bounds, and whether it is turned to lie like the
+    /// photo (a design may keep the place's own orientation: the calendar, the photo above the month).
+    func upright(cell: PrintRaster.PixelRect, photoLandscape: Bool) -> (bounds: CGRect, turn: Bool) {
+        let cellLandscape = cell.width > cell.height
+        let upright = style.design.keepsPlaceOrientation ? cellLandscape : photoLandscape
+        let turn = upright != cellLandscape
+        let w = turn ? cell.height : cell.width, h = turn ? cell.width : cell.height
+        return (CGRect(x: 0, y: 0, width: w, height: h), turn)
+    }
+
+    /// The photo's rectangle in a framed place, on whole dots, as `framedCell` places it.
+    func framedPhotoRect(photo: CGSize, cell: PrintRaster.PixelRect) -> PrintRaster.PixelRect {
+        let bounds = upright(cell: cell, photoLandscape: photo.width > photo.height).bounds
+        return fitRect(photo: photo, in: photoWindow(in: bounds, photo: photo).rect)
     }
 
     /// The photo scaled whole into `rect`, centred on whole dots.

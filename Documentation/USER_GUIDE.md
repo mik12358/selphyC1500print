@@ -168,6 +168,12 @@ Optimize** off (Setup > Print settings): it is on by default and **returns to on
 switches off**, so consider setting Auto power off to Off. Whether Image Optimize acts on AirPrint
 jobs at all is one of the questions the validation assistant answers.
 
+**Resolution on the sheet.** The inspector (Printing) shows how many of the photo's pixels fall on
+each inch of the sheet, for the place it will print on now (photos per sheet, white border, *Fit*
+or *Fill*, its frame). The SELPHY prints 300 dots per inch: at 300 or more the photo is as sharp as
+the printer prints; below it is enlarged and a little softer. Under 200 pixels per inch (enlarged
+more than 1.5 times) the inspector warns and the photo's row in the list says *Low resolution*.
+
 What the app sends is the printer's own raster: the SELPHY prints at 300 dpi only, so each copy is
 made into 1181 × 1748 dots for the borderless Postcard (fewer with a border), placed on whole dots,
 and only resampled when its size differs (once, with Lanczos in linear light); a landscape picture

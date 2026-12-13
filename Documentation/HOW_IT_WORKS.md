@@ -33,6 +33,7 @@ What the app does:
 
 What you can do:
 
+- The inspector shows each photo's pixels per inch on the sheet it would print on now, and the list marks the photos under 200 (enlarged more than 1.5 times), which print visibly softer.
 - Give the app at least as many pixels as the photo's place on the sheet: 1181 × 1748 for a whole borderless Postcard, 1133 × 838 for each of two photos, 554 × 838 for each of four. A larger photo is reduced once; a smaller one is enlarged, and looks softer.
 - Do not resize or sharpen for print in another app first: that would add a second resampling.
 - To print borderless without white margins and without cropping, crop the photo to the paper's proportions (100 × 148 mm) in your editor.

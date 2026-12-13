@@ -35,6 +35,8 @@ struct ContentView: View {
     @State private var generatedWith: CopySettings?
     @State private var statusKind: MessageKind = .info
     @State private var selectedPhotos: [URL]
+    /// Each photo's pixel size (EXIF orientation applied), read from its header in the background.
+    @State private var photoSizes: [URL: CGSize] = [:]
     @State private var previewPhoto: URL?
     /// Where each photo goes when several share a sheet (set in the Postcard layout view).
     @State private var sheetArrangement = SheetArrangement()
@@ -143,6 +145,7 @@ struct ContentView: View {
                 photos: selectedPhotos,
                 selection: currentPhoto,
                 states: copyStates,
+                resolutions: photoResolutions,
                 select: { previewPhoto = $0 },
                 remove: removePhoto,
                 clear: clearPhotos,
@@ -157,7 +160,8 @@ struct ContentView: View {
                 detail
                 if inspectorVisible && !showsWelcome {
                     Divider()
-                    MainInspector(analysis: analysis, openSettings: showSettings)
+                    MainInspector(analysis: analysis, openSettings: showSettings,
+                                  resolution: currentPhoto.flatMap { photoResolutions[$0] })
                         .frame(width: Design.inspectorWidth.ideal)
                         .transition(.move(edge: .trailing))
                 }
@@ -201,6 +205,7 @@ struct ContentView: View {
         .onAppear { takeIncomingPhotos() }
         // Settings > AirDrop: the photos AirDrop saves in the chosen folder, while the app is open.
         .task(id: settings.airDropFolderChanges) { await watchAirDrop() }
+        .task(id: selectedPhotos) { await loadPhotoSizes() }
         .onChange(of: IncomingPhotos.shared.deliveries) { takeIncomingPhotos() }
         .onChange(of: currentPhoto) { publishSelection() }
         .onChange(of: selection.selected) { followSelection() }
@@ -427,6 +432,31 @@ struct ContentView: View {
             statusMessage = trf("Folder selection failed: %@", error.localizedDescription)
             statusKind = .error
         }
+    }
+
+    /// Each photo's pixels per inch on the sheet it would print on now (1.3): the layout, the white
+    /// border, Fit or Fill and its frame, on the borderless Postcard.
+    private var photoResolutions: [URL: Double] {
+        let frames = PhotoFrames.shared
+        var result: [URL: Double] = [:]
+        for url in selectedPhotos {
+            guard let size = photoSizes[url] else { continue }
+            result[url] = PrintResolution.ppi(photo: size, layout: settings.photosPerSheet, fit: settings.printFit,
+                                              style: frames.style(for: url, default: settings.sheetStyle),
+                                              spacing: settings.sheetSpacing)
+        }
+        return result
+    }
+
+    /// Reads the pixel size of the photos not read yet, off the main thread.
+    private func loadPhotoSizes() async {
+        let missing = selectedPhotos.filter { photoSizes[$0] == nil }
+        guard !missing.isEmpty else { return }
+        let sizes = await Task.detached(priority: .utility) {
+            missing.compactMap { url in ImageInfo.orientedPixelSize(of: url).map { (url, $0) } }
+        }.value
+        guard !Task.isCancelled else { return }
+        for (url, size) in sizes { photoSizes[url] = size }
     }
 
     /// The sheets of several photos: the arrangement chosen, kept in step with the list.

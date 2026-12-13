@@ -11,6 +11,8 @@ struct PhotoSidebar: View {
     let photos: [URL]
     let selection: URL?
     let states: [URL: CopyState]
+    /// Each photo's pixels per inch on the sheet, when known (PrintResolution).
+    var resolutions: [URL: Double] = [:]
     let select: (URL) -> Void
     let remove: (URL) -> Void
     let clear: () -> Void
@@ -131,6 +133,10 @@ struct PhotoSidebar: View {
                     status(tr("Settings changed"), symbol: "arrow.triangle.2.circlepath", color: .orange)
                 case .none:
                     EmptyView()
+                }
+                if let ppi = resolutions[url], PrintResolution.isLow(ppi) {
+                    status(trf("Low resolution: %d ppi", Int(ppi.rounded())), symbol: "exclamationmark", color: .orange)
+                        .help(tr("The photo has fewer pixels than its place on the sheet: it is enlarged and prints softer."))
                 }
             }
             .font(.callout)
