@@ -10,6 +10,14 @@ checklist in `Documentation/RELEASE.md` is fully ticked.
   2026-12-06); releases and runs on `main` are now never cancelled, and a push that changes only
   documentation skips the macOS jobs only when the previous commit was verified.
 
+## [1.2.4] - 2026-12-13
+A frame chosen shows at once in the preview: the short pause stays only while a caption or place is typed. Pre-release from the 1.2 branch.
+
+### Changed (1.2)
+- The framed preview and the framed photos of the Postcard layout view waited a quarter of a
+  second before every redraw; now they wait only while a caption or a place is being typed, and a
+  frame chosen or dragged onto a photo is drawn at once.
+
 ## [1.2.3] - 2026-12-12
 Third review of 1.2: less memory for the frame pictures, no file reading on the main thread, drawings no longer wanted are stopped, and a photo's own frame is shown with one photo per sheet. Pre-release from the 1.2 branch.
 

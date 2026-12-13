@@ -331,6 +331,8 @@ struct FramedPlaceView: View {
     let index: Int
 
     @State private var framed: CGImage?
+    /// What `framed` shows.
+    @State private var drawn: Key?
 
     private struct Key: Equatable {
         var thumbnail: ObjectIdentifier
@@ -339,6 +341,14 @@ struct FramedPlaceView: View {
         var texts: SheetTexts
         var layout: SheetLayout
         var index: Int
+
+        /// The same place with other texts only (a caption being typed).
+        func onlyTextsChanged(from other: Key) -> Bool {
+            var same = other
+            same.texts = texts
+            same.decoration.texts = decoration.texts
+            return same == self && other != self
+        }
     }
 
     var body: some View {
@@ -349,9 +359,11 @@ struct FramedPlaceView: View {
                 Rectangle().fill(Color.gray.opacity(0.25))
             }
         }
-        .task(id: Key(thumbnail: ObjectIdentifier(thumbnail), cell: cell, decoration: decoration, texts: texts, layout: layout, index: index)) {
-            // While a caption is typed, wait for a pause: only the last text is drawn.
-            if framed != nil {
+        .task(id: key) {
+            // While a caption is typed, wait for a pause: only the last text is drawn. Any other
+            // change (a frame chosen or dragged here) is drawn at once.
+            let key = self.key
+            if framed != nil, let drawn, key.onlyTextsChanged(from: drawn) {
                 try? await Task.sleep(for: .milliseconds(250))
                 if Task.isCancelled { return }
             }
@@ -359,8 +371,15 @@ struct FramedPlaceView: View {
             let made = await Background.run(priority: .userInitiated) { stop in
                 Self.render(thumbnail: thumbnail, cell: cell, decoration: decoration, texts: texts, layout: layout, index: index, stop: stop)
             }
-            if !Task.isCancelled, let made { framed = made }
+            if !Task.isCancelled, let made {
+                framed = made
+                drawn = key
+            }
         }
+    }
+
+    private var key: Key {
+        Key(thumbnail: ObjectIdentifier(thumbnail), cell: cell, decoration: decoration, texts: texts, layout: layout, index: index)
     }
 
     nonisolated static func render(thumbnail: CGImage, cell: PrintRaster.PixelRect, decoration: SheetDecoration, texts: SheetTexts,

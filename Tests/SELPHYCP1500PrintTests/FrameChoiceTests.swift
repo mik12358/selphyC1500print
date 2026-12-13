@@ -198,6 +198,19 @@ final class FrameChoiceTests: XCTestCase {
         }
     }
 
+    func testOnlyTypingWaitsForAPause() {
+        let drawn = SheetDecoration(style: .polaroid, texts: [SheetTexts(caption: "Sea")])
+        var typed = drawn
+        typed.texts = [SheetTexts(caption: "Seas")]
+        XCTAssertTrue(typed.differsOnlyInTexts(from: drawn))
+        var chosen = drawn
+        chosen.style = .film
+        XCTAssertFalse(chosen.differsOnlyInTexts(from: drawn), "a frame chosen is drawn at once")
+        chosen.texts = typed.texts
+        XCTAssertFalse(chosen.differsOnlyInTexts(from: drawn))
+        XCTAssertFalse(drawn.differsOnlyInTexts(from: drawn), "nothing changed")
+    }
+
     func testOneClockwiseTurnIsThreeTurns() {
         let bitmap = photo(width: 37, height: 23)
         let once = PrintRaster.turnedClockwise(bitmap)

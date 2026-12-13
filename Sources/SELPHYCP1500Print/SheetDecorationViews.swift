@@ -76,6 +76,8 @@ struct DecoratedSheetPreview: View {
     let layout: SheetLayout
 
     @State private var rendered: CGImage?
+    /// What `rendered` shows.
+    @State private var drawn: Key?
 
     private var decoration: SheetDecoration {
         SheetDecoration(style: PhotoFrames.shared.style(for: photo, default: settings.sheetStyle),
@@ -112,13 +114,18 @@ struct DecoratedSheetPreview: View {
             }
             // While a caption is typed, every key changes the sheet: wait for a pause, so that
             // only the last text is drawn (a task replaced by a newer one is cancelled, and its
-            // drawing stopped).
-            if rendered != nil {
+            // drawing stopped). Any other change (a frame chosen) is drawn at once.
+            let key = Key(decoration: decoration, layout: layout, image: ObjectIdentifier(image))
+            if rendered != nil, let drawn, drawn.layout == key.layout, drawn.image == key.image,
+               decoration.differsOnlyInTexts(from: drawn.decoration) {
                 try? await Task.sleep(for: .milliseconds(250))
                 if Task.isCancelled { return }
             }
             let sheet = await Self.render(image: image, layout: layout, decoration: decoration)
-            if !Task.isCancelled, let sheet { rendered = sheet }
+            if !Task.isCancelled, let sheet {
+                rendered = sheet
+                drawn = key
+            }
         }
     }
 

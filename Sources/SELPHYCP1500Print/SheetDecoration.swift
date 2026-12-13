@@ -63,6 +63,14 @@ struct SheetTexts: Equatable, Sendable {
 
 /// Everything that decorates a sheet, beyond the photos.
 struct SheetDecoration: Equatable, Sendable {
+    /// The same sheet with other texts only (a caption or a place being typed): the views wait
+    /// for a pause in typing before drawing it, and draw any other change at once.
+    func differsOnlyInTexts(from other: SheetDecoration) -> Bool {
+        var same = other
+        same.texts = texts
+        return same == self && other.texts != texts
+    }
+
     /// The frame of every photo of the sheet, unless `styles` gives a photo its own.
     var style: SheetStyle = .plain
     /// A frame of its own for some places, in the order of the places (nil or missing: `style`).
