@@ -187,6 +187,15 @@ Print queue and history, ink and paper count, frames, captions and dates (chosen
 - Colour pipeline unchanged: a queued or reprinted sheet is the raster the print path already
   made; nothing is converted, corrected, cropped or rescaled again.
 
+## [1.1.1] - 2026-12-12
+1.1.0 with 1.0.3 (new repository address github.com/mik12358/selphyC1500print for the update check and the links). Pre-release from the 1.1 branch, not yet on main.
+
+### Changed
+- Merged 1.0.3 from `main`: the repository moved to `github.com/mik12358/selphyC1500print` (update check, Help menu links, documentation).
+- CI (from `next`, 2026-12-10): a commit already verified on `next` is reused again on `main` and
+  by the release; the window snapshots are rendered in the job `windows` with its build (one macOS
+  runner less per run). Same checks as before.
+
 ## [1.1.0] - 2026-12-09
 Photos from other apps and from the iPhone: Share menu, Open With, AirDrop added by itself, and the crop of *Fill the paper* moved by dragging. Pre-release from the 1.1 branch (includes 1.0.2), not yet on main.
 
