@@ -112,6 +112,38 @@ final class SheetDecorationTests: XCTestCase {
         }
     }
 
+    /// The stamp with postmark draws its postmark with two and four photos per sheet too (owner's
+    /// report and choice, 2026-12-13: it came out the same as the plain stamp), smaller, beside the
+    /// stamp in a place wider than tall and under it in a place taller than wide; the photo is made
+    /// smaller to leave it room. One photo per sheet keeps the design as it was.
+    func testThePostmarkIsDrawnWithSeveralPhotosPerSheet() throws {
+        let one = SheetPainter(decoration: decoration(.stampPostmark), layout: .one)
+        let sheet = CGRect(x: 0, y: 0, width: postcard.width, height: postcard.height)
+        XCTAssertEqual(one.postmarkScale(sheet), 1)
+        XCTAssertFalse(one.postmarkBelow(sheet))
+        for (layout, source) in [(SheetLayout.two, photo(width: 600, height: 400)), (.four, photo(width: 300, height: 450)),
+                                 (.four, photo(width: 450, height: 300))] {
+            let size = CGSize(width: source.width, height: source.height)
+            let cell = PrintRaster.cells(for: layout, width: postcard.width, height: postcard.height)[0]
+            let turned = PrintRaster.needsTurn(width: source.width, height: source.height, area: cell)
+            let bounds = turned ? CGRect(x: 0, y: 0, width: cell.height, height: cell.width)
+                                : CGRect(x: 0, y: 0, width: cell.width, height: cell.height)
+            let postmark = SheetPainter(decoration: decoration(.stampPostmark), layout: layout)
+            let stamp = SheetPainter(decoration: decoration(.stamp), layout: layout)
+            let k = postmark.postmarkScale(bounds)
+            XCTAssertGreaterThan(k, 0.3, "\(layout)")
+            XCTAssertLessThan(k, 1, "\(layout): smaller than on a whole sheet")
+            XCTAssertEqual(postmark.postmarkBelow(bounds), bounds.height > bounds.width, "\(layout)")
+            let withPostmark = postmark.photoWindow(in: bounds, photo: size).rect
+            let plain = stamp.photoWindow(in: bounds, photo: size).rect
+            XCTAssertLessThan(withPostmark.width, plain.width, "\(layout): the photo makes room for the postmark")
+            let places = Array(repeating: Optional(source), count: layout.rawValue)
+            let a = try PrintRaster.renderDecorated(places: places, layout: layout, area: postcard, fit: .fit, decoration: decoration(.stampPostmark))
+            let b = try PrintRaster.renderDecorated(places: places, layout: layout, area: postcard, fit: .fit, decoration: decoration(.stamp))
+            XCTAssertNotEqual(a, b, "\(layout): not the same sheet as the plain stamp")
+        }
+    }
+
     func testNoFrameIsTheSheetOfBefore() throws {
         let source = photo(width: 600, height: 400)
         let plain = SheetDecoration()

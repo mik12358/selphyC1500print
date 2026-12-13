@@ -197,6 +197,10 @@ final class PrintQueueModel {
             if refitted {
                 line += " " + tr("The paper chosen is not the one the sheet was made for: the whole sheet was fitted into it.")
             }
+            if let warning = outcome.paperScalingWarning {
+                report(line + " " + warning, .warning)
+                return
+            }
             report(line, .success)
         case .cancelled(let sent):
             report(sent.isEmpty ? tr("Printing cancelled.")

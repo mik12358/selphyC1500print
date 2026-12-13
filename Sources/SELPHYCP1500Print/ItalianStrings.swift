@@ -682,6 +682,7 @@ enum ItalianStrings {
         "Exported on %@ to %@. Go on with Next: the sheets are printed in the next step.": "Esportati il %@ in %@. Prosegui con Avanti: i fogli si stampano nel passo successivo.",
         "Make the print order first (step 2).": "Prima crea l'ordine di stampa (passo 2).",
         "Postcard (borderless)": "Postcard (senza bordi)",
+        "“Scale to fit paper size” was on in the print dialog: the app turned it off, but if the sheet came out enlarged or moved, leave it off and print on the borderless Postcard.": "“Adatta in scala al foglio” era attivo nella finestra di stampa: l'app l'ha disattivato, ma se il foglio è uscito ingrandito o spostato, lascialo disattivato e stampa sulla Postcard senza bordi.",
         "Postcard (with border)": "Postcard (con bordo)",
         "Print the sheets with the button below. The assistant prints them one at a time, in the order of their codes: P01 first, then P02, and so on. Before each sheet it tells you whether the printer's Image Optimize must be on or off, and it goes on only once the sheet has come out.": "Stampa i fogli con il pulsante qui sotto. L'assistente li stampa uno alla volta, nell'ordine dei codici: prima P01, poi P02 e così via. Prima di ogni foglio ti dice se Image Optimize della stampante va acceso o spento, e prosegue solo quando il foglio è uscito.",
         "Some sheets are marked as printed another way: the paper they were printed on is not known.": "Alcuni fogli sono segnati come stampati in un altro modo: la carta su cui sono stati stampati non è nota.",

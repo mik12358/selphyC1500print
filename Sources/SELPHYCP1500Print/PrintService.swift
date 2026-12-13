@@ -1,4 +1,5 @@
 import AppKit
+import ApplicationServices
 import ImageIO
 
 /// How the image is placed on the sheet.
@@ -109,9 +110,14 @@ enum PrinterSetup {
     }
 
     /// The paper to propose: the remembered one on the remembered printer, else the borderless
-    /// Postcard on a SELPHY.
+    /// Postcard on a SELPHY. On a SELPHY the Postcard with a border is never proposed, even when it
+    /// was the last one used: the sheets are made for borderless printing, and the print dialog of
+    /// macOS 27 does not show the paper chosen, so a Postcard with a border remembered from an
+    /// earlier print went unnoticed (owner's report, 2026-12-13). It can still be chosen in the dialog.
     nonisolated static func paper(for printer: String, remembered: PrintChoice) -> String? {
-        if printer == remembered.printer, !remembered.paper.isEmpty { return remembered.paper }
+        if printer == remembered.printer, !remembered.paper.isEmpty {
+            return isSELPHY(printer) && remembered.paper == "Postcard" ? borderlessPostcard : remembered.paper
+        }
         return isSELPHY(printer) ? borderlessPostcard : nil
     }
 
@@ -123,6 +129,15 @@ enum PrinterSetup {
         if let paper = paper(for: printerName, remembered: choice) {
             info.paperName = NSPrinter.PaperName(rawValue: paper)
         }
+        PrintService.removeMargins(info)
+    }
+
+    /// On a SELPHY, the Postcard with a border left from the previous print becomes the borderless
+    /// one again (see `paper(for:remembered:)`); used at the start of each print, never between the
+    /// sheets of one print.
+    static func proposeBorderless(_ info: NSPrintInfo) {
+        guard isSELPHY(info.printer.name), info.paperName?.rawValue == "Postcard" else { return }
+        info.paperName = NSPrinter.PaperName(rawValue: borderlessPostcard)
         PrintService.removeMargins(info)
     }
 
@@ -152,6 +167,9 @@ final class PrintImageView: NSView {
     private(set) var raster: (bitmap: PrintRaster.Bitmap, image: CGImage, area: PrintRaster.PixelRect, paper: CGSize)?
     /// The last error while making the raster (shown by the print service).
     private(set) var rasterError: Error?
+    /// Whether *Scale to fit paper size* was on when printing began (turned off then: see
+    /// `beginDocument`); the print service warns about it.
+    private(set) var paperScalingWasOn = false
 
     convenience init(image: CGImage, fit: PrintFit, size: CGSize) {
         self.init(images: [image], layout: .one, fit: fit, size: size)
@@ -247,6 +265,12 @@ final class PrintImageView: NSView {
     /// chosen there, so that its coordinates are the sheet's.
     override func beginDocument() {
         if let info = NSPrintOperation.current?.printInfo {
+            // *Scale to fit paper size* turned on in the dialog would make macOS resample and move
+            // the sheet: turned off again, and noted for a warning.
+            if PrintService.scalesToPaper(info) {
+                paperScalingWasOn = true
+                PrintService.turnOffPaperScaling(info)
+            }
             setFrameSize(info.paperSize)
             prepareRaster(paper: info.paperSize, imageable: info.imageablePageBounds)
         }
@@ -282,6 +306,8 @@ final class PrintService {
         /// The raster sent, dot for dot, and its place on the sheet (kept in the history).
         var raster: PrintRaster.Bitmap? = nil
         var area: PrintRaster.PixelRect? = nil
+        /// *Scale to fit paper size* was on in the print dialog (see `PrintImageView.paperScalingWasOn`).
+        var paperScalingWasOn = false
     }
 
     /// What goes on one sheet: photos place by place (nil: an empty place), or a sheet already
@@ -312,12 +338,44 @@ final class PrintService {
             case .sent(let sheets), .cancelled(let sheets), .failed(_, let sheets): sheets
             }
         }
+
+        /// A warning to add to the result when *Scale to fit paper size* was on for a sheet sent.
+        var paperScalingWarning: String? {
+            sent.contains(where: \.paperScalingWasOn) ? PrintService.paperScalingWarning : nil
+        }
+    }
+
+    nonisolated static var paperScalingWarning: String {
+        tr("“Scale to fit paper size” was on in the print dialog: the app turned it off, but if the sheet came out enlarged or moved, leave it off and print on the borderless Postcard.")
     }
 
     /// Settings chosen in the panel are kept for the following sheets and the next print.
     private var printInfo = PrintService.defaultPrintInfo()
     private var configured = false
     private var runDelegate: RunDelegate?
+
+    /// macOS's *Scale to fit paper size* (Paper Handling in the print dialog), as the print system
+    /// keeps it: 1 off, 2 on (PrintCore's kPMPageToPaperMappingTypeKey, kPMPageToPaperMappingNone
+    /// and kPMPageToPaperMappingScaleToFit).
+    nonisolated static let paperScalingKey = "com.apple.print.PageToPaperMappingType" as CFString
+
+    /// Whether macOS is asked to scale the page to another paper. When it is, the sheet is no longer
+    /// printed as drawn: a page made for the Postcard with a border and scaled to the borderless
+    /// Postcard came out enlarged by 5% and moved towards one corner (owner's print, 2026-12-13).
+    static func scalesToPaper(_ info: NSPrintInfo) -> Bool {
+        let settings = OpaquePointer(info.pmPrintSettings())
+        var value: Unmanaged<CFTypeRef>?
+        guard PMPrintSettingsGetValue(settings, paperScalingKey, &value) == noErr,
+              let number = value?.takeUnretainedValue() as? NSNumber else { return false }
+        return number.intValue == 2
+    }
+
+    /// Turns *Scale to fit paper size* off: the sheet is printed as drawn, dot for dot.
+    static func turnOffPaperScaling(_ info: NSPrintInfo) {
+        let settings = OpaquePointer(info.pmPrintSettings())
+        guard PMPrintSettingsSetValue(settings, paperScalingKey, NSNumber(value: 1), false) == noErr else { return }
+        info.updateFromPMPrintSettings()
+    }
 
     /// No margins and no scaling: the view covers the sheet exactly.
     static func removeMargins(_ info: NSPrintInfo) {
@@ -331,6 +389,7 @@ final class PrintService {
         info.verticalPagination = .clip
         info.scalingFactor = 1
         info.orientation = .portrait
+        turnOffPaperScaling(info)
     }
 
     static func defaultPrintInfo() -> NSPrintInfo {
@@ -411,7 +470,7 @@ final class PrintService {
     }
 
     func sheetTarget(remembered: PrintChoice) -> SheetTarget {
-        if !configured { configure(remembered) }
+        configure(remembered)
         let info = (printInfo.copy() as? NSPrintInfo) ?? NSPrintInfo()
         Self.removeMargins(info)
         let choice = PrinterSetup.choice(in: info)
@@ -471,7 +530,13 @@ final class PrintService {
         return printInfo.printer.name
     }
 
+    /// The printer and paper to propose: the remembered ones the first time, then those of the
+    /// previous print, the borderless Postcard on a SELPHY in both cases.
     private func configure(_ remembered: PrintChoice) {
+        if configured {
+            PrinterSetup.proposeBorderless(printInfo)
+            return
+        }
         PrinterSetup.apply(remembered, to: printInfo)
         configured = true
     }
@@ -508,7 +573,7 @@ final class PrintService {
 
     private func print(contents: [SheetContent], fit: PrintFit, layout: SheetLayout, remembered: PrintChoice, showsPanel: Bool,
                        positions: [URL: CropPosition], in window: NSWindow?) async -> Outcome {
-        if !configured { configure(remembered) }
+        configure(remembered)
         var sent: [SentSheet] = []
         for (index, content) in contents.enumerated() {
             let operation: NSPrintOperation
@@ -546,7 +611,8 @@ final class PrintService {
             sent.append(SentSheet(file: group.first ?? URL(fileURLWithPath: fallbackTitle), files: group,
                                   title: operation.jobTitle ?? fallbackTitle,
                                   printer: choice.printer, paper: choice.paper, sentAt: start,
-                                  raster: view?.raster?.bitmap, area: view?.raster?.area))
+                                  raster: view?.raster?.bitmap, area: view?.raster?.area,
+                                  paperScalingWasOn: view?.paperScalingWasOn ?? false))
         }
         return .sent(sent)
     }

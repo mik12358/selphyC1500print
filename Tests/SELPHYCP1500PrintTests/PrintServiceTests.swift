@@ -1,4 +1,5 @@
 import AppKit
+import ApplicationServices
 import UniformTypeIdentifiers
 import ImageIO
 import XCTest
@@ -50,8 +51,33 @@ final class PrintServiceTests: XCTestCase {
         let none = PrintChoice(printer: "", paper: "")
         XCTAssertEqual(PrinterSetup.paper(for: "Canon SELPHY CP1500", remembered: none), "Postcard.Fullbleed")
         XCTAssertNil(PrinterSetup.paper(for: "Office Laser", remembered: none), "another printer keeps its own paper")
+        let card = PrintChoice(printer: "Canon SELPHY CP1500", paper: "54x86mm.Fullbleed")
+        XCTAssertEqual(PrinterSetup.paper(for: "Canon SELPHY CP1500", remembered: card), "54x86mm.Fullbleed", "the paper chosen last time")
+        // The Postcard with a border is not proposed again on the SELPHY (owner's report, 2026-12-13:
+        // remembered from an earlier print, unseen in the dialog, it led to an off-centre sheet).
         let bordered = PrintChoice(printer: "Canon SELPHY CP1500", paper: "Postcard")
-        XCTAssertEqual(PrinterSetup.paper(for: "Canon SELPHY CP1500", remembered: bordered), "Postcard", "the paper chosen last time")
+        XCTAssertEqual(PrinterSetup.paper(for: "Canon SELPHY CP1500", remembered: bordered), "Postcard.Fullbleed")
+        let office = PrintChoice(printer: "Office Laser", paper: "Postcard")
+        XCTAssertEqual(PrinterSetup.paper(for: "Office Laser", remembered: office), "Postcard", "another printer keeps its paper")
+    }
+
+    /// *Scale to fit paper size* (Paper Handling) makes macOS resample and move the sheet: it is
+    /// turned off in every print info the app prepares, and it is seen when it is on.
+    func testScaleToFitPaperSizeIsTurnedOff() throws {
+        let info = PrintService.defaultPrintInfo()
+        XCTAssertFalse(PrintService.scalesToPaper(info), "off in the print info the app proposes")
+        let settings = OpaquePointer(info.pmPrintSettings())
+        XCTAssertEqual(PMPrintSettingsSetValue(settings, PrintService.paperScalingKey, NSNumber(value: 2), false), noErr)
+        info.updateFromPMPrintSettings()
+        XCTAssertTrue(PrintService.scalesToPaper(info), "turned on, as in the print dialog")
+        PrintService.removeMargins(info)
+        XCTAssertFalse(PrintService.scalesToPaper(info), "turned off again before printing")
+        let sheet = PrintService.SentSheet(file: URL(fileURLWithPath: "/tmp/a.jpg"), title: "a", printer: "SELPHY", paper: "Postcard",
+                                           sentAt: Date())
+        XCTAssertNil(PrintService.Outcome.sent([sheet]).paperScalingWarning, "no warning when it stayed off")
+        var scaled = sheet
+        scaled.paperScalingWasOn = true
+        XCTAssertNotNil(PrintService.Outcome.sent([sheet, scaled]).paperScalingWarning, "a warning when it was on")
     }
 
     // MARK: Drawing: the pixels reach the page untouched

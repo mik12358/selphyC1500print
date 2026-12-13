@@ -5,6 +5,20 @@ checklist in `Documentation/RELEASE.md` is fully ticked.
 
 ## [Unreleased]
 
+### Fixed
+- **A sheet printed off-centre after choosing borderless printing in the print dialog** (owner's
+  report, 2026-12-13): the app proposed the Postcard *with a border* remembered from an earlier
+  print (the print dialog of macOS 27 does not show the paper), and *Scale to fit paper size* to the
+  Postcard made macOS enlarge the sheet by 5% and move it towards one corner, so the white border
+  vanished on two sides and grew on the others. On the SELPHY the borderless Postcard is now always
+  proposed (the one with a border can still be chosen in the dialog), *Scale to fit paper size* is
+  turned off before every print, and when it is turned on in the dialog the app turns it off again
+  when printing begins and warns in the status line. The colour pipeline and the raster are unchanged.
+- **Stamp with postmark with two or four photos per sheet** drew no postmark, so it looked like the
+  plain stamp: the postmark and its cancel lines are now drawn there too, smaller (by the place's
+  short side), beside the stamp or under it in a place taller than wide; the photo is made a little
+  smaller to make room, whole and with its proportions. One photo per sheet is unchanged.
+
 ## [1.2.5] - 2026-12-13
 1.1 and 1.2 together, as a full release after 1.0.3: photos from other apps and from the iPhone, print queue and history, ink and paper count, frames, captions and dates, a clearer Statistics window and the Correction by ΔE view. The same app as pre-release 1.2.4.
 

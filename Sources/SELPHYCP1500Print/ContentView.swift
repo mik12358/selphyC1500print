@@ -564,6 +564,10 @@ struct ContentView: View {
                 statusMessage = trf("Printing failed: %@", error.localizedDescription)
                 statusKind = .error
             }
+            if let warning = outcome.paperScalingWarning {
+                statusMessage = statusMessage + " " + warning
+                if statusKind == .success { statusKind = .warning }
+            }
             if let historyProblem {
                 statusMessage = statusMessage + " " + trf("Not kept in the history: %@", historyProblem)
                 if statusKind == .success { statusKind = .warning }

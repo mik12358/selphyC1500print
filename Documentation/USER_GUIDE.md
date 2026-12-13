@@ -159,7 +159,11 @@ All figures are predictions of the profile's model computed on a reduced copy, n
 
 **Print…** opens the macOS print dialog for the corrected copies. The app proposes the SELPHY and
 its **borderless Postcard (100 × 148 mm)**, and remembers the printer and paper you choose there
-for the next time; leave scaling and any colour option off. On the printer, switch **Image
+for the next time, except the Postcard with a border: on the SELPHY the borderless Postcard is
+proposed again at every print (the print dialog of macOS 27 does not show the paper chosen). Leave
+scaling and any colour option off, and in particular *Paper Handling > Scale to fit paper size*:
+the app turns it off before every print, and if it is turned on in the dialog the app turns it off
+again and says so, because macOS would enlarge the sheet and move it towards one corner. On the printer, switch **Image
 Optimize** off (Setup > Print settings): it is on by default and **returns to on when the printer
 switches off**, so consider setting Auto power off to Off. Whether Image Optimize acts on AirPrint
 jobs at all is one of the questions the validation assistant answers.
@@ -202,7 +206,9 @@ kept until the app quits, like the captions. The frames:
 - **Captions and dates**: *Polaroid* (handwritten caption and date on a wide bottom band),
   *Classic* (serif italic caption, month and year), *Typewriter*, *Discreet date* (date only).
 - **Stamps** on a light backdrop: *Classic*, *With value* (caption and year), *With postmark*
-  (place and date). A portrait photo becomes a portrait stamp; two or four photos a sheet of stamps.
+  (place and date; with two or four photos per sheet a smaller postmark, beside the stamp or under
+  it, and the photo a little smaller to make room). A portrait photo becomes a portrait stamp; two
+  or four photos a sheet of stamps.
 - **Classic frames**: *Gallery mat*, *35 mm film*, *Deckle-edged print* (month in the border),
   *Album corners*, *Washi tape*.
 - **Calendar**: the month chosen under the photo, Sundays and Italian holidays in red.

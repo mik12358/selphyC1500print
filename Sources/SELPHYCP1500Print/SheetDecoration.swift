@@ -298,26 +298,44 @@ struct SheetPainter {
             text(ctx, texts.caption, at: CGPoint(x: p.minX, y: p.maxY + w.band * 0.80), size: 3.6 * m, font: .serif, color: 0x5B2222)
             text(ctx, year, at: CGPoint(x: p.maxX, y: p.maxY + w.band * 0.82), size: 4.4 * m, font: .serifBold, color: 0x8A2B2B, align: .right)
         }
-        if withPostmark && layout == .one {
-            let centre = CGPoint(x: s.maxX + 8.5 * m, y: s.minY + 17 * m)
-            postmark(ctx, centre: centre, radius: 10.5 * m, top: texts.place.uppercased(with: decoration.language.locale),
+        if withPostmark {
+            // As designed on a whole sheet; smaller in the places of a sheet of two or four photos,
+            // and under the stamp in a place taller than wide (owner's choice, 2026-12-13).
+            let k = postmarkScale(b)
+            let below = postmarkBelow(b)
+            let centre = below ? CGPoint(x: s.minX + 17 * k * m, y: s.maxY + 8.5 * k * m)
+                               : CGPoint(x: s.maxX + 8.5 * k * m, y: s.minY + 17 * k * m)
+            postmark(ctx, centre: centre, radius: 10.5 * k * m, top: texts.place.uppercased(with: decoration.language.locale),
                      middle: postmarkDate(texts.date), bottom: year.isEmpty ? "★" : "★ \(year) ★")
             ctx.saveGState()
             clipOutside(ctx, b, p.insetBy(dx: -1.5 * m, dy: -1.5 * m))
             ctx.setStrokeColor(color(0x2A2A33, alpha: 0.65))
-            ctx.setLineWidth(0.5 * m)
-            for k in 0..<5 {
-                let y = s.minY + 34 * m + CGFloat(k) * 3.4 * m
-                let x0 = s.maxX - 1.5 * m, x1 = b.maxX - 3 * m
-                ctx.move(to: CGPoint(x: x0, y: y))
-                for i in 0...40 {
-                    let t = CGFloat(i) / 40
-                    ctx.addLine(to: CGPoint(x: x0 + (x1 - x0) * t, y: y + sin(t * 4 * .pi) * 0.9 * m))
+            ctx.setLineWidth(0.5 * k * m)
+            for line in 0..<5 {
+                let across = (below ? s.minX : s.minY) + 34 * k * m + CGFloat(line) * 3.4 * k * m
+                let start = (below ? s.maxY : s.maxX) - 1.5 * m, end = (below ? b.maxY : b.maxX) - 3 * m
+                func point(_ t: CGFloat) -> CGPoint {
+                    let along = start + (end - start) * t, wave = across + sin(t * 4 * .pi) * 0.9 * k * m
+                    return below ? CGPoint(x: wave, y: along) : CGPoint(x: along, y: wave)
                 }
+                ctx.move(to: point(0))
+                for i in 1...40 { ctx.addLine(to: point(CGFloat(i) / 40)) }
                 ctx.strokePath()
             }
             ctx.restoreGState()
         }
+    }
+
+    /// The size of the postmark beside a stamp: as designed on a whole sheet (1); in the place of
+    /// a sheet of two or four photos, by its short side against the sheet's (never larger).
+    func postmarkScale(_ place: CGRect) -> CGFloat {
+        layout == .one ? 1 : min(1, min(place.width, place.height) / (100 * mm))
+    }
+
+    /// With two or four photos per sheet, a place taller than wide has the postmark under the
+    /// stamp, so that the photo is not made too narrow; elsewhere it is on the right.
+    func postmarkBelow(_ place: CGRect) -> Bool {
+        layout != .one && place.height > place.width
     }
 
     func postmark(_ ctx: CGContext, centre c: CGPoint, radius r: CGFloat, top: String, middle: String, bottom: String) {

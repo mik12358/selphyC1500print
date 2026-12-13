@@ -201,13 +201,18 @@ struct StampFrame: FrameDesign {
     /// The band under the photo for the caption and year (millimetres).
     let band: CGFloat
     var texts: FrameTexts = []
-    /// A postmark and wavy cancel lines beside the stamp (one photo per sheet).
+    /// A postmark and wavy cancel lines beside the stamp (with two or four photos per sheet too,
+    /// smaller: owner's choice, 2026-12-13).
     var postmark = false
 
     var group: SheetStyle.Group { .stamps }
     var backdrop: Int? { 0xE7E2D6 }
     func window(_ place: FramePlace) -> FrameWindow {
-        place.hugging(margin: 4.2, border: 3.5, band: band, reserveRight: postmark && place.layout == .one ? 22 : 0)
+        guard postmark else { return place.hugging(margin: 4.2, border: 3.5, band: band) }
+        let room = 22 * place.painter.postmarkScale(place.bounds)
+        return place.painter.postmarkBelow(place.bounds)
+            ? place.hugging(margin: 4.2, border: 3.5, band: band, reserveBottom: room)
+            : place.hugging(margin: 4.2, border: 3.5, band: band, reserveRight: room)
     }
     func paint(_ f: FramePainting) {
         f.painter.paintStamp(f.ctx, bounds: f.bounds, photo: f.photo, window: f.window, texts: f.texts,
