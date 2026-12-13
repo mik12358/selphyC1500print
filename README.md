@@ -68,6 +68,30 @@ Goodman (CC0) and a copyright-free portrait among leaves (details and licences i
 The interface is in English or Italian (Settings > General > Language). Everything is explained
 step by step in the [user guide](Documentation/USER_GUIDE.md).
 
+## Printing
+
+The app prepares each sheet as the printer's own 300 dpi raster, already placed on the paper:
+the print dialog only has to send it as it is.
+
+- **On the printer**: switch **Image Optimize** off (Setup > Print settings). It returns to on
+  when the printer switches off, so consider setting Auto power off to Off.
+- **Printer and paper**: keep the **Canon SELPHY CP1500** and the **borderless Postcard
+  (100 × 148 mm)** that the app proposes. The print dialog of macOS 27 does not show the paper
+  chosen, so the app always proposes the borderless Postcard on the SELPHY, even if the Postcard
+  with a border was used last time.
+- **Paper Handling > Scale to fit paper size: off.** This is what made a sheet of four photos
+  come out enlarged by 5% and off-centre in 1.2.5. The app turns it off before every print; if it
+  is turned on in the dialog, the app turns it off again when printing begins and warns in the
+  status line. To print borderless you do not need it: the Postcard proposed is already borderless.
+- **Layout**: one page per sheet, border *None*. No colour options: the colours are already
+  corrected for the printer.
+- **Two or four photos per sheet**: the white border at the edge of the sheet stays at least
+  2 mm (the default), because a borderless print trims a little of each edge, by a slightly
+  different amount each time.
+
+The [user guide](Documentation/USER_GUIDE.md) (*5. Printing*) has the details, the print queue and
+the history.
+
 ## Good to know
 
 - **Checked on real prints.** Corrected and uncorrected prints were measured with a scanner: the

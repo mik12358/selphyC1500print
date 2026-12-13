@@ -5,6 +5,9 @@ checklist in `Documentation/RELEASE.md` is fully ticked.
 
 ## [Unreleased]
 
+### Changed
+- README: a *Printing* chapter with the settings for the printer and the print dialog (owner request).
+
 ## [1.2.6] - 2026-12-13
 Fixes: a sheet no longer comes out enlarged and off-centre after *Scale to fit paper size* in the print dialog (the borderless Postcard is always proposed on the SELPHY), and *Stamp with postmark* draws its postmark with two and four photos per sheet.
 
