@@ -312,6 +312,9 @@ Text and borders *around* the photo, plus bookkeeping of what was printed. The d
 - Open points to propose to the owner: frame colours are plain sRGB, not corrected with the printer profile; with 2 or 4 photos and a frame the preview shows the selected photo in its place and the sheets are rearranged with *No frame*.
 - Frames, captions and dates are drawn around the photo: the photo keeps its colours, its whole picture and its proportions (it is only made smaller), and is corrected exactly as without them.
 
+### 1.3 - To evaluate (owner, 2026-12-13)
+- [ ] **AI enlargement of small photos, as an option** (owner request, 2026-12-13): only when a photo has fewer pixels than its place on the sheet (1181 x 1748 whole, 1133 x 838 with two, 554 x 838 with four); never for a reduction. A super-resolution model run on the Mac (Core ML, Neural Engine, no network), e.g. Real-ESRGAN (BSD-3): the compact general model is about 5 MB (2-3 MB at 16 bits), the large one about 65 MB (about 33 MB at 16 bits). The enlarged photo shown beside the Lanczos one, and the user chooses (owner's decision); off by default; applied before the colour correction, which stays the same; the choice noted in the history. The model invents detail (faces and text can show artefacts), so first a comparison of a few small photos printed both ways.
+
 ### Non-goals (owner decision, 2026-12-06)
 - No corrections or edits of any kind to the photos (exposure, colour, filters, retouching): the only change is the colour pre-correction for the printer.
 - Nothing that changes a photo's colours, crop or aspect ratio.
