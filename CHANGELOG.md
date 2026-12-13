@@ -5,6 +5,9 @@ checklist in `Documentation/RELEASE.md` is fully ticked.
 
 ## [Unreleased]
 
+## [1.2.6] - 2026-12-13
+Fixes: a sheet no longer comes out enlarged and off-centre after *Scale to fit paper size* in the print dialog (the borderless Postcard is always proposed on the SELPHY), and *Stamp with postmark* draws its postmark with two and four photos per sheet.
+
 ### Fixed
 - **A sheet printed off-centre after choosing borderless printing in the print dialog** (owner's
   report, 2026-12-13): the app proposed the Postcard *with a border* remembered from an earlier
