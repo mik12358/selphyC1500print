@@ -357,7 +357,7 @@ final class PrintService {
     /// macOS's *Scale to fit paper size* (Paper Handling in the print dialog), as the print system
     /// keeps it: 1 off, 2 on (PrintCore's kPMPageToPaperMappingTypeKey, kPMPageToPaperMappingNone
     /// and kPMPageToPaperMappingScaleToFit).
-    nonisolated static let paperScalingKey = "com.apple.print.PageToPaperMappingType" as CFString
+    nonisolated static var paperScalingKey: CFString { "com.apple.print.PageToPaperMappingType" as CFString }
 
     /// Whether macOS is asked to scale the page to another paper. When it is, the sheet is no longer
     /// printed as drawn: a page made for the Postcard with a border and scaled to the borderless
