@@ -21,6 +21,24 @@ struct SheetArrangement: Equatable, Sendable {
         SheetArrangement().reconciled(with: photos, layout: layout)
     }
 
+    /// Every photo on a sheet of its own, in every place of it (Repeat each photo, 1.3): one
+    /// sheet per photo, in list order.
+    static func repeating(_ photos: [URL], layout: SheetLayout) -> SheetArrangement {
+        let n = layout.rawValue
+        return SheetArrangement(places: photos.flatMap { Array(repeating: Optional($0), count: n) }, perSheet: n)
+    }
+
+    /// Whether every sheet holds copies of one photo only.
+    var repeatsEachPhoto: Bool {
+        perSheet > 1 && !places.isEmpty && sheets.allSatisfy { sheet in sheet.allSatisfy { $0 != nil && $0 == sheet.first! } }
+    }
+
+    /// The photos, each once, in the order they are printed.
+    var distinctPhotos: [URL] {
+        var seen = Set<URL>()
+        return photos.filter { seen.insert($0).inserted }
+    }
+
     /// The arrangement for `photos` and `layout`. With the same number of photos per sheet, every
     /// photo still in the list keeps its place and a removed one leaves its place empty; a photo
     /// added goes in the first empty place, else on a new place at the end. With another number of
@@ -90,9 +108,16 @@ struct SheetsLayoutView: View {
     var decoration = SheetDecoration()
     /// A frame dragged onto a photo: that photo's own frame.
     var setFrame: (SheetStyle, URL) -> Void = { _, _ in }
+    /// Repeat each photo (1.3): every sheet holds copies of one photo; the places are not moved.
+    var repeating = false
 
     @State private var thumbnails: [URL: CGImage] = [:]
     @State private var target: Int?
+
+    /// What Repeat each photo does, for its switches.
+    static var repeatHelp: String {
+        tr("Each sheet filled with copies of one photo: one sheet per photo. Off: the photos of the list share the sheets.")
+    }
 
     /// The height of a sheet on screen: every sheet side by side when the area allows it, as large
     /// as the area's height allows, within limits (more sheets scroll).
@@ -110,7 +135,7 @@ struct SheetsLayoutView: View {
             content(sheetHeight: height, columns: Self.columns(for: geometry.size.width, sheetHeight: height))
         }
         // Again when a frame comes into use: its dates are read then (off the main thread).
-        .task(id: ThumbnailsKey(photos: arrangement.photos,
+        .task(id: ThumbnailsKey(photos: arrangement.distinctPhotos,
                                 framed: decoration.style != .plain || PhotoFrames.shared.hasOwnFrames)) { await loadThumbnails() }
     }
 
@@ -128,11 +153,13 @@ struct SheetsLayoutView: View {
     private func content(sheetHeight: CGFloat, columns: Int) -> some View {
         VStack(alignment: .leading, spacing: Design.s) {
             HStack(spacing: Design.m) {
-                Text(trf("%d photos on %d sheets · %d per sheet", arrangement.photos.count, arrangement.sheets.count, layout.rawValue))
+                Text(trf("%d photos on %d sheets · %d per sheet", arrangement.distinctPhotos.count, arrangement.sheets.count, layout.rawValue))
                     .font(.callout.weight(.medium))
                 Spacer()
-                Button(tr("Back to the list order")) { onChange(.listOrder(listPhotos, layout: layout)) }
-                    .disabled(arrangement.isListOrder(of: listPhotos))
+                if !repeating {
+                    Button(tr("Back to the list order")) { onChange(.listOrder(listPhotos, layout: layout)) }
+                        .disabled(arrangement.isListOrder(of: listPhotos))
+                }
             }
             ScrollView {
                 LazyVGrid(columns: Array(repeating: GridItem(.fixed(sheetHeight * CGFloat(PrintRaster.postcardWidth) / CGFloat(PrintRaster.postcardHeight) + 24),
@@ -147,7 +174,9 @@ struct SheetsLayoutView: View {
                 }
                 .padding(Design.s)
             }
-            Text(tr("Drag a photo onto another place to swap them, also between sheets; an empty place stays white. The sheets print in this order. Thumbnails of the originals: the corrected copies are printed."))
+            Text(repeating
+                 ? tr("Repeat each photo is on: every sheet holds copies of one photo, in list order. Turn it off in the inspector to move the photos between places. Thumbnails of the originals: the corrected copies are printed.")
+                 : tr("Drag a photo onto another place to swap them, also between sheets; an empty place stays white. The sheets print in this order. Thumbnails of the originals: the corrected copies are printed."))
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .lineLimit(3)
@@ -256,11 +285,7 @@ struct SheetsLayoutView: View {
                         Button(tr("Use the frame of all photos")) { PhotoFrames.shared.clear(photo) }
                     }
                 }
-                .draggable(String(number)) {
-                    if let image = thumbnails[photo] {
-                        Image(decorative: image, scale: 1).resizable().aspectRatio(contentMode: .fit).frame(width: 80)
-                    }
-                }
+                .movablePlace(number, enabled: !repeating, thumbnail: thumbnails[photo])
                 .accessibilityElement()
                 .accessibilityLabel(trf("Place %d: %@", number % layout.rawValue + 1, photo.lastPathComponent))
                 .accessibilityValue(style == .plain ? "" : style.title)
@@ -281,7 +306,7 @@ struct SheetsLayoutView: View {
                 setFrame(frame, photo)
                 return true
             }
-            guard let from = items.first.flatMap(Int.init) else { return false }
+            guard !repeating, let from = items.first.flatMap(Int.init) else { return false }
             var changed = arrangement
             changed.swapPlaces(from, number)
             onChange(changed)
@@ -308,14 +333,30 @@ struct SheetsLayoutView: View {
     private func loadThumbnails() async {
         // The dates the frames write, read off the main thread first.
         if decoration.style != .plain || PhotoFrames.shared.hasOwnFrames {
-            await PhotoCaptions.shared.loadDates(for: arrangement.photos)
+            await PhotoCaptions.shared.loadDates(for: arrangement.distinctPhotos)
         }
-        for photo in arrangement.photos where thumbnails[photo] == nil {
+        for photo in arrangement.distinctPhotos where thumbnails[photo] == nil {
             let made = await Task.detached(priority: .utility) {
                 ThumbnailCache.shared.thumbnail(url: photo, maxPixel: 400)
             }.value
             if Task.isCancelled { return }
             if let made { thumbnails[photo] = made }
+        }
+    }
+}
+
+private extension View {
+    /// A place whose photo can be dragged onto another place (not while each photo is repeated).
+    @ViewBuilder
+    func movablePlace(_ number: Int, enabled: Bool, thumbnail: CGImage?) -> some View {
+        if enabled {
+            draggable(String(number)) {
+                if let thumbnail {
+                    Image(decorative: thumbnail, scale: 1).resizable().aspectRatio(contentMode: .fit).frame(width: 80)
+                }
+            }
+        } else {
+            self
         }
     }
 }

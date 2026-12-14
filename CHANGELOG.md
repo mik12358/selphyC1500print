@@ -9,6 +9,9 @@ checklist in `Documentation/RELEASE.md` is fully ticked.
 - **Resolution on the sheet**: the inspector shows the photo's pixels per inch on the place it
   prints on now (photos per sheet, white border, Fit or Fill, frame), and the list marks
   *Low resolution* the photos under 200 pixels per inch (enlarged more than 1.5 times).
+- **Repeat each photo**: with two or four photos per sheet, a switch in the inspector (and in the
+  Postcard layout view) fills every sheet with copies of one photo, one sheet per photo, with the
+  same borders and frames. Off by default; the chosen arrangement returns when it is turned off.
 
 ### Changed
 - README: a *Printing* chapter with the settings for the printer and the print dialog (owner request).

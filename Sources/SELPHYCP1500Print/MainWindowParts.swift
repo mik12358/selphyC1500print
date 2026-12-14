@@ -65,6 +65,10 @@ struct MainInspector: View {
                         }
                         caption(tr("On the borderless Postcard (100 × 148 mm) that the print dialog proposes. The Postcard layout view shows the result."))
                     } else {
+                        field(tr("Copies")) {
+                            Toggle(tr("Repeat each photo"), isOn: Bindable(settings).repeatEachPhoto)
+                                .help(SheetsLayoutView.repeatHelp)
+                        }
                         field(tr("Between photos")) {
                             millimetreStepper(Bindable(settings).sheetGapBetween, range: PrintRaster.Spacing.betweenRange,
                                               label: tr("White border between the photos"))
@@ -75,7 +79,9 @@ struct MainInspector: View {
                                 .help(Self.edgeMinimumHelp)
                         }
                         .help(Self.edgeMinimumHelp)
-                        caption(tr("Each photo scaled whole into its part of the sheet with a white border around it: never cropped or stretched. By default the photos of the list in order; in the Postcard layout view you see every sheet and can move the photos between places and sheets."))
+                        caption(settings.repeatEachPhoto
+                                ? trf("Each photo scaled whole into its part of the sheet with a white border around it: never cropped or stretched. Every sheet holds %d copies of one photo: one sheet per photo.", settings.photosPerSheet.rawValue)
+                                : tr("Each photo scaled whole into its part of the sheet with a white border around it: never cropped or stretched. By default the photos of the list in order; in the Postcard layout view you see every sheet and can move the photos between places and sheets."))
                     }
                     if let resolution {
                         resolutionNote(resolution)

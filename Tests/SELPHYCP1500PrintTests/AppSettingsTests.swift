@@ -115,10 +115,13 @@ final class AppSettingsTests: XCTestCase {
         let settings = AppSettings(defaults: defaults)
         XCTAssertEqual(settings.printFit, .fit, "never crop by default")
         XCTAssertFalse(settings.hidePrintNotice, "the notice is shown until the user silences it")
+        XCTAssertFalse(settings.repeatEachPhoto, "the photos of the list share the sheets by default")
         settings.printFit = .fill
         settings.hidePrintNotice = true
+        settings.repeatEachPhoto = true
         let reloaded = AppSettings(defaults: defaults)
         XCTAssertEqual(reloaded.printFit, .fill)
         XCTAssertTrue(reloaded.hidePrintNotice)
+        XCTAssertTrue(reloaded.repeatEachPhoto)
     }
 }

@@ -321,7 +321,8 @@ struct ContentView: View {
             } else {
                 PreviewPanel(photo: currentPhoto, hasPhotos: true, analysis: analysis,
                              sheets: PreviewPanel.Sheets(arrangement: arrangement, photos: selectedPhotos,
-                                                         change: { sheetArrangement = $0 }, select: { previewPhoto = $0 }),
+                                                         change: { if !settings.repeatEachPhoto { sheetArrangement = $0 } },
+                                                         select: { previewPhoto = $0 }),
                              showLayout: copiesGeneratedCount,
                              cropPosition: currentPhoto.map { url in
                                  Binding(get: { cropPositions[url] ?? .centre },
@@ -461,7 +462,10 @@ struct ContentView: View {
 
     /// The sheets of several photos: the arrangement chosen, kept in step with the list.
     private var arrangement: SheetArrangement {
-        sheetArrangement.reconciled(with: selectedPhotos, layout: settings.photosPerSheet)
+        if settings.repeatEachPhoto, settings.photosPerSheet != .one {
+            return .repeating(selectedPhotos, layout: settings.photosPerSheet)
+        }
+        return sheetArrangement.reconciled(with: selectedPhotos, layout: settings.photosPerSheet)
     }
 
     /// The sheets of the copies on hand: the places chosen in the Postcard layout view for several
@@ -470,6 +474,9 @@ struct ContentView: View {
         let layout = settings.photosPerSheet
         if layout != .one, generatedSources.count == generatedCopies.count {
             return arrangement.mapped(Dictionary(zip(generatedSources, generatedCopies), uniquingKeysWith: { first, _ in first }))
+        }
+        if layout != .one, settings.repeatEachPhoto {
+            return SheetArrangement.repeating(generatedCopies, layout: layout).sheets
         }
         return stride(from: 0, to: generatedCopies.count, by: layout.rawValue).map {
             generatedCopies[$0..<min($0 + layout.rawValue, generatedCopies.count)].map { Optional($0) }

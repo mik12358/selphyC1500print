@@ -117,6 +117,12 @@ final class AppSettings {
         didSet { defaults.set(photosPerSheet.rawValue, forKey: Keys.photosPerSheet) }
     }
 
+    /// With 2 or 4 photos per sheet, each sheet filled with copies of one photo (1.3): one sheet
+    /// per photo. Off by default.
+    var repeatEachPhoto: Bool {
+        didSet { defaults.set(repeatEachPhoto, forKey: Keys.repeatEachPhoto) }
+    }
+
     /// The captions, dates or frame drawn around the photos when printing (1.2); none by default.
     var sheetStyle: SheetStyle {
         didSet { defaults.set(sheetStyle.rawValue, forKey: Keys.sheetStyle) }
@@ -271,6 +277,7 @@ final class AppSettings {
         static let hidePrintNotice = "hidePrintNotice"
         static let previewNeutralSurround = "previewNeutralSurround"
         static let photosPerSheet = "photosPerSheet"
+        static let repeatEachPhoto = "repeatEachPhoto"
         static let sheetStyle = "sheetStyle"
         static let frameThumbnails = "frameThumbnails"
         static let calendarMonth = "calendarMonth"
@@ -317,6 +324,7 @@ final class AppSettings {
         self.previewMonitorBlack = defaults.bool(forKey: Keys.previewMonitorBlack)
         self.previewNeutralSurround = defaults.object(forKey: Keys.previewNeutralSurround) as? Bool ?? true
         self.photosPerSheet = SheetLayout(rawValue: defaults.integer(forKey: Keys.photosPerSheet)) ?? .one
+        self.repeatEachPhoto = defaults.bool(forKey: Keys.repeatEachPhoto)
         self.sheetStyle = defaults.string(forKey: Keys.sheetStyle).flatMap(SheetStyle.init(rawValue:)) ?? .plain
         self.frameThumbnails = defaults.string(forKey: Keys.frameThumbnails).flatMap(FrameThumbnailStyle.init(rawValue:)) ?? .photo
         let today = Calendar(identifier: .gregorian).dateComponents([.year, .month], from: Date())

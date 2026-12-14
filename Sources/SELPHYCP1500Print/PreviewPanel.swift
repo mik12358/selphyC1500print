@@ -312,6 +312,9 @@ struct PreviewPanel: View {
                 .pickerStyle(.segmented)
                 .labelsHidden()
                 .fixedSize()
+                Toggle(tr("Repeat each photo"), isOn: Bindable(settings).repeatEachPhoto)
+                    .help(SheetsLayoutView.repeatHelp)
+                    .fixedSize()
                 Text(tr("Every sheet as it will print, each photo whole in its place."))
                     .font(.caption)
                     .foregroundStyle(.secondary)
@@ -366,7 +369,8 @@ struct PreviewPanel: View {
                         SheetsLayoutView(arrangement: sheets.arrangement, layout: settings.photosPerSheet, listPhotos: sheets.photos,
                                          current: photo, onChange: sheets.change, select: sheets.select,
                                          spacing: settings.sheetSpacing, decoration: commonDecoration,
-                                         setFrame: { style, photo in PhotoFrames.shared.set(style, for: photo, common: settings.sheetStyle) })
+                                         setFrame: { style, photo in PhotoFrames.shared.set(style, for: photo, common: settings.sheetStyle) },
+                                         repeating: settings.repeatEachPhoto)
                     } else if photoStyle != .plain {
                         DecoratedSheetPreview(image: preview.corrected, photo: photo, layout: settings.photosPerSheet)
                             .dropDestination(for: String.self) { items, _ in dropFrame(items) }

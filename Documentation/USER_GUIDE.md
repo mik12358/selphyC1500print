@@ -196,6 +196,12 @@ white border between the photos and around them (2 mm each by default: set **Bet
 sheet only. For the sharpest result, give each photo at least the dots of its place: 1133 × 838
 with two per sheet, 554 × 838 with four (1181 × 1748 for a whole borderless Postcard).
 
+**Repeat each photo** (inspector, under Photos per sheet, and at the top of the Postcard layout
+view; off by default): with two or four photos per sheet, every sheet holds copies of one photo,
+two or four of the same, with the same white borders, frames and captions: one sheet per photo,
+in the order of the list. While it is on the places cannot be moved; turned off, the arrangement
+you had chosen comes back.
+
 ### Frames, captions and dates
 
 In the **Postcard layout** view, a strip of cards shows every frame, by group, with its name

@@ -43,4 +43,17 @@ final class SheetArrangementTests: XCTestCase {
         let copyA = URL(fileURLWithPath: "/t/a.png"), copyC = URL(fileURLWithPath: "/t/c.png")
         XCTAssertEqual(arrangement.mapped([a: copyA, c: copyC]), [[copyA, nil], [copyC, nil]], "a photo without a copy leaves its place empty")
     }
+
+    func testRepeatEachPhotoGivesEverySheetToOnePhoto() {
+        let four = SheetArrangement.repeating([a, b, c], layout: .four)
+        XCTAssertEqual(four.sheets, [[a, a, a, a], [b, b, b, b], [c, c, c, c]], "one sheet per photo, in list order")
+        XCTAssertEqual(four.distinctPhotos, [a, b, c])
+        XCTAssertTrue(four.repeatsEachPhoto)
+        XCTAssertEqual(SheetArrangement.repeating([a, b], layout: .two).sheets, [[a, a], [b, b]])
+        XCTAssertEqual(SheetArrangement.repeating([], layout: .two).sheets, [])
+        XCTAssertFalse(SheetArrangement.listOrder([a, b, c], layout: .four).repeatsEachPhoto)
+        let copyA = URL(fileURLWithPath: "/t/a.png")
+        XCTAssertEqual(SheetArrangement.repeating([a], layout: .two).mapped([a: copyA]), [[copyA, copyA]],
+                       "every place prints the photo's corrected copy")
+    }
 }
