@@ -539,7 +539,7 @@ final class InterfaceTests: XCTestCase {
         XCTAssertTrue(window.shows(tr("All photos")))
         XCTAssertTrue(window.shows(tr("Marked photos")))
         XCTAssertTrue(window.waitUntil { window.shows("img00.jpg") && window.shows("iphone.heic.jpg") }, window.dump())
-        XCTAssertFalse(window.shows(tr("Generate corrected copies")), "the inspector and preview give way to the photos")
+        XCTAssertFalse(window.shows(tr("Drop photos here")), "the photos to print give way to the albums")
         XCTAssertEqual(window.control(trf("Add to print (%d)", 0))?.enabled, false)
 
         let jpeg = try XCTUnwrap(library.photos.first { $0.uid == "p-jpeg" })
@@ -549,7 +549,8 @@ final class InterfaceTests: XCTestCase {
         // Downloaded, added to the list, and the window is back on the photos to print.
         XCTAssertTrue(window.waitUntil { window.shows(trn(1, one: "1 photo from PhotoPrism was added to the list.",
                                                           other: "%d photos from PhotoPrism were added to the list.")) }, window.dump())
-        XCTAssertTrue(window.shows(tr("Generate corrected copies")))
+        XCTAssertTrue(window.shows(trn(1, one: "1 photo", other: "%d photos")), "the list of photos to print, with the photo added")
+        XCTAssertFalse(window.shows("250704 - iPhone"), "the albums give way to the photos to print")
         XCTAssertEqual(FakePhotoPrism.downloads, ["h-jpeg"])
         XCTAssertTrue(library.marked.isEmpty, "the photos added are no longer marked")
     }
