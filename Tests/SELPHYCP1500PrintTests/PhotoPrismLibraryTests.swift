@@ -79,19 +79,21 @@ final class PhotoPrismLibraryTests: XCTestCase {
         XCTAssertEqual(library.photos.map(\.uid), ["p-heic"], "the video has nothing to print")
         library.browse = .all
         await wait { !library.isLoadingPhotos }
-        XCTAssertEqual(library.shownGroups.flatMap(\.photos).map(\.uid), ["p-jpeg", "p-raw", "p-heic"], "oldest first by default")
-        settings.photoPrismNewestFirst = true
-        XCTAssertEqual(library.shownGroups.flatMap(\.photos).map(\.uid), ["p-heic", "p-raw", "p-jpeg"])
-        XCTAssertEqual(library.shownGroups.count, 3, "one group a day")
+        XCTAssertEqual(library.groups.flatMap(\.photos).map(\.uid), ["p-heic", "p-raw", "p-jpeg"], "newest first by default")
+        settings.photoPrismNewestFirst = false
+        library.orderChanged()
+        XCTAssertEqual(library.groups.flatMap(\.photos).map(\.uid), ["p-jpeg", "p-raw", "p-heic"], "sorted again without reading again")
+        XCTAssertEqual(library.groups.count, 3, "one group a day")
+        XCTAssertEqual(library.shownCount, 3)
 
         let jpeg = library.photos.first { $0.uid == "p-jpeg" }!, heic = library.photos.first { $0.uid == "p-heic" }!
         library.toggleMark(heic)
         library.toggleMark(jpeg)
         XCTAssertEqual(library.marked.map(\.uid), ["p-heic", "p-jpeg"])
         library.showMarkedOnly = true
-        XCTAssertEqual(Set(library.shownGroups.flatMap(\.photos).map(\.uid)), ["p-heic", "p-jpeg"], "only the marked ones")
+        XCTAssertEqual(Set(library.groups.flatMap(\.photos).map(\.uid)), ["p-heic", "p-jpeg"], "only the marked ones")
         library.toggleMark(jpeg)
-        XCTAssertEqual(library.shownGroups.flatMap(\.photos).map(\.uid), ["p-heic"])
+        XCTAssertEqual(library.groups.flatMap(\.photos).map(\.uid), ["p-heic"])
         // The marks stay while browsing other albums; the "Marked photos" entry gathers them.
         library.browse = .album("a-trip")
         await wait { !library.isLoadingPhotos }
@@ -102,9 +104,17 @@ final class PhotoPrismLibraryTests: XCTestCase {
         library.toggleMarks(library.photos)
         XCTAssertEqual(library.marked.map(\.uid), ["p-heic"], "a day all marked: the button takes the marks off")
         library.browse = .marked
-        XCTAssertEqual(library.shownGroups.flatMap(\.photos).map(\.uid), ["p-heic"])
+        XCTAssertEqual(library.groups.flatMap(\.photos).map(\.uid), ["p-heic"])
         library.clearMarks()
         XCTAssertTrue(library.marked.isEmpty)
+        XCTAssertTrue(library.groups.isEmpty)
+        // Another server: the albums, photos and marks of this one are forgotten.
+        library.toggleMark(heic)
+        settings.photoPrismAddress = "http://192.168.1.111:2342"
+        library.connect()
+        XCTAssertTrue(library.marked.isEmpty)
+        XCTAssertTrue(library.catalogue.albums.isEmpty)
+        XCTAssertNil(library.browse)
     }
 
     func testTheOriginalsAreDownloadedOnceAndARawPrintsItsJPEG() async throws {
@@ -116,7 +126,7 @@ final class PhotoPrismLibraryTests: XCTestCase {
         let result = try await library.download(photos)
         XCTAssertEqual(result.skipped, 0)
         XCTAssertEqual(result.files.map(\.lastPathComponent), ["img00.jpg", "IMG_1.CR2.jpg", "iphone.heic"], "in the order they were taken")
-        XCTAssertEqual(FakePhotoPrism.downloads, ["h-jpeg", "h-raw-jpg", "h-heic"], "the HEIC original, the JPEG of the RAW")
+        XCTAssertEqual(Set(FakePhotoPrism.downloads), ["h-jpeg", "h-raw-jpg", "h-heic"], "the HEIC original, the JPEG of the RAW (three at a time)")
         XCTAssertTrue(result.files.allSatisfy { $0.path.hasPrefix(library.downloadFolder.path) })
         XCTAssertTrue(result.files.allSatisfy { FileManager.default.fileExists(atPath: $0.path) })
         // Again: nothing downloaded twice. A new download token (the server restarted) is read once.
@@ -125,9 +135,9 @@ final class PhotoPrismLibraryTests: XCTestCase {
         XCTAssertEqual(again.files, result.files)
         XCTAssertEqual(FakePhotoPrism.downloads.count, 3)
         library.clearDownloads()
-        let fresh = try await library.download([photos[0]])
-        XCTAssertEqual(FakePhotoPrism.downloads.last, "h-jpeg", "downloaded again with the new token")
-        XCTAssertEqual(fresh.files.count, 1)
+        let fresh = try await library.download(photos)
+        XCTAssertEqual(FakePhotoPrism.downloads.count, 6, "downloaded again with the new token, read once")
+        XCTAssertEqual(fresh.files.map(\.lastPathComponent), ["img00.jpg", "IMG_1.CR2.jpg", "iphone.heic"])
         library.unmark(photos)
     }
 
@@ -146,6 +156,20 @@ final class PhotoPrismLibraryTests: XCTestCase {
         XCTAssertFalse(FileManager.default.fileExists(atPath: file.path), "over the limit: the least recently used go")
     }
 
+    func testThePasswordIsReadFromTheKeychainOnce() throws {
+        let secrets = CountingSecrets("pw")
+        let (library, _, _) = try makeLibrary()
+        let counted = PhotoPrismLibrary(settings: AppSettings(defaults: try XCTUnwrap(UserDefaults(suiteName: "selphy-pp-\(UUID().uuidString)"))),
+                                        secrets: secrets, session: FakePhotoPrism.session(), cacheFolder: library.cacheFolder)
+        XCTAssertTrue(counted.hasAppPassword)
+        XCTAssertTrue(counted.hasAppPassword)
+        XCTAssertEqual(counted.appPassword, "pw")
+        XCTAssertEqual(secrets.reads, 1)
+        try counted.setAppPassword(nil)
+        XCTAssertFalse(counted.hasAppPassword)
+        XCTAssertEqual(secrets.reads, 1)
+    }
+
     func testSecretsInMemory() throws {
         let secrets = MemorySecrets()
         XCTAssertNil(secrets.appPassword())
@@ -154,4 +178,15 @@ final class PhotoPrismLibraryTests: XCTestCase {
         try secrets.setAppPassword("")
         XCTAssertNil(secrets.appPassword())
     }
+}
+
+final class CountingSecrets: PhotoPrismSecrets, @unchecked Sendable {
+    private let lock = NSLock()
+    private var stored: String?
+    private(set) var reads = 0
+
+    init(_ password: String?) { stored = password }
+
+    func appPassword() -> String? { lock.withLock { reads += 1; return stored } }
+    func setAppPassword(_ password: String?) throws { lock.withLock { stored = password } }
 }

@@ -33,6 +33,11 @@ final class StubProtocol: URLProtocol {
     override func stopLoading() {}
 }
 
+actor Pages {
+    var counts: [Int] = []
+    func add(_ count: Int) { counts.append(count) }
+}
+
 final class PhotoPrismClientTests: XCTestCase {
     private let root = URL(string: "http://192.168.1.110:2342")!
 
@@ -251,6 +256,41 @@ final class PhotoPrismClientTests: XCTestCase {
         XCTAssertNil(missing.takenDate)
         XCTAssertNil(PhotoPrismDates.parse("0001-01-01T00:00:00Z"), "PhotoPrism's empty date")
         XCTAssertNotNil(PhotoPrismDates.parse("2025-07-04T12:00:00.123Z"))
+    }
+
+    func testDatesAreReadAsTheSystemReadsThem() {
+        let formatter = ISO8601DateFormatter()
+        formatter.formatOptions = [.withInternetDateTime]
+        var generator = SystemRandomNumberGenerator()
+        for _ in 0..<2000 {
+            let date = Date(timeIntervalSince1970: Double(Int.random(in: -2_000_000_000...4_000_000_000, using: &generator)))
+            let text = formatter.string(from: date)
+            XCTAssertEqual(PhotoPrismDates.parse(text), date, text)
+        }
+        XCTAssertEqual(PhotoPrismDates.parse("2024-02-29T23:59:59Z"), formatter.date(from: "2024-02-29T23:59:59Z"), "a leap day")
+        XCTAssertEqual(PhotoPrismDates.parse("2025-07-04T12:00:00+02:00"), formatter.date(from: "2025-07-04T10:00:00Z"))
+        XCTAssertEqual(PhotoPrismDates.parse("2025-07-04T12:00:00.5Z")?.timeIntervalSince1970,
+                       formatter.date(from: "2025-07-04T12:00:00Z")!.timeIntervalSince1970 + 0.5)
+        for wrong in ["", "2025-07-04", "2025-13-01T00:00:00Z", "2025-07-04T25:00:00Z", "abcd-07-04T12:00:00Z", "0001-01-01T00:00:00Z"] {
+            XCTAssertNil(PhotoPrismDates.parse(wrong), wrong)
+        }
+    }
+
+    func testAllPhotosReportEachPageAsItArrives() async throws {
+        StubProtocol.handler = { request in
+            let offset = Int(self.query(request)["offset"]!)!
+            // A full first batch (500 file rows read), then the last one.
+            return offset == 0 ? self.json([["UID": "p1"], ["UID": "p2"]], headers: ["X-Count": "500"])
+                               : self.json([["UID": "p3"]], headers: ["X-Count": "1"])
+        }
+        let pages = Pages()
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [StubProtocol.self]
+        let client = PhotoPrismClient(root: root, appPassword: "x", session: URLSession(configuration: configuration))
+        let all = try await client.allPhotos(album: nil, order: .newest) { await pages.add($0.count) }
+        XCTAssertEqual(all.map(\.uid), ["p1", "p2", "p3"])
+        let counts = await pages.counts
+        XCTAssertEqual(counts, [2], "told after the first page; the last one is the result")
     }
 
     // MARK: Catalogue

@@ -364,7 +364,7 @@ struct SettingsView: View {
         }
     }
 
-    private var savedPassword: Bool { photoPrism?.secrets.appPassword() != nil }
+    private var savedPassword: Bool { photoPrism?.hasAppPassword == true }
 
     @ViewBuilder
     private var photoPrismSection: some View {
@@ -403,7 +403,7 @@ struct SettingsView: View {
 
     private func testPhotoPrism() async {
         guard let photoPrism else { return }
-        let password = photoPrismPassword.isEmpty ? (photoPrism.secrets.appPassword() ?? "") : photoPrismPassword
+        let password = photoPrismPassword.isEmpty ? (photoPrism.appPassword ?? "") : photoPrismPassword
         photoPrismTesting = true
         photoPrismResult = nil
         let result = await PhotoPrismLibrary.test(address: photoPrismAddress, password: password)
@@ -411,7 +411,7 @@ struct SettingsView: View {
         switch result {
         case .connected(let version, let albums):
             do {
-                try photoPrism.secrets.setAppPassword(password)
+                try photoPrism.setAppPassword(password)
             } catch {
                 photoPrismResult = (trf("The app password could not be saved in the Keychain: %@", error.localizedDescription), false)
                 return
@@ -427,7 +427,7 @@ struct SettingsView: View {
     }
 
     private func forgetPhotoPrism() {
-        try? photoPrism?.secrets.setAppPassword(nil)
+        try? photoPrism?.setAppPassword(nil)
         settings.photoPrismAddress = ""
         photoPrismAddress = ""
         photoPrismPassword = ""

@@ -106,7 +106,12 @@ public struct PhotoPrismPhoto: Codable, Equatable, Hashable, Sendable, Identifia
     public var title: String
     /// When it was taken, in the local time of the place (PhotoPrism writes it with a "Z", but it
     /// is the clock of the camera): shown as it is, never converted to another time zone.
-    public var takenAtLocal: String
+    public var takenAtLocal: String {
+        didSet { takenDate = PhotoPrismDates.parse(takenAtLocal) }
+    }
+    /// The moment it was taken (the camera's clock, read as UTC so that it is never shifted), or
+    /// nil when unknown. Parsed once: thousands of photos are sorted and grouped by it.
+    public private(set) var takenDate: Date?
     public var width: Int
     public var height: Int
     /// The hash of the primary file: its thumbnails.
@@ -128,6 +133,7 @@ public struct PhotoPrismPhoto: Codable, Equatable, Hashable, Sendable, Identifia
         self.uid = uid
         self.title = title
         self.takenAtLocal = takenAtLocal
+        self.takenDate = PhotoPrismDates.parse(takenAtLocal)
         self.width = width
         self.height = height
         self.hash = hash
@@ -152,6 +158,7 @@ public struct PhotoPrismPhoto: Codable, Equatable, Hashable, Sendable, Identifia
         title = try c.decodeIfPresent(String.self, forKey: .title) ?? ""
         let local = try c.decodeIfPresent(String.self, forKey: .takenAtLocal) ?? ""
         takenAtLocal = local.isEmpty ? (try c.decodeIfPresent(String.self, forKey: .takenAt) ?? "") : local
+        takenDate = PhotoPrismDates.parse(takenAtLocal)
         width = try c.decodeIfPresent(Int.self, forKey: .width) ?? 0
         height = try c.decodeIfPresent(Int.self, forKey: .height) ?? 0
         hash = try c.decodeIfPresent(String.self, forKey: .hash) ?? ""
@@ -180,10 +187,6 @@ public struct PhotoPrismPhoto: Codable, Equatable, Hashable, Sendable, Identifia
         try c.encode(placeLabel, forKey: .placeLabel)
         try c.encode(files, forKey: .files)
     }
-
-    /// The moment it was taken (the camera's clock, read as UTC so that it is never shifted), or
-    /// nil when unknown.
-    public var takenDate: Date? { PhotoPrismDates.parse(takenAtLocal) }
 
     /// A video only (nothing to print).
     public var isVideo: Bool { type == "video" }
@@ -230,14 +233,49 @@ public struct PhotoPrismConfig: Codable, Equatable, Sendable {
 
 /// PhotoPrism's dates ("2025-07-04T12:00:00Z", sometimes with fractions of a second).
 public enum PhotoPrismDates {
+    /// "2025-07-04T12:00:00Z", with or without fractions of a second, "Z" or an offset (+02:00).
+    /// Read by hand: a formatter per photo was slow with thousands of photos. "0001-..." is
+    /// PhotoPrism's empty date.
     public static func parse(_ text: String) -> Date? {
-        guard !text.isEmpty, !text.hasPrefix("0001-") else { return nil }
-        let plain = ISO8601DateFormatter()
-        plain.formatOptions = [.withInternetDateTime]
-        if let date = plain.date(from: text) { return date }
-        let fractional = ISO8601DateFormatter()
-        fractional.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        return fractional.date(from: text)
+        let b = Array(text.utf8)
+        guard b.count >= 19, b[4] == 45, b[7] == 45, b[10] == 84 || b[10] == 32, b[13] == 58, b[16] == 58 else { return nil }
+        func number(_ from: Int, _ count: Int) -> Int? {
+            var value = 0
+            for i in from..<(from + count) {
+                let d = Int(b[i]) - 48
+                guard (0...9).contains(d) else { return nil }
+                value = value * 10 + d
+            }
+            return value
+        }
+        guard let year = number(0, 4), let month = number(5, 2), let day = number(8, 2),
+              let hour = number(11, 2), let minute = number(14, 2), let second = number(17, 2),
+              year > 1, (1...12).contains(month), (1...31).contains(day), hour < 24, minute < 60, second < 61 else { return nil }
+        var i = 19
+        var fraction = 0.0
+        if i < b.count, b[i] == 46 {           // "."
+            i += 1
+            var scale = 0.1
+            while i < b.count, (48...57).contains(b[i]) {
+                fraction += Double(Int(b[i]) - 48) * scale
+                scale /= 10
+                i += 1
+            }
+        }
+        var offset = 0
+        if i < b.count, b[i] == 43 || b[i] == 45, b.count >= i + 6, let h = number(i + 1, 2), let m = number(i + 4, 2) {
+            offset = (b[i] == 43 ? 1 : -1) * (h * 3600 + m * 60)
+        }
+        // Days from 1970-01-01 to the civil date (Howard Hinnant's algorithm).
+        let y = month <= 2 ? year - 1 : year
+        let era = (y >= 0 ? y : y - 399) / 400
+        let yoe = y - era * 400
+        let mp = (month + 9) % 12
+        let doy = (153 * mp + 2) / 5 + day - 1
+        let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy
+        let days = era * 146097 + doe - 719468
+        let seconds = Double(days * 86400 + hour * 3600 + minute * 60 + second - offset) + fraction
+        return Date(timeIntervalSince1970: seconds)
     }
 
     /// The calendar the camera's local times are read in: UTC, so that no time zone moves them.

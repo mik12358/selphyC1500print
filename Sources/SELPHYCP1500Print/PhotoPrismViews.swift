@@ -250,6 +250,12 @@ struct PhotoPrismImage: View {
 
     private var key: String { "\(hash)_\(size)" }
 
+    /// Loads again when the connection comes (or changes): the token is part of the address.
+    private struct Load: Equatable {
+        var key: String
+        var token: String?
+    }
+
     var body: some View {
         ZStack {
             Rectangle().fill(Color.gray.opacity(0.18))
@@ -262,7 +268,7 @@ struct PhotoPrismImage: View {
                 Image(systemName: "photo").foregroundStyle(.tertiary).accessibilityHidden(true)
             }
         }
-        .task(id: key) {
+        .task(id: Load(key: key, token: library.config?.previewToken)) {
             guard !hash.isEmpty, let client = library.client, let token = library.config?.previewToken else { return }
             let url = client.thumbnailURL(hash: hash, size: size, previewToken: token)
             let loaded = await library.thumbnails.image(key: key, url: url, client: client)
@@ -310,19 +316,27 @@ struct PhotoPrismBrowser: View {
         }
     }
 
-    private var shownPhotos: [PhotoPrismPhoto] { library.shownGroups.flatMap(\.photos) }
+    private var shownPhotos: [PhotoPrismPhoto] { library.groups.flatMap(\.photos) }
 
     private var header: some View {
         HStack(spacing: Design.m) {
             VStack(alignment: .leading, spacing: Design.xxs) {
                 Text(title).font(.title3.weight(.semibold)).lineLimit(1).truncationMode(.middle)
-                Text(trn(shownPhotos.count, one: "1 photo", other: "%d photos")).font(.caption).foregroundStyle(.secondary)
+                HStack(spacing: Design.xs) {
+                    Text(trn(library.shownCount, one: "1 photo", other: "%d photos"))
+                    if library.isLoadingPhotos && !library.photos.isEmpty {
+                        ProgressView().controlSize(.mini)
+                        Text(tr("reading…"))
+                    }
+                }
+                .font(.caption)
+                .foregroundStyle(.secondary)
             }
             Spacer(minLength: Design.m)
             Picker(tr("Order"), selection: Binding(get: { settings.photoPrismNewestFirst },
-                                                   set: { settings.photoPrismNewestFirst = $0; library.loadPhotos() })) {
-                Text(tr("Oldest first")).tag(false)
+                                                   set: { settings.photoPrismNewestFirst = $0; library.orderChanged() })) {
                 Text(tr("Newest first")).tag(true)
+                Text(tr("Oldest first")).tag(false)
             }
             .pickerStyle(.segmented)
             .labelsHidden()
@@ -351,8 +365,13 @@ struct PhotoPrismBrowser: View {
             if library.isLoadingPhotos && library.photos.isEmpty {
                 placeholder(ProgressView(), tr("Reading the photos…"))
             } else if let error = library.photosError {
-                placeholder(Image(systemName: "exclamationmark.triangle").font(.largeTitle).foregroundStyle(.orange), error)
-            } else if library.shownGroups.isEmpty {
+                VStack(spacing: Design.m) {
+                    placeholder(Image(systemName: "exclamationmark.triangle").font(.largeTitle).foregroundStyle(.orange), error)
+                        .frame(maxHeight: 160)
+                    Button(tr("Try Again")) { library.loadPhotos() }
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else if library.groups.isEmpty {
                 placeholder(Image(systemName: "photo").font(.largeTitle).foregroundStyle(.tertiary),
                             library.browse == .marked ? tr("No photo marked: click the photos of an album to mark them for printing.")
                                                       : tr("No photo here."))
@@ -377,7 +396,7 @@ struct PhotoPrismBrowser: View {
         ScrollView {
             LazyVGrid(columns: [GridItem(.adaptive(minimum: tileSize, maximum: tileSize * 1.5), spacing: Design.s)],
                       alignment: .leading, spacing: Design.s, pinnedViews: [.sectionHeaders]) {
-                ForEach(library.shownGroups) { group in
+                ForEach(library.groups) { group in
                     Section {
                         ForEach(group.photos) { photo in
                             tile(photo)
@@ -510,7 +529,6 @@ struct PhotoPrismBrowser: View {
             Button(trf("Add to print (%d)", library.marked.count)) { addMarked() }
                 .buttonStyle(.borderedProminent)
                 .disabled(library.marked.isEmpty || library.downloadProgress != nil)
-                .keyboardShortcut(.defaultAction)
         }
         .padding(.horizontal, Design.l)
         .padding(.vertical, Design.m)

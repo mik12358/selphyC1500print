@@ -135,7 +135,7 @@ final class AppSettings {
         didSet { defaults.set(photoPrismAlbumOrder.rawValue, forKey: Keys.photoPrismAlbumOrder) }
     }
 
-    /// The order of the PhotoPrism photos: oldest first (default, as the day went) or newest first.
+    /// The order of the PhotoPrism photos: newest first (default, as PhotoPrism shows them) or oldest first.
     var photoPrismNewestFirst: Bool {
         didSet { defaults.set(photoPrismNewestFirst, forKey: Keys.photoPrismNewestFirst) }
     }
@@ -347,7 +347,7 @@ final class AppSettings {
         self.repeatEachPhoto = defaults.bool(forKey: Keys.repeatEachPhoto)
         self.photoPrismAddress = defaults.string(forKey: Keys.photoPrismAddress) ?? ""
         self.photoPrismAlbumOrder = defaults.string(forKey: Keys.photoPrismAlbumOrder).flatMap(PhotoPrismAlbumOrder.init(rawValue:)) ?? .date
-        self.photoPrismNewestFirst = defaults.bool(forKey: Keys.photoPrismNewestFirst)
+        self.photoPrismNewestFirst = defaults.object(forKey: Keys.photoPrismNewestFirst) as? Bool ?? true
         self.sheetStyle = defaults.string(forKey: Keys.sheetStyle).flatMap(SheetStyle.init(rawValue:)) ?? .plain
         self.frameThumbnails = defaults.string(forKey: Keys.frameThumbnails).flatMap(FrameThumbnailStyle.init(rawValue:)) ?? .photo
         let today = Calendar(identifier: .gregorian).dateComponents([.year, .month], from: Date())

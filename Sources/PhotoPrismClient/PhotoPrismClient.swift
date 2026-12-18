@@ -106,6 +106,17 @@ public final class PhotoPrismClient: Sendable {
     /// Batch of photos read at a time.
     public static let photoBatch = 500
 
+    /// A session of its own for PhotoPrism: no shared cache (the app keeps the thumbnails itself),
+    /// a few connections at a time.
+    public static func makeSession() -> URLSession {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.urlCache = nil
+        configuration.requestCachePolicy = .reloadIgnoringLocalCacheData
+        configuration.httpMaximumConnectionsPerHost = 6
+        configuration.timeoutIntervalForRequest = 30
+        return URLSession(configuration: configuration)
+    }
+
     public init(root: URL, appPassword: String, session: URLSession = .shared, timeout: TimeInterval = 20) {
         self.root = root
         self.appPassword = appPassword
@@ -203,14 +214,17 @@ public final class PhotoPrismClient: Sendable {
         return (photos, rows >= count && rows > 0 ? offset + rows : nil)
     }
 
-    /// Every photo of an album (or of the library), videos left out.
-    public func allPhotos(album: String?, order: PhotoPrismPhotoOrder) async throws -> [PhotoPrismPhoto] {
+    /// Every photo of an album (or of the library), videos left out. `received` is told the
+    /// photos read so far after each page, so that a long list shows while it is read.
+    public func allPhotos(album: String?, order: PhotoPrismPhotoOrder,
+                          received: (@Sendable ([PhotoPrismPhoto]) async -> Void)? = nil) async throws -> [PhotoPrismPhoto] {
         var all: [PhotoPrismPhoto] = [], seen = Set<String>(), offset: Int? = 0
         while let current = offset {
             try Task.checkCancellation()
             let page = try await photos(album: album, order: order, offset: current)
             for photo in page.photos where !photo.isVideo && seen.insert(photo.uid).inserted { all.append(photo) }
             offset = page.next
+            if offset != nil, let received { await received(all) }
         }
         return all
     }

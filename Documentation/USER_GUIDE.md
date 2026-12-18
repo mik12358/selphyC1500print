@@ -405,7 +405,9 @@ can browse it and download the photos to print.
   the arrows button sorts them **by date** (the day of their newest photo, newest first: albums
   in PhotoPrism have no date of their own, so the app reads it once and remembers it) or **by
   name**. Drag the sidebar's edge to make it wider. The photos of the album fill the window, by
-  the day they were taken, **oldest first** or **newest first**; the slider changes their size.
+  the day they were taken, **newest first** (as in PhotoPrism) or **oldest first**; the slider
+  changes their size. A large album shows its first photos at once while the rest are read
+  (*reading…* beside the number of photos); after an error, **Try Again** reads them again.
 - **Mark the photos to print.** A click marks a photo (a tick and a blue border) or takes the mark
   off; **Mark the day** marks every photo of a day. The marks are a temporary tag for this
   session: they stay while you browse other albums, **Only marked** shows only the marked photos
@@ -415,7 +417,7 @@ can browse it and download the photos to print.
   current photos per sheet, placement and frame; **RAW** when the original is a RAW file (then
   PhotoPrism's JPEG of it is printed); a lock when it is private in PhotoPrism.
 - **Add to print** downloads the **originals** of the marked photos (full resolution, colour
-  profile kept; HEIC and JPEG XL as they are) into the app's own folder, emptied at every launch,
+  profile kept; HEIC and JPEG XL as they are), three at a time, into the app's own folder, emptied at every launch,
   adds them to the list in the order they were taken and goes back to *To print*. The app never
   changes anything in PhotoPrism.
 

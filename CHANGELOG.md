@@ -17,8 +17,9 @@ checklist in `Documentation/RELEASE.md` is fully ticked.
   *To print* and *PhotoPrism*: albums with cover, date and number of photos, searched by name and
   sorted by date or name, in a sidebar that can be widened. The photos fill the window by day; a
   click marks them (a temporary tag for the session, *Only marked*, *Marked photos*), *Add to
-  print* downloads the originals (PhotoPrism's JPEG for a RAW) and adds them to the list. Read
-  only. Tested against a real PhotoPrism in a new CI job.
+  print* downloads the originals (PhotoPrism's JPEG for a RAW), three at a time, and adds them to
+  the list. Photos newest first by default; large albums appear page by page as they are read.
+  Read only. Tested against a real PhotoPrism in a new CI job.
 
 ### Changed
 - README: a *Printing* chapter with the settings for the printer and the print dialog (owner request).
