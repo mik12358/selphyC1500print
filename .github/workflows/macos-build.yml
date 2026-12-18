@@ -300,14 +300,16 @@ jobs:
         if: ${{ !cancelled() }}
         run: |
           listed=$(grep -c . "$RUNNER_TEMP/window-tests.txt")
-          ran=$(grep -oE 'Executed [0-9]+ tests' "$RUNNER_TEMP/windows.log" 2>/dev/null | tail -1 | grep -oE '[0-9]+' || echo 0)
+          # The count of the app's test bundle (the PhotoPrism client's bundle runs after it, with none).
+          ran=$(grep -A1 -E "Test Suite 'SELPHYCP1500PrintTests.xctest' (passed|failed)" "$RUNNER_TEMP/windows.log" 2>/dev/null \
+                  | grep -oE 'Executed [0-9]+ tests' | tail -1 | grep -oE '[0-9]+' || echo 0)
           echo "window tests: $listed listed, $ran run"
           [ "$listed" -gt 0 ] && [ "$ran" -eq "$listed" ] || { echo "::error::window tests: $listed listed, $ran run"; exit 1; }
       - name: Publish the window test summary as an annotation
         if: always()
         run: |
           body=$( {
-            grep -E "Executed [0-9]+ tests" "$RUNNER_TEMP/windows.log" 2>/dev/null | tail -1
+            grep -A1 -E "Test Suite 'SELPHYCP1500PrintTests.xctest' (passed|failed)" "$RUNNER_TEMP/windows.log" 2>/dev/null | grep -E "Executed [0-9]+ tests" | tail -1
             grep -E "error:|Test Case .* failed" "$RUNNER_TEMP/windows.log" 2>/dev/null | head -30
           } | cut -c1-300 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')
           echo "::notice title=swift test summary (window tests)::${body}"
@@ -378,13 +380,14 @@ jobs:
         run: |
           set -o pipefail
           swift test --skip-build --filter "$LARGE_IMAGE_TESTS" 2>&1 | tee "$RUNNER_TEMP/large.log"
-          ran=$(grep -oE 'Executed [0-9]+ tests' "$RUNNER_TEMP/large.log" | tail -1 | grep -oE '[0-9]+')
+          ran=$(grep -A1 -E "Test Suite 'SELPHYCP1500PrintTests.xctest' (passed|failed)" "$RUNNER_TEMP/large.log" \
+                  | grep -oE 'Executed [0-9]+ tests' | tail -1 | grep -oE '[0-9]+')
           [ "$ran" -eq 2 ] || { echo "::error::expected 2 very large image tests, ran $ran"; exit 1; }
       - name: Publish the timings as an annotation
         if: always()
         run: |
           body=$( {
-            grep -E "Executed [0-9]+ tests" "$RUNNER_TEMP/large.log" 2>/dev/null | tail -1
+            grep -A1 -E "Test Suite 'SELPHYCP1500PrintTests.xctest' (passed|failed)" "$RUNNER_TEMP/large.log" 2>/dev/null | grep -E "Executed [0-9]+ tests" | tail -1
             grep -E "error:|Test Case .* failed" "$RUNNER_TEMP/large.log" 2>/dev/null | head -10
             grep -E "Preview check timing" "$SELPHY_TEST_DIAGNOSTICS" 2>/dev/null
           } | cut -c1-300 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')
