@@ -28,13 +28,13 @@ final class FakePhotoPrism: URLProtocol {
         }
     }
 
-    static let albums: [[String: Any]] = [
+    nonisolated(unsafe) static let albums: [[String: Any]] = [
         ["UID": "a-trip", "Title": "250601 - Viaggio", "Thumb": "h-jpeg", "PhotoCount": 2, "UpdatedAt": "2026-12-18T19:03:27Z", "Year": 0],
         ["UID": "a-iphone", "Title": "250704 - iPhone", "Thumb": "h-heic-jpg", "PhotoCount": 2, "UpdatedAt": "2026-12-18T19:03:27Z", "Year": 0],
         ["UID": "a-empty", "Title": "Vuoto", "Thumb": "", "PhotoCount": 0, "UpdatedAt": "2026-12-18T19:03:27Z", "Year": 0]
     ]
 
-    static let photos: [String: [String: Any]] = [
+    nonisolated(unsafe) static let photos: [String: [String: Any]] = [
         "p-jpeg": ["UID": "p-jpeg", "TakenAtLocal": "2025-06-01T10:00:00Z", "Width": 1600, "Height": 1200, "Hash": "h-jpeg",
                    "FileName": "2025/trip/img00.jpg", "Type": "image",
                    "Files": [["Name": "2025/trip/img00.jpg", "Root": "/", "Hash": "h-jpeg", "MediaType": "image", "Primary": true, "Width": 1600, "Height": 1200]]],
