@@ -34,6 +34,7 @@ struct SELPHYCP1500PrintApp: App {
     @State private var validation: ValidationModel
     @State private var printQueue: PrintQueueModel
     @State private var updates: UpdateChecker
+    @State private var photoPrism: PhotoPrismLibrary
 
     init() {
         let settings = AppSettings()
@@ -64,6 +65,12 @@ struct SELPHYCP1500PrintApp: App {
         _validation = State(initialValue: validation)
         _printQueue = State(initialValue: PrintQueueModel(store: records))
         _updates = State(initialValue: UpdateChecker(settings: settings))
+        // The originals downloaded from PhotoPrism in an earlier session are no longer in any list.
+        let photoPrism = PhotoPrismLibrary(settings: settings)
+        photoPrism.clearDownloads()
+        let thumbnails = photoPrism.thumbnails
+        Task.detached(priority: .background) { thumbnails.trim() }
+        _photoPrism = State(initialValue: photoPrism)
     }
 
     var body: some Scene {
@@ -72,6 +79,7 @@ struct SELPHYCP1500PrintApp: App {
                 .environment(settings)
                 .environment(selection)
                 .environment(printQueue.store)
+                .environment(photoPrism)
                 .onAppear { AppTheme.apply(settings.theme) }
                 .onChange(of: settings.theme) { AppTheme.apply(settings.theme) }
                 .modifier(AutomaticUpdateCheck(updates: updates))
@@ -126,6 +134,7 @@ struct SELPHYCP1500PrintApp: App {
             SettingsView()
                 .environment(settings)
                 .environment(printQueue.store)
+                .environment(photoPrism)
                 .environment(updates)
         }
     }

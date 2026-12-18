@@ -517,6 +517,60 @@ final class InterfaceTests: XCTestCase {
         XCTAssertFalse(window.shows(english))
     }
 
+    // MARK: PhotoPrism (1.3)
+
+    func testPhotoPrismAlbumsPhotosMarksAndAddingToThePrintList() throws {
+        let settings = try interfaceSettings(profile: false)
+        settings.photoPrismAddress = FakePhotoPrism.address
+        FakePhotoPrism.reset()
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("selphy-photoprism-\(UUID().uuidString)", isDirectory: true)
+        let library = PhotoPrismLibrary(settings: settings, secrets: MemorySecrets(FakePhotoPrism.password),
+                                        session: FakePhotoPrism.session(), cacheFolder: folder)
+        UserDefaults.standard.set(SidebarSource.photoPrism.rawValue, forKey: "sidebarSource")
+        addTeardownBlock {
+            UserDefaults.standard.removeObject(forKey: "sidebarSource")
+            try? FileManager.default.removeItem(at: folder)
+        }
+        let window = HostedView(ContentView().environment(settings).environment(PhotoSelection()).environment(library),
+                                size: CGSize(width: 1280, height: 800))
+        defer { window.close() }
+        // The albums in the sidebar, newest first; every photo in the grid, by day.
+        XCTAssertTrue(window.waitUntil { window.shows("250704 - iPhone") && window.shows("250601 - Viaggio") }, window.dump())
+        XCTAssertTrue(window.shows(tr("All photos")))
+        XCTAssertTrue(window.shows(tr("Marked photos")))
+        XCTAssertTrue(window.waitUntil { window.shows("img00.jpg") && window.shows("iphone.heic.jpg") }, window.dump())
+        XCTAssertFalse(window.shows(tr("Generate corrected copies")), "the inspector and preview give way to the photos")
+        XCTAssertEqual(window.control(trf("Add to print (%d)", 0))?.enabled, false)
+
+        let jpeg = try XCTUnwrap(library.photos.first { $0.uid == "p-jpeg" })
+        library.toggleMark(jpeg)
+        XCTAssertTrue(window.waitUntil { window.control(trf("Add to print (%d)", 1))?.enabled == true }, window.dump())
+        window.press(trf("Add to print (%d)", 1))
+        // Downloaded, added to the list, and the window is back on the photos to print.
+        XCTAssertTrue(window.waitUntil { window.shows(trn(1, one: "1 photo from PhotoPrism was added to the list.",
+                                                          other: "%d photos from PhotoPrism were added to the list.")) }, window.dump())
+        XCTAssertTrue(window.shows(tr("Generate corrected copies")))
+        XCTAssertEqual(FakePhotoPrism.downloads, ["h-jpeg"])
+        XCTAssertTrue(library.marked.isEmpty, "the photos added are no longer marked")
+    }
+
+    func testPhotoPrismAsksForSettingsUntilConnected() throws {
+        let settings = try interfaceSettings(profile: false)
+        let library = PhotoPrismLibrary(settings: settings, secrets: MemorySecrets(), session: FakePhotoPrism.session(),
+                                        cacheFolder: FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString))
+        UserDefaults.standard.set(SidebarSource.photoPrism.rawValue, forKey: "sidebarSource")
+        addTeardownBlock { UserDefaults.standard.removeObject(forKey: "sidebarSource") }
+        let window = HostedView(ContentView().environment(settings).environment(PhotoSelection()).environment(library))
+        defer { window.close() }
+        XCTAssertTrue(window.waitUntil { window.shows(tr("Connect your PhotoPrism")) }, window.dump())
+        XCTAssertTrue(window.shows(tr("PhotoPrism Settings…")))
+        let settingsWindow = HostedView(SettingsView(tab: .photoPrism).environment(settings).environment(library),
+                                        size: CGSize(width: 540, height: 700))
+        defer { settingsWindow.close() }
+        XCTAssertTrue(settingsWindow.shows(tr("PhotoPrism on your local network")), settingsWindow.dump())
+        XCTAssertEqual(settingsWindow.control(tr("Test and Save"))?.enabled, false, "nothing typed yet")
+    }
+
     // MARK: Settings window
 
     func testTheSettingsControlsChangeTheSettings() throws {

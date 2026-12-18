@@ -1,6 +1,7 @@
 import Foundation
 import Observation
 import AppKit
+import PhotoPrismClient
 
 enum RenderingIntent: String, CaseIterable, Identifiable, Sendable, Hashable {
     case perceptual
@@ -121,6 +122,22 @@ final class AppSettings {
     /// per photo. Off by default.
     var repeatEachPhoto: Bool {
         didSet { defaults.set(repeatEachPhoto, forKey: Keys.repeatEachPhoto) }
+    }
+
+    /// The PhotoPrism server on the local network (1.3), as typed; empty: none. Its app password
+    /// is kept in the Keychain (PhotoPrismSecrets), never here.
+    var photoPrismAddress: String {
+        didSet { defaults.set(photoPrismAddress, forKey: Keys.photoPrismAddress) }
+    }
+
+    /// How the PhotoPrism albums are listed: by the date of their newest photo (default) or by name.
+    var photoPrismAlbumOrder: PhotoPrismAlbumOrder {
+        didSet { defaults.set(photoPrismAlbumOrder.rawValue, forKey: Keys.photoPrismAlbumOrder) }
+    }
+
+    /// The order of the PhotoPrism photos: oldest first (default, as the day went) or newest first.
+    var photoPrismNewestFirst: Bool {
+        didSet { defaults.set(photoPrismNewestFirst, forKey: Keys.photoPrismNewestFirst) }
     }
 
     /// The captions, dates or frame drawn around the photos when printing (1.2); none by default.
@@ -278,6 +295,9 @@ final class AppSettings {
         static let previewNeutralSurround = "previewNeutralSurround"
         static let photosPerSheet = "photosPerSheet"
         static let repeatEachPhoto = "repeatEachPhoto"
+        static let photoPrismAddress = "photoPrismAddress"
+        static let photoPrismAlbumOrder = "photoPrismAlbumOrder"
+        static let photoPrismNewestFirst = "photoPrismNewestFirst"
         static let sheetStyle = "sheetStyle"
         static let frameThumbnails = "frameThumbnails"
         static let calendarMonth = "calendarMonth"
@@ -325,6 +345,9 @@ final class AppSettings {
         self.previewNeutralSurround = defaults.object(forKey: Keys.previewNeutralSurround) as? Bool ?? true
         self.photosPerSheet = SheetLayout(rawValue: defaults.integer(forKey: Keys.photosPerSheet)) ?? .one
         self.repeatEachPhoto = defaults.bool(forKey: Keys.repeatEachPhoto)
+        self.photoPrismAddress = defaults.string(forKey: Keys.photoPrismAddress) ?? ""
+        self.photoPrismAlbumOrder = defaults.string(forKey: Keys.photoPrismAlbumOrder).flatMap(PhotoPrismAlbumOrder.init(rawValue:)) ?? .date
+        self.photoPrismNewestFirst = defaults.bool(forKey: Keys.photoPrismNewestFirst)
         self.sheetStyle = defaults.string(forKey: Keys.sheetStyle).flatMap(SheetStyle.init(rawValue:)) ?? .plain
         self.frameThumbnails = defaults.string(forKey: Keys.frameThumbnails).flatMap(FrameThumbnailStyle.init(rawValue:)) ?? .photo
         let today = Calendar(identifier: .gregorian).dateComponents([.year, .month], from: Date())

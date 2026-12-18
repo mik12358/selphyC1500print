@@ -1,6 +1,7 @@
 import SwiftUI
 import AppKit
 import UniformTypeIdentifiers
+import PhotoPrismClient
 
 /// The Settings window (⌘,): profile, rendering intent and black point compensation, scanner
 /// profile, temporary folder, language, theme, print notice, update check. The rendering intent is the same setting as the picker in the main window.
@@ -20,6 +21,12 @@ struct SettingsView: View {
     @Environment(PrintRecordStore.self) private var records: PrintRecordStore?
     @State private var airDropMessage: String?
     @State private var scannerProfileMessage: String?
+    /// The PhotoPrism library (absent where the window is shown on its own, in the tests).
+    @Environment(PhotoPrismLibrary.self) private var photoPrism: PhotoPrismLibrary?
+    @State private var photoPrismAddress = ""
+    @State private var photoPrismPassword = ""
+    @State private var photoPrismResult: (text: String, ok: Bool)?
+    @State private var photoPrismTesting = false
 
     /// BPC is mandatory for perceptual/saturation with an ICC v4 printer profile.
     private var blackPointCompensationForced: Bool {
@@ -29,7 +36,7 @@ struct SettingsView: View {
 
     /// The tabs of the window: each one is only as tall as its own settings, so that the window
     /// stays well within the screen (owner request, 2026-12-08: one long form was too tall).
-    enum Tab: Hashable { case colour, files, general }
+    enum Tab: Hashable { case colour, files, photoPrism, general }
 
     @State private var tab: Tab
 
@@ -44,11 +51,12 @@ struct SettingsView: View {
             Picker(tr("Settings"), selection: $tab) {
                 Text(tr("Colour")).tag(Tab.colour)
                 Text(tr("Files")).tag(Tab.files)
+                Text("PhotoPrism").tag(Tab.photoPrism)
                 Text(tr("General")).tag(Tab.general)
             }
             .pickerStyle(.segmented)
             .labelsHidden()
-            .frame(width: 300)
+            .frame(width: 400)
             // Rebuilt for each language: the segmented control keeps the segment widths of its
             // first labels, so after a round trip through Italian it would not look as before.
             .id(settings.language)
@@ -273,6 +281,8 @@ struct SettingsView: View {
                         }
                     }
                 }
+            case .photoPrism:
+                page { photoPrismSection }
             case .general:
                 page {
                     Section(tr("General")) {
@@ -332,13 +342,97 @@ struct SettingsView: View {
         .background(settings.theme.palette.paintsBackgrounds ? settings.theme.palette.windowBackground : Color.clear)
         .themed(settings.theme)
         .frame(width: 540)
-        .onAppear { restoreProfileReport() }
+        .onAppear {
+            restoreProfileReport()
+            takeRequestedTab()
+            photoPrismAddress = settings.photoPrismAddress
+        }
+        .onChange(of: SettingsNavigation.shared.requested) { takeRequestedTab() }
         .fileImporter(
             isPresented: $showingProfilePicker,
             allowedContentTypes: [.data],
             allowsMultipleSelection: false,
             onCompletion: handleProfileSelection
         )
+    }
+
+    /// The tab asked for by another window (the PhotoPrism sidebar).
+    private func takeRequestedTab() {
+        if let requested = SettingsNavigation.shared.requested {
+            tab = requested
+            SettingsNavigation.shared.requested = nil
+        }
+    }
+
+    private var savedPassword: Bool { photoPrism?.secrets.appPassword() != nil }
+
+    @ViewBuilder
+    private var photoPrismSection: some View {
+        Section(tr("PhotoPrism on your local network")) {
+            TextField(tr("Address"), text: $photoPrismAddress, prompt: Text(verbatim: "http://192.168.1.110:2342"))
+                .autocorrectionDisabled()
+            SecureField(tr("App password"), text: $photoPrismPassword,
+                        prompt: Text(savedPassword ? tr("Saved in the Keychain") : "xxxxxx-xxxxxx-xxxxxx-xxxxxx"))
+            HStack {
+                if photoPrismTesting { ProgressView().controlSize(.small) }
+                if let result = photoPrismResult {
+                    Label(result.text, systemImage: result.ok ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
+                        .foregroundStyle(result.ok ? Color.green : Color.orange)
+                        .font(.caption)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer()
+                if savedPassword {
+                    Button(tr("Forget")) { forgetPhotoPrism() }
+                        .help(tr("Removes the address and the app password from this Mac"))
+                }
+                Button(tr("Test and Save")) { Task { await testPhotoPrism() } }
+                    .disabled(photoPrismTesting || photoPrismAddress.isEmpty || (photoPrismPassword.isEmpty && !savedPassword))
+                    .keyboardShortcut(.defaultAction)
+            }
+            Text(tr("In PhotoPrism, open Settings > Account > Apps and Devices and create an app password with full access (a WebDAV-only one cannot list the albums). It is kept in the macOS Keychain. The app only reads: it never changes anything on the server, and it connects only to addresses on your local network, over plain HTTP or HTTPS."))
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            Text(tr("The photos marked are downloaded as originals (a RAW original as PhotoPrism's JPEG of it) into the app's own folder, emptied at every launch."))
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private func testPhotoPrism() async {
+        guard let photoPrism else { return }
+        let password = photoPrismPassword.isEmpty ? (photoPrism.secrets.appPassword() ?? "") : photoPrismPassword
+        photoPrismTesting = true
+        photoPrismResult = nil
+        let result = await PhotoPrismLibrary.test(address: photoPrismAddress, password: password)
+        photoPrismTesting = false
+        switch result {
+        case .connected(let version, let albums):
+            do {
+                try photoPrism.secrets.setAppPassword(password)
+            } catch {
+                photoPrismResult = (trf("The app password could not be saved in the Keychain: %@", error.localizedDescription), false)
+                return
+            }
+            if let root = PhotoPrismAddress.normalized(photoPrismAddress) { photoPrismAddress = root.absoluteString }
+            settings.photoPrismAddress = photoPrismAddress
+            photoPrismPassword = ""
+            photoPrismResult = (trf("Connected to PhotoPrism %@: %d albums. Saved.", version, albums), true)
+            photoPrism.connect()
+        case .failed(let message):
+            photoPrismResult = (message, false)
+        }
+    }
+
+    private func forgetPhotoPrism() {
+        try? photoPrism?.secrets.setAppPassword(nil)
+        settings.photoPrismAddress = ""
+        photoPrismAddress = ""
+        photoPrismPassword = ""
+        photoPrismResult = nil
+        photoPrism?.connect()
     }
 
     /// One tab: a grouped form as tall as its content.

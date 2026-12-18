@@ -17,8 +17,8 @@ enum Design {
 
     /// Column widths of the main window.
     /// The sidebar never narrower than its ideal width: squeezed under it, the list's content ran
-    /// past the column's leading edge.
-    static let sidebarWidth: (min: CGFloat, ideal: CGFloat, max: CGFloat) = (220, 220, 320)
+    /// past the column's leading edge. It can be widened up to 520 points (long album titles, 1.3).
+    static let sidebarWidth: (min: CGFloat, ideal: CGFloat, max: CGFloat) = (220, 220, 520)
     static let inspectorWidth: (min: CGFloat, ideal: CGFloat, max: CGFloat) = (260, 280, 400)
     static let thumbnail: CGFloat = 44
 }

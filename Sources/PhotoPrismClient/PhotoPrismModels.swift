@@ -1,0 +1,254 @@
+import Foundation
+
+/// What the app reads from a PhotoPrism server (REST API /api/v1), only the fields it uses.
+/// Every field is optional in the JSON: a server that leaves one out still decodes.
+
+/// An album (manual albums only: type "album").
+public struct PhotoPrismAlbum: Codable, Equatable, Hashable, Sendable, Identifiable {
+    public var uid: String
+    public var title: String
+    /// The hash of the cover photo's file: its thumbnail is the cover (empty: an empty album).
+    public var thumb: String
+    public var photoCount: Int
+    /// Changes when photos are added or removed: the date of the album is read again then.
+    public var updatedAt: String
+    public var createdAt: String
+
+    public var id: String { uid }
+
+    public init(uid: String, title: String, thumb: String = "", photoCount: Int = 0, updatedAt: String = "", createdAt: String = "") {
+        self.uid = uid
+        self.title = title
+        self.thumb = thumb
+        self.photoCount = photoCount
+        self.updatedAt = updatedAt
+        self.createdAt = createdAt
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case uid = "UID", title = "Title", thumb = "Thumb", photoCount = "PhotoCount", updatedAt = "UpdatedAt", createdAt = "CreatedAt"
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        uid = try c.decode(String.self, forKey: .uid)
+        title = try c.decodeIfPresent(String.self, forKey: .title) ?? ""
+        thumb = try c.decodeIfPresent(String.self, forKey: .thumb) ?? ""
+        photoCount = try c.decodeIfPresent(Int.self, forKey: .photoCount) ?? 0
+        updatedAt = try c.decodeIfPresent(String.self, forKey: .updatedAt) ?? ""
+        createdAt = try c.decodeIfPresent(String.self, forKey: .createdAt) ?? ""
+    }
+}
+
+/// One file of a photo: the original, its sidecar JPEG made by PhotoPrism, a video...
+public struct PhotoPrismFile: Codable, Equatable, Hashable, Sendable {
+    public var uid: String
+    /// The path under its root, e.g. "2025/trip/img01.jpg".
+    public var name: String
+    /// "/" for the originals folder, "sidecar" for files PhotoPrism made (a JPEG of a HEIC or RAW).
+    public var root: String
+    public var hash: String
+    public var fileType: String
+    public var mediaType: String
+    public var primary: Bool
+    public var width: Int
+    public var height: Int
+    public var size: Int
+
+    public init(uid: String = "", name: String, root: String = "/", hash: String, fileType: String = "",
+                mediaType: String = "image", primary: Bool = false, width: Int = 0, height: Int = 0, size: Int = 0) {
+        self.uid = uid
+        self.name = name
+        self.root = root
+        self.hash = hash
+        self.fileType = fileType
+        self.mediaType = mediaType
+        self.primary = primary
+        self.width = width
+        self.height = height
+        self.size = size
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case uid = "UID", name = "Name", root = "Root", hash = "Hash", fileType = "FileType", mediaType = "MediaType"
+        case primary = "Primary", width = "Width", height = "Height", size = "Size"
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        uid = try c.decodeIfPresent(String.self, forKey: .uid) ?? ""
+        name = try c.decodeIfPresent(String.self, forKey: .name) ?? ""
+        root = try c.decodeIfPresent(String.self, forKey: .root) ?? ""
+        hash = try c.decodeIfPresent(String.self, forKey: .hash) ?? ""
+        fileType = try c.decodeIfPresent(String.self, forKey: .fileType) ?? ""
+        mediaType = try c.decodeIfPresent(String.self, forKey: .mediaType) ?? ""
+        primary = try c.decodeIfPresent(Bool.self, forKey: .primary) ?? false
+        width = try c.decodeIfPresent(Int.self, forKey: .width) ?? 0
+        height = try c.decodeIfPresent(Int.self, forKey: .height) ?? 0
+        size = try c.decodeIfPresent(Int.self, forKey: .size) ?? 0
+    }
+
+    /// The file's name without its folders.
+    public var fileName: String { (name as NSString).lastPathComponent }
+
+    /// Its extension, lower case.
+    public var fileExtension: String { (name as NSString).pathExtension.lowercased() }
+
+    /// In the originals folder (not a file PhotoPrism made).
+    public var isOriginal: Bool { root == "/" || root.isEmpty }
+
+    public var isImage: Bool { mediaType.isEmpty || mediaType == "image" || mediaType == "raw" }
+}
+
+/// A photo of the library.
+public struct PhotoPrismPhoto: Codable, Equatable, Hashable, Sendable, Identifiable {
+    public var uid: String
+    public var title: String
+    /// When it was taken, in the local time of the place (PhotoPrism writes it with a "Z", but it
+    /// is the clock of the camera): shown as it is, never converted to another time zone.
+    public var takenAtLocal: String
+    public var width: Int
+    public var height: Int
+    /// The hash of the primary file: its thumbnails.
+    public var hash: String
+    public var fileName: String
+    /// "image", "raw", "live", "video", "animated"...
+    public var type: String
+    public var isPrivate: Bool
+    public var favorite: Bool
+    public var caption: String
+    public var placeLabel: String
+    public var files: [PhotoPrismFile]
+
+    public var id: String { uid }
+
+    public init(uid: String, title: String = "", takenAtLocal: String = "", width: Int = 0, height: Int = 0, hash: String = "",
+                fileName: String = "", type: String = "image", isPrivate: Bool = false, favorite: Bool = false,
+                caption: String = "", placeLabel: String = "", files: [PhotoPrismFile] = []) {
+        self.uid = uid
+        self.title = title
+        self.takenAtLocal = takenAtLocal
+        self.width = width
+        self.height = height
+        self.hash = hash
+        self.fileName = fileName
+        self.type = type
+        self.isPrivate = isPrivate
+        self.favorite = favorite
+        self.caption = caption
+        self.placeLabel = placeLabel
+        self.files = files
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case uid = "UID", title = "Title", takenAtLocal = "TakenAtLocal", takenAt = "TakenAt", width = "Width", height = "Height"
+        case hash = "Hash", fileName = "FileName", type = "Type", isPrivate = "Private", favorite = "Favorite"
+        case caption = "Caption", placeLabel = "PlaceLabel", files = "Files"
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        uid = try c.decode(String.self, forKey: .uid)
+        title = try c.decodeIfPresent(String.self, forKey: .title) ?? ""
+        let local = try c.decodeIfPresent(String.self, forKey: .takenAtLocal) ?? ""
+        takenAtLocal = local.isEmpty ? (try c.decodeIfPresent(String.self, forKey: .takenAt) ?? "") : local
+        width = try c.decodeIfPresent(Int.self, forKey: .width) ?? 0
+        height = try c.decodeIfPresent(Int.self, forKey: .height) ?? 0
+        hash = try c.decodeIfPresent(String.self, forKey: .hash) ?? ""
+        fileName = try c.decodeIfPresent(String.self, forKey: .fileName) ?? ""
+        type = try c.decodeIfPresent(String.self, forKey: .type) ?? "image"
+        isPrivate = try c.decodeIfPresent(Bool.self, forKey: .isPrivate) ?? false
+        favorite = try c.decodeIfPresent(Bool.self, forKey: .favorite) ?? false
+        caption = try c.decodeIfPresent(String.self, forKey: .caption) ?? ""
+        placeLabel = try c.decodeIfPresent(String.self, forKey: .placeLabel) ?? ""
+        files = try c.decodeIfPresent([PhotoPrismFile].self, forKey: .files) ?? []
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(uid, forKey: .uid)
+        try c.encode(title, forKey: .title)
+        try c.encode(takenAtLocal, forKey: .takenAtLocal)
+        try c.encode(width, forKey: .width)
+        try c.encode(height, forKey: .height)
+        try c.encode(hash, forKey: .hash)
+        try c.encode(fileName, forKey: .fileName)
+        try c.encode(type, forKey: .type)
+        try c.encode(isPrivate, forKey: .isPrivate)
+        try c.encode(favorite, forKey: .favorite)
+        try c.encode(caption, forKey: .caption)
+        try c.encode(placeLabel, forKey: .placeLabel)
+        try c.encode(files, forKey: .files)
+    }
+
+    /// The moment it was taken (the camera's clock, read as UTC so that it is never shifted), or
+    /// nil when unknown.
+    public var takenDate: Date? { PhotoPrismDates.parse(takenAtLocal) }
+
+    /// A video only (nothing to print).
+    public var isVideo: Bool { type == "video" }
+
+    /// The file to print. The original when the app can read it (JPEG, HEIC, JPEG XL, PNG, TIFF...:
+    /// `readable`, lower-case extensions), so that its full resolution and colour profile are
+    /// kept; for a RAW original (or another format the app cannot read) the JPEG that PhotoPrism
+    /// made of it. nil: no image file the app can read.
+    public func printFile(readable: Set<String>) -> PhotoPrismFile? {
+        let images = files.filter { $0.isImage && !$0.hash.isEmpty && readable.contains($0.fileExtension) }
+        let originals = images.filter(\.isOriginal)
+        if let original = originals.first(where: \.primary) ?? originals.max(by: { $0.width * $0.height < $1.width * $1.height }) {
+            return original
+        }
+        return images.first(where: \.primary) ?? images.max(by: { $0.width * $0.height < $1.width * $1.height })
+    }
+}
+
+/// The server's settings the app needs, from /api/v1/config.
+public struct PhotoPrismConfig: Codable, Equatable, Sendable {
+    public var version: String
+    /// In the thumbnail URLs.
+    public var previewToken: String
+    /// In the download URLs of the originals.
+    public var downloadToken: String
+
+    public init(version: String = "", previewToken: String, downloadToken: String) {
+        self.version = version
+        self.previewToken = previewToken
+        self.downloadToken = downloadToken
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case version, previewToken, downloadToken
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        version = try c.decodeIfPresent(String.self, forKey: .version) ?? ""
+        previewToken = try c.decodeIfPresent(String.self, forKey: .previewToken) ?? ""
+        downloadToken = try c.decodeIfPresent(String.self, forKey: .downloadToken) ?? ""
+    }
+}
+
+/// PhotoPrism's dates ("2025-07-04T12:00:00Z", sometimes with fractions of a second).
+public enum PhotoPrismDates {
+    public static func parse(_ text: String) -> Date? {
+        guard !text.isEmpty, !text.hasPrefix("0001-") else { return nil }
+        let plain = ISO8601DateFormatter()
+        plain.formatOptions = [.withInternetDateTime]
+        if let date = plain.date(from: text) { return date }
+        let fractional = ISO8601DateFormatter()
+        fractional.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        return fractional.date(from: text)
+    }
+
+    /// The calendar the camera's local times are read in: UTC, so that no time zone moves them.
+    public static var calendar: Calendar {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "UTC")!
+        return calendar
+    }
+
+    /// The day a local time falls on (for grouping the photos by day).
+    public static func day(of date: Date) -> DateComponents {
+        calendar.dateComponents([.year, .month, .day], from: date)
+    }
+}

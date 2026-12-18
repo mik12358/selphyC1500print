@@ -12,6 +12,13 @@ checklist in `Documentation/RELEASE.md` is fully ticked.
 - **Repeat each photo**: with two or four photos per sheet, a switch in the inspector (and in the
   Postcard layout view) fills every sheet with copies of one photo, one sheet per photo, with the
   same borders and frames. Off by default; the chosen arrangement returns when it is turned off.
+- **Photos from PhotoPrism**: Settings > PhotoPrism connects to your own PhotoPrism server on the
+  local network (address and an app password, kept in the Keychain). The sidebar switches between
+  *To print* and *PhotoPrism*: albums with cover, date and number of photos, searched by name and
+  sorted by date or name, in a sidebar that can be widened. The photos fill the window by day; a
+  click marks them (a temporary tag for the session, *Only marked*, *Marked photos*), *Add to
+  print* downloads the originals (PhotoPrism's JPEG for a RAW) and adds them to the list. Read
+  only. Tested against a real PhotoPrism in a new CI job.
 
 ### Changed
 - README: a *Printing* chapter with the settings for the printer and the print dialog (owner request).

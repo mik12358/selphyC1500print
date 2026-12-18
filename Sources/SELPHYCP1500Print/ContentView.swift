@@ -27,7 +27,11 @@ struct ContentView: View {
     @Environment(\.openWindow) private var openWindow
     /// The print queue and history (absent where the window is shown on its own, in the tests).
     @Environment(PrintRecordStore.self) private var records: PrintRecordStore?
+    /// The PhotoPrism library (1.3; absent where the window is shown on its own, in the tests).
+    @Environment(PhotoPrismLibrary.self) private var photoPrism: PhotoPrismLibrary?
     @AppStorage("sidebarVisible") private var sidebarVisible = true
+    /// What the sidebar lists: the photos to print or the PhotoPrism library.
+    @AppStorage("sidebarSource") private var sidebarSource = SidebarSource.print
     @AppStorage("inspectorVisible") private var inspectorVisible = true
     @State private var analysis = PreviewAnalysis()
     /// The photos the copies on hand were made from, and the settings used.
@@ -141,24 +145,43 @@ struct ContentView: View {
 
     var body: some View {
         NavigationSplitView(columnVisibility: columnVisibility) {
-            PhotoSidebar(
-                photos: selectedPhotos,
-                selection: currentPhoto,
-                states: copyStates,
-                resolutions: photoResolutions,
-                select: { previewPhoto = $0 },
-                remove: removePhoto,
-                clear: clearPhotos,
-                add: { showingPhotoPicker = true },
-                drop: { addPhotos($0) }
-            )
+            VStack(spacing: 0) {
+                if photoPrism != nil {
+                    Picker(tr("Sidebar"), selection: $sidebarSource) {
+                        ForEach(SidebarSource.allCases) { Text($0.title).tag($0) }
+                    }
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
+                    .padding(.horizontal, Design.m)
+                    .padding(.vertical, Design.s)
+                }
+                if let photoPrism, showsPhotoPrism {
+                    PhotoPrismSidebar(library: photoPrism, openSettings: showPhotoPrismSettings)
+                } else {
+                    PhotoSidebar(
+                        photos: selectedPhotos,
+                        selection: currentPhoto,
+                        states: copyStates,
+                        resolutions: photoResolutions,
+                        select: { previewPhoto = $0 },
+                        remove: removePhoto,
+                        clear: clearPhotos,
+                        add: { showingPhotoPicker = true },
+                        drop: { addPhotos($0) }
+                    )
+                }
+            }
             .navigationSplitViewColumnWidth(min: Design.sidebarWidth.min, ideal: Design.sidebarWidth.ideal, max: Design.sidebarWidth.max)
         } detail: {
             // The inspector is a column of the detail rather than SwiftUI's .inspector: that one
             // looped in AppKit's constraint passes when the window is hosted outside a scene.
             HStack(spacing: 0) {
-                detail
-                if inspectorVisible && !showsWelcome {
+                if let photoPrism, showsPhotoPrism {
+                    PhotoPrismBrowser(library: photoPrism, addToPrint: addFromPhotoPrism)
+                } else {
+                    detail
+                }
+                if inspectorVisible && !showsWelcome && !showsPhotoPrism {
                     Divider()
                     MainInspector(analysis: analysis, openSettings: showSettings,
                                   resolution: currentPhoto.flatMap { photoResolutions[$0] })
@@ -206,6 +229,9 @@ struct ContentView: View {
         // Settings > AirDrop: the photos AirDrop saves in the chosen folder, while the app is open.
         .task(id: settings.airDropFolderChanges) { await watchAirDrop() }
         .task(id: selectedPhotos) { await loadPhotoSizes() }
+        // Connects to PhotoPrism the first time its albums are shown (not at launch: the local
+        // network permission is asked only of those who use it).
+        .task(id: showsPhotoPrism) { if showsPhotoPrism { photoPrism?.connectIfNeeded() } }
         .onChange(of: IncomingPhotos.shared.deliveries) { takeIncomingPhotos() }
         .onChange(of: currentPhoto) { publishSelection() }
         .onChange(of: selection.selected) { followSelection() }
@@ -837,6 +863,26 @@ struct ContentView: View {
 
     /// The responder-chain action ("showSettingsWindow:") does nothing on macOS 14+: use the environment action.
     private func showSettings() { openSettings() }
+
+    private func showPhotoPrismSettings() {
+        SettingsNavigation.shared.requested = .photoPrism
+        openSettings()
+    }
+
+    /// Whether the sidebar and the detail show the PhotoPrism library.
+    private var showsPhotoPrism: Bool { photoPrism != nil && sidebarSource == .photoPrism }
+
+    /// The originals downloaded from PhotoPrism join the list, and the window goes back to it.
+    private func addFromPhotoPrism(_ files: [URL]) {
+        let before = selectedPhotos.count
+        addPhotos(files)
+        let added = selectedPhotos.count - before
+        if let first = files.first(where: { selectedPhotos.contains($0) }) { previewPhoto = first }
+        sidebarSource = .print
+        statusMessage = added == 0 ? tr("The photos from PhotoPrism are already in the list.")
+            : trn(added, one: "1 photo from PhotoPrism was added to the list.", other: "%d photos from PhotoPrism were added to the list.")
+        statusKind = added == 0 ? .info : .success
+    }
 
     /// Why the corrected copies cannot be generated yet, shown next to the disabled button.
     private var generateUnavailableReason: String? {

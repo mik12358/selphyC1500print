@@ -387,9 +387,41 @@ made with ArgyllCMS from such a scan (`colprof -as`) and chosen in the assistant
 check 2.8 ΔE00). A profile applied inside VueScan works only if VueScan made it (Profile scanner).
 Let prints rest 24 hours before scanning.
 
+### Photos from PhotoPrism (1.3 branch)
+
+If you keep your photos in [PhotoPrism](https://www.photoprism.app) on your local network, the app
+can browse it and download the photos to print.
+
+- **Connect once.** In PhotoPrism open *Settings > Account > Apps and Devices* and create an
+  **app password with full access** (one limited to WebDAV cannot list the albums). In the app,
+  **Settings > PhotoPrism**: write the address as in the browser (e.g. `http://192.168.1.110:2342`),
+  paste the app password and press **Test and Save**. The password is kept in the macOS Keychain;
+  **Forget** removes address and password. Only addresses on your local network are accepted
+  (192.168.x.x, 10.x.x.x, 172.16–31.x.x, a `.local` name...), over plain HTTP or HTTPS. The
+  first time, macOS asks whether the app may find devices on the local network: allow it.
+- **Browse.** At the top of the sidebar choose **PhotoPrism** (back with **To print**). The sidebar
+  lists *All photos*, *Marked photos* and your albums with their cover, date and number of
+  photos. **Search albums** finds an album by any word of its title (case and accents ignored);
+  the arrows button sorts them **by date** (the day of their newest photo, newest first: albums
+  in PhotoPrism have no date of their own, so the app reads it once and remembers it) or **by
+  name**. Drag the sidebar's edge to make it wider. The photos of the album fill the window, by
+  the day they were taken, **oldest first** or **newest first**; the slider changes their size.
+- **Mark the photos to print.** A click marks a photo (a tick and a blue border) or takes the mark
+  off; **Mark the day** marks every photo of a day. The marks are a temporary tag for this
+  session: they stay while you browse other albums, **Only marked** shows only the marked photos
+  of the album, and *Marked photos* in the sidebar gathers them all. **Show larger** (right-click)
+  opens a photo larger, with the arrow keys to go through them and the space bar to mark.
+- Each picture says whether it prints softer: **ppi** in orange under 200 pixels per inch with the
+  current photos per sheet, placement and frame; **RAW** when the original is a RAW file (then
+  PhotoPrism's JPEG of it is printed); a lock when it is private in PhotoPrism.
+- **Add to print** downloads the **originals** of the marked photos (full resolution, colour
+  profile kept; HEIC and JPEG XL as they are) into the app's own folder, emptied at every launch,
+  adds them to the list in the order they were taken and goes back to *To print*. The app never
+  changes anything in PhotoPrism.
+
 ## 7. Settings
 
-Three tabs:
+Four tabs:
 
 - **Colour**: the printer profile (the included Farbenwerk one, or another you choose), rendering
   intent and black point compensation (BPC is always on for Perceptual and Saturation with a v4
@@ -398,6 +430,8 @@ Three tabs:
   a subfolder "SELPHY CP1500 Print temporary", and only the app's own sessions older than 24 hours
   are ever removed from it) and the photos received with AirDrop (off by default; see *Photos
   from other apps and from the iPhone*).
+- **PhotoPrism**: the address of your PhotoPrism server and its app password (see *Photos from
+  PhotoPrism*).
 - **General**: language (English / Italiano), interface theme (**neutral grey**, the default —
   darktable's grey, recommended when judging colours — light or dark), the neutral grey behind the
   photo in the preview, **Frame pictures** (the selected photo in each frame, as it prints, or
