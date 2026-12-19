@@ -83,6 +83,8 @@ final class PhotoPrismLibrary {
 
     private let settings: AppSettings
     private let secrets: PhotoPrismSecrets
+    /// Where the caption, place and date of the photos added are written.
+    private let captions: PhotoCaptions
     private let session: URLSession
     /// Where the album dates and thumbnails are kept, and the originals downloaded.
     let cacheFolder: URL
@@ -147,9 +149,10 @@ final class PhotoPrismLibrary {
     nonisolated static let session = PhotoPrismClient.makeSession()
 
     init(settings: AppSettings, secrets: PhotoPrismSecrets = KeychainSecrets.shared, session: URLSession = PhotoPrismLibrary.session,
-         cacheFolder: URL = PhotoPrismLibrary.defaultCacheFolder) {
+         cacheFolder: URL = PhotoPrismLibrary.defaultCacheFolder, captions: PhotoCaptions = .shared) {
         self.settings = settings
         self.secrets = secrets
+        self.captions = captions
         self.session = session
         self.cacheFolder = cacheFolder
         thumbnails = PhotoPrismThumbnails(folder: cacheFolder.appendingPathComponent("Thumbnails", isDirectory: true))
@@ -167,6 +170,12 @@ final class PhotoPrismLibrary {
     func clearDownloads() {
         try? FileManager.default.removeItem(at: downloadFolder)
         downloaded = [:]
+    }
+
+    /// The PhotoPrism photo a downloaded file belongs to (its UID), for the print history.
+    func photoUID(of file: URL) -> String? {
+        let path = file.standardizedFileURL.path
+        return downloaded.first { $0.value.standardizedFileURL.path == path }?.key
     }
 
     /// The formats the app reads: a RAW original is printed from PhotoPrism's JPEG.
@@ -557,7 +566,7 @@ final class PhotoPrismLibrary {
         while !pending.isEmpty {
             try Task.checkCancellation()
             var refused: [(index: Int, photo: PhotoPrismPhoto, file: PhotoPrismFile)] = []
-            try await withThrowingTaskGroup(of: (Int, PhotoPrismPhoto, PhotoPrismFile, Result<URL, Error>).self) { group in
+            try await withThrowingTaskGroup(of: (Int, PhotoPrismPhoto, PhotoPrismFile, Result<URL, Error>, PhotoPrismPhotoDetails?).self) { group in
                 func start() {
                     guard let next = pending.popFirst() else { return }
                     let url = client.downloadURL(hash: next.file.hash, downloadToken: token)
@@ -565,18 +574,22 @@ final class PhotoPrismLibrary {
                         do {
                             let location = try await client.download(url)
                             defer { try? FileManager.default.removeItem(at: location) }
-                            return (next.index, next.photo, next.file, .success(try PhotoImport.copy(location, named: next.file.fileName, into: folder)))
+                            let copy = try PhotoImport.copy(location, named: next.file.fileName, into: folder)
+                            // Its title and caption (a page of its own); none if it cannot be read.
+                            let details = try? await client.details(of: next.photo.uid)
+                            return (next.index, next.photo, next.file, .success(copy), details)
                         } catch {
-                            return (next.index, next.photo, next.file, .failure(error))
+                            return (next.index, next.photo, next.file, .failure(error), nil)
                         }
                     }
                 }
                 for _ in 0..<3 { start() }
                 while let item = try await group.next() {
-                    let (index, photo, file, result) = item
+                    let (index, photo, file, result, details) = item
                     switch result {
                     case .success(let copy):
                         downloaded[photo.uid] = copy
+                        prefillTexts(of: copy, photo: photo, details: details)
                         found[index] = copy
                         downloadProgress = (found.count + skipped, ordered.count)
                     case .failure(let error as PhotoPrismError) where error == .forbidden || error == .unauthorized:
@@ -598,6 +611,24 @@ final class PhotoPrismLibrary {
             }
         }
         return (found.keys.sorted().compactMap { found[$0] }, skipped)
+    }
+
+    /// Writes what PhotoPrism knows of a photo into the captions of the file downloaded: the
+    /// title or caption a person wrote, the town (else region, else country) for the postmark,
+    /// and the date when PhotoPrism knows it.
+    private func prefillTexts(of file: URL, photo: PhotoPrismPhoto, details: PhotoPrismPhotoDetails?) {
+        let locale = Localizer.shared.language.locale
+        let place = photo.postmarkPlace ?? photo.placeCountryCode.flatMap { locale.localizedString(forRegionCode: $0.uppercased()) }
+        captions.prefill(file, caption: details?.personalCaption, place: place, date: photo.knownTakenDate.map(Self.wallClock))
+    }
+
+    /// PhotoPrism's local time (read as UTC so that it is never shifted) as the same clock time
+    /// here, as the app reads the dates of the files.
+    static func wallClock(_ date: Date) -> Date {
+        var utc = Calendar(identifier: .gregorian)
+        utc.timeZone = TimeZone(identifier: "UTC")!
+        let parts = utc.dateComponents([.year, .month, .day, .hour, .minute, .second], from: date)
+        return Calendar(identifier: .gregorian).date(from: parts) ?? date
     }
 
     // MARK: Messages

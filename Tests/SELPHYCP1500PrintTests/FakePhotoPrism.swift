@@ -45,19 +45,28 @@ final class FakePhotoPrism: URLProtocol {
     ]
 
     nonisolated(unsafe) static let initialPhotos: [String: [String: Any]] = [
-        "p-jpeg": ["UID": "p-jpeg", "TakenAtLocal": "2025-06-01T10:00:00Z", "Width": 1600, "Height": 1200, "Hash": "h-jpeg",
+        "p-jpeg": ["UID": "p-jpeg", "TakenAtLocal": "2025-06-01T10:00:00Z", "TakenSrc": "meta", "PlaceCity": "Roma",
+                   "PlaceState": "Lazio", "PlaceCountry": "it", "Width": 1600, "Height": 1200, "Hash": "h-jpeg",
                    "FileName": "2025/trip/img00.jpg", "Type": "image",
                    "Files": [["Name": "2025/trip/img00.jpg", "Root": "/", "Hash": "h-jpeg", "MediaType": "image", "Primary": true, "Width": 1600, "Height": 1200]]],
         "p-raw": ["UID": "p-raw", "TakenAtLocal": "2025-06-02T09:00:00Z", "Width": 6000, "Height": 4000, "Hash": "h-raw-jpg",
                   "FileName": "2025/trip/IMG_1.CR2.jpg", "Type": "raw",
                   "Files": [["Name": "2025/trip/IMG_1.CR2", "Root": "/", "Hash": "h-raw", "MediaType": "raw", "Primary": false, "Width": 6000, "Height": 4000],
                             ["Name": "2025/trip/IMG_1.CR2.jpg", "Root": "sidecar", "Hash": "h-raw-jpg", "MediaType": "image", "Primary": true, "Width": 6000, "Height": 4000]]],
-        "p-heic": ["UID": "p-heic", "TakenAtLocal": "2025-07-04T12:00:00Z", "Width": 400, "Height": 300, "Hash": "h-heic-jpg",
+        "p-heic": ["UID": "p-heic", "TakenAtLocal": "2025-07-04T12:00:00Z", "TakenSrc": "manual", "PlaceCity": "Unknown",
+                   "PlaceState": "Unknown", "PlaceCountry": "fr", "Width": 400, "Height": 300, "Hash": "h-heic-jpg",
                    "FileName": "2025/iphone.heic.jpg", "Type": "image", "Private": true,
                    "Files": [["Name": "2025/iphone.heic.jpg", "Root": "sidecar", "Hash": "h-heic-jpg", "MediaType": "image", "Primary": true, "Width": 400, "Height": 300],
                              ["Name": "2025/iphone.heic", "Root": "/", "Hash": "h-heic", "MediaType": "image", "Primary": false, "Width": 400, "Height": 300]]],
         "p-video": ["UID": "p-video", "TakenAtLocal": "2025-07-04T13:00:00Z", "Hash": "h-video-jpg", "Type": "video",
                     "Files": [["Name": "clip.mp4", "Root": "/", "Hash": "h-video", "MediaType": "video"]]]
+    ]
+
+    /// What only a photo's own page says: where its title and caption come from.
+    static let details: [String: [String: String]] = [
+        "p-jpeg": ["Title": "Tramonto al mare", "TitleSrc": "manual", "Caption": "", "CaptionSrc": ""],
+        "p-raw": ["Title": "Img 1 / 2025", "TitleSrc": "", "Caption": "Con i nonni\nseconda riga", "CaptionSrc": "manual"],
+        "p-heic": ["Title": "Seashore / 2025", "TitleSrc": "", "Caption": "OLYMPUS DIGITAL CAMERA", "CaptionSrc": "meta"]
     ]
 
     static let initialMembers: [String: [String]] = ["a-trip": ["p-jpeg", "p-raw"], "a-iphone": ["p-heic", "p-video"], "a-empty": []]
@@ -127,6 +136,12 @@ final class FakePhotoPrism: URLProtocol {
             let offset = Int(query["offset"] ?? "0") ?? 0, count = Int(query["count"] ?? "100") ?? 100
             let page = Array(uids.dropFirst(offset).prefix(count))
             return json(page.compactMap { photos[$0] }, ["X-Count": String(page.count)])
+        }
+        if path.hasPrefix("/api/v1/photos/") {
+            let uid = String(path.dropFirst("/api/v1/photos/".count))
+            guard var photo = photos[uid] else { return (404, Data(), [:]) }
+            for (key, value) in details[uid] ?? [:] { photo[key] = value }
+            return json(photo)
         }
         return (404, Data(), [:])
     }

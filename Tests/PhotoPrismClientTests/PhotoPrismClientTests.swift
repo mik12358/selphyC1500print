@@ -276,6 +276,26 @@ final class PhotoPrismClientTests: XCTestCase {
         }
     }
 
+    func testWhatAFrameCanTakeFromPhotoPrism() throws {
+        let listed = try JSONDecoder().decode([PhotoPrismPhoto].self, from: Data("""
+            [{"UID": "a", "TakenAtLocal": "2025-07-04T12:00:00Z", "TakenSrc": "meta", "PlaceCity": "Roma", "PlaceState": "Lazio", "PlaceCountry": "it"},
+             {"UID": "b", "TakenAtLocal": "2025-07-04T12:00:00Z", "TakenSrc": "estimate", "PlaceCity": "Unknown", "PlaceState": "Toscana", "PlaceCountry": "it"},
+             {"UID": "c", "TakenAtLocal": "0001-01-01T00:00:00Z", "TakenSrc": "", "PlaceCity": "Unknown", "PlaceState": "Unknown", "PlaceCountry": "zz"}]
+            """.utf8))
+        XCTAssertEqual(listed.map(\.postmarkPlace), ["Roma", "Toscana", nil], "the town, else the region")
+        XCTAssertEqual(listed.map(\.placeCountryCode), ["it", "it", nil])
+        XCTAssertNotNil(listed[0].knownTakenDate)
+        XCTAssertNil(listed[1].knownTakenDate, "a date PhotoPrism guessed is not written")
+        XCTAssertNil(listed[2].knownTakenDate)
+
+        func details(_ json: String) throws -> PhotoPrismPhotoDetails { try JSONDecoder().decode(PhotoPrismPhotoDetails.self, from: Data(json.utf8)) }
+        XCTAssertEqual(try details(#"{"Title": "Al mare", "TitleSrc": "manual", "Caption": "Lungo", "CaptionSrc": "manual"}"#).personalCaption, "Al mare")
+        XCTAssertEqual(try details(#"{"Title": "Beach / Rome / 2025", "TitleSrc": "", "Caption": "Con i nonni\nE altro", "CaptionSrc": "xmp"}"#).personalCaption,
+                       "Con i nonni", "the caption's first line when the title is PhotoPrism's")
+        XCTAssertNil(try details(#"{"Title": "Beach / 2025", "TitleSrc": "", "Caption": "SONY DSC", "CaptionSrc": "meta"}"#).personalCaption)
+        XCTAssertNil(try details(#"{"Title": "  ", "TitleSrc": "manual"}"#).personalCaption)
+    }
+
     func testTheLibraryMarkChangesWhenPhotosAreAddedOrRemoved() async throws {
         nonisolated(unsafe) var latest = "p1", photos = 10, token = "d1"
         StubProtocol.handler = { request in

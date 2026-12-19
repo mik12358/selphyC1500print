@@ -427,6 +427,16 @@ can browse it and download the photos to print.
   profile kept; HEIC and JPEG XL as they are), three at a time, into the app's own folder, emptied at every launch,
   adds them to the list in the order they were taken and goes back to *To print*. The app never
   changes anything in PhotoPrism.
+- **What PhotoPrism knows goes into the frames.** A photo added from PhotoPrism arrives with its
+  **caption** already written when you gave it a title in PhotoPrism (or, without a title of yours,
+  a caption: its first line), and with its **place** for the postmark: the town, else the region,
+  else the country. Titles PhotoPrism makes by itself ("Beach / Rome / 2025") and cameras'
+  descriptions ("OLYMPUS DIGITAL CAMERA") are left out. Its **date** is PhotoPrism's when
+  PhotoPrism knows it (read from the file, typed or corrected in PhotoPrism), not when it only
+  guessed it. Everything stays editable in the inspector, and what you typed is never replaced.
+- **Already printed.** A green printer mark on a photo (and *Printed on…* in its larger view)
+  says it is on a sheet sent to the printer, from the print history; sheets only queued or that
+  did not print do not count. Only photos added from PhotoPrism with this version are known.
 
 ## 7. Settings
 

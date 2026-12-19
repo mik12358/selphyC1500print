@@ -51,6 +51,9 @@ def make_albums(server: str, password: str) -> None:
         if members:
             call(server, password, "POST", f"albums/{uid}/photos", {"photos": members})
     print("albums:", ", ".join(albums))
+    # A title typed in PhotoPrism (as its web page sends it): the app writes it as the caption.
+    call(server, password, "PUT", f"photos/{jpegs[0]}", {"Title": "Tramonto al mare", "TitleSrc": "manual"})
+    print("title: Tramonto al mare")
 
 
 if __name__ == "__main__":

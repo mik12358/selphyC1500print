@@ -53,6 +53,9 @@ struct PrintRecord: Codable, Identifiable, Equatable, Sendable {
     /// The frame of each photo, in the order of `photos`, when some photo had a frame of its own
     /// (1.2); nil: every photo had `frame`.
     var frames: [String]? = nil
+    /// The PhotoPrism photo (its UID) of each photo, in the order of `photos`, nil for one that
+    /// did not come from PhotoPrism (1.3); nil: none did. Marks them as printed in the library.
+    var photoPrism: [String?]? = nil
 
     /// The frames drawn, each named once (none: empty).
     var frameStyles: [SheetStyle] {
@@ -203,6 +206,18 @@ final class PrintRecordStore {
 
     /// Every record, in queue order for the queued ones (the others are shown by date).
     private(set) var records: [PrintRecord] = []
+
+    /// The PhotoPrism photos on sheets sent to the printer (not those only queued, nor the ones
+    /// that did not print), with when they were last sent.
+    var photoPrismPrints: [String: Date] {
+        var prints: [String: Date] = [:]
+        for record in records where record.state == .sent || record.state == .printed {
+            for case let uid? in record.photoPrism ?? [] where (prints[uid] ?? .distantPast) < record.date {
+                prints[uid] = record.date
+            }
+        }
+        return prints
+    }
     private(set) var supplies = Supplies()
     /// Set when the store could not be read or saved, or its folder could not be reached. A
     /// problem on reading or with the folder stays for the whole run (a later save that works does

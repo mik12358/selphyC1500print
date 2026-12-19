@@ -4,7 +4,8 @@ import PhotoPrismClient
 
 @MainActor
 final class PhotoPrismLibraryTests: XCTestCase {
-    private func makeLibrary(password: String? = FakePhotoPrism.password, address: String = FakePhotoPrism.address) throws -> (PhotoPrismLibrary, AppSettings, URL) {
+    private func makeLibrary(password: String? = FakePhotoPrism.password, address: String = FakePhotoPrism.address,
+                             captions: PhotoCaptions = PhotoCaptions()) throws -> (PhotoPrismLibrary, AppSettings, URL) {
         FakePhotoPrism.reset()
         let suite = "selphy-photoprism-\(UUID().uuidString)"
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(suite, isDirectory: true)
@@ -15,7 +16,7 @@ final class PhotoPrismLibraryTests: XCTestCase {
         let settings = AppSettings(defaults: try XCTUnwrap(UserDefaults(suiteName: suite)))
         settings.photoPrismAddress = address
         let library = PhotoPrismLibrary(settings: settings, secrets: MemorySecrets(password), session: FakePhotoPrism.session(),
-                                        cacheFolder: folder)
+                                        cacheFolder: folder, captions: captions)
         return (library, settings, folder)
     }
 
@@ -172,6 +173,38 @@ final class PhotoPrismLibraryTests: XCTestCase {
         XCTAssertNil(library.album("a-iphone"))
         XCTAssertEqual(library.browse, .all)
         XCTAssertEqual(library.photos.count, 5)
+    }
+
+    func testWhatPhotoPrismKnowsFillsTheCaptionsPlacesAndDates() async throws {
+        let captions = PhotoCaptions()
+        let (library, _, _) = try makeLibrary(captions: captions)
+        library.connect()
+        await wait { library.connection != .connecting && !library.isLoadingPhotos }
+        let result = try await library.download(library.photos)
+        XCTAssertEqual(result.files.count, 3)
+        let jpeg = result.files[0], raw = result.files[1], heic = result.files[2]
+        XCTAssertEqual(captions.caption(for: jpeg), "Tramonto al mare", "a title typed in PhotoPrism")
+        XCTAssertEqual(captions.caption(for: raw), "Con i nonni", "a caption typed in PhotoPrism, its first line")
+        XCTAssertEqual(captions.caption(for: heic), "", "a title PhotoPrism made, a camera's description: no caption")
+        XCTAssertEqual(captions.place(for: jpeg), "Roma", "the town")
+        XCTAssertEqual(captions.place(for: heic), Localizer.shared.language.locale.localizedString(forRegionCode: "FR"),
+                       "no town: the country, in the app's language")
+        XCTAssertEqual(captions.place(for: raw), "", "PhotoPrism does not know where")
+        // PhotoPrism's date, as the same clock time here (the files' dates are read that way too).
+        let date = try XCTUnwrap(captions.knownDate(for: heic) ?? nil)
+        let parts = Calendar(identifier: .gregorian).dateComponents([.year, .month, .day, .hour, .minute], from: date)
+        XCTAssertEqual([parts.year, parts.month, parts.day, parts.hour, parts.minute], [2025, 7, 4, 12, 0])
+        XCTAssertNil(captions.knownDate(for: raw), "PhotoPrism does not say where its date comes from: the file's own is read")
+        // The photo each file came from, for the print history.
+        XCTAssertEqual(library.photoUID(of: jpeg), "p-jpeg")
+        XCTAssertEqual(library.photoUID(of: heic), "p-heic")
+        XCTAssertNil(library.photoUID(of: URL(fileURLWithPath: "/tmp/other.jpg")))
+        // What was typed in the app is never replaced.
+        let typed = URL(fileURLWithPath: "/tmp/typed.jpg")
+        captions.setCaption("Mine", for: typed)
+        captions.prefill(typed, caption: "PhotoPrism's", place: "Milano", date: nil)
+        XCTAssertEqual(captions.caption(for: typed), "Mine")
+        XCTAssertEqual(captions.place(for: typed), "Milano")
     }
 
     func testTheOriginalsAreDownloadedOnceAndARawPrintsItsJPEG() async throws {

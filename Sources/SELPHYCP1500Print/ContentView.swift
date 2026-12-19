@@ -575,7 +575,14 @@ struct ContentView: View {
                            layout: settings.photosPerSheet.rawValue, fit: settings.printFit.rawValue,
                            printer: printer, paper: paper, area: area, created: sent ?? Date(), state: state, sent: sent,
                            frame: settings.sheetStyle.rawValue, gapBetween: settings.sheetGapBetween, gapEdge: settings.sheetGapEdge,
-                           frames: ownFrames(of: files))
+                           frames: ownFrames(of: files), photoPrism: photoPrismUIDs(of: files))
+    }
+
+    /// The PhotoPrism photo of each photo of a sheet, when some came from PhotoPrism (nil otherwise).
+    private func photoPrismUIDs(of files: [URL]) -> [String?]? {
+        guard let photoPrism else { return nil }
+        let uids = files.map { original(of: $0).flatMap(photoPrism.photoUID(of:)) }
+        return uids.contains { $0 != nil } ? uids : nil
     }
 
     /// Sends the generated copies to the macOS print dialog (AirPrint is the only path for the

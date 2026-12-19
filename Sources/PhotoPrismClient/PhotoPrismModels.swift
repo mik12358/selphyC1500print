@@ -123,13 +123,22 @@ public struct PhotoPrismPhoto: Codable, Equatable, Hashable, Sendable, Identifia
     public var favorite: Bool
     public var caption: String
     public var placeLabel: String
+    /// Where the date comes from: "meta" (the file), "manual" (typed in PhotoPrism), "name",
+    /// "xmp", "batch", "estimate" (guessed) or "" (unknown).
+    public var takenSource: String
+    /// The place where it was taken ("Unknown" and "zz" when PhotoPrism does not know it).
+    public var placeCity: String
+    public var placeState: String
+    /// A two-letter country code ("it"), "zz" when unknown.
+    public var placeCountry: String
     public var files: [PhotoPrismFile]
 
     public var id: String { uid }
 
     public init(uid: String, title: String = "", takenAtLocal: String = "", width: Int = 0, height: Int = 0, hash: String = "",
                 fileName: String = "", type: String = "image", isPrivate: Bool = false, favorite: Bool = false,
-                caption: String = "", placeLabel: String = "", files: [PhotoPrismFile] = []) {
+                caption: String = "", placeLabel: String = "", takenSource: String = "", placeCity: String = "",
+                placeState: String = "", placeCountry: String = "", files: [PhotoPrismFile] = []) {
         self.uid = uid
         self.title = title
         self.takenAtLocal = takenAtLocal
@@ -143,6 +152,10 @@ public struct PhotoPrismPhoto: Codable, Equatable, Hashable, Sendable, Identifia
         self.favorite = favorite
         self.caption = caption
         self.placeLabel = placeLabel
+        self.takenSource = takenSource
+        self.placeCity = placeCity
+        self.placeState = placeState
+        self.placeCountry = placeCountry
         self.files = files
     }
 
@@ -150,6 +163,7 @@ public struct PhotoPrismPhoto: Codable, Equatable, Hashable, Sendable, Identifia
         case uid = "UID", title = "Title", takenAtLocal = "TakenAtLocal", takenAt = "TakenAt", width = "Width", height = "Height"
         case hash = "Hash", fileName = "FileName", type = "Type", isPrivate = "Private", favorite = "Favorite"
         case caption = "Caption", placeLabel = "PlaceLabel", files = "Files"
+        case takenSource = "TakenSrc", placeCity = "PlaceCity", placeState = "PlaceState", placeCountry = "PlaceCountry"
     }
 
     public init(from decoder: Decoder) throws {
@@ -168,6 +182,10 @@ public struct PhotoPrismPhoto: Codable, Equatable, Hashable, Sendable, Identifia
         favorite = try c.decodeIfPresent(Bool.self, forKey: .favorite) ?? false
         caption = try c.decodeIfPresent(String.self, forKey: .caption) ?? ""
         placeLabel = try c.decodeIfPresent(String.self, forKey: .placeLabel) ?? ""
+        takenSource = try c.decodeIfPresent(String.self, forKey: .takenSource) ?? ""
+        placeCity = try c.decodeIfPresent(String.self, forKey: .placeCity) ?? ""
+        placeState = try c.decodeIfPresent(String.self, forKey: .placeState) ?? ""
+        placeCountry = try c.decodeIfPresent(String.self, forKey: .placeCountry) ?? ""
         files = try c.decodeIfPresent([PhotoPrismFile].self, forKey: .files) ?? []
     }
 
@@ -185,7 +203,33 @@ public struct PhotoPrismPhoto: Codable, Equatable, Hashable, Sendable, Identifia
         try c.encode(favorite, forKey: .favorite)
         try c.encode(caption, forKey: .caption)
         try c.encode(placeLabel, forKey: .placeLabel)
+        try c.encode(takenSource, forKey: .takenSource)
+        try c.encode(placeCity, forKey: .placeCity)
+        try c.encode(placeState, forKey: .placeState)
+        try c.encode(placeCountry, forKey: .placeCountry)
         try c.encode(files, forKey: .files)
+    }
+
+    /// The place for a postmark: the town, else the region (nil: PhotoPrism does not know it;
+    /// the country, a code, is named by the app in its language: `placeCountryCode`).
+    public var postmarkPlace: String? {
+        for value in [placeCity, placeState] {
+            let text = value.trimmingCharacters(in: .whitespaces)
+            if !text.isEmpty, text != "Unknown" { return text }
+        }
+        return nil
+    }
+
+    /// The country's code when it is known ("it"), else nil.
+    public var placeCountryCode: String? {
+        let code = placeCountry.trimmingCharacters(in: .whitespaces)
+        return code.count == 2 && code != "zz" ? code : nil
+    }
+
+    /// The date it was taken when PhotoPrism knows it (from the file, typed in PhotoPrism, from
+    /// the file name or a sidecar), not when it is guessed ("estimate") or unknown.
+    public var knownTakenDate: Date? {
+        ["meta", "manual", "xmp", "name", "batch"].contains(takenSource) ? takenDate : nil
     }
 
     /// A video only (nothing to print).
@@ -202,6 +246,51 @@ public struct PhotoPrismPhoto: Codable, Equatable, Hashable, Sendable, Identifia
             return original
         }
         return images.first(where: \.primary) ?? images.max(by: { $0.width * $0.height < $1.width * $1.height })
+    }
+}
+
+/// What only a photo's own page (/photos/{uid}) tells: where its title and caption come from.
+public struct PhotoPrismPhotoDetails: Decodable, Equatable, Sendable {
+    public var title: String
+    /// "" (made by PhotoPrism from the place, labels or file name), "manual" (typed in
+    /// PhotoPrism), "meta" (the file's description), "xmp", "batch"...
+    public var titleSource: String
+    public var caption: String
+    public var captionSource: String
+
+    public init(title: String = "", titleSource: String = "", caption: String = "", captionSource: String = "") {
+        self.title = title
+        self.titleSource = titleSource
+        self.caption = caption
+        self.captionSource = captionSource
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case title = "Title", titleSource = "TitleSrc", caption = "Caption", captionSource = "CaptionSrc"
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        title = try c.decodeIfPresent(String.self, forKey: .title) ?? ""
+        titleSource = try c.decodeIfPresent(String.self, forKey: .titleSource) ?? ""
+        caption = try c.decodeIfPresent(String.self, forKey: .caption) ?? ""
+        captionSource = try c.decodeIfPresent(String.self, forKey: .captionSource) ?? ""
+    }
+
+    /// Sources written by a person: typed in PhotoPrism, edited for many photos, or in a sidecar.
+    /// A title PhotoPrism made itself ("Sunset / Rome / 2025") or a camera's description ("OLYMPUS
+    /// DIGITAL CAMERA") is not a caption.
+    static let personal: Set<String> = ["manual", "batch", "xmp"]
+
+    /// The caption for a frame: the title written by a person, else the caption written by a
+    /// person (first line); nil when there is none.
+    public var personalCaption: String? {
+        let candidates = [(title, titleSource), (caption, captionSource)]
+        for (text, source) in candidates where Self.personal.contains(source) {
+            let line = text.split(whereSeparator: \.isNewline).first.map(String.init)?.trimmingCharacters(in: .whitespaces) ?? ""
+            if !line.isEmpty { return line }
+        }
+        return nil
     }
 }
 

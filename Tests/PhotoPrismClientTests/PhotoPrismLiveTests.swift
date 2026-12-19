@@ -90,6 +90,16 @@ final class PhotoPrismLiveTests: XCTestCase {
         let newest = try await client.allPhotos(album: nil, order: .newest)
         XCTAssertEqual(newest.map(\.uid), all.map(\.uid).reversed())
         XCTAssertEqual(PhotoPrismDayGroup.grouped(all, order: .oldest).count, 13, "one photo a day")
+        // A title typed in PhotoPrism becomes the caption; a title PhotoPrism made itself does not.
+        let titled = try XCTUnwrap(all.first { $0.title == "Tramonto al mare" }, all.map(\.title).joined(separator: ", "))
+        let details = try await client.details(of: titled.uid)
+        XCTAssertEqual(details.titleSource, "manual")
+        XCTAssertEqual(details.personalCaption, "Tramonto al mare")
+        let other = try XCTUnwrap(all.first { $0.uid != titled.uid })
+        let made = try await client.details(of: other.uid)
+        XCTAssertNil(made.personalCaption, "PhotoPrism's own title “\(made.title)” (\(made.titleSource))")
+        XCTAssertNotNil(other.knownTakenDate, "the date read from the file (\(other.takenSource))")
+        XCTAssertNil(other.postmarkPlace, "no GPS in the test photos (\(other.placeCity))")
     }
 
     func testTheHEICOriginalIsDownloaded() async throws {

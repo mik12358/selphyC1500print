@@ -255,6 +255,12 @@ public final class PhotoPrismClient: Sendable {
         return page.photos.first?.takenDate
     }
 
+    /// A photo's own page: where its title and caption come from (the lists do not say).
+    public func details(of photo: String) async throws -> PhotoPrismPhotoDetails {
+        let (data, _) = try await send(request(url("photos/\(photo)")))
+        return try decode(PhotoPrismPhotoDetails.self, data)
+    }
+
     /// What changes when photos are added to or removed from the library: the photo added last
     /// (`order=added`) and the numbers of photos, files and archived or private photos. Two
     /// light requests, to look for changes every few minutes.

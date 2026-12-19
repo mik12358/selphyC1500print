@@ -70,6 +70,28 @@ final class PrintRecordsTests: XCTestCase {
 
     // MARK: Store
 
+    func testThePhotoPrismPhotosSentToThePrinterAreKnownAfterARestart() throws {
+        let store = PrintRecordStore(folder: folder)
+        var queued = record("queued", state: .queued)
+        queued.photoPrism = ["p-queued"]
+        var sent = record("sent", state: .sent, sent: Date(timeIntervalSince1970: 1_000))
+        sent.photoPrism = ["p-a", nil]
+        var later = record("later", state: .sent, sent: Date(timeIntervalSince1970: 2_000))
+        later.photoPrism = ["p-a"]
+        var failed = record("failed", state: .sent, sent: Date())
+        failed.photoPrism = ["p-failed"]
+        let added = try [queued, sent, later, failed].enumerated().map { index, sheet in
+            try store.add(sheet, sheet: noisyBitmap(seed: UInt64(index + 10)))
+        }
+        store.markFinished(added[3].id, printed: false)
+        store.markFinished(added[2].id, printed: true)
+        XCTAssertEqual(store.photoPrismPrints, ["p-a": Date(timeIntervalSince1970: 2_000)],
+                       "queued and failed sheets do not count; the last time printed is kept")
+        XCTAssertEqual(PrintRecordStore(folder: folder).photoPrismPrints, store.photoPrismPrints)
+        // A history written before 1.3 has no PhotoPrism photos: it still reads.
+        XCTAssertNil(record("old", state: .printed).photoPrism)
+    }
+
     func testTheQueueTheHistoryAndTheSuppliesSurviveARestart() throws {
         let store = PrintRecordStore(folder: folder)
         store.updateSupplies { $0.loadInk(prints: 36); $0.loadPaper(sheets: 18) }

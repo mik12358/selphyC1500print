@@ -225,6 +225,11 @@ enum PhotoPrismFormat {
         format.locale = Localizer.shared.language.locale
         return date.formatted(format)
     }
+
+    /// When a sheet was printed: a moment, shown in this Mac's time zone.
+    static func printed(_ date: Date) -> String {
+        trf("Printed on %@", date.formatted(Date.FormatStyle(date: .abbreviated, time: .omitted).locale(Localizer.shared.language.locale)))
+    }
 }
 
 /// An album cover (a square tile).
@@ -287,6 +292,7 @@ struct PhotoPrismBrowser: View {
     /// Adds the downloaded files to the list of photos to print.
     let addToPrint: ([URL]) -> Void
     @Environment(AppSettings.self) private var settings
+    @Environment(PrintRecordStore.self) private var records: PrintRecordStore?
     @Environment(\.palette) private var palette
     @AppStorage("photoPrismTileSize") private var tileSize = 150.0
     @State private var previewed: PhotoPrismPhoto?
@@ -303,7 +309,7 @@ struct PhotoPrismBrowser: View {
         }
         .background(palette.paintsBackgrounds ? palette.windowBackground : Color.clear)
         .sheet(item: $previewed) { photo in
-            PhotoPrismPhotoPreview(library: library, photos: shownPhotos, photo: photo, ppi: ppi(of:)) { previewed = nil }
+            PhotoPrismPhotoPreview(library: library, photos: shownPhotos, photo: photo, printed: printed, ppi: ppi(of:)) { previewed = nil }
                 .environment(settings)
         }
     }
@@ -392,14 +398,18 @@ struct PhotoPrismBrowser: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
+    /// The PhotoPrism photos already sent to the printer (the print history), with when.
+    private var printed: [String: Date] { records?.photoPrismPrints ?? [:] }
+
     private var grid: some View {
-        ScrollView {
+        let printed = printed
+        return ScrollView {
             LazyVGrid(columns: [GridItem(.adaptive(minimum: tileSize, maximum: tileSize * 1.5), spacing: Design.s)],
                       alignment: .leading, spacing: Design.s, pinnedViews: [.sectionHeaders]) {
                 ForEach(library.groups) { group in
                     Section {
                         ForEach(group.photos) { photo in
-                            tile(photo)
+                            tile(photo, printed: printed[photo.uid])
                         }
                     } header: {
                         dayHeader(group)
@@ -427,7 +437,7 @@ struct PhotoPrismBrowser: View {
         .background(palette.paintsBackgrounds ? palette.windowBackground : Color(nsColor: .windowBackgroundColor))
     }
 
-    private func tile(_ photo: PhotoPrismPhoto) -> some View {
+    private func tile(_ photo: PhotoPrismPhoto, printed: Date?) -> some View {
         let isMarked = library.isMarked(photo)
         let ppi = ppi(of: photo)
         let file = photo.printFile(readable: PhotoPrismLibrary.readable)
@@ -467,24 +477,33 @@ struct PhotoPrismBrowser: View {
                 }
                 .padding(5)
             }
+            .overlay(alignment: .bottomTrailing) {
+                if let printed {
+                    Image(systemName: "printer.fill").font(.caption2).foregroundStyle(.white).padding(4)
+                        .background(Circle().fill(Color.green.opacity(0.85)))
+                        .padding(5)
+                        .help(PhotoPrismFormat.printed(printed))
+                }
+            }
             .contentShape(Rectangle())
             .onTapGesture { library.toggleMark(photo) }
             .contextMenu {
                 Button(isMarked ? tr("Unmark") : tr("Mark for printing")) { library.toggleMark(photo) }
                 Button(tr("Show larger")) { previewed = photo }
             }
-            .help(tileHelp(photo))
+            .help(tileHelp(photo, printed: printed))
             .accessibilityElement()
-            .accessibilityLabel(tileHelp(photo))
+            .accessibilityLabel(tileHelp(photo, printed: printed))
             .accessibilityAddTraits(isMarked ? [.isButton, .isSelected] : .isButton)
             .accessibilityAction { library.toggleMark(photo) }
             .accessibilityAction(named: tr("Show larger")) { previewed = photo }
     }
 
-    private func tileHelp(_ photo: PhotoPrismPhoto) -> String {
+    private func tileHelp(_ photo: PhotoPrismPhoto, printed: Date?) -> String {
         var parts = [photo.fileName.isEmpty ? photo.title : (photo.fileName as NSString).lastPathComponent]
         if let date = photo.takenDate { parts.append(PhotoPrismFormat.day(date, style: .abbreviated) + " " + PhotoPrismFormat.time(date)) }
         if photo.width > 0 { parts.append("\(photo.width) × \(photo.height)") }
+        if let printed { parts.append(PhotoPrismFormat.printed(printed)) }
         return parts.joined(separator: " · ")
     }
 
@@ -561,6 +580,8 @@ struct PhotoPrismPhotoPreview: View {
     let library: PhotoPrismLibrary
     let photos: [PhotoPrismPhoto]
     @State var photo: PhotoPrismPhoto
+    /// The photos already printed, with when.
+    let printed: [String: Date]
     let ppi: @MainActor (PhotoPrismPhoto) -> Double?
     let close: () -> Void
 
@@ -585,6 +606,11 @@ struct PhotoPrismPhotoPreview: View {
                         Text(trf("This photo on the sheet: %d pixels per inch", Int(ppi.rounded())))
                             .font(.caption)
                             .foregroundStyle(PrintResolution.isLow(ppi) ? Color.orange : Color.secondary)
+                    }
+                    if let date = printed[photo.uid] {
+                        Label(PhotoPrismFormat.printed(date), systemImage: "printer.fill")
+                            .font(.caption)
+                            .foregroundStyle(.green)
                     }
                 }
                 Spacer()

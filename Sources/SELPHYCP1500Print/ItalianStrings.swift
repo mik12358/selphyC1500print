@@ -48,6 +48,7 @@ enum ItalianStrings {
         "To update, quit SELPHY CP1500 Print, open the zip and move the new app to the Applications folder, replacing the old one. Your settings are kept. The first time, right-click the new app and choose Open.": "Per aggiornare, esci da SELPHY CP1500 Print, apri lo zip e sposta la nuova app nella cartella Applicazioni, sostituendo quella vecchia. Le impostazioni restano. La prima volta fai clic destro sulla nuova app e scegli Apri.",
         "Try Again": "Riprova",
         "reading…": "lettura…",
+        "Printed on %@": "Stampata il %@",
         "Updates": "Aggiornamenti",
         "Version %@": "Versione %@",
         "Version %@ is out; you have version %@. What changed:": "È uscita la versione %@; tu hai la %@. Le novità (in inglese):",
