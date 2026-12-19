@@ -40,11 +40,9 @@ FRAMES = [
 ]
 SCREENSHOTS = {  # name on the page: (source folder, file)
     "main-window.png": ("doc", "main-window.png"),
-    "sheets.png": ("doc", "sheets.png"),
     "statistics.png": ("doc", "statistics.png"),
     "photoprism.png": ("doc", "photoprism.png"),
     "print-queue.png": ("snap", "11b-print-queue-grey.png"),
-    "validation.png": ("snap", "16-validation-reference-grey.png"),
 }
 
 
