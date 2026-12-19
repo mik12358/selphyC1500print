@@ -184,7 +184,7 @@ struct ContentView: View {
                 if inspectorVisible && !showsWelcome && !showsPhotoPrism {
                     Divider()
                     MainInspector(analysis: analysis, openSettings: showSettings,
-                                  resolution: currentPhoto.flatMap { photoResolutions[$0] })
+                                  resolution: currentPhoto.flatMap(resolution(of:)))
                         .frame(width: Design.inspectorWidth.ideal)
                         .transition(.move(edge: .trailing))
                 }
@@ -469,15 +469,19 @@ struct ContentView: View {
     /// Each photo's pixels per inch on the sheet it would print on now (1.3): the layout, the white
     /// border, Fit or Fill and its frame, on the borderless Postcard.
     private var photoResolutions: [URL: Double] {
-        let frames = PhotoFrames.shared
         var result: [URL: Double] = [:]
         for url in selectedPhotos {
-            guard let size = photoSizes[url] else { continue }
-            result[url] = PrintResolution.ppi(photo: size, layout: settings.photosPerSheet, fit: settings.printFit,
-                                              style: frames.style(for: url, default: settings.sheetStyle),
-                                              spacing: settings.sheetSpacing)
+            if let ppi = resolution(of: url) { result[url] = ppi }
         }
         return result
+    }
+
+    /// One photo's pixels per inch on the sheet (the inspector needs only the photo on screen).
+    private func resolution(of url: URL) -> Double? {
+        guard let size = photoSizes[url] else { return nil }
+        return PrintResolution.ppi(photo: size, layout: settings.photosPerSheet, fit: settings.printFit,
+                                   style: PhotoFrames.shared.style(for: url, default: settings.sheetStyle),
+                                   spacing: settings.sheetSpacing)
     }
 
     /// Reads the pixel size of the photos not read yet, off the main thread.
@@ -893,16 +897,22 @@ struct ContentView: View {
 
     private var showsPhotoPrism: Bool { photoPrism != nil && sidebarSource == .photoPrism }
 
-    /// The originals downloaded from PhotoPrism join the list, and the window goes back to it.
-    private func addFromPhotoPrism(_ files: [URL]) {
+    /// The originals downloaded from PhotoPrism join the list, and the window goes back to it;
+    /// the status says how many were added and how many had no file the app can read.
+    private func addFromPhotoPrism(_ files: [URL], skipped: Int) {
         let before = selectedPhotos.count
         addPhotos(files)
         let added = selectedPhotos.count - before
         if let first = files.first(where: { selectedPhotos.contains($0) }) { previewPhoto = first }
         sidebarSource = .print
-        statusMessage = added == 0 ? tr("The photos from PhotoPrism are already in the list.")
+        var message = added == 0 ? tr("The photos from PhotoPrism are already in the list.")
             : trn(added, one: "1 photo from PhotoPrism was added to the list.", other: "%d photos from PhotoPrism were added to the list.")
-        statusKind = added == 0 ? .info : .success
+        if skipped > 0 {
+            message += " " + trn(skipped, one: "1 photo has no file the app can read and was left out.",
+                                 other: "%d photos have no file the app can read and were left out.")
+        }
+        statusMessage = message
+        statusKind = skipped > 0 ? .warning : added == 0 ? .info : .success
     }
 
     /// Why the corrected copies cannot be generated yet, shown next to the disabled button.

@@ -39,6 +39,8 @@ struct PhotoPrismSidebar: View {
             if library.connection == .notSet {
                 notSet
             } else {
+                // Searched and sorted once per drawing (the list and its header).
+                let albums = library.listedAlbums
                 searchBar
                 List {
                     Section {
@@ -47,13 +49,13 @@ struct PhotoPrismSidebar: View {
                             detail: library.marked.isEmpty ? nil : String(library.marked.count))
                     }
                     Section {
-                        ForEach(library.listedAlbums) { album in
+                        ForEach(albums) { album in
                             albumRow(album)
                         }
                     } header: {
                         Text(library.albumSearch.isEmpty
                              ? trn(library.catalogue.albums.count, one: "1 album", other: "%d albums")
-                             : trf("%d of %d albums", library.listedAlbums.count, library.catalogue.albums.count))
+                             : trf("%d of %d albums", albums.count, library.catalogue.albums.count))
                     }
                 }
                 .listStyle(.sidebar)
@@ -251,7 +253,9 @@ struct PhotoPrismImage: View {
     let hash: String
     let size: String
     var contentMode: ContentMode = .fit
-    @State private var image: CGImage?
+    /// The picture loaded, with its key: in the larger view the arrows change the photo, and the
+    /// one before must not stay on screen while the next one is read.
+    @State private var loaded: (key: String, image: CGImage)?
 
     private var key: String { "\(hash)_\(size)" }
 
@@ -264,7 +268,7 @@ struct PhotoPrismImage: View {
     var body: some View {
         ZStack {
             Rectangle().fill(Color.gray.opacity(0.18))
-            if let image = image ?? library.thumbnails.cached(key) {
+            if let image = loaded.flatMap({ $0.key == key ? $0.image : nil }) ?? library.thumbnails.cached(key) {
                 Image(decorative: image, scale: 1)
                     .resizable()
                     .interpolation(.high)
@@ -275,9 +279,10 @@ struct PhotoPrismImage: View {
         }
         .task(id: Load(key: key, token: library.config?.previewToken)) {
             guard !hash.isEmpty, let client = library.client, let token = library.config?.previewToken else { return }
+            let key = key
             let url = client.thumbnailURL(hash: hash, size: size, previewToken: token)
-            let loaded = await library.thumbnails.image(key: key, url: url, client: client)
-            if !Task.isCancelled { image = loaded }
+            let image = await library.thumbnails.image(key: key, url: url, client: client)
+            if !Task.isCancelled { loaded = image.map { (key, $0) } }
         }
     }
 }
@@ -289,15 +294,15 @@ struct PhotoPrismImage: View {
 /// the originals of the photos marked and adds them to the list.
 struct PhotoPrismBrowser: View {
     @Bindable var library: PhotoPrismLibrary
-    /// Adds the downloaded files to the list of photos to print.
-    let addToPrint: ([URL]) -> Void
+    /// Adds the downloaded files to the list of photos to print, with how many photos had no file
+    /// the app can read.
+    let addToPrint: (_ files: [URL], _ skipped: Int) -> Void
     @Environment(AppSettings.self) private var settings
     @Environment(PrintRecordStore.self) private var records: PrintRecordStore?
     @Environment(\.palette) private var palette
     @AppStorage("photoPrismTileSize") private var tileSize = 150.0
     @State private var previewed: PhotoPrismPhoto?
     @State private var message: (text: String, kind: MessageKind)?
-    @State private var downloadTask: Task<Void, Never>?
 
     var body: some View {
         VStack(spacing: 0) {
@@ -532,7 +537,7 @@ struct PhotoPrismBrowser: View {
             if let progress = library.downloadProgress {
                 ProgressView(value: Double(progress.done), total: Double(max(1, progress.total))).frame(width: 120)
                 Text(trf("Downloading the originals: %d of %d", progress.done, progress.total)).font(.callout).foregroundStyle(.secondary)
-                Button(tr("Stop")) { downloadTask?.cancel() }
+                Button(tr("Stop")) { library.downloadTask?.cancel() }
             } else if let message {
                 StatusLine(text: message.text, kind: message.kind)
             } else {
@@ -555,15 +560,20 @@ struct PhotoPrismBrowser: View {
 
     private func addMarked() {
         let photos = library.marked
+        let library = library, addToPrint = addToPrint
         message = nil
-        downloadTask = Task {
+        library.downloadTask = Task {
+            defer { library.downloadTask = nil }
             do {
                 let result = try await library.download(photos)
                 library.unmark(photos)
-                addToPrint(result.files)
-                if result.skipped > 0 {
+                if result.files.isEmpty {
+                    // Nothing to add: the window stays here and says why.
                     message = (trn(result.skipped, one: "1 photo has no file the app can read and was left out.",
                                    other: "%d photos have no file the app can read and were left out."), .warning)
+                } else {
+                    // The list says how many were added and how many were left out.
+                    addToPrint(result.files, result.skipped)
                 }
             } catch is CancellationError {
                 message = (tr("Download stopped: nothing was added."), .info)

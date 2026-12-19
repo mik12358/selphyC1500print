@@ -13,6 +13,22 @@ checklist in `Documentation/RELEASE.md` is fully ticked.
 - CI: a check started by hand on a feature branch renders the window snapshots and publishes them
   to the branch `ui-snapshots-review`.
 
+### Fixed
+- PhotoPrism: two originals with the same file name (IMG_0001.JPG from two cameras) downloaded at
+  the same moment no longer stop *Add to print* with an error: each gets a name of its own.
+- PhotoPrism: *Stop* stops the download also after switching the sidebar to the list and back;
+  when none of the marked photos has a file the app can read, the window stays on PhotoPrism and
+  says so (it said they were already in the list), and the list's status also counts the photos
+  left out.
+- PhotoPrism: in the larger view the arrows no longer leave the previous photo on screen while the
+  next one is read.
+- PhotoPrism: changing server while the album dates are read no longer overwrites the dates kept
+  for the first server; an app password pasted with a space or line break around it is accepted.
+
+### Changed
+- Lighter drawing: the resolution of the photo on screen is worked out alone for the inspector,
+  and the albums are searched and sorted once per drawing of the sidebar.
+
 ## [1.3.0] - 2026-12-19
 Photos from your PhotoPrism on the local network (albums, marks, originals, captions and places filled in, printed mark, automatic refresh), the resolution of each photo on the sheet, and *Repeat each photo* for two or four copies per sheet.
 

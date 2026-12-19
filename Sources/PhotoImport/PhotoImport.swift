@@ -47,7 +47,9 @@ public enum PhotoImport {
     /// Copies `source` into `folder` under `name` and returns the copy. The original is only read.
     /// A file of that name with the very same content is reused (sharing the same photo twice
     /// gives the same file, so it is not listed twice); a different one is never overwritten: the
-    /// copy gets a numbered name instead ("Photo 2.jpg").
+    /// copy gets a numbered name instead ("Photo 2.jpg"). Safe when several copies into the same
+    /// folder run at once (the PhotoPrism downloads): a name taken meanwhile by another copy is
+    /// passed over.
     public static func copy(_ source: URL, named name: String, into folder: URL) throws -> URL {
         let files = FileManager.default
         try files.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -57,8 +59,14 @@ public enum PhotoImport {
         while true {
             let candidate = folder.appendingPathComponent(number == 1 ? name : "\(base) \(number)" + (ext.isEmpty ? "" : ".\(ext)"))
             if !files.fileExists(atPath: candidate.path) {
-                try files.copyItem(at: source, to: candidate)
-                return candidate
+                do {
+                    try files.copyItem(at: source, to: candidate)
+                    return candidate
+                } catch CocoaError.fileWriteFileExists {
+                    // Another copy took the name between the look and the copy: the next name.
+                    number += 1
+                    continue
+                }
             }
             if files.contentsEqual(atPath: candidate.path, andPath: source.path) { return candidate }
             number += 1

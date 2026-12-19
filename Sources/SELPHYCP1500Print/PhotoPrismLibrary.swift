@@ -125,6 +125,9 @@ final class PhotoPrismLibrary {
 
     /// Downloading the originals: done and total.
     private(set) var downloadProgress: (done: Int, total: Int)?
+    /// The download under way (*Add to print*): kept here, not in the view, so that *Stop* still
+    /// works after the sidebar was switched to the list and back.
+    @ObservationIgnored var downloadTask: Task<Void, Never>?
     /// The originals downloaded in this session, by photo (the same photo is not downloaded twice).
     private var downloaded: [String: URL] = [:]
 
@@ -221,6 +224,8 @@ final class PhotoPrismLibrary {
         connectTask?.cancel()
         photosTask?.cancel()
         stopChecking()
+        // A reading of album dates cut short leaves no progress behind (it no longer clears it).
+        datesRead = nil
         client = nil
         config = nil
         guard let password = appPassword, !settings.photoPrismAddress.isEmpty else {
@@ -380,8 +385,10 @@ final class PhotoPrismLibrary {
         guard !needed.isEmpty else { return }
         datesRead = (0, needed.count)
         defer {
-            datesRead = nil
-            saveDates(for: root)
+            // Cut short by a new connection: the progress is that connection's, and after a change
+            // of server the dates on hand are the new server's, not to be written under this one.
+            if !Task.isCancelled { datesRead = nil }
+            if self.root == root { saveDates(for: root) }
         }
         var index = 0
         await withTaskGroup(of: (album: PhotoPrismAlbum, read: Bool, date: Date?).self) { group in
@@ -401,7 +408,7 @@ final class PhotoPrismLibrary {
                 if result.read { catalogue.setDate(result.date, for: result.album) }
                 done += 1
                 datesRead = (done, needed.count)
-                if done % 25 == 0 { saveDates(for: root) }
+                if done % 25 == 0, self.root == root { saveDates(for: root) }
                 next()
             }
         }

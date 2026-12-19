@@ -63,10 +63,18 @@ public struct PhotoPrismCatalogue: Sendable, Equatable {
     /// Whether `album` matches what was typed: every word of it, anywhere in the title, ignoring
     /// case and accents.
     public static func matches(_ album: PhotoPrismAlbum, search: String) -> Bool {
-        let words = search.split(whereSeparator: { $0.isWhitespace })
+        matches(album, words: searchWords(search))
+    }
+
+    /// The words typed, folded once for every album they are looked for in.
+    private static func searchWords(_ search: String) -> [String] {
+        search.split(whereSeparator: { $0.isWhitespace }).map { fold(String($0)) }
+    }
+
+    private static func matches(_ album: PhotoPrismAlbum, words: [String]) -> Bool {
         guard !words.isEmpty else { return true }
         let title = fold(album.title)
-        return words.allSatisfy { title.contains(fold(String($0))) }
+        return words.allSatisfy { title.contains($0) }
     }
 
     private static func fold(_ text: String) -> String {
@@ -75,7 +83,8 @@ public struct PhotoPrismCatalogue: Sendable, Equatable {
 
     /// The albums to list: those matching `search`, in `order`.
     public func listed(search: String, order: Order) -> [PhotoPrismAlbum] {
-        let found = albums.filter { Self.matches($0, search: search) }
+        let words = Self.searchWords(search)
+        let found = albums.filter { Self.matches($0, words: words) }
         switch order {
         case .name:
             return found.sorted { byName($0, $1) }

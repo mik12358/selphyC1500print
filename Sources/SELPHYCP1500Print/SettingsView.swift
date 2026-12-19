@@ -403,7 +403,9 @@ struct SettingsView: View {
 
     private func testPhotoPrism() async {
         guard let photoPrism else { return }
-        let password = photoPrismPassword.isEmpty ? (photoPrism.appPassword ?? "") : photoPrismPassword
+        // A password pasted with a space or a line break around it is the same password.
+        let typed = photoPrismPassword.trimmingCharacters(in: .whitespacesAndNewlines)
+        let password = typed.isEmpty ? (photoPrism.appPassword ?? "") : typed
         photoPrismTesting = true
         photoPrismResult = nil
         let result = await PhotoPrismLibrary.test(address: photoPrismAddress, password: password)

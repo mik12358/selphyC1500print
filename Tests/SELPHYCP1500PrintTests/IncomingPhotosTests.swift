@@ -96,6 +96,22 @@ final class IncomingPhotosTests: XCTestCase {
         XCTAssertEqual(try String(contentsOf: b, encoding: .utf8), "second")
     }
 
+    func testCopiesMadeAtTheSameTimeUnderOneNameAllSucceed() throws {
+        // The PhotoPrism downloads copy several photos at once, often with the same name
+        // (IMG_0001.JPG from two cameras): none may fail or overwrite another.
+        let source = try folder(), target = try folder()
+        let sources = try (0..<12).map { try file("s\($0).jpg", in: source, content: "photo \($0)") }
+        let results = CopyResults()
+        DispatchQueue.concurrentPerform(iterations: sources.count) { index in
+            results.add(try? PhotoImport.copy(sources[index], named: "IMG_0001.JPG", into: target))
+        }
+        let (copies, failures) = results.taken
+        XCTAssertEqual(failures, 0)
+        XCTAssertEqual(Set(copies).count, sources.count, "a copy of its own for each photo")
+        let contents = try Set(copies.map { try String(contentsOf: $0, encoding: .utf8) })
+        XCTAssertEqual(contents, Set((0..<12).map { "photo \($0)" }))
+    }
+
     func testOnlyLentPhotosAreCopied() throws {
         let own = try folder()
         XCTAssertTrue(PhotoImport.isLent(URL(fileURLWithPath: "/private/var/folders/xy/T/IMG_1.heic"), ownFolder: own))
@@ -149,4 +165,17 @@ final class IncomingPhotosTests: XCTestCase {
         XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: own.path), [])
         XCTAssertTrue(FileManager.default.fileExists(atPath: own.path))
     }
+}
+
+/// The copies made by several threads at once, gathered under a lock.
+private final class CopyResults: @unchecked Sendable {
+    private let lock = NSLock()
+    private var copies: [URL] = []
+    private var failures = 0
+
+    func add(_ copy: URL?) {
+        lock.withLock { if let copy { copies.append(copy) } else { failures += 1 } }
+    }
+
+    var taken: (copies: [URL], failures: Int) { lock.withLock { (copies, failures) } }
 }
