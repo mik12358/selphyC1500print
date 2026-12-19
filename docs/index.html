@@ -193,8 +193,12 @@ nav .links a:hover { color: var(--text); text-decoration: none; }
 
 /* Support and footer */
 .support { text-align: center; }
-.support .coffee { display: inline-block; margin-top: 32px; }
-.support .coffee img { height: 54px; }
+.support .coffee {
+  display: inline-flex; align-items: center; gap: 12px; margin-top: 34px; padding: 14px 30px; border-radius: 14px;
+  background: #ffdd00; color: #000; font-weight: 700; font-size: 20px; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+}
+.support .coffee:hover { text-decoration: none; filter: brightness(1.05); }
+.support .coffee svg { width: 28px; height: 28px; }
 footer { border-top: 1px solid var(--line); padding: 48px 0 60px; font-size: 14px; color: var(--muted); }
 footer .cols { display: grid; grid-template-columns: 1.4fr 1fr; gap: 40px; }
 footer p + p { margin-top: 10px; }
@@ -468,7 +472,10 @@ footer a { color: var(--text); }
     <p class="eyebrow">Free, no ads, no subscriptions</p>
     <h2>Better prints? Buy me a coffee.</h2>
     <p class="lead" style="max-width: 640px; margin: 20px auto 0;">SELPHY CP1500 Print is free. If it gives you better prints, a coffee helps keep it going. Thank you!</p>
-    <a class="coffee" href="https://buymeacoffee.com/mich12358"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy me a coffee"></a>
+    <a class="coffee" href="https://buymeacoffee.com/mich12358">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9h13v5a6 6 0 0 1-6 6H10a6 6 0 0 1-6-6V9Z"/><path d="M17 11h1.5a2.5 2.5 0 0 1 0 5H17"/><path d="M8 3c0 1.5 1.2 1.5 1.2 3M12 3c0 1.5 1.2 1.5 1.2 3"/></svg>
+      Buy me a coffee
+    </a>
   </div>
 </section>
 
