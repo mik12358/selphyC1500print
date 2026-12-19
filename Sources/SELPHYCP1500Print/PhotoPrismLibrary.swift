@@ -455,12 +455,16 @@ final class PhotoPrismLibrary {
             photosError = nil
         }
         let order = photoOrder
+        var progress: (@Sendable ([PhotoPrismPhoto]) async -> Void)?
+        if !quietly {
+            progress = { @Sendable [weak self] partial in
+                await self?.received(partial, for: browse)
+            }
+        }
+        let report = progress
         photosTask = Task {
             do {
-                let progress: (@Sendable ([PhotoPrismPhoto]) async -> Void)? = quietly ? nil : { [weak self] partial in
-                    await self?.received(partial, for: browse)
-                }
-                let photos = try await client.allPhotos(album: album, order: order, received: progress)
+                let photos = try await client.allPhotos(album: album, order: order, received: report)
                 guard !Task.isCancelled, self.browse == browse else { return }
                 if photos != self.photos { self.photos = photos }
                 photosError = nil
