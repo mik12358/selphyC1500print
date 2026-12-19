@@ -1,0 +1,57 @@
+name: PhotoPrism latest
+
+# Every week, the PhotoPrism client is tested against the newest PhotoPrism (the Docker image
+# "latest"), while the builds and releases keep testing against the fixed version named in
+# macos-build.yml (PHOTOPRISM_IMAGE). A new PhotoPrism that breaks the client is noticed here,
+# without turning any build red: the run fails and an issue is opened (or commented, if one is
+# already open). A newer PhotoPrism that passes is shown as a notice, a hint to move the fixed
+# version forward. Scheduled runs come from the default branch (main); start it by hand on any
+# branch from Actions → PhotoPrism latest → Run workflow.
+
+on:
+  schedule:
+    - cron: '17 5 * * 1'   # Mondays, 05:17 UTC
+  workflow_dispatch:
+
+concurrency:
+  group: photoprism-latest-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  photoprism-latest:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+      - name: PhotoPrism client tests (newest PhotoPrism)
+        id: tests
+        uses: ./.github/actions/photoprism-tests
+        with:
+          image: photoprism/photoprism:latest
+      - name: Compare with the fixed version of the builds
+        env:
+          VERSION: ${{ steps.tests.outputs.version }}
+        run: |
+          pinned=$(grep -oE 'PHOTOPRISM_IMAGE: *photoprism/photoprism:[^ ]+' .github/workflows/macos-build.yml | sed 's/.*://')
+          echo "Fixed version in the builds: $pinned; newest: $VERSION"
+          if [[ "$VERSION" != "$pinned"* ]]; then
+            echo "::notice title=Newer PhotoPrism passes::$VERSION passes the client tests; the builds test against $pinned (PHOTOPRISM_IMAGE in macos-build.yml)."
+          fi
+      - name: Open or update the issue when the newest PhotoPrism breaks the client
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.tests.outputs.version }}
+        run: |
+          title="The newest PhotoPrism breaks the PhotoPrism client"
+          body="The weekly check against photoprism/photoprism:latest (${VERSION:-version not read}) failed: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID. Builds and releases are not affected: they test against the fixed version in macos-build.yml."
+          number=$(gh api "repos/$GITHUB_REPOSITORY/issues?state=open&per_page=100" \
+                     -q ".[] | select(.pull_request == null and .title == \"$title\") | .number" | head -1)
+          if [ -n "$number" ]; then
+            gh api "repos/$GITHUB_REPOSITORY/issues/$number/comments" -f body="$body" >/dev/null
+          else
+            gh api "repos/$GITHUB_REPOSITORY/issues" -f title="$title" -f body="$body" >/dev/null
+          fi

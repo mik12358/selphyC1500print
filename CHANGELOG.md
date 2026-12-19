@@ -25,6 +25,9 @@ checklist in `Documentation/RELEASE.md` is fully ticked.
 
 ### Changed
 - README: a *Printing* chapter with the settings for the printer and the print dialog (owner request).
+- CI (1.3 branch, 2026-12-19): the PhotoPrism job counts for releases and for reusing a verified
+  commit and tests against a fixed PhotoPrism version, while a weekly workflow tries the newest
+  PhotoPrism and opens an issue if it breaks the client.
 
 ## [1.2.6] - 2026-12-13
 Fixes: a sheet no longer comes out enlarged and off-centre after *Scale to fit paper size* in the print dialog (the borderless Postcard is always proposed on the SELPHY), and *Stamp with postmark* draws its postmark with two and four photos per sheet.

@@ -1,0 +1,61 @@
+name: PhotoPrism client tests
+description: >-
+  Starts the official PhotoPrism Docker image with the small library of
+  scripts/photoprism-fixtures.py and runs the PhotoPrism client's tests on Linux, the live tests
+  included (the requests the app makes, checked on a real server). Used by the job "photoprism" of
+  the macOS build (pinned version) and by the weekly check against the newest PhotoPrism.
+inputs:
+  image:
+    description: The PhotoPrism Docker image to test against, with its tag.
+    required: true
+outputs:
+  version:
+    description: The version the PhotoPrism server reported.
+    value: ${{ steps.server.outputs.version }}
+runs:
+  using: composite
+  steps:
+    - name: Set up Python
+      uses: actions/setup-python@v7
+      with:
+        python-version: '3.12'
+    - name: Start PhotoPrism with the test library
+      id: server
+      shell: bash
+      env:
+        IMAGE: ${{ inputs.image }}
+      run: |
+        set -euo pipefail
+        python3 -m pip install --quiet pillow pillow-heif
+        mkdir -p "$RUNNER_TEMP/pp/originals" "$RUNNER_TEMP/pp/storage"
+        python3 scripts/photoprism-fixtures.py files "$RUNNER_TEMP/pp/originals"
+        docker run -d --name pp --network host -e PHOTOPRISM_ADMIN_PASSWORD=insecure-test-only \
+          -e PHOTOPRISM_DATABASE_DRIVER=sqlite -e PHOTOPRISM_HTTP_PORT=2342 -e PHOTOPRISM_DISABLE_TLS=true \
+          -e PHOTOPRISM_DISABLE_TENSORFLOW=true -v "$RUNNER_TEMP/pp/originals:/photoprism/originals" \
+          -v "$RUNNER_TEMP/pp/storage:/photoprism/storage" "$IMAGE"
+        for i in $(seq 120); do curl -sf http://localhost:2342/api/v1/status && break; sleep 2; done
+        docker exec pp photoprism index --cleanup
+        password=$(docker exec pp photoprism auth add -n selphy -s '*' -e -1 admin | grep -oE '[A-Za-z0-9]{6}(-[A-Za-z0-9]{6}){3}' | head -1)
+        [ -n "$password" ] || { echo "::error::No app password created"; exit 1; }
+        echo "::add-mask::$password"
+        echo "PHOTOPRISM_LIVE_PASSWORD=$password" >> "$GITHUB_ENV"
+        python3 scripts/photoprism-fixtures.py albums http://localhost:2342 "$password"
+        version=$(curl -s http://localhost:2342/api/v1/config | python3 -c 'import json,sys; print(json.load(sys.stdin).get("version"))')
+        echo "version=$version" >> "$GITHUB_OUTPUT"
+        echo "::notice title=PhotoPrism version::$IMAGE: $version"
+    - name: Build and test the client, with the live tests
+      shell: bash
+      env:
+        PHOTOPRISM_LIVE_URL: http://localhost:2342
+      run: |
+        set -o pipefail
+        docker run --rm --network host -v "$PWD:/repo:ro" -e PHOTOPRISM_LIVE_URL -e PHOTOPRISM_LIVE_PASSWORD \
+          swift:6.4 bash /repo/scripts/test-photoprism-linux.sh | tee "$RUNNER_TEMP/photoprism.log"
+        # The live tests must have run against the server, not been skipped.
+        grep -q "Test Suite 'PhotoPrismLiveTests' passed" "$RUNNER_TEMP/photoprism.log"
+        ! grep -E "PhotoPrismLiveTests.*skipped" "$RUNNER_TEMP/photoprism.log"
+        echo "::notice title=PhotoPrism client (Linux)::$(grep -E "^\s*Executed [0-9]+ tests" "$RUNNER_TEMP/photoprism.log" | tail -1)"
+    - name: PhotoPrism log on failure
+      if: failure()
+      shell: bash
+      run: docker logs pp 2>&1 | tail -80 || true
