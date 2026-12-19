@@ -340,6 +340,27 @@ final class WindowTests: XCTestCase {
             readmeStatistics.selected = examples[0]
             try snapshot(StatisticsView().environment(settings).environment(readmeStatistics),
                          size: CGSize(width: 1100, height: 780), name: "readme-4-statistics-dark", dark: true, wait: 12, to: out)
+            // PhotoPrism in the sidebar (1.3): a stand-in server whose photos are parts of the same
+            // test pictures, three of them marked for printing.
+            let showcaseFolder = try makeFolder()
+            defer { try? FileManager.default.removeItem(at: showcaseFolder) }
+            settings.photoPrismAddress = ShowcasePhotoPrism.address
+            let showcase = PhotoPrismLibrary(settings: settings, secrets: MemorySecrets(ShowcasePhotoPrism.password),
+                                             session: ShowcasePhotoPrism.session(), cacheFolder: showcaseFolder)
+            showcase.connect()
+            let loaded = Date().addingTimeInterval(15)
+            while Date() < loaded, showcase.photos.count < ShowcasePhotoPrism.shots.count {
+                RunLoop.current.run(until: Date().addingTimeInterval(0.1))
+            }
+            for uid in ShowcasePhotoPrism.marked {
+                if let photo = showcase.photos.first(where: { $0.uid == uid }) { showcase.toggleMark(photo) }
+            }
+            UserDefaults.standard.set(SidebarSource.photoPrism.rawValue, forKey: "sidebarSource")
+            try snapshot(ContentView().environment(settings).environment(PhotoSelection()).environment(showcase), size: size,
+                         name: "readme-5-photoprism-dark", dark: true, wait: 8, to: out)
+            UserDefaults.standard.removeObject(forKey: "sidebarSource")
+            settings.photoPrismAddress = ""
+            try ReadmeFrames.render(to: out)
             settings.theme = .neutralGrey
         }
 

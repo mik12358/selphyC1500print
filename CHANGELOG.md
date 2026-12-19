@@ -5,6 +5,14 @@ checklist in `Documentation/RELEASE.md` is fully ticked.
 
 ## [Unreleased]
 
+### Changed
+- README for 1.3 (owner request): PhotoPrism in the sidebar, *Repeat each photo* and the
+  resolution warning, with a screenshot of PhotoPrism and a gallery of the frames. Both are made
+  by the window snapshots (a stand-in PhotoPrism whose photos are parts of the test pictures, and
+  every frame drawn by the app; `scripts/make-readme-frames.py` puts the gallery together).
+- CI: a check started by hand on a feature branch renders the window snapshots and publishes them
+  to the branch `ui-snapshots-review`.
+
 ## [1.3.0] - 2026-12-19
 Photos from your PhotoPrism on the local network (albums, marks, originals, captions and places filled in, printed mark, automatic refresh), the resolution of each photo on the sheet, and *Repeat each photo* for two or four copies per sheet.
 

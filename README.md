@@ -1,6 +1,6 @@
 # SELPHY CP1500 Print
 
-**Better colour from your Canon SELPHY CP1500, straight from your Mac.**
+**Better colour from your Canon SELPHY CP1500, straight from your Mac, your iPhone or your PhotoPrism.**
 
 The SELPHY reads every photo as plain sRGB and applies its own fixed colour processing: skies,
 greens and skin tones come out different from what you see on screen. SELPHY CP1500 Print uses
@@ -25,19 +25,27 @@ The app is free. If it gives you better prints, a coffee helps keep it going. �
 - **See the print before you print.** A soft proof shows the expected print without and with
   the correction, side by side or full screen, on a neutral grey; maps show where the colours still
   differ, which shadows the printer cannot reach and which colours it makes duller.
-- **Sharp, undistorted prints.** Each sheet is sent as the printer's own 300 dpi raster. A photo is
-  resized at most once, and its proportions never change.
+- **Sharp, undistorted prints, and no blurry surprises.** Each sheet is sent as the printer's own
+  300 dpi raster. A photo is resized at most once, and its proportions never change. Before you
+  print, the app tells you how sharp each photo will be on its place on the sheet, and marks
+  *Low resolution* the ones that would be enlarged too much.
 - **Photos from other apps and from the iPhone.** Send them from the Share menu of Photos, the
   Finder, Preview or Safari, open them with the app from the Finder, or let the photos you AirDrop
   from the iPhone join the list by themselves (Settings > Files > AirDrop).
-- **Photos from your PhotoPrism.** Browse the albums of your own PhotoPrism server on
-  the local network in the sidebar, mark the photos to print and add their originals to the list,
-  with the title, place and date PhotoPrism knows ready in the captions and postmark; the photos
-  already printed carry a printer mark.
-- **One, two or four photos per sheet.** Drag them to the place you want; empty places stay white. Or repeat each photo: two or four copies of the same photo on its own sheet.
+- **Your PhotoPrism library, right in the sidebar.** Connect your own PhotoPrism server once and
+  browse its albums, with their covers and dates, next to your prints. Click the photos you want,
+  then *Add to print*: the app fetches the full-resolution originals for you, with their title,
+  place and date already written in the captions and the postmark. A green printer icon shows the
+  photos you have already printed, new photos and albums show up by themselves, and nothing in
+  PhotoPrism is ever changed.
+- **One, two or four photos per sheet.** Drag them to the place you want; empty places stay white,
+  and the white border between them is yours to choose.
+- **Repeat each photo.** One switch, and every photo gets a sheet of its own with two or four
+  copies of itself: wallet prints for the family, mini photos to share, in a single go.
 - **Frames, captions and dates.** Polaroid and typewriter captions with the date the photo was
-  taken, postage stamps, gallery mat, film strip, album corners, a month calendar, Christmas,
-  birthday and Valentine frames: drawn around the whole photo, which is only made smaller.
+  taken, postage stamps with a postmark, gallery mat, film strip, album corners, a month calendar,
+  Christmas, birthday and Valentine frames: drawn around the whole photo, which is only made
+  smaller, never cropped.
 - **Print later, print again.** Keep sheets in a print queue, find every sheet printed in the
   history and print it again exactly as it was; the app counts the ink and paper left
   (Window > Print Queue and History).
@@ -53,9 +61,20 @@ The app is free. If it gives you better prints, a coffee helps keep it going. �
 |---|---|
 | ![Three photos arranged two per sheet](Documentation/images/sheets.png) | ![Statistics window with the colour deviation of every photo](Documentation/images/statistics.png) |
 
+**Your PhotoPrism albums in the sidebar**: pick the photos, then *Add to print*.
+
+![PhotoPrism in the sidebar: albums with their covers on the left, the photos by day on the right, three of them marked for printing](Documentation/images/photoprism.png)
+
+**Nineteen frames to choose from**, from a polaroid caption to Christmas holly: a click puts one
+around every photo, a drag puts it around one photo only.
+
+![A gallery of postcards printed with different frames: polaroid, postage stamp with postmark, film strip, month calendar, Christmas, birthday and more](Documentation/images/frames.jpg)
+
 *Screenshots made by the automated tests in the dark theme, with the test pictures of the validation
 assistant: "Tuscan Landscape 6" by Martin Falbisoner (CC BY-SA), "Mother Nature, Summer" by Autumn
-Goodman (CC0) and a copyright-free portrait among leaves (details and licences in `Packaging/TestPhotos/CREDITS.md`).*
+Goodman (CC0), "Fresh From the Market" by Anne Preble (CC0) and a copyright-free portrait among
+leaves (details and licences in `Packaging/TestPhotos/CREDITS.md`). The PhotoPrism albums are a
+stand-in server whose photos are parts of the same pictures; the frames are drawn by the app.*
 
 ## Get started
 
@@ -66,8 +85,9 @@ Goodman (CC0) and a copyright-free portrait among leaves (details and licences i
 2. **Add the printer** in System Settings > Printers & Scanners. It prints through AirPrint over
    USB or Wi-Fi, with no Canon driver. On the printer, switch **Image Optimize** off
    (Setup > Print settings): it would correct the colours a second time.
-3. **Add your photos**, check the preview, then **Generate corrected copies** (⌘R) and
-   **Print…** (⌘P).
+3. **Add your photos**: drag them in, send them from Photos or the iPhone, or pick them from your
+   PhotoPrism (Settings > PhotoPrism). Check the preview, then **Generate corrected copies** (⌘R)
+   and **Print…** (⌘P).
 
 The interface is in English or Italian (Settings > General > Language). Everything is explained
 step by step in the [user guide](Documentation/USER_GUIDE.md).
@@ -111,7 +131,7 @@ the history.
   whether a new version is out (you can turn it off in Settings > General); if there is one it
   shows what changed and downloads the new zip when you ask. Nothing is installed by itself.
   If you connect a PhotoPrism server (Settings > PhotoPrism), the app talks only to that server,
-  on your local network, and only reads from it.
+  on your local network, and only reads from it; its app password stays in the macOS Keychain.
 
 ## ☕ Support the project
 

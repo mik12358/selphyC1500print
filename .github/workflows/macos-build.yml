@@ -286,7 +286,7 @@ jobs:
           } | cut -c1-300 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')
           echo "::notice title=swift test summary (window tests)::${body}"
       - name: Render window snapshots (for design review; never fails the build)
-        if: ${{ !cancelled() && (github.ref == 'refs/heads/next' || github.event_name == 'pull_request') }}
+        if: ${{ !cancelled() && (github.ref == 'refs/heads/next' || github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && !inputs.release)) }}
         continue-on-error: true
         run: |
           mkdir -p "$RUNNER_TEMP/snapshots"
@@ -294,7 +294,7 @@ jobs:
           body=$( { tail -25 "$RUNNER_TEMP/snap.log"; ls -la "$RUNNER_TEMP/snapshots"; } | cut -c1-240 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')
           echo "::notice title=window snapshots::${body}"
       - name: Upload window snapshots
-        if: ${{ !cancelled() && (github.ref == 'refs/heads/next' || github.event_name == 'pull_request') }}
+        if: ${{ !cancelled() && (github.ref == 'refs/heads/next' || github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && !inputs.release)) }}
         uses: actions/upload-artifact@v7
         with:
           name: window-snapshots
@@ -302,8 +302,9 @@ jobs:
           if-no-files-found: ignore
       - name: Publish window snapshots to the ui-snapshots branch (design review of next)
         # The artifact storage is not reachable from every review environment; the branch is.
-        # One commit, replaced on every push of next: the branch never grows.
-        if: ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/next' }}
+        # One commit, replaced on every push of next: the branch never grows. A check started by
+        # hand on another branch publishes to ui-snapshots-review instead (feature branches).
+        if: ${{ !cancelled() && ((github.event_name == 'push' && github.ref == 'refs/heads/next') || (github.event_name == 'workflow_dispatch' && !inputs.release && github.ref != 'refs/heads/next')) }}
         continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
@@ -313,13 +314,15 @@ jobs:
           ls "$dir"/*.png >/dev/null 2>&1 || exit 0
           work="$RUNNER_TEMP/ui-snapshots"
           rm -rf "$work"; mkdir -p "$work"; cp "$dir"/*.png "$work"/
+          cp "$dir"/*.jpg "$work"/ 2>/dev/null || true
           cd "$work"
-          printf 'Window snapshots rendered by CI from %s (next), for design review. Replaced on every push.\n' "$GITHUB_SHA" > README.md
-          git init -q -b ui-snapshots
+          if [ "$GITHUB_EVENT_NAME" = push ]; then target=ui-snapshots; else target=ui-snapshots-review; fi
+          printf 'Window snapshots rendered by CI from %s (%s), for design review. Replaced on every run.\n' "$GITHUB_SHA" "$GITHUB_REF_NAME" > README.md
+          git init -q -b "$target"
           git add -A
           git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
             commit -q -m "Window snapshots of ${GITHUB_SHA::7}"
-          git push -q -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" HEAD:refs/heads/ui-snapshots
+          git push -q -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" HEAD:"refs/heads/$target"
 
 
   large-images:
