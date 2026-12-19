@@ -117,6 +117,63 @@ final class PhotoPrismLibraryTests: XCTestCase {
         XCTAssertNil(library.browse)
     }
 
+    func testPhotosAddedInPhotoPrismAppearWithoutReconnecting() async throws {
+        let (library, _, _) = try makeLibrary()
+        library.connect()
+        await wait { library.connection != .connecting && library.datesRead == nil && !library.isLoadingPhotos }
+        library.browse = .album("a-trip")
+        await wait { !library.isLoadingPhotos }
+        XCTAssertEqual(library.photos.map(\.uid), ["p-raw", "p-jpeg"])
+        let raw = library.photos[0]
+        library.toggleMark(raw)
+        // Nothing changed: nothing is read again.
+        library.checkForChanges()
+        await wait { !library.isChecking }
+        XCTAssertEqual(library.photos.map(\.uid), ["p-raw", "p-jpeg"])
+
+        // A photo uploaded to the album in PhotoPrism: the album's count and date change.
+        FakePhotoPrism.change {
+            FakePhotoPrism.photos["p-new"] = ["UID": "p-new", "TakenAtLocal": "2025-08-15T18:00:00Z", "CreatedAt": "2026-12-19T08:00:00Z",
+                                              "Width": 1600, "Height": 1200, "Hash": "h-new", "FileName": "2025/new.jpg", "Type": "image",
+                                              "Files": [["Name": "2025/new.jpg", "Root": "/", "Hash": "h-new", "MediaType": "image",
+                                                         "Primary": true, "Width": 1600, "Height": 1200]]]
+            FakePhotoPrism.members["a-trip"]?.append("p-new")
+            FakePhotoPrism.albums[0]["PhotoCount"] = 3
+            FakePhotoPrism.albums[0]["UpdatedAt"] = "2026-12-19T08:00:00Z"
+        }
+        library.checkForChanges()
+        await wait { library.photos.count == 3 && !library.isChecking }
+        XCTAssertEqual(library.photos.map(\.uid), ["p-new", "p-raw", "p-jpeg"], "read again, quietly")
+        XCTAssertFalse(library.isLoadingPhotos)
+        XCTAssertTrue(library.isMarked(raw), "the marks stay")
+        let trip = try XCTUnwrap(library.album("a-trip"))
+        XCTAssertEqual(trip.photoCount, 3)
+        XCTAssertEqual(library.date(of: trip), PhotoPrismDates.parse("2025-08-15T18:00:00Z"), "the album's date read again")
+
+        // A photo added to the library only: All photos shows it at the next look.
+        library.browse = .all
+        await wait { !library.isLoadingPhotos }
+        XCTAssertEqual(library.photos.count, 4)
+        FakePhotoPrism.change {
+            FakePhotoPrism.photos["p-late"] = ["UID": "p-late", "TakenAtLocal": "2025-09-01T10:00:00Z", "CreatedAt": "2026-12-19T09:00:00Z",
+                                               "Hash": "h-late", "FileName": "late.jpg", "Type": "image",
+                                               "Files": [["Name": "late.jpg", "Root": "/", "Hash": "h-late", "MediaType": "image", "Primary": true]]]
+        }
+        library.checkForChanges()
+        await wait { library.photos.count == 5 && !library.isChecking }
+        XCTAssertEqual(library.photos.first?.uid, "p-late")
+
+        // An album removed in PhotoPrism leaves the sidebar; browsing it goes back to All photos.
+        library.browse = .album("a-iphone")
+        await wait { !library.isLoadingPhotos }
+        FakePhotoPrism.change { FakePhotoPrism.albums.removeAll { $0["UID"] as? String == "a-iphone" } }
+        library.checkForChanges()
+        await wait { library.browse == .all && !library.isLoadingPhotos && !library.isChecking }
+        XCTAssertNil(library.album("a-iphone"))
+        XCTAssertEqual(library.browse, .all)
+        XCTAssertEqual(library.photos.count, 5)
+    }
+
     func testTheOriginalsAreDownloadedOnceAndARawPrintsItsJPEG() async throws {
         let (library, _, _) = try makeLibrary()
         library.connect()

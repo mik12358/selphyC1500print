@@ -133,6 +133,14 @@ final class PhotoPrismLibrary {
 
     private var connectTask: Task<Void, Never>?
     private var photosTask: Task<Void, Never>?
+    /// Looking for new or removed photos and albums (`checkForChanges`); `checkGeneration` tells
+    /// a check that a newer connection replaced it.
+    private var checkTask: Task<Void, Never>?
+    private var checkGeneration = 0
+    /// What the library held at the last look (nil: not read yet).
+    private var libraryMark: PhotoPrismLibraryMark?
+    /// How often the app looks for changes while PhotoPrism is shown and the app is in front.
+    static let checkInterval: Duration = .seconds(120)
     let thumbnails: PhotoPrismThumbnails
 
     /// One session for every request to PhotoPrism: no shared cache (the app keeps the thumbnails).
@@ -203,6 +211,7 @@ final class PhotoPrismLibrary {
     func connect() {
         connectTask?.cancel()
         photosTask?.cancel()
+        stopChecking()
         client = nil
         config = nil
         guard let password = appPassword, !settings.photoPrismAddress.isEmpty else {
@@ -233,6 +242,8 @@ final class PhotoPrismLibrary {
                 catalogue.albums = albums
                 catalogue.dropMissing()
                 self.catalogue = catalogue
+                libraryMark = try? await client.libraryMark()
+                guard !Task.isCancelled else { return }
                 connection = .connected(version: config.version)
                 // An album gone from the server, or nothing browsed yet: All photos (setting it reads them).
                 if case .album(let uid) = browse, !albums.contains(where: { $0.uid == uid }) {
@@ -253,6 +264,7 @@ final class PhotoPrismLibrary {
 
     private func forgetServer() {
         root = nil
+        libraryMark = nil
         catalogue = PhotoPrismCatalogue()
         browse = nil
         photos = []
@@ -271,6 +283,62 @@ final class PhotoPrismLibrary {
 
     /// Reads the albums again (new albums, new photos).
     func refresh() { connect() }
+
+    /// Whether a look for changes is under way.
+    var isChecking: Bool { checkTask != nil }
+
+    private func stopChecking() {
+        checkTask?.cancel()
+        checkTask = nil
+        checkGeneration += 1
+    }
+
+    /// The app came to the front: looks for changes, or connects again after a failure (the
+    /// server may be back).
+    func becameActive() {
+        switch connection {
+        case .failed: connectIfNeeded()
+        case .connected: checkForChanges()
+        case .notSet, .connecting: break
+        }
+    }
+
+    /// Looks, quietly, for photos and albums added, changed or removed on the server since the
+    /// last look: three light requests (the configuration, the photo added last, the albums).
+    /// Only what changed is read again: the albums' list and the dates of the albums changed,
+    /// and the photos shown when their album (or, in *All photos*, the library) changed, which
+    /// replace those on screen when read, keeping the marks and the place in the grid. A failure
+    /// shows nothing: the next look tries again.
+    func checkForChanges() {
+        guard case .connected = connection, let client, let root, checkTask == nil,
+              datesRead == nil, !isLoadingPhotos else { return }
+        let generation = checkGeneration
+        checkTask = Task {
+            defer { if checkGeneration == generation { checkTask = nil } }
+            guard let mark = try? await client.libraryMark(), let albums = try? await client.allAlbums(),
+                  !Task.isCancelled, checkGeneration == generation, self.root == root else { return }
+            if mark.config.previewToken != config?.previewToken || mark.config.downloadToken != config?.downloadToken {
+                config = mark.config
+            }
+            var reload = false
+            if albums != catalogue.albums {
+                let before = Dictionary(catalogue.albums.map { ($0.uid, $0) }, uniquingKeysWith: { a, _ in a })
+                catalogue.albums = albums
+                catalogue.dropMissing()
+                if case .album(let uid) = browse {
+                    if let now = albums.first(where: { $0.uid == uid }) {
+                        reload = before[uid].map { $0.updatedAt != now.updatedAt || $0.photoCount != now.photoCount } ?? true
+                    } else {
+                        browse = .all   // the album is gone: every photo (setting it reads them)
+                    }
+                }
+            }
+            if browse == .all, mark != libraryMark { reload = true }
+            libraryMark = mark
+            if reload, !isLoadingPhotos { loadPhotos(quietly: true) }
+            await readAlbumDates(client: client, root: root)
+        }
+    }
 
     /// What a test of the address and password found.
     enum TestOutcome: Equatable {
@@ -372,8 +440,9 @@ final class PhotoPrismLibrary {
     var shownCount: Int { groups.reduce(0) { $0 + $1.photos.count } }
 
     /// Reads the photos of what is browsed (the marked ones are already here), shown page by
-    /// page as they arrive.
-    func loadPhotos() {
+    /// page as they arrive. `quietly`: the photos on screen stay until the new list is read
+    /// (no progress shown, an error leaves them as they are).
+    func loadPhotos(quietly: Bool = false) {
         photosTask?.cancel()
         guard let client, let browse, browse != .marked else {
             isLoadingPhotos = false
@@ -381,20 +450,24 @@ final class PhotoPrismLibrary {
             return
         }
         let album: String? = if case .album(let uid) = browse { uid } else { nil }
-        isLoadingPhotos = true
-        photosError = nil
+        if !quietly {
+            isLoadingPhotos = true
+            photosError = nil
+        }
         let order = photoOrder
         photosTask = Task {
             do {
-                let photos = try await client.allPhotos(album: album, order: order) { [weak self] partial in
+                let progress: (@Sendable ([PhotoPrismPhoto]) async -> Void)? = quietly ? nil : { [weak self] partial in
                     await self?.received(partial, for: browse)
                 }
+                let photos = try await client.allPhotos(album: album, order: order, received: progress)
                 guard !Task.isCancelled, self.browse == browse else { return }
-                self.photos = photos
+                if photos != self.photos { self.photos = photos }
+                photosError = nil
                 isLoadingPhotos = false
             } catch is CancellationError {
             } catch {
-                guard !Task.isCancelled, self.browse == browse else { return }
+                guard !quietly, !Task.isCancelled, self.browse == browse else { return }
                 photosError = Self.describe(error)
                 isLoadingPhotos = false
             }

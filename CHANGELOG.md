@@ -19,6 +19,8 @@ checklist in `Documentation/RELEASE.md` is fully ticked.
   click marks them (a temporary tag for the session, *Only marked*, *Marked photos*), *Add to
   print* downloads the originals (PhotoPrism's JPEG for a RAW), three at a time, and adds them to
   the list. Photos newest first by default; large albums appear page by page as they are read.
+  Photos and albums added or removed in PhotoPrism appear by themselves (a light check every two
+  minutes and when the app comes to the front; only what changed is read again).
   Read only. Tested against a real PhotoPrism in a new CI job.
 
 ### Changed

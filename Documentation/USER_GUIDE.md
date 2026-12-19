@@ -408,6 +408,13 @@ can browse it and download the photos to print.
   the day they were taken, **newest first** (as in PhotoPrism) or **oldest first**; the slider
   changes their size. A large album shows its first photos at once while the rest are read
   (*reading…* beside the number of photos); after an error, **Try Again** reads them again.
+- **New photos appear by themselves.** While PhotoPrism is shown, the app looks for photos and
+  albums added, changed or removed every two minutes and whenever you come back to the app, and
+  reads again only what changed: the album list, the dates of the albums changed, and the photos
+  on screen if their album (or, in *All photos*, the library) changed. The grid stays where it
+  is and the marks stay. The button with the circular arrows at the bottom of the sidebar reads
+  everything again at once. Photos copied by hand into PhotoPrism's originals folder appear only
+  after PhotoPrism has indexed them.
 - **Mark the photos to print.** A click marks a photo (a tick and a blue border) or takes the mark
   off; **Mark the day** marks every photo of a day. The marks are a temporary tag for this
   session: they stay while you browse other albums, **Only marked** shows only the marked photos

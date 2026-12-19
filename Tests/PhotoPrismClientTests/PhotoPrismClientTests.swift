@@ -276,6 +276,32 @@ final class PhotoPrismClientTests: XCTestCase {
         }
     }
 
+    func testTheLibraryMarkChangesWhenPhotosAreAddedOrRemoved() async throws {
+        nonisolated(unsafe) var latest = "p1", photos = 10, token = "d1"
+        StubProtocol.handler = { request in
+            if request.url!.path.hasSuffix("/config") {
+                return self.json(["version": "v", "previewToken": "p", "downloadToken": token,
+                                  "count": ["photos": photos, "files": photos, "albums": 2, "people": 0]])
+            }
+            XCTAssertEqual(self.query(request)["order"], "added")
+            XCTAssertEqual(self.query(request)["count"], "1")
+            return self.json([["UID": latest]], headers: ["X-Count": "1"])
+        }
+        let first = try await client().libraryMark()
+        XCTAssertEqual(first.latestAdded, "p1")
+        XCTAssertEqual(first.config.counts["photos"], 10)
+        token = "d2"
+        let restarted = try await client().libraryMark()
+        XCTAssertEqual(restarted, first, "new tokens alone are no change")
+        XCTAssertEqual(restarted.config.downloadToken, "d2")
+        latest = "p2"
+        let added = try await client().libraryMark()
+        XCTAssertNotEqual(added, first, "a photo added")
+        photos = 9
+        let removed = try await client().libraryMark()
+        XCTAssertNotEqual(removed, added, "a photo removed")
+    }
+
     func testAllPhotosReportEachPageAsItArrives() async throws {
         StubProtocol.handler = { request in
             let offset = Int(self.query(request)["offset"]!)!

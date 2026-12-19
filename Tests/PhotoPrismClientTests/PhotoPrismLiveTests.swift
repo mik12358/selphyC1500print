@@ -31,6 +31,12 @@ final class PhotoPrismLiveTests: XCTestCase {
         XCTAssertFalse(config.previewToken.isEmpty)
         XCTAssertFalse(config.downloadToken.isEmpty)
         print("PhotoPrism version: \(config.version)")
+        // What the app compares every few minutes to notice photos added or removed.
+        let mark = try await client.libraryMark()
+        XCTAssertNotNil(mark.latestAdded)
+        XCTAssertGreaterThan(mark.config.counts["photos"] ?? 0, 0)
+        let again = try await client.libraryMark()
+        XCTAssertEqual(again, mark, "nothing changed")
     }
 
     func testAWrongPasswordIsRefused() async throws {

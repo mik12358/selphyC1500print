@@ -25,16 +25,26 @@ final class FakePhotoPrism: URLProtocol {
         lock.withLock {
             downloads = []
             downloadToken = "down"
+            albums = initialAlbums
+            photos = initialPhotos
+            members = initialMembers
         }
     }
 
-    nonisolated(unsafe) static let albums: [[String: Any]] = [
+    /// Changes the library as PhotoPrism would (photos uploaded, albums edited), under the lock.
+    static func change(_ body: () -> Void) { lock.withLock(body) }
+
+    nonisolated(unsafe) static var albums = initialAlbums
+    nonisolated(unsafe) static var photos = initialPhotos
+    nonisolated(unsafe) static var members = initialMembers
+
+    nonisolated(unsafe) static let initialAlbums: [[String: Any]] = [
         ["UID": "a-trip", "Title": "250601 - Viaggio", "Thumb": "h-jpeg", "PhotoCount": 2, "UpdatedAt": "2026-12-18T19:03:27Z", "Year": 0],
         ["UID": "a-iphone", "Title": "250704 - iPhone", "Thumb": "h-heic-jpg", "PhotoCount": 2, "UpdatedAt": "2026-12-18T19:03:27Z", "Year": 0],
         ["UID": "a-empty", "Title": "Vuoto", "Thumb": "", "PhotoCount": 0, "UpdatedAt": "2026-12-18T19:03:27Z", "Year": 0]
     ]
 
-    nonisolated(unsafe) static let photos: [String: [String: Any]] = [
+    nonisolated(unsafe) static let initialPhotos: [String: [String: Any]] = [
         "p-jpeg": ["UID": "p-jpeg", "TakenAtLocal": "2025-06-01T10:00:00Z", "Width": 1600, "Height": 1200, "Hash": "h-jpeg",
                    "FileName": "2025/trip/img00.jpg", "Type": "image",
                    "Files": [["Name": "2025/trip/img00.jpg", "Root": "/", "Hash": "h-jpeg", "MediaType": "image", "Primary": true, "Width": 1600, "Height": 1200]]],
@@ -50,7 +60,7 @@ final class FakePhotoPrism: URLProtocol {
                     "Files": [["Name": "clip.mp4", "Root": "/", "Hash": "h-video", "MediaType": "video"]]]
     ]
 
-    static let members: [String: [String]] = ["a-trip": ["p-jpeg", "p-raw"], "a-iphone": ["p-heic", "p-video"], "a-empty": []]
+    static let initialMembers: [String: [String]] = ["a-trip": ["p-jpeg", "p-raw"], "a-iphone": ["p-heic", "p-video"], "a-empty": []]
 
     /// A small JPEG (thumbnails, and the downloaded "originals").
     static let jpeg: Data = {
@@ -89,7 +99,8 @@ final class FakePhotoPrism: URLProtocol {
         let path = components.path
         if path == "/api/v1/status" { return json(["status": "operational"]) }
         if path == "/api/v1/config" {
-            return authorised ? json(["version": "261029-fake", "previewToken": "prev", "downloadToken": downloadToken]) : json(["version": "261029-fake"])
+            return authorised ? json(["version": "261029-fake", "previewToken": "prev", "downloadToken": downloadToken,
+                                      "count": ["photos": photos.count, "albums": albums.count]]) : json(["version": "261029-fake"])
         }
         if path.hasPrefix("/api/v1/t/") {
             return path.contains("/prev/") ? (200, jpeg, ["Content-Type": "image/jpeg"]) : (403, Data(), [:])
@@ -107,7 +118,12 @@ final class FakePhotoPrism: URLProtocol {
         if path == "/api/v1/photos" {
             var uids = query["s"].map { members[$0] ?? [] } ?? Array(photos.keys)
             let taken = { (uid: String) in photos[uid]?["TakenAtLocal"] as? String ?? "" }
-            uids.sort { query["order"] == "newest" ? taken($0) > taken($1) : taken($0) < taken($1) }
+            let added = { (uid: String) in photos[uid]?["CreatedAt"] as? String ?? "" }
+            switch query["order"] {
+            case "newest": uids.sort { taken($0) > taken($1) }
+            case "added": uids.sort { (added($0), $0) > (added($1), $1) }
+            default: uids.sort { taken($0) < taken($1) }
+            }
             let offset = Int(query["offset"] ?? "0") ?? 0, count = Int(query["count"] ?? "100") ?? 100
             let page = Array(uids.dropFirst(offset).prefix(count))
             return json(page.compactMap { photos[$0] }, ["X-Count": String(page.count)])

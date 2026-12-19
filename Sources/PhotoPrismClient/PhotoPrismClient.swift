@@ -92,6 +92,25 @@ public enum PhotoPrismPhotoOrder: String, Sendable, CaseIterable {
     case oldest, newest
 }
 
+/// A mark of the whole library's content: when it changes, photos were added or removed.
+public struct PhotoPrismLibraryMark: Equatable, Sendable {
+    static let countedKeys = ["photos", "videos", "files", "archived", "private", "hidden"]
+
+    public var latestAdded: String?
+    public var counts: [Int?]
+    /// The configuration read with it (fresh tokens).
+    public var config: PhotoPrismConfig
+
+    public init(latestAdded: String?, counts: [Int?], config: PhotoPrismConfig) {
+        self.latestAdded = latestAdded
+        self.counts = counts
+        self.config = config
+    }
+
+    /// Equal when the library holds the same photos (the tokens do not count).
+    public static func == (a: Self, b: Self) -> Bool { a.latestAdded == b.latestAdded && a.counts == b.counts }
+}
+
 /// The PhotoPrism REST API (/api/v1), read only: the app never changes anything on the server.
 /// Authenticated by an app password sent as a bearer token; the preview and download tokens come
 /// from /config.
@@ -234,6 +253,16 @@ public final class PhotoPrismClient: Sendable {
     public func newestPhotoDate(album: String) async throws -> Date? {
         let page = try await photos(album: album, order: .newest, offset: 0, count: 1)
         return page.photos.first?.takenDate
+    }
+
+    /// What changes when photos are added to or removed from the library: the photo added last
+    /// (`order=added`) and the numbers of photos, files and archived or private photos. Two
+    /// light requests, to look for changes every few minutes.
+    public func libraryMark() async throws -> PhotoPrismLibraryMark {
+        let config = try await config()
+        let (data, _) = try await send(request(url("photos", [("count", "1"), ("offset", "0"), ("merged", "true"), ("order", "added")])))
+        let latest = try decode([PhotoPrismPhoto].self, data).first?.uid
+        return PhotoPrismLibraryMark(latestAdded: latest, counts: PhotoPrismLibraryMark.countedKeys.map { config.counts[$0] }, config: config)
     }
 
     /// A thumbnail: "tile_224" or "tile_500" (square), "fit_720", "fit_1280"... The token is in the

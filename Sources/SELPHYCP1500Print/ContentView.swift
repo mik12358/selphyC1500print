@@ -231,7 +231,12 @@ struct ContentView: View {
         .task(id: selectedPhotos) { await loadPhotoSizes() }
         // Connects to PhotoPrism the first time its albums are shown (not at launch: the local
         // network permission is asked only of those who use it).
-        .task(id: showsPhotoPrism) { if showsPhotoPrism { photoPrism?.connectIfNeeded() } }
+        // While shown, looks for photos added or removed in PhotoPrism every two minutes and
+        // whenever the app comes to the front (only what changed is read again).
+        .task(id: showsPhotoPrism) { await followPhotoPrism() }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            if showsPhotoPrism { photoPrism?.becameActive() }
+        }
         .onChange(of: IncomingPhotos.shared.deliveries) { takeIncomingPhotos() }
         .onChange(of: currentPhoto) { publishSelection() }
         .onChange(of: selection.selected) { followSelection() }
@@ -870,6 +875,15 @@ struct ContentView: View {
     }
 
     /// Whether the sidebar and the detail show the PhotoPrism library.
+    private func followPhotoPrism() async {
+        guard showsPhotoPrism, let photoPrism else { return }
+        photoPrism.connectIfNeeded()
+        while !Task.isCancelled {
+            try? await Task.sleep(for: PhotoPrismLibrary.checkInterval)
+            if !Task.isCancelled, NSApplication.shared.isActive { photoPrism.checkForChanges() }
+        }
+    }
+
     private var showsPhotoPrism: Bool { photoPrism != nil && sidebarSource == .photoPrism }
 
     /// The originals downloaded from PhotoPrism join the list, and the window goes back to it.

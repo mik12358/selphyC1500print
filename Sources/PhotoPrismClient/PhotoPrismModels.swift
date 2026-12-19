@@ -212,15 +212,19 @@ public struct PhotoPrismConfig: Codable, Equatable, Sendable {
     public var previewToken: String
     /// In the download URLs of the originals.
     public var downloadToken: String
+    /// How many photos, files, albums... the library holds ("photos", "files", "archived"...):
+    /// part of what tells that photos were added or removed.
+    public var counts: [String: Int]
 
-    public init(version: String = "", previewToken: String, downloadToken: String) {
+    public init(version: String = "", previewToken: String, downloadToken: String, counts: [String: Int] = [:]) {
         self.version = version
         self.previewToken = previewToken
         self.downloadToken = downloadToken
+        self.counts = counts
     }
 
     enum CodingKeys: String, CodingKey {
-        case version, previewToken, downloadToken
+        case version, previewToken, downloadToken, counts = "count"
     }
 
     public init(from decoder: Decoder) throws {
@@ -228,6 +232,7 @@ public struct PhotoPrismConfig: Codable, Equatable, Sendable {
         version = try c.decodeIfPresent(String.self, forKey: .version) ?? ""
         previewToken = try c.decodeIfPresent(String.self, forKey: .previewToken) ?? ""
         downloadToken = try c.decodeIfPresent(String.self, forKey: .downloadToken) ?? ""
+        counts = (try? c.decodeIfPresent([String: Int].self, forKey: .counts)) ?? [:]
     }
 }
 
