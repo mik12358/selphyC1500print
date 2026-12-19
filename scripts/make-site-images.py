@@ -1,0 +1,107 @@
+#!/usr/bin/env python3
+"""Prepares the pictures of the showcase page (docs/, published with GitHub Pages).
+
+    python3 scripts/make-site-images.py <window snapshots folder>
+
+The snapshots folder is the content of the branch `ui-snapshots` (see CLAUDE.md), which holds the
+window snapshots and the frame sheets (readme-frame-*.jpg) rendered by the CI on macOS.
+
+What it writes in docs/images:
+- proof-<photo>-without.jpg / -with.jpg: the predicted print of each test picture without and with
+  the correction, as the app's soft proof computes it from the printer profile: without
+  correction the photo's pixels are read as the printer's own RGB; with correction they are first
+  converted from the photo's profile to the printer profile (Perceptual, black point
+  compensation). Both are then shown in sRGB through the printer profile (Relative colorimetric).
+  It is a model of the print, not a photograph of one, and the page says so.
+- frame-<n>.jpg: one sheet of each frame, scaled down for the frames strip.
+- the screenshots the page shows, copied from Documentation/images and the snapshots folder.
+- icon.png: the app icon, from Packaging/AppIcon.icns.
+"""
+import io
+import shutil
+import sys
+from pathlib import Path
+
+from PIL import Image, ImageCms
+
+ROOT = Path(__file__).resolve().parent.parent
+OUT = ROOT / "docs" / "images"
+SNAP = Path(sys.argv[1]) if len(sys.argv) > 1 else None
+
+PHOTOS = ["landscape", "portrait-flowers", "market", "portrait-leaves"]
+FRAMES = [
+    "01-polaroid-portrait-leaves", "07-stampPostmark-landscape", "09-film-market",
+    "13-calendar-landscape", "03-typewriter-portrait-flowers", "08-mat-market",
+    "17-greenGold-portrait-leaves", "05-stamp-portrait-flowers", "10-deckle-landscape",
+    "18-birthday-portrait-flowers", "11-album-market", "02-classic-landscape",
+    "14-holly-landscape", "12-washi-portrait-leaves", "06-stampValue-market",
+    "15-snowflakes-portrait-flowers", "04-dateOnly-landscape", "16-candyCane-market",
+    "19-valentine-portrait-leaves",
+]
+SCREENSHOTS = {  # name on the page: (source folder, file)
+    "main-window.png": ("doc", "main-window.png"),
+    "sheets.png": ("doc", "sheets.png"),
+    "statistics.png": ("doc", "statistics.png"),
+    "photoprism.png": ("doc", "photoprism.png"),
+    "print-queue.png": ("snap", "11b-print-queue-grey.png"),
+    "validation.png": ("snap", "16-validation-reference-grey.png"),
+}
+
+
+def save_jpeg(image, path, quality=84):
+    image.save(path, quality=quality, optimize=True, progressive=True)
+
+
+def proofs():
+    printer = ImageCms.ImageCmsProfile(str(ROOT / "ICC-Profile165-CP1500c.icc"))
+    srgb = ImageCms.ImageCmsProfile(ImageCms.createProfile("sRGB"))
+    perceptual = ImageCms.Intent.PERCEPTUAL
+    relative = ImageCms.Intent.RELATIVE_COLORIMETRIC
+    show = ImageCms.buildTransform(printer, srgb, "RGB", "RGB", relative)
+    for name in PHOTOS:
+        photo = Image.open(ROOT / "Packaging" / "TestPhotos" / f"{name}.png")
+        embedded = photo.info.get("icc_profile")
+        source = ImageCms.ImageCmsProfile(io.BytesIO(embedded)) if embedded else srgb
+        photo = photo.convert("RGB")
+        correct = ImageCms.buildTransform(source, printer, "RGB", "RGB", perceptual,
+                                          flags=ImageCms.Flags.BLACKPOINTCOMPENSATION)
+        without = ImageCms.applyTransform(photo, show)
+        corrected = ImageCms.applyTransform(ImageCms.applyTransform(photo, correct), show)
+        for tag, image in (("without", without), ("with", corrected)):
+            if image.width > 1500:
+                image = image.resize((1500, round(1500 * image.height / image.width)), Image.LANCZOS)
+            save_jpeg(image, OUT / f"proof-{name}-{tag}.jpg")
+
+
+def frames():
+    for index, name in enumerate(FRAMES, 1):
+        sheet = Image.open(SNAP / f"readme-frame-{name}.jpg").convert("RGB")
+        # A landscape photo is laid out on a landscape sheet, which the printer raster turns a
+        # quarter turn: turn it back so the photo stands upright (the calendar stays portrait).
+        if not name.endswith("portrait-leaves") and "calendar" not in name:
+            sheet = sheet.rotate(-90, expand=True)
+        height = 700  # the strip shows every sheet at the same height, landscape or portrait
+        sheet = sheet.resize((round(height * sheet.width / sheet.height), height), Image.LANCZOS)
+        save_jpeg(sheet, OUT / f"frame-{index:02d}.jpg", 82)
+
+
+def screenshots():
+    for target, (folder, name) in SCREENSHOTS.items():
+        base = ROOT / "Documentation" / "images" if folder == "doc" else SNAP
+        shutil.copyfile(base / name, OUT / target)
+
+
+def icon():
+    image = Image.open(ROOT / "Packaging" / "AppIcon.icns")
+    image.convert("RGBA").resize((256, 256), Image.LANCZOS).save(OUT / "icon.png", optimize=True)
+
+
+if __name__ == "__main__":
+    OUT.mkdir(parents=True, exist_ok=True)
+    proofs()
+    icon()
+    if SNAP:
+        frames()
+        screenshots()
+    else:
+        print("No snapshots folder given: frames and screenshots not updated.")
