@@ -30,7 +30,7 @@ The app is free. If it gives you better prints, a coffee helps keep it going. â˜
 - **Photos from other apps and from the iPhone.** Send them from the Share menu of Photos, the
   Finder, Preview or Safari, open them with the app from the Finder, or let the photos you AirDrop
   from the iPhone join the list by themselves (Settings > Files > AirDrop).
-- **Photos from your PhotoPrism** (1.3 branch). Browse the albums of your own PhotoPrism server on
+- **Photos from your PhotoPrism.** Browse the albums of your own PhotoPrism server on
   the local network in the sidebar, mark the photos to print and add their originals to the list,
   with the title, place and date PhotoPrism knows ready in the captions and postmark; the photos
   already printed carry a printer mark.

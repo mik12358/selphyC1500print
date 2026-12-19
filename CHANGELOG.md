@@ -5,7 +5,10 @@ checklist in `Documentation/RELEASE.md` is fully ticked.
 
 ## [Unreleased]
 
-### Added (1.3 branch)
+## [1.3.0] - 2026-12-19
+Photos from your PhotoPrism on the local network (albums, marks, originals, captions and places filled in, printed mark, automatic refresh), the resolution of each photo on the sheet, and *Repeat each photo* for two or four copies per sheet.
+
+### Added
 - **Resolution on the sheet**: the inspector shows the photo's pixels per inch on the place it
   prints on now (photos per sheet, white border, Fit or Fill, frame), and the list marks
   *Low resolution* the photos under 200 pixels per inch (enlarged more than 1.5 times).
@@ -28,7 +31,7 @@ checklist in `Documentation/RELEASE.md` is fully ticked.
 
 ### Changed
 - README: a *Printing* chapter with the settings for the printer and the print dialog (owner request).
-- CI (1.3 branch, 2026-12-19): the PhotoPrism job counts for releases and for reusing a verified
+- CI (2026-12-19): the PhotoPrism job counts for releases and for reusing a verified
   commit and tests against a fixed PhotoPrism version, while a weekly workflow tries the newest
   PhotoPrism and opens an issue if it breaks the client.
 

@@ -387,7 +387,7 @@ made with ArgyllCMS from such a scan (`colprof -as`) and chosen in the assistant
 check 2.8 ΔE00). A profile applied inside VueScan works only if VueScan made it (Profile scanner).
 Let prints rest 24 hours before scanning.
 
-### Photos from PhotoPrism (1.3 branch)
+### Photos from PhotoPrism
 
 If you keep your photos in [PhotoPrism](https://www.photoprism.app) on your local network, the app
 can browse it and download the photos to print.
