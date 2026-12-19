@@ -1,4 +1,4 @@
-# SELPHY CP1500 Print
+# SELPHY CP1500 Print: true-colour photo printing for your Mac
 
 **Better colour from your Canon SELPHY CP1500, straight from your Mac, your iPhone or your PhotoPrism.**
 
