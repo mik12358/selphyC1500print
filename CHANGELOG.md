@@ -5,6 +5,13 @@ checklist in `Documentation/RELEASE.md` is fully ticked.
 
 ## [Unreleased]
 
+### Added
+- Website (owner request): a showcase page for GitHub Pages in `docs/`
+  (https://mik12358.github.io/selphyC1500print/), with a before/after of the predicted print,
+  the features, the frames and how to get started; the README links to it.
+  `scripts/make-site-images.py` makes its pictures from the test photos, the printer profile and
+  the window snapshots.
+
 ## [1.3.1] - 2026-12-19
 PhotoPrism more robust: downloads of photos with the same name, Stop, the larger view and album dates; README for 1.3.
 

@@ -9,6 +9,7 @@ processing, shows you on screen what the print will look like, and sends it to t
 at the printer's native 300 dpi, without rescaling or converting it again.
 
 [**Download the latest version**](https://github.com/mik12358/selphyC1500print/releases) ·
+[Website](https://mik12358.github.io/selphyC1500print/) ·
 [User guide](Documentation/USER_GUIDE.md)
 
 <a href="https://buymeacoffee.com/mich12358"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy me a coffee" height="50"></a>
