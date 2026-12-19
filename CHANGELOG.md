@@ -5,6 +5,9 @@ checklist in `Documentation/RELEASE.md` is fully ticked.
 
 ## [Unreleased]
 
+## [1.3.1] - 2026-12-19
+PhotoPrism more robust: downloads of photos with the same name, Stop, the larger view and album dates; README for 1.3.
+
 ### Changed
 - README for 1.3 (owner request): PhotoPrism in the sidebar, *Repeat each photo* and the
   resolution warning, with a screenshot of PhotoPrism and a gallery of the frames. Both are made
