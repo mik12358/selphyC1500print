@@ -197,7 +197,7 @@ final class PrintQueueModel {
             if refitted {
                 line += " " + tr("The paper chosen is not the one the sheet was made for: the whole sheet was fitted into it.")
             }
-            if let warning = outcome.paperScalingWarning {
+            if let warning = outcome.printWarning {
                 report(line + " " + warning, .warning)
                 return
             }

@@ -160,7 +160,9 @@ All figures are predictions of the profile's model computed on a reduced copy, n
 **Print…** opens the macOS print dialog for the corrected copies. The app proposes the SELPHY and
 its **borderless Postcard (100 × 148 mm)**, and remembers the printer and paper you choose there
 for the next time, except the Postcard with a border: on the SELPHY the borderless Postcard is
-proposed again at every print (the print dialog of macOS 27 does not show the paper chosen). Leave
+proposed again at every print (the print dialog of macOS 27 does not show the paper chosen). If a
+sheet still goes to the SELPHY on the Postcard with a border, the app says so when printing ends:
+the SELPHY prints that paper off-centre, so print it again on the borderless Postcard. Leave
 scaling and any colour option off, and in particular *Paper Handling > Scale to fit paper size*:
 the app turns it off before every print, and if it is turned on in the dialog the app turns it off
 again and says so, because macOS would enlarge the sheet and move it towards one corner. On the printer, switch **Image

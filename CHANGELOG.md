@@ -21,6 +21,17 @@ checklist in `Documentation/RELEASE.md` is fully ticked.
   non-commercial use in this app only); LittleCMS and the test pictures keep their own licences.
   The README has a License chapter and the website's footer links to it.
 
+### Fixed
+- Printing off-centre on the SELPHY (owner's print, 2026-12-20): the borderless Postcard was never
+  actually selected. The app set the paper by the name "Postcard.Fullbleed", which macOS does not
+  know (it names that paper "Postcard-fullbleed"), and macOS silently kept the Postcard *with a
+  border*: every sheet since 1.2.6 went out on it (the history records paper "Postcard", area
+  1121 x 1660), and the SELPHY printed it moved towards the right and the bottom. Setting the right
+  name did not help either: macOS kept the Postcard it had because both have the same size. The
+  paper is now selected through a page format made from the printer's own paper, checked in CI on
+  a print queue made from the owner's CP1500 PPD (`Tests/Fixtures`). A sheet that still goes to a
+  SELPHY on the Postcard with a border now ends with a warning.
+
 ### Changed
 - CI: a push that changes only `LICENSE` also runs only the quick checks.
 - CI: a push that changes only documentation or the showcase site (now including `docs/` and

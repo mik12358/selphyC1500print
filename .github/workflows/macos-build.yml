@@ -165,9 +165,15 @@ jobs:
       # The very large image tests at 2400 x 1600 here: the same full-resolution path for a sixth
       # of the work. At full camera size (24 MP) they run in the job "large-images".
       SELPHY_LARGE_IMAGES: reduced
+      # A print queue made from the SELPHY's PPD is set up below: the paper selection is tested on it.
+      SELPHY_TEST_PRINT_QUEUE: '1'
     steps:
       - name: Check out repository
         uses: actions/checkout@v7
+      - name: Set up a print queue from the SELPHY's PPD (nothing is ever sent to it)
+        run: |
+          sudo lpadmin -p Canon_SELPHY_CP1500 -E -v lpd://127.0.0.1/none -P Tests/Fixtures/Canon_SELPHY_CP1500.ppd
+          lpstat -p Canon_SELPHY_CP1500
       - name: Select the newest Xcode
         run: |
           ls -d /Applications/Xcode*.app || true

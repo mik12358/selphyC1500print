@@ -90,12 +90,60 @@ enum PrinterSetup {
 
     /// A paper as the print dialog names it: the Postcard sizes in words, any other as macOS reports it.
     nonisolated static func paperTitle(_ paper: String) -> String {
-        switch paper {
+        switch canonicalPaper(paper) {
         case borderlessPostcard: tr("Postcard (borderless)")
         case "Postcard": tr("Postcard (with border)")
         case "": tr("unknown paper")
         default: paper
         }
+    }
+
+    /// A paper by its PPD name. macOS names the papers of a printer by their PrintCore id, which
+    /// writes a borderless paper "Postcard-fullbleed" where the PPD has "Postcard.Fullbleed": the
+    /// app remembers and records the PPD name, as before.
+    nonisolated static func canonicalPaper(_ paper: String) -> String {
+        let suffix = "-fullbleed"
+        guard paper.lowercased().hasSuffix(suffix), paper.count > suffix.count else { return paper }
+        return String(paper.dropLast(suffix.count)) + ".Fullbleed"
+    }
+
+    /// Whether `paper` is the SELPHY's Postcard with a border (by its PPD name or PrintCore id).
+    nonisolated static func isBorderedPostcard(_ paper: String) -> Bool { paper == "Postcard" }
+
+    /// Selects `paper` (a PPD name such as "Postcard.Fullbleed", or a PrintCore id such as
+    /// "Postcard-fullbleed") among the papers of the printer of `info`.
+    ///
+    /// `NSPrintInfo.paperName` cannot be used for this: given "Postcard.Fullbleed" it chose the
+    /// Postcard *with* a border, and given the right id it kept the paper it had when that one has
+    /// the same size, so the borderless Postcard was never selected and every sheet went out on the
+    /// Postcard with a border, printed off-centre by the SELPHY (owner's prints, 2026-12-13 to
+    /// 2026-12-20; seen on macOS 27 with the SELPHY's PPD). The page format is made from the paper
+    /// itself instead. Returns whether the paper was found and selected.
+    @discardableResult
+    static func select(paper: String, in info: NSPrintInfo) -> Bool {
+        let wanted = canonicalPaper(paper)
+        let session = OpaquePointer(info.pmPrintSession())
+        var printer: PMPrinter?
+        var list: Unmanaged<CFArray>?
+        guard PMSessionGetCurrentPrinter(session, &printer) == noErr, let printer,
+              PMPrinterGetPaperList(printer, &list) == noErr,
+              let papers = list?.takeUnretainedValue() as? [AnyObject] else { return false }
+        for object in papers {
+            let candidate = OpaquePointer(Unmanaged.passUnretained(object).toOpaque())
+            var id: Unmanaged<CFString>?
+            var ppd: Unmanaged<CFString>?
+            PMPaperGetID(candidate, &id)
+            PMPaperGetPPDPaperName(candidate, &ppd)
+            let names = [id?.takeUnretainedValue() as String?, ppd?.takeUnretainedValue() as String?].compactMap { $0 }
+            guard names.contains(where: { canonicalPaper($0) == wanted }) else { continue }
+            var format: PMPageFormat?
+            guard PMCreatePageFormatWithPMPaper(&format, candidate) == noErr, let format else { return false }
+            defer { PMRelease(PMObject(format)) }
+            guard PMCopyPageFormat(format, OpaquePointer(info.pmPageFormat())) == noErr else { return false }
+            info.updateFromPMPageFormat()
+            return info.paperName.map { canonicalPaper($0.rawValue) == wanted } ?? false
+        }
+        return false
     }
 
     nonisolated static func isSELPHY(_ name: String) -> Bool {
@@ -116,7 +164,8 @@ enum PrinterSetup {
     /// earlier print went unnoticed (owner's report, 2026-12-13). It can still be chosen in the dialog.
     nonisolated static func paper(for printer: String, remembered: PrintChoice) -> String? {
         if printer == remembered.printer, !remembered.paper.isEmpty {
-            return isSELPHY(printer) && remembered.paper == "Postcard" ? borderlessPostcard : remembered.paper
+            let paper = canonicalPaper(remembered.paper)
+            return isSELPHY(printer) && isBorderedPostcard(paper) ? borderlessPostcard : paper
         }
         return isSELPHY(printer) ? borderlessPostcard : nil
     }
@@ -126,7 +175,7 @@ enum PrinterSetup {
         guard let printerName = printer(remembered: choice.printer, available: NSPrinter.printerNames),
               let printer = NSPrinter(name: printerName) else { return }
         info.printer = printer
-        if let paper = paper(for: printerName, remembered: choice) {
+        if let paper = paper(for: printerName, remembered: choice), !select(paper: paper, in: info) {
             info.paperName = NSPrinter.PaperName(rawValue: paper)
         }
         PrintService.removeMargins(info)
@@ -136,14 +185,14 @@ enum PrinterSetup {
     /// one again (see `paper(for:remembered:)`); used at the start of each print, never between the
     /// sheets of one print.
     static func proposeBorderless(_ info: NSPrintInfo) {
-        guard isSELPHY(info.printer.name), info.paperName?.rawValue == "Postcard" else { return }
-        info.paperName = NSPrinter.PaperName(rawValue: borderlessPostcard)
+        guard isSELPHY(info.printer.name), let paper = info.paperName?.rawValue, isBorderedPostcard(canonicalPaper(paper)) else { return }
+        select(paper: borderlessPostcard, in: info)
         PrintService.removeMargins(info)
     }
 
     /// What `info` now holds, to be remembered.
     static func choice(in info: NSPrintInfo) -> PrintChoice {
-        PrintChoice(printer: info.printer.name, paper: info.paperName?.rawValue ?? "")
+        PrintChoice(printer: info.printer.name, paper: canonicalPaper(info.paperName?.rawValue ?? ""))
     }
 }
 
@@ -340,9 +389,19 @@ final class PrintService {
         }
 
         /// A warning to add to the result when *Scale to fit paper size* was on for a sheet sent.
-        var paperScalingWarning: String? {
-            sent.contains(where: \.paperScalingWasOn) ? PrintService.paperScalingWarning : nil
+        var printWarning: String? {
+            var warnings: [String] = []
+            if sent.contains(where: \.paperScalingWasOn) { warnings.append(PrintService.paperScalingWarning) }
+            if sent.contains(where: { PrinterSetup.isSELPHY($0.printer) && PrinterSetup.isBorderedPostcard($0.paper) }) {
+                warnings.append(PrintService.borderedPaperWarning)
+            }
+            return warnings.isEmpty ? nil : warnings.joined(separator: " ")
         }
+    }
+
+    /// The SELPHY prints a sheet made for the Postcard with a border off-centre (owner's print, 2026-12-20).
+    nonisolated static var borderedPaperWarning: String {
+        tr("The sheet went to the SELPHY on the Postcard with a border, which the printer prints off-centre: print on the borderless Postcard.")
     }
 
     nonisolated static var paperScalingWarning: String {

@@ -61,6 +61,76 @@ final class PrintServiceTests: XCTestCase {
         XCTAssertEqual(PrinterSetup.paper(for: "Office Laser", remembered: office), "Postcard", "another printer keeps its paper")
     }
 
+    /// macOS names a borderless paper by its PrintCore id ("Postcard-fullbleed"); the app keeps the
+    /// PPD name, and a sheet sent on the Postcard with a border to a SELPHY is warned about.
+    func testPaperNamesAndTheBorderedPostcardWarning() {
+        XCTAssertEqual(PrinterSetup.canonicalPaper("Postcard-fullbleed"), "Postcard.Fullbleed")
+        XCTAssertEqual(PrinterSetup.canonicalPaper("54x86mm-fullbleed"), "54x86mm.Fullbleed")
+        XCTAssertEqual(PrinterSetup.canonicalPaper("Postcard.Fullbleed"), "Postcard.Fullbleed")
+        XCTAssertEqual(PrinterSetup.canonicalPaper("Postcard"), "Postcard")
+        XCTAssertEqual(PrinterSetup.canonicalPaper("-fullbleed"), "-fullbleed")
+        XCTAssertEqual(PrinterSetup.paperTitle("Postcard-fullbleed"), "Postcard (borderless)")
+        let remembered = PrintChoice(printer: "Canon SELPHY CP1500", paper: "Postcard-fullbleed")
+        XCTAssertEqual(PrinterSetup.paper(for: "Canon SELPHY CP1500", remembered: remembered), "Postcard.Fullbleed")
+
+        let borderless = PrintService.SentSheet(file: URL(fileURLWithPath: "/tmp/a.jpg"), title: "a", printer: "Canon SELPHY CP1500",
+                                                paper: PrinterSetup.borderlessPostcard, sentAt: Date())
+        XCTAssertNil(PrintService.Outcome.sent([borderless]).printWarning)
+        var bordered = borderless
+        bordered.paper = "Postcard"
+        XCTAssertEqual(PrintService.Outcome.sent([borderless, bordered]).printWarning, PrintService.borderedPaperWarning)
+        var office = bordered
+        office.printer = "Office Laser"
+        XCTAssertNil(PrintService.Outcome.sent([office]).printWarning, "another printer: its own Postcard")
+        bordered.paperScalingWasOn = true
+        XCTAssertEqual(PrintService.Outcome.sent([bordered]).printWarning,
+                       PrintService.paperScalingWarning + " " + PrintService.borderedPaperWarning)
+    }
+
+    /// On a print queue made from the SELPHY's own PPD (the owner's CP1500, Tests/Fixtures; set up
+    /// by the CI), the borderless Postcard is really selected. Before, `paperName` was set to
+    /// "Postcard.Fullbleed" and macOS kept the Postcard with a border: every sheet went out on it,
+    /// off-centre (owner's prints, 2026-12-13 to 2026-12-20).
+    func testTheBorderlessPostcardIsSelectedOnASELPHYQueue() throws {
+        guard let name = NSPrinter.printerNames.first(where: PrinterSetup.isSELPHY) else {
+            if ProcessInfo.processInfo.environment["SELPHY_TEST_PRINT_QUEUE"] != nil {
+                XCTFail("the CI should have set up a SELPHY print queue")
+            }
+            throw XCTSkip("no SELPHY print queue on this Mac")
+        }
+        func isWholeSheet(_ info: NSPrintInfo) -> Bool {
+            let imageable = info.imageablePageBounds
+            return abs(imageable.minX) < 0.01 && abs(imageable.minY) < 0.01
+                && abs(imageable.width - info.paperSize.width) < 0.01 && abs(imageable.height - info.paperSize.height) < 0.01
+        }
+        // As the app proposes it, after a print on the Postcard with a border was remembered.
+        let info = PrintService.defaultPrintInfo()
+        PrinterSetup.apply(PrintChoice(printer: name, paper: "Postcard"), to: info)
+        XCTAssertEqual(PrinterSetup.choice(in: info).paper, PrinterSetup.borderlessPostcard)
+        XCTAssertEqual(info.paperSize.width, 283.46, accuracy: 0.01)
+        XCTAssertEqual(info.paperSize.height, 419.53, accuracy: 0.01)
+        XCTAssertTrue(isWholeSheet(info), "borderless: the whole sheet is printable (\(info.imageablePageBounds))")
+        XCTAssertEqual(PrintRaster.printableArea(paper: info.paperSize, imageable: info.imageablePageBounds).width, 1181)
+        // Kept by what the app does next: margins and scaling off, the copy each print operation gets.
+        PrintService.removeMargins(info)
+        let copy = (info.copy() as? NSPrintInfo) ?? NSPrintInfo()
+        XCTAssertEqual(PrinterSetup.choice(in: copy).paper, PrinterSetup.borderlessPostcard)
+        XCTAssertTrue(isWholeSheet(copy))
+
+        // The Postcard with a border (as the dialog may leave it): proposed borderless again for the next print.
+        XCTAssertTrue(PrinterSetup.select(paper: "Postcard", in: info))
+        XCTAssertEqual(PrinterSetup.choice(in: info).paper, "Postcard")
+        XCTAssertFalse(isWholeSheet(info))
+        PrinterSetup.proposeBorderless(info)
+        XCTAssertEqual(PrinterSetup.choice(in: info).paper, PrinterSetup.borderlessPostcard)
+        XCTAssertTrue(isWholeSheet(info))
+
+        // Another paper of the printer, by its PPD name; an unknown one is refused.
+        XCTAssertTrue(PrinterSetup.select(paper: "54x86mm.Fullbleed", in: info))
+        XCTAssertEqual(info.paperSize.width, 153.07, accuracy: 0.01)
+        XCTAssertFalse(PrinterSetup.select(paper: "A4", in: info))
+    }
+
     /// *Scale to fit paper size* (Paper Handling) makes macOS resample and move the sheet: it is
     /// turned off in every print info the app prepares, and it is seen when it is on.
     func testScaleToFitPaperSizeIsTurnedOff() throws {
@@ -72,12 +142,12 @@ final class PrintServiceTests: XCTestCase {
         XCTAssertTrue(PrintService.scalesToPaper(info), "turned on, as in the print dialog")
         PrintService.removeMargins(info)
         XCTAssertFalse(PrintService.scalesToPaper(info), "turned off again before printing")
-        let sheet = PrintService.SentSheet(file: URL(fileURLWithPath: "/tmp/a.jpg"), title: "a", printer: "SELPHY", paper: "Postcard",
-                                           sentAt: Date())
-        XCTAssertNil(PrintService.Outcome.sent([sheet]).paperScalingWarning, "no warning when it stayed off")
+        let sheet = PrintService.SentSheet(file: URL(fileURLWithPath: "/tmp/a.jpg"), title: "a", printer: "SELPHY",
+                                           paper: PrinterSetup.borderlessPostcard, sentAt: Date())
+        XCTAssertNil(PrintService.Outcome.sent([sheet]).printWarning, "no warning when it stayed off")
         var scaled = sheet
         scaled.paperScalingWasOn = true
-        XCTAssertNotNil(PrintService.Outcome.sent([sheet, scaled]).paperScalingWarning, "a warning when it was on")
+        XCTAssertNotNil(PrintService.Outcome.sent([sheet, scaled]).printWarning, "a warning when it was on")
     }
 
     // MARK: Drawing: the pixels reach the page untouched
