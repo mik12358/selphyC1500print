@@ -5,6 +5,9 @@ checklist in `Documentation/RELEASE.md` is fully ticked.
 
 ## [Unreleased]
 
+## [1.3.2] - 2026-12-20
+Sheets print centred: the borderless Postcard is really selected on the SELPHY; MIT License; showcase website.
+
 ### Added
 - Website (owner request): a showcase page for GitHub Pages in `docs/`
   (https://mik12358.github.io/selphyC1500print/), with a before/after of the predicted print,
