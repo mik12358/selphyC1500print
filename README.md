@@ -151,6 +151,23 @@ Thank you!
 - Colour engine: [LittleCMS](https://www.littlecms.com) 2.20 (MIT), vendored in `Sources/CLittleCMS`.
 - Test pictures of the validation assistant: see `Packaging/TestPhotos/CREDITS.md`.
 
+## License
+
+The code of SELPHY CP1500 Print is open source under the [MIT License](LICENSE),
+© 2026 Michele Spinolo. These files are **not** covered by it and keep their own terms:
+
+- **`ICC-Profile165-CP1500c.icc`, the Farbenwerk profile of the SELPHY CP1500.** It belongs to
+  Farbenwerk and is included only with their written permission, for this app, for as long as it
+  is free and not offered commercially. The MIT License grants no rights to it: to use it
+  elsewhere, or in a fork that is sold, ask Farbenwerk.
+- **LittleCMS** in `Sources/CLittleCMS`: MIT License, © Marti Maria Saguer (its own `LICENSE`
+  file).
+- **The test pictures** in `Packaging/TestPhotos` and the pictures made from them (README and
+  website): the licences listed in `Packaging/TestPhotos/CREDITS.md` (the landscape is
+  CC BY-SA).
+
+Canon and SELPHY are trademarks of Canon Inc.; this app is not made or endorsed by Canon.
+
 ## For developers
 
 A native SwiftUI app (Swift 6), with a portable colour core in C on LittleCMS that also builds and

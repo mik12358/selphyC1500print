@@ -16,7 +16,13 @@ checklist in `Documentation/RELEASE.md` is fully ticked.
   data describing the app, and `docs/sitemap.xml` for Google Search Console and Bing Webmaster
   Tools.
 
+- License (owner request): the code is now open source under the MIT License (`LICENSE`).
+  The Farbenwerk printer profile is excluded and stays under Farbenwerk's permission (free,
+  non-commercial use in this app only); LittleCMS and the test pictures keep their own licences.
+  The README has a License chapter and the website's footer links to it.
+
 ### Changed
+- CI: a push that changes only `LICENSE` also runs only the quick checks.
 - CI: a push that changes only documentation or the showcase site (now including `docs/` and
   the scripts that make the site's and README's pictures) runs only the consistency and
   translation checks; before, a change to `docs/` ran every job (about 10 minutes on next).
