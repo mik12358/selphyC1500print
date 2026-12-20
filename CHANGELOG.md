@@ -11,6 +11,10 @@ checklist in `Documentation/RELEASE.md` is fully ticked.
   the features, the frames and how to get started; the README links to it.
   `scripts/make-site-images.py` makes its pictures from the test photos, the printer profile and
   the window snapshots.
+- Website, search engines and link previews (owner request): canonical address, Open Graph and
+  X/Twitter tags with a 1200 x 630 preview picture (`scripts/make-social-card.py`), schema.org
+  data describing the app, and `docs/sitemap.xml` for Google Search Console and Bing Webmaster
+  Tools.
 
 ## [1.3.1] - 2026-12-19
 PhotoPrism more robust: downloads of photos with the same name, Stop, the larger view and album dates; README for 1.3.
