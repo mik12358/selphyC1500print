@@ -16,6 +16,11 @@ checklist in `Documentation/RELEASE.md` is fully ticked.
   data describing the app, and `docs/sitemap.xml` for Google Search Console and Bing Webmaster
   Tools.
 
+### Changed
+- CI: a push that changes only documentation or the showcase site (now including `docs/` and
+  the scripts that make the site's and README's pictures) runs only the consistency and
+  translation checks; before, a change to `docs/` ran every job (about 10 minutes on next).
+
 ## [1.3.1] - 2026-12-19
 PhotoPrism more robust: downloads of photos with the same name, Stop, the larger view and album dates; README for 1.3.
 

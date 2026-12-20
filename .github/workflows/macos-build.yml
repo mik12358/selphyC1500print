@@ -39,8 +39,10 @@ jobs:
     # Decides what this run has to do, so that nothing is checked twice:
     # - a commit already verified by a run on next or main (every job green, app built) is not
     #   built again on main, and its release publishes the app that run built and verified;
-    # - a push that changes only documentation runs the Linux checks (consistency, translations)
-    #   without the macOS jobs.
+    # - a push that changes only documentation or the showcase site (the Markdown files at the top,
+    #   Documentation/, docs/ and the scripts that make the site's and README's pictures) runs only
+    #   the quick Linux checks of facts kept in more than one place: no colour core build, no
+    #   PhotoPrism, no macOS jobs.
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -81,9 +83,9 @@ jobs:
                [ -n "$(gh api "repos/$repo/actions/workflows/macos-build.yml/runs?head_sha=$BEFORE&branch=$GITHUB_REF_NAME&event=push&per_page=20" \
                         -q '.workflow_runs[] | select(.conclusion == "success") | .id' || true)" ]; then
             if files=$(gh api "repos/$repo/compare/$BEFORE...$GITHUB_SHA" -q 'if (.files | length) < 300 then .files[].filename else "too-many" end'); then
-              if [ -n "$files" ] && ! grep -qvE '^(README\.md|CHANGELOG\.md|CLAUDE\.md|VALIDATION_PLAN\.md|Documentation/.*)$' <<< "$files"; then
+              if [ -n "$files" ] && ! grep -qvE '^([^/]+\.md|Documentation/.*|docs/.*|scripts/make-(site-images|social-card|readme-frames)\.py)$' <<< "$files"; then
                 build=false
-                echo "::notice title=Documentation only::No file of the app changed: the Linux checks run, the macOS jobs do not."
+                echo "::notice title=Documentation only::No file of the app changed: only the consistency and translation checks run."
               fi
             fi
           fi
@@ -91,40 +93,50 @@ jobs:
           echo "reuse_run=$reuse" >> "$GITHUB_OUTPUT"
 
   core-linux:
-    # Fast gate for the portable colour core (vendored LittleCMS, no macOS APIs).
+    # Fast gate for the portable colour core (vendored LittleCMS, no macOS APIs). On a push that
+    # changes only documentation, only the first step runs (it reads Documentation/ too).
     needs: plan
     if: needs.plan.outputs.reuse_run == ''
     runs-on: ubuntu-latest
     permissions:
       contents: read
+    env:
+      BUILD: ${{ needs.plan.outputs.build }}
     steps:
       - name: Check out repository
         uses: actions/checkout@v7
+      - name: Facts kept in more than one place agree (photo roles, chart variants, sheets, test pictures)
+        # The runner's own Python: these two scripts use the standard library only.
+        run: |
+          python3 scripts/check-consistency.py
+          python3 scripts/check-translations.py
       - name: Configure
+        if: env.BUILD == 'true'
         run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
       - name: Build
+        if: env.BUILD == 'true'
         run: cmake --build build --parallel
       - name: Run core tests
+        if: env.BUILD == 'true'
         run: ctest --test-dir build --output-on-failure
       - name: Set up Python
+        if: env.BUILD == 'true'
         uses: actions/setup-python@v7
         with:
           python-version: '3.12'
       - name: Validation tools self-test (synthetic scans, no printer needed)
+        if: env.BUILD == 'true'
         run: |
           python3 -m pip install --quiet numpy pillow scipy tifffile
           SELPHY_CORE_LIB="$PWD/build/libselphy_core_shared.so" python3 -W ignore -m unittest discover -s validation/tests -v
-      - name: Facts kept in more than one place agree (photo roles, chart variants, sheets, test pictures)
-        run: |
-          python3 scripts/check-consistency.py
-          python3 scripts/check-translations.py
 
   photoprism:
     # The PhotoPrism client (Sources/PhotoPrismClient, portable Swift) built and tested on Linux,
     # also against the official PhotoPrism Docker image with the small library of
     # scripts/photoprism-fixtures.py: the requests the app makes, checked on a real server.
+    # Not on a push that changes only documentation.
     needs: plan
-    if: needs.plan.outputs.reuse_run == ''
+    if: needs.plan.outputs.build == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: read
