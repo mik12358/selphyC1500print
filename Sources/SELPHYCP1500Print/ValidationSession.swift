@@ -8,6 +8,13 @@ enum Bookmarks {
         try url.bookmarkData(options: [.withSecurityScope], includingResourceValuesForKeys: nil, relativeTo: nil)
     }
 
+    /// How the bookmarks read while the app starts are resolved (the print records folder, the
+    /// AirDrop folder, the files of the validation session): on the main thread, before the window
+    /// opens. Never show a dialog and never try to mount a disconnected disk or network share,
+    /// which can take minutes and leaves the Dock icon bouncing with no window. An item on a volume
+    /// that is not mounted now is treated like a disk that is not connected.
+    static let launchResolution: URL.BookmarkResolutionOptions = [.withSecurityScope, .withoutUI, .withoutMounting]
+
     static func resolve(_ data: Data?) -> URL? {
         guard let data else { return nil }
         var stale = false
@@ -18,7 +25,7 @@ enum Bookmarks {
     /// the system still finds it, but may stop doing so), nil when it is current or unresolvable.
     static func renewed(_ data: Data) -> Data? {
         var stale = false
-        guard let url = try? URL(resolvingBookmarkData: data, options: [.withSecurityScope], relativeTo: nil,
+        guard let url = try? URL(resolvingBookmarkData: data, options: launchResolution, relativeTo: nil,
                                  bookmarkDataIsStale: &stale), stale else { return nil }
         return url.withSecurityScope { try? make($0) }
     }

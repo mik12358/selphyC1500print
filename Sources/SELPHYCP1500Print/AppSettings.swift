@@ -518,7 +518,7 @@ final class AppSettings {
         guard let printRecordsFolderBookmark else { return nil }
         if let openPrintRecordsFolder { return openPrintRecordsFolder }
         var isStale = false
-        let url = try URL(resolvingBookmarkData: printRecordsFolderBookmark, options: [.withSecurityScope],
+        let url = try URL(resolvingBookmarkData: printRecordsFolderBookmark, options: Bookmarks.launchResolution,
                           relativeTo: nil, bookmarkDataIsStale: &isStale)
         var isDirectory: ObjCBool = false
         let opened = url.startAccessingSecurityScopedResource()
@@ -564,7 +564,7 @@ final class AppSettings {
         guard let airDropFolderBookmark else { return nil }
         if let openAirDropFolder { return openAirDropFolder }
         var isStale = false
-        let url = try URL(resolvingBookmarkData: airDropFolderBookmark, options: [.withSecurityScope],
+        let url = try URL(resolvingBookmarkData: airDropFolderBookmark, options: Bookmarks.launchResolution,
                           relativeTo: nil, bookmarkDataIsStale: &isStale)
         let opened = url.startAccessingSecurityScopedResource()
         var isDirectory: ObjCBool = false

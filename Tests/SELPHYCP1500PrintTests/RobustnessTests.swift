@@ -103,6 +103,22 @@ final class SessionStorageTests: XCTestCase {
         XCTAssertEqual(ValidationModel(settings: try settings(), storeURL: store).data.record, "second")
     }
 
+    /// Issue #2 (the Dock icon kept bouncing, no window): the bookmarks read at launch must never
+    /// show a dialog or try to mount a disconnected disk or share, and still open local folders.
+    func testLaunchBookmarksNeverMountOrAsk() throws {
+        let options = Bookmarks.launchResolution
+        XCTAssertTrue(options.contains(.withSecurityScope))
+        XCTAssertTrue(options.contains(.withoutUI))
+        XCTAssertTrue(options.contains(.withoutMounting))
+
+        let folder = try folder()
+        let settings = try settings()
+        try settings.chooseAirDropFolder(at: folder)
+        XCTAssertEqual(try settings.airDropFolder()?.resolvingSymlinksInPath().path, folder.resolvingSymlinksInPath().path)
+        try settings.choosePrintRecordsFolder(at: folder)
+        XCTAssertEqual(try settings.printRecordsFolder()?.resolvingSymlinksInPath().path, folder.resolvingSymlinksInPath().path)
+    }
+
     func testBookmarksOfMovedFilesAreRenewed() throws {
         let folder = try folder()
         let original = folder.appendingPathComponent("scan.tif")

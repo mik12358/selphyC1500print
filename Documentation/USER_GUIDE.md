@@ -281,7 +281,8 @@ The queue and the history are kept in the app's own folder (inside the app's san
 In **Settings > Files > Print queue and history** you can choose another folder: the app then keeps them
 in a subfolder named "SELPHY CP1500 Print records" inside it, and moves what it already has there
 (a list found there from an earlier choice is kept and merged). *Use the app's folder* moves them
-back. If the chosen folder cannot be reached at launch (a disk not connected), the app's own
+back. If the chosen folder cannot be reached at launch (a disk or network share not connected:
+the app does not connect it by itself, so that it never waits for it), the app's own
 folder is used until it is back, and the window says so; the sheets queued or printed meanwhile
 return to the chosen folder at the next launch that reaches it. If a line of the stored list
 cannot be read, only that line is left out (the old file is kept aside and the window says so). In the same section, choose how many
