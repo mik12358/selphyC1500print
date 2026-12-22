@@ -5,6 +5,9 @@ checklist in `Documentation/RELEASE.md` is fully ticked.
 
 ## [Unreleased]
 
+## [1.3.3] - 2026-12-22
+Sturdier launch: a folder on a disk or network share that is not connected can no longer hold up the start.
+
 ### Fixed
 - Launch (issue #2, "the Dock icon keeps bouncing, no window"): the folders and files remembered
   with a bookmark and read while the app starts (the print queue and history folder, the AirDrop
@@ -12,7 +15,8 @@ checklist in `Documentation/RELEASE.md` is fully ticked.
   trying to mount a disconnected disk or network share, which could block the start for minutes.
   A folder on a disk or share that is not connected is treated as not reachable, as before for a
   disk not connected: the app's own folder is used and the window says so. Connect it in the
-  Finder and open the app again. Not yet confirmed as the cause of the report.
+  Finder and open the app again. The report could not be reproduced (it went away by itself the
+  next day); this removes one rare way it could happen.
 
 ## [1.3.2] - 2026-12-20
 Sheets print centred: the borderless Postcard is really selected on the SELPHY; MIT License; showcase website.
