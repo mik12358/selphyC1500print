@@ -37,8 +37,9 @@ history: `CHANGELOG.md`; versions and releases: `Documentation/RELEASE.md`.
    until the owner decides otherwise.
 
 ## Conventions
-- **Interface in English, Italian selectable.** Every user-facing string goes through `tr(...)` /
-  `trf(...)` / `trn(...)` and needs its Italian entry in `Sources/SELPHYCP1500Print/ItalianStrings.swift`;
+- **Interface in English; Italian, German, French and Spanish selectable.** Every user-facing string
+  goes through `tr(...)` / `trf(...)` / `trn(...)` and needs its entry in every table
+  (`Italian`-, `German`-, `French`- and `SpanishStrings.swift` in `Sources/SELPHYCP1500Print`);
   `scripts/check-translations.py` must report 0 problems (it also flags unused entries).
 - **Colour first.** The neutral grey theme is the default (for judging colours); the preview keeps
   a middle grey (#777777) behind the photo. Never change the colour pipeline without tests and an
@@ -63,4 +64,4 @@ history: `CHANGELOG.md`; versions and releases: `Documentation/RELEASE.md`.
 - A refused network, permission or folder access is an answer, not an obstacle to get around.
 
 ## Open items (see the ROADMAP)
-- 1.0.0 released (2026-12-08) after the physical checks; 1.3.0 and 1.3.1 released (2026-12-19), 1.3.2 (2026-12-20, borderless Postcard really selected), 1.3.3 (2026-12-22, sturdier launch). Next: the open 1.3 steps (AI enlargement, Card and L papers; see the ROADMAP).
+- 1.0.0 released (2026-12-08) after the physical checks; 1.3.0 and 1.3.1 released (2026-12-19), 1.3.2 (2026-12-20, borderless Postcard really selected), 1.3.3 (2026-12-22, sturdier launch), 1.4.0 (2026-12-22, list reopened, frame colours, *Use PhotoPrism*, three languages). Next, in the owner's order: Immich, Card and L papers, AI enlargement last (see the ROADMAP).

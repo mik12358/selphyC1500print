@@ -87,10 +87,10 @@ stand-in server whose photos are parts of the same pictures; the frames are draw
    USB or Wi-Fi, with no Canon driver. On the printer, switch **Image Optimize** off
    (Setup > Print settings): it would correct the colours a second time.
 3. **Add your photos**: drag them in, send them from Photos or the iPhone, or pick them from your
-   PhotoPrism (Settings > PhotoPrism). Check the preview, then **Generate corrected copies** (⌘R)
+   PhotoPrism (turn it on in Settings > PhotoPrism). Check the preview, then **Generate corrected copies** (⌘R)
    and **Print…** (⌘P).
 
-The interface is in English or Italian (Settings > General > Language). Everything is explained
+The interface is in English, Italian, German, French or Spanish (Settings > General > Language). Everything is explained
 step by step in the [user guide](Documentation/USER_GUIDE.md).
 
 ## Printing
@@ -133,6 +133,8 @@ the history.
   shows what changed and downloads the new zip when you ask. Nothing is installed by itself.
   If you connect a PhotoPrism server (Settings > PhotoPrism), the app talks only to that server,
   on your local network, and only reads from it; its app password stays in the macOS Keychain.
+- The list of photos is there again when the app opens, with its captions, frames and places on the
+  sheets; hold Shift while opening the app to start with an empty one.
 
 ## ☕ Support the project
 

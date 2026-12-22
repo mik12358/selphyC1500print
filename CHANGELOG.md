@@ -5,6 +5,39 @@ checklist in `Documentation/RELEASE.md` is fully ticked.
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-22
+Your list of photos is there again when the app opens, frames print in the colours you see, PhotoPrism only if you use it, and German, French and Spanish.
+
+### Added
+- **The photos of the last session are there again** when the app opens: the list with the photo on
+  screen, captions, places for the postmark, frames of single photos, crop positions of *Fill the
+  paper* and the places on the sheets. Originals are not copied: the app remembers where they are
+  and follows a photo moved or renamed on the same disk. A photo not found (deleted, in the Trash, on a disk not
+  connected) is left out, and the status line says so. The corrected copies are made again. To
+  start with an empty list: **Clear**, or hold **Shift** while opening the app; to turn it off:
+  Settings > General > *Reopen the photos of the last session* (on by default).
+- **German, French and Spanish** besides English and Italian (Settings > General > Language). The
+  frames follow: month and day names, Christmas greetings and the calendar's holidays (Germany:
+  those of every state; France and Spain: the national ones). The translations have not been
+  reviewed by native speakers; the user guide stays in English.
+- **Use PhotoPrism**, a switch in Settings > PhotoPrism, **off by default**: without PhotoPrism
+  the sidebar is only the list of photos to print, and the app makes no request to a server and
+  never reads the Keychain. It is already on for those who had connected a server. Turning it off
+  keeps the address and the app password (*Forget* removes them) and the photos already added.
+
+### Changed
+- **The colours of frames, captions and postmarks are corrected for the printer**, with the same
+  profile, rendering intent and black point compensation as the photos: until now they were sent as
+  plain sRGB. The photo is never touched (checked pixel by pixel for every frame with one, two and
+  four photos per sheet), and white stays paper white. With one photo per sheet the preview shows
+  the expected print of the frame too; the sheets of two and four photos and the frame pictures are
+  drawn from the thumbnails, in the frame's own colours. Checked against the printer profile's
+  model, not on prints: the average deviation of nine of the frames' colours goes from ΔE00 6.6 to 3.9
+  (Perceptual) or 2.7 (Relative colorimetric); some reds change little.
+- The copies the app keeps of photos received from other apps or downloaded from PhotoPrism stay
+  while they are in the list; the others are removed at every launch, as before.
+- Calendar: 4 October (Saint Francis) is an Italian national holiday again from 2026.
+
 ## [1.3.3] - 2026-12-22
 Sturdier launch: a folder on a disk or network share that is not connected can no longer hold up the start.
 

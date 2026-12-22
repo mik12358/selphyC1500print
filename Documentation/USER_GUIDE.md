@@ -102,8 +102,19 @@ view.
   left out, and it says so.
 - Originals stay read-only. A photo that another app only lends for a moment (Photos and the Share
   menu hand over temporary files) is copied first into the app's own folder of received photos,
-  which is emptied at the next launch; a photo in your folders (Downloads, Pictures, a disk) is
-  used where it is.
+  where it stays as long as it is in the list; a photo in your folders (Downloads, Pictures, a disk)
+  is used where it is.
+
+### The list is there again
+
+When the app opens, it finds the list as you left it: the photos in their order, the one on
+screen, captions and places, the frames of single photos, the part of the photo chosen with *Fill
+the paper* and the places on the sheets. The corrected copies are not kept: generate them again.
+
+- A photo moved or renamed on the same disk is found again. One that was deleted, is in the Trash
+  or is on a disk not connected is left out of the list, and the status line says how many.
+- To start with an empty list, press **Clear**, or hold **Shift** while opening the app.
+- To turn it off: *Settings > General > Reopen the photos of the last session*.
 
 ## 3. Full-screen view
 
@@ -216,7 +227,7 @@ click on a picture gives every photo the same frame again). Photos with differen
 sheet: each part of the sheet takes the background of its own frame, and the white border you
 set stays the same. A photo's own frame prints also with one photo per sheet: the preview then
 shows a label *Its own frame* in its corner, and the same right-click lets it go. Own frames are
-kept until the app quits, like the captions. The frames:
+kept with the list, like the captions. The frames:
 - **Captions and dates**: *Polaroid* (handwritten caption and date on a wide bottom band),
   *Classic* (serif italic caption, month and year), *Typewriter*, *Discreet date* (date only).
 - **Stamps** on a light backdrop: *Classic*, *With value* (caption and year), *With postmark*
@@ -225,17 +236,21 @@ kept until the app quits, like the captions. The frames:
   or four photos a sheet of stamps.
 - **Classic frames**: *Gallery mat*, *35 mm film*, *Deckle-edged print* (month in the border),
   *Album corners*, *Washi tape*.
-- **Calendar**: the month chosen under the photo, Sundays and Italian holidays in red.
+- **Calendar**: the month chosen under the photo, Sundays and holidays in red. The month
+  and day names and the national holidays follow the interface language (Italy also with English).
 - **Christmas** (*Holly*, *Snowflakes*, *Candy cane*, *Green and gold*, with the greeting in the
   interface language) and **Occasions** (*Birthday* with "Happy Birthday!", *Valentine's Day*).
 
 For the frames that use them (the frame of the selected photo), write a **caption** and a **place** for the selected photo; the
 **date** is the one the photo was taken (EXIF), shown below them, and is left out when the photo
-has none. The texts are kept until the app quits. With a frame the photo is always
+has none. The texts are kept with the list. With a frame the photo is always
 printed whole, only made smaller (*Fill the paper* does not apply), with its colours and pixels
 exactly as without one; the preview shows every sheet as it prints, each photo in its frame
-(drawn from the thumbnails), and the photos can still be dragged between places and sheets. The frame's
-own colours are drawn as they are, without the printer correction.
+(drawn from the thumbnails), and the photos can still be dragged between places and sheets. The
+colours of the frame, the caption and the postmark are corrected for the printer like the photo,
+with the same profile and rendering intent, and white stays paper white. With one photo per sheet
+the preview shows them as they are expected to print; the frame pictures and the sheets of two and
+four photos show the frame's own colours.
 
 Before printing, the app looks at the printer's queue: a paused queue, no paper, an empty ink
 cassette or a printer that cannot be reached are reported, and you can still print anyway. After
@@ -393,11 +408,15 @@ Let prints rest 24 hours before scanning.
 ### Photos from PhotoPrism
 
 If you keep your photos in [PhotoPrism](https://www.photoprism.app) on your local network, the app
-can browse it and download the photos to print.
+can browse it and download the photos to print. It is off until you turn on **Settings > PhotoPrism
+> Use PhotoPrism** (already on if you had connected a server with an earlier version). While it is
+off, the sidebar is only the list of photos to print, and the app makes no request to a server and
+never reads the Keychain. Turning it off again keeps the address, the app password and the photos
+already in the list.
 
 - **Connect once.** In PhotoPrism open *Settings > Account > Apps and Devices* and create an
   **app password with full access** (one limited to WebDAV cannot list the albums). In the app,
-  **Settings > PhotoPrism**: write the address as in the browser (e.g. `http://192.168.1.110:2342`),
+  **Settings > PhotoPrism**, turn on **Use PhotoPrism**, write the address as in the browser (e.g. `http://192.168.1.110:2342`),
   paste the app password and press **Test and Save**. The password is kept in the macOS Keychain;
   **Forget** removes address and password. Only addresses on your local network are accepted
   (192.168.x.x, 10.x.x.x, 172.16–31.x.x, a `.local` name...), over plain HTTP or HTTPS. The
@@ -427,7 +446,8 @@ can browse it and download the photos to print.
   current photos per sheet, placement and frame; **RAW** when the original is a RAW file (then
   PhotoPrism's JPEG of it is printed); a lock when it is private in PhotoPrism.
 - **Add to print** downloads the **originals** of the marked photos (full resolution, colour
-  profile kept; HEIC and JPEG XL as they are), three at a time, into the app's own folder, emptied at every launch,
+  profile kept; HEIC and JPEG XL as they are), three at a time, into the app's own folder (at every
+  launch those no longer in the list are removed),
   adds them to the list in the order they were taken and goes back to *To print*. The app never
   changes anything in PhotoPrism.
 - **What PhotoPrism knows goes into the frames.** A photo added from PhotoPrism arrives with its
@@ -452,12 +472,13 @@ Four tabs:
   a subfolder "SELPHY CP1500 Print temporary", and only the app's own sessions older than 24 hours
   are ever removed from it) and the photos received with AirDrop (off by default; see *Photos
   from other apps and from the iPhone*).
-- **PhotoPrism**: the address of your PhotoPrism server and its app password (see *Photos from
+- **PhotoPrism**: *Use PhotoPrism* (off by default), the address of your PhotoPrism server and its app password (see *Photos from
   PhotoPrism*).
-- **General**: language (English / Italiano), interface theme (**neutral grey**, the default —
+- **General**: language (English, Italiano, Deutsch, Français, Español), interface theme (**neutral grey**, the default —
   darktable's grey, recommended when judging colours — light or dark), the neutral grey behind the
   photo in the preview, **Frame pictures** (the selected photo in each frame, as it prints, or
-  simple drawings of the frames), the reminder shown before printing, and **Updates**: the daily check for a
+  simple drawings of the frames), *Reopen the photos of the last session* (on by default; see *The
+  list is there again*), the reminder shown before printing, and **Updates**: the daily check for a
   new version (on by default) and *Check Now*.
 
 ### Updates
