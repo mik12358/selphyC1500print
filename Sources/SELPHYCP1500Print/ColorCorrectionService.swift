@@ -118,6 +118,13 @@ enum ColorCorrectionService {
         func apply16(_ input: UnsafePointer<UInt16>, to output: UnsafeMutablePointer<UInt16>, pixelCount: Int) {
             selphy_transform_apply_rgb16(handle, input, output, pixelCount)
         }
+
+        /// Packed 8-bit R, G, B values (converted in 16 bits, rounded once).
+        func apply8(_ packedRGB: [UInt8]) -> [UInt8] {
+            var output = [UInt8](repeating: 0, count: packedRGB.count)
+            selphy_transform_apply_rgb8(handle, packedRGB, &output, packedRGB.count / 3)
+            return output
+        }
     }
 
     static func prepareCopies(

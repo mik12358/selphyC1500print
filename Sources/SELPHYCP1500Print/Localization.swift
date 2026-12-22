@@ -2,10 +2,13 @@ import Foundation
 import Observation
 import Synchronization
 
-/// Interface languages. English is the default; Italian can be selected in the app.
+/// Interface languages. English is the default; the others can be selected in the app.
 enum AppLanguage: String, CaseIterable, Identifiable, Sendable {
     case english = "en"
     case italian = "it"
+    case german = "de"
+    case french = "fr"
+    case spanish = "es"
 
     var id: String { rawValue }
 
@@ -14,6 +17,20 @@ enum AppLanguage: String, CaseIterable, Identifiable, Sendable {
         switch self {
         case .english: "English"
         case .italian: "Italiano"
+        case .german: "Deutsch"
+        case .french: "Français"
+        case .spanish: "Español"
+        }
+    }
+
+    /// The translations of the English texts (nil for English itself).
+    var table: [String: String]? {
+        switch self {
+        case .english: nil
+        case .italian: ItalianStrings.table
+        case .german: GermanStrings.table
+        case .french: FrenchStrings.table
+        case .spanish: SpanishStrings.table
         }
     }
 
@@ -46,10 +63,7 @@ final class Localizer: Observable, Sendable {
     }
 
     func translate(_ key: String) -> String {
-        switch language {
-        case .english: return key
-        case .italian: return ItalianStrings.table[key] ?? key
-        }
+        language.table?[key] ?? key
     }
 }
 

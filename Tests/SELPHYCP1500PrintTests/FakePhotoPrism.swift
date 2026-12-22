@@ -12,6 +12,7 @@ final class FakePhotoPrism: URLProtocol {
     static let password = "abcdef-ghijkl-mnopqr-stuvwx"
     static let address = "http://192.168.1.110:2342"
     nonisolated(unsafe) static var downloads: [String] = []
+    nonisolated(unsafe) static var requests = 0
     nonisolated(unsafe) static var downloadToken = "down"
     static let lock = NSLock()
 
@@ -24,6 +25,7 @@ final class FakePhotoPrism: URLProtocol {
     static func reset() {
         lock.withLock {
             downloads = []
+            requests = 0
             downloadToken = "down"
             albums = initialAlbums
             photos = initialPhotos
@@ -90,7 +92,7 @@ final class FakePhotoPrism: URLProtocol {
     override func stopLoading() {}
 
     override func startLoading() {
-        let (status, body, headers) = Self.lock.withLock { Self.answer(request) }
+        let (status, body, headers) = Self.lock.withLock { Self.requests += 1; return Self.answer(request) }
         let response = HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: "HTTP/1.1", headerFields: headers)!
         client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
         client?.urlProtocol(self, didLoad: body)

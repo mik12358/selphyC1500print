@@ -308,6 +308,11 @@ struct SettingsView: View {
                         Text(settings.frameThumbnails.explanation)
                             .font(.caption)
                             .foregroundStyle(.secondary)
+                        Toggle(tr("Reopen the photos of the last session"), isOn: Bindable(settings).reopenWork)
+                        Text(tr("The list of photos is there again when the app opens, with captions, frames and places on the sheets. Hold Shift while opening the app to start with an empty list."))
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
                         Toggle(tr("Show the notice before printing"), isOn: Binding(
                             get: { !settings.hidePrintNotice },
                             set: { settings.hidePrintNotice = !$0 }
@@ -368,6 +373,25 @@ struct SettingsView: View {
 
     @ViewBuilder
     private var photoPrismSection: some View {
+        Section {
+            Toggle(tr("Use PhotoPrism"), isOn: Binding(get: { settings.usePhotoPrism }, set: { on in
+                settings.usePhotoPrism = on
+                if !on {
+                    photoPrism?.turnOff()
+                    photoPrismPassword = ""
+                    photoPrismResult = nil
+                }
+            }))
+            Text(tr("PhotoPrism is a photo library on a server of your own. Turn this on to browse its albums in the sidebar and add its photos to the print list."))
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        if settings.usePhotoPrism { photoPrismServer }
+    }
+
+    @ViewBuilder
+    private var photoPrismServer: some View {
         Section(tr("PhotoPrism on your local network")) {
             TextField(tr("Address"), text: $photoPrismAddress, prompt: Text(verbatim: "http://192.168.1.110:2342"))
                 .autocorrectionDisabled()
@@ -394,7 +418,7 @@ struct SettingsView: View {
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
-            Text(tr("The photos marked are downloaded as originals (a RAW original as PhotoPrism's JPEG of it) into the app's own folder, emptied at every launch."))
+            Text(tr("The photos marked are downloaded as originals (a RAW original as PhotoPrism's JPEG of it) into the app's own folder, emptied at every launch of the photos no longer in the list."))
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -402,7 +426,7 @@ struct SettingsView: View {
     }
 
     private func testPhotoPrism() async {
-        guard let photoPrism else { return }
+        guard let photoPrism, settings.usePhotoPrism else { return }
         // A password pasted with a space or a line break around it is the same password.
         let typed = photoPrismPassword.trimmingCharacters(in: .whitespacesAndNewlines)
         let password = typed.isEmpty ? (photoPrism.appPassword ?? "") : typed
@@ -410,6 +434,8 @@ struct SettingsView: View {
         photoPrismResult = nil
         let result = await PhotoPrismLibrary.test(address: photoPrismAddress, password: password)
         photoPrismTesting = false
+        // Turned off while the server was answering: nothing is saved.
+        guard settings.usePhotoPrism else { return }
         switch result {
         case .connected(let version, let albums):
             do {

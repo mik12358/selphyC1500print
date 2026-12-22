@@ -86,6 +86,9 @@ struct SheetDecoration: Equatable, Sendable {
     var language: AppLanguage = .english
     /// The white border of a sheet of several photos (not part of the frame: plain sheets use it too).
     var spacing: PrintRaster.Spacing = .standard
+    /// The conversion of the frame's colours for the printer, or for its preview (never applied to
+    /// the photos, already corrected); nil: the colours of the design, plain sRGB.
+    var colours: FrameColours?
 
     var isPlain: Bool { style == .plain && styles.allSatisfy { ($0 ?? .plain) == .plain } }
 
@@ -137,6 +140,8 @@ extension PrintRaster {
                 SheetPainter(decoration: decoration.forPlace(index), layout: layout).paintBackground(&sheet, in: parts[index])
             }
         }
+        // The colour behind the frames; each frame converts its own drawing (`framedCell`).
+        decoration.colours?.convert(&sheet)
         for (index, cell) in places.enumerated() {
             guard index < sources.count else { break }
             let painter = SheetPainter(decoration: decoration.forPlace(index), layout: layout)
@@ -235,6 +240,8 @@ struct SheetPainter {
                 ctx.fill(bounds)
             }
         }
+        // The frame's colours for the printer, once, before the photo (already corrected) goes in.
+        decoration.colours?.convert(&canvas)
         if let placed, let photoRect {
             canvas.paste(placed, x: photoRect.x, y: photoRect.y)
         }
@@ -571,7 +578,7 @@ struct SheetPainter {
         let weekdayOfFirst = (calendar.component(.weekday, from: first) + 5) % 7  // Monday = 0
         let weeks = Int(ceil(Double(weekdayOfFirst + days.count) / 7))
         let rowHeight = (b.maxY - 3 * m - 4 * m - headerY) / CGFloat(weeks)
-        let holidays = Self.italianHolidays(year: year, month: month)
+        let holidays = Self.holidays(year: year, month: month, language: decoration.language)
         for day in days {
             let slot = weekdayOfFirst + day - 1
             let column = slot % 7, row = slot / 7
@@ -581,20 +588,45 @@ struct SheetPainter {
         }
     }
 
-    /// The national holidays of Italy that fall on a weekday of the month (printed in red).
-    static func italianHolidays(year: Int, month: Int) -> Set<Int> {
-        var days: [(Int, Int)] = [(1, 1), (1, 6), (4, 25), (5, 1), (6, 2), (8, 15), (11, 1), (12, 8), (12, 25), (12, 26)]
-        // Easter Monday (anonymous Gregorian algorithm).
+    /// The national holidays of the month, printed in red like the Sundays: those of the country
+    /// of the language (Germany: the ones of every state; Spain: the national ones). English has no
+    /// single country and keeps Italy's, as before the other languages were added.
+    static func holidays(year: Int, month: Int, language: AppLanguage) -> Set<Int> {
+        var fixed: [(month: Int, day: Int)]
+        /// Days after Easter Sunday: Good Friday -2, Easter Monday 1, Ascension 39, Whit Monday 50.
+        let movable: [Int]
+        switch language {
+        case .english, .italian:
+            fixed = [(1, 1), (1, 6), (4, 25), (5, 1), (6, 2), (8, 15), (11, 1), (12, 8), (12, 25), (12, 26)]
+            if year >= 2026 { fixed.append((10, 4)) }  // Saint Francis, a holiday again since 2026
+            movable = [1]
+        case .german:
+            fixed = [(1, 1), (5, 1), (10, 3), (12, 25), (12, 26)]
+            movable = [-2, 1, 39, 50]
+        case .french:
+            fixed = [(1, 1), (5, 1), (5, 8), (7, 14), (8, 15), (11, 1), (11, 11), (12, 25)]
+            movable = [1, 39, 50]
+        case .spanish:
+            fixed = [(1, 1), (1, 6), (5, 1), (8, 15), (10, 12), (11, 1), (12, 6), (12, 8), (12, 25)]
+            movable = [-2]
+        }
+        let calendar = Calendar(identifier: .gregorian)
+        if let easter = easterSunday(year: year) {
+            for offset in movable {
+                guard let date = calendar.date(byAdding: .day, value: offset, to: easter) else { continue }
+                fixed.append((calendar.component(.month, from: date), calendar.component(.day, from: date)))
+            }
+        }
+        return Set(fixed.filter { $0.month == month }.map(\.day))
+    }
+
+    /// Easter Sunday (anonymous Gregorian algorithm).
+    static func easterSunday(year: Int) -> Date? {
         let a = year % 19, b = year / 100, c = year % 100, d = b / 4, e = b % 4, f = (b + 8) / 25, g = (b - f + 1) / 3
         let h = (19 * a + b - d - g + 15) % 30, i = c / 4, k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7
-        let mm = (a + 11 * h + 22 * l) / 451
-        let easterMonth = (h + l - 7 * mm + 114) / 31, easterDay = (h + l - 7 * mm + 114) % 31 + 1
-        let calendar = Calendar(identifier: .gregorian)
-        if let easter = calendar.date(from: DateComponents(year: year, month: easterMonth, day: easterDay)),
-           let monday = calendar.date(byAdding: .day, value: 1, to: easter) {
-            days.append((calendar.component(.month, from: monday), calendar.component(.day, from: monday)))
-        }
-        return Set(days.filter { $0.0 == month }.map(\.1))
+        let m = (a + 11 * h + 22 * l) / 451
+        let month = (h + l - 7 * m + 114) / 31, day = (h + l - 7 * m + 114) % 31 + 1
+        return Calendar(identifier: .gregorian).date(from: DateComponents(year: year, month: month, day: day))
     }
 
     // MARK: Christmas (N1, N2, N4, N9)
@@ -603,6 +635,20 @@ struct SheetPainter {
         switch decoration.language {
         case .english: "Merry Christmas"
         case .italian: "Buon Natale"
+        case .german: "Frohe Weihnachten"
+        case .french: "Joyeux Noël"
+        case .spanish: "Feliz Navidad"
+        }
+    }
+
+    /// The shorter greeting of the small places of a sheet of several photos.
+    var shortGreeting: String {
+        switch decoration.language {
+        case .english: "Christmas"
+        case .italian: "Natale"
+        case .german: "Weihnachten"
+        case .french: "Noël"
+        case .spanish: "Navidad"
         }
     }
 
@@ -617,7 +663,7 @@ struct SheetPainter {
         hollyCluster(ctx, at: CGPoint(x: p.minX - 3 * m, y: p.minY - 3 * m), scale: layout == .one ? 0.75 : 0.6, base: .pi, spread: [-0.12, 0.42, 1.25])
         hollyCluster(ctx, at: CGPoint(x: p.maxX + 3 * m, y: p.maxY + 3 * m), scale: layout == .one ? 0.75 : 0.6, base: 0, spread: [-0.12, 0.42, 1.25])
         ctx.restoreGState()
-        let message = layout == .one ? "\(greeting) \(decoration.greetingYear)" : (decoration.language == .italian ? "Natale \(decoration.greetingYear)" : "Christmas \(decoration.greetingYear)")
+        let message = layout == .one ? "\(greeting) \(decoration.greetingYear)" : "\(shortGreeting) \(decoration.greetingYear)"
         if layout == .one {
             text(ctx, message, at: CGPoint(x: b.midX, y: p.maxY + w.band * 0.95), size: 6 * m, font: .script, color: 0x8D1A22, align: .center)
         } else {

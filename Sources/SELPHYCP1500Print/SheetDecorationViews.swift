@@ -121,12 +121,26 @@ struct DecoratedSheetPreview: View {
                 try? await Task.sleep(for: .milliseconds(250))
                 if Task.isCancelled { return }
             }
+            // The photo on screen is the expected print: the frame's colours go the same way.
+            decoration.colours = await frameColours()
+            if Task.isCancelled { return }
             let sheet = await Self.render(image: image, layout: layout, decoration: decoration)
             if !Task.isCancelled, let sheet {
                 rendered = sheet
                 drawn = key
             }
         }
+    }
+
+    /// The frame's colours as they are expected to print, with the options of the preview; the
+    /// design's own if the profile cannot be read (the preview of the photo then says so).
+    private func frameColours() async -> FrameColours? {
+        guard decoration.style != .plain, let profile = try? settings.readProfile() else { return nil }
+        let intent = settings.renderingIntent, bpc = settings.blackPointCompensation
+        let purpose = FrameColours.Purpose.preview(paperWhite: settings.simulatePaperWhite, monitorBlack: settings.previewMonitorBlack)
+        return await Task.detached(priority: .userInitiated) {
+            try? FrameColours.make(printerICC: profile, intent: intent, blackPointCompensation: bpc, purpose: purpose)
+        }.value
     }
 
     private struct Key: Equatable {
@@ -406,9 +420,16 @@ final class FrameIcons {
     nonisolated static let maxWorkers = 4
 
     nonisolated static func sampleTexts(_ language: AppLanguage) -> SheetTexts {
-        SheetTexts(caption: language == .italian ? "Estate" : "Summer",
+        let words: (caption: String, place: String) = switch language {
+        case .english: ("Summer", "Rome")
+        case .italian: ("Estate", "Roma")
+        case .german: ("Sommer", "Rom")
+        case .french: ("Été", "Rome")
+        case .spanish: ("Verano", "Roma")
+        }
+        return SheetTexts(caption: words.caption,
                    date: DateComponents(calendar: Calendar(identifier: .gregorian), year: 2026, month: 7, day: 14).date,
-                   place: language == .italian ? "Roma" : "Rome")
+                   place: words.place)
     }
 
     /// A soft landscape (sky, hills, sun): the stand-in photo when there is none.

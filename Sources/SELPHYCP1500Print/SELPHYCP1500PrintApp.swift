@@ -12,7 +12,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         true
     }
 
-    /// The photos received in an earlier session are no longer in any list.
+    /// The photos received in an earlier session, except for those still in the list.
     func applicationWillFinishLaunching(_ notification: Notification) {
         incoming.clearFolder()
     }
@@ -35,6 +35,7 @@ struct SELPHYCP1500PrintApp: App {
     @State private var printQueue: PrintQueueModel
     @State private var updates: UpdateChecker
     @State private var photoPrism: PhotoPrismLibrary
+    @State private var work: WorkInProgress
 
     init() {
         let settings = AppSettings()
@@ -65,9 +66,14 @@ struct SELPHYCP1500PrintApp: App {
         _validation = State(initialValue: validation)
         _printQueue = State(initialValue: PrintQueueModel(store: records))
         _updates = State(initialValue: UpdateChecker(settings: settings))
-        // The originals downloaded from PhotoPrism in an earlier session are no longer in any list.
         let photoPrism = PhotoPrismLibrary(settings: settings)
-        photoPrism.clearDownloads()
+        // The list of the last session (Shift held: an empty one), read before the app's own
+        // copies of photos are removed: those still in the list stay.
+        let work = WorkInProgress(settings: settings, receivedFolder: IncomingPhotos.defaultFolder, downloadFolder: photoPrism.downloadFolder,
+                                  startEmpty: NSEvent.modifierFlags.contains(.shift))
+        _work = State(initialValue: work)
+        IncomingPhotos.shared.keptAtLaunch = work.keptReceived
+        photoPrism.clearDownloads(keeping: work.keptDownloads)
         let thumbnails = photoPrism.thumbnails
         Task.detached(priority: .background) { thumbnails.trim() }
         _photoPrism = State(initialValue: photoPrism)
@@ -75,7 +81,7 @@ struct SELPHYCP1500PrintApp: App {
 
     var body: some Scene {
         WindowGroup {
-            ContentView()
+            ContentView(work: work)
                 .environment(settings)
                 .environment(selection)
                 .environment(printQueue.store)

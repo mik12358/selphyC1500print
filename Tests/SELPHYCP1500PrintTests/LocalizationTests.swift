@@ -17,7 +17,7 @@ final class LocalizationTests: XCTestCase {
     /// Every text passed to tr/trf/trn in the sources.
     private func keysUsedInSources() throws -> Set<String> {
         let files = try FileManager.default.contentsOfDirectory(at: sourcesDirectory, includingPropertiesForKeys: nil)
-            .filter { $0.pathExtension == "swift" && $0.lastPathComponent != "ItalianStrings.swift" }
+            .filter { $0.pathExtension == "swift" && !$0.lastPathComponent.hasSuffix("Strings.swift") }
         let literal = #""((?:[^"\\]|\\.)*)""#
         let patterns = [#"\btr\("#, #"\btrf\("#, #"\bone: "#, #"\bother: "#].map { try! NSRegularExpression(pattern: $0 + literal) }
         var keys = Set<String>()
@@ -33,28 +33,40 @@ final class LocalizationTests: XCTestCase {
         return keys
     }
 
+    private let placeholderPattern = try! NSRegularExpression(pattern: #"%(?:\+?\.\d+)?[@dfs]|%%"#)
+
     private func placeholders(_ text: String) -> [String] {
-        let regex = try! NSRegularExpression(pattern: #"%(?:\.\d+)?[@dfs]"#)
+        let regex = placeholderPattern
         return regex.matches(in: text, range: NSRange(text.startIndex..., in: text)).map {
             String(text[Range($0.range, in: text)!])
         }
     }
 
-    func testEveryKeyUsedInTheSourcesHasAnItalianTranslation() throws {
+    /// Every language: every text of the sources translated, no entry left over, the same
+    /// placeholders in the same order.
+    func testEveryLanguageTranslatesEveryTextWithTheSamePlaceholders() throws {
         let keys = try keysUsedInSources()
         XCTAssertGreaterThan(keys.count, 80, "the scan should find the interface texts")
-        let missing = keys.filter { ItalianStrings.table[$0] == nil }.sorted()
-        XCTAssertTrue(missing.isEmpty, "missing Italian translations: \(missing)")
+        let wanted = Dictionary(uniqueKeysWithValues: keys.map { ($0, placeholders($0)) })
+        for language in AppLanguage.allCases where language != .english {
+            let table = try XCTUnwrap(language.table, language.nativeName)
+            let missing = keys.filter { table[$0] == nil }.sorted()
+            XCTAssertTrue(missing.isEmpty, "\(language): missing translations: \(missing)")
+            let dead = table.keys.filter { !keys.contains($0) }.sorted()
+            XCTAssertTrue(dead.isEmpty, "\(language): entries not used by the code: \(dead)")
+            for (english, translated) in table where wanted[english] != nil {
+                XCTAssertEqual(wanted[english], placeholders(translated), "\(language): placeholders differ: \(english)")
+                XCTAssertFalse(translated.isEmpty)
+            }
+        }
+        XCTAssertNil(AppLanguage.english.table)
     }
 
-    func testTranslationTableHasNoDeadOrBrokenEntries() throws {
-        let keys = try keysUsedInSources()
-        let dead = ItalianStrings.table.keys.filter { !keys.contains($0) }.sorted()
-        XCTAssertTrue(dead.isEmpty, "entries not used by the code: \(dead)")
-        for (english, italian) in ItalianStrings.table {
-            XCTAssertEqual(placeholders(english), placeholders(italian), "placeholders differ: \(english)")
-            XCTAssertFalse(italian.isEmpty)
-        }
+    /// The languages the app declares to macOS (file dialogs, menus) are those of the picker.
+    func testTheInfoPlistDeclaresEveryLanguage() throws {
+        let plist = sourcesDirectory.deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("Packaging/Info.plist")
+        let info = try XCTUnwrap(NSDictionary(contentsOf: plist))
+        XCTAssertEqual(info["CFBundleLocalizations"] as? [String], AppLanguage.allCases.map(\.rawValue))
     }
 
     func testEnglishIsTheDefaultAndItalianCanBeSelected() throws {

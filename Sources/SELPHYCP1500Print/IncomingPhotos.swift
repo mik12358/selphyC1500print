@@ -9,7 +9,7 @@ import PhotoImport
 ///
 /// A photo that is only lent (temporary files, another app's container: see
 /// `PhotoImport.isLent`) is copied at once into `folder`, the app's own folder of received
-/// photos, emptied at every launch; any other photo is used where it is, read-only.
+/// photos, emptied at every launch of those no longer in the list; any other photo is used where it is, read-only.
 @MainActor
 @Observable
 final class IncomingPhotos {
@@ -64,12 +64,11 @@ final class IncomingPhotos {
         return taken
     }
 
-    /// Empties the folder of received photos (at launch: the list of the previous session is gone).
-    func clearFolder() {
-        let files = FileManager.default
-        guard let items = try? files.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil) else { return }
-        for item in items { try? files.removeItem(at: item) }
-    }
+    /// The received photos still in the list reopened at launch (their file names), not to be removed.
+    var keptAtLaunch: Set<String> = []
+
+    /// Empties the folder of received photos at launch, except for those still in the list.
+    func clearFolder() { PhotoImport.empty(folder, keeping: keptAtLaunch) }
 }
 
 /// The state of the AirDrop watch, for Settings.

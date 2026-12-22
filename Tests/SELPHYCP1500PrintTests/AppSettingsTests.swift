@@ -20,9 +20,12 @@ final class AppSettingsTests: XCTestCase {
         let settings = AppSettings(defaults: defaults)
         XCTAssertEqual(settings.outputFormat, .png, "PNG is the default")
         XCTAssertNil(settings.saveFolderBookmark)
+        XCTAssertTrue(settings.reopenWork, "the list of the last session comes back unless turned off")
+        settings.reopenWork = false
         settings.outputFormat = .jpeg
         settings.renderingIntent = .relativeColorimetric
         let reloaded = AppSettings(defaults: defaults)
+        XCTAssertFalse(reloaded.reopenWork)
         XCTAssertEqual(reloaded.outputFormat, .jpeg)
         XCTAssertEqual(reloaded.renderingIntent, .relativeColorimetric)
     }

@@ -14,6 +14,7 @@ final class PhotoPrismLibraryTests: XCTestCase {
             try? FileManager.default.removeItem(at: folder)
         }
         let settings = AppSettings(defaults: try XCTUnwrap(UserDefaults(suiteName: suite)))
+        settings.usePhotoPrism = true
         settings.photoPrismAddress = address
         let library = PhotoPrismLibrary(settings: settings, secrets: MemorySecrets(password), session: FakePhotoPrism.session(),
                                         cacheFolder: folder, captions: captions)
@@ -249,8 +250,9 @@ final class PhotoPrismLibraryTests: XCTestCase {
     func testThePasswordIsReadFromTheKeychainOnce() throws {
         let secrets = CountingSecrets("pw")
         let (library, _, _) = try makeLibrary()
-        let counted = PhotoPrismLibrary(settings: AppSettings(defaults: try XCTUnwrap(UserDefaults(suiteName: "selphy-pp-\(UUID().uuidString)"))),
-                                        secrets: secrets, session: FakePhotoPrism.session(), cacheFolder: library.cacheFolder)
+        let settings = AppSettings(defaults: try XCTUnwrap(UserDefaults(suiteName: "selphy-pp-\(UUID().uuidString)")))
+        settings.usePhotoPrism = true
+        let counted = PhotoPrismLibrary(settings: settings, secrets: secrets, session: FakePhotoPrism.session(), cacheFolder: library.cacheFolder)
         XCTAssertTrue(counted.hasAppPassword)
         XCTAssertTrue(counted.hasAppPassword)
         XCTAssertEqual(counted.appPassword, "pw")
@@ -258,6 +260,69 @@ final class PhotoPrismLibraryTests: XCTestCase {
         try counted.setAppPassword(nil)
         XCTAssertFalse(counted.hasAppPassword)
         XCTAssertEqual(secrets.reads, 1)
+    }
+
+    // MARK: The switch (1.4)
+
+    func testPhotoPrismIsOffUntilTurnedOnAndStaysOnForThoseWhoUsedIt() throws {
+        let suite = "selphy-photoprism-\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        addTeardownBlock { UserDefaults().removePersistentDomain(forName: suite) }
+        let fresh = AppSettings(defaults: defaults)
+        XCTAssertFalse(fresh.usePhotoPrism, "off by default")
+        // As a version without the switch left it: a server connected.
+        fresh.photoPrismAddress = FakePhotoPrism.address
+        XCTAssertTrue(AppSettings(defaults: defaults).usePhotoPrism)
+        // The server forgotten later: the choice made for them stays.
+        fresh.photoPrismAddress = ""
+        let later = AppSettings(defaults: defaults)
+        XCTAssertTrue(later.usePhotoPrism)
+        later.usePhotoPrism = false
+        later.photoPrismAddress = FakePhotoPrism.address
+        XCTAssertFalse(AppSettings(defaults: defaults).usePhotoPrism, "turned off by hand: not turned on again")
+    }
+
+    func testTurnedOffItAsksNothingToTheServerNorToTheKeychain() async throws {
+        let (made, settings, folder) = try makeLibrary()
+        settings.usePhotoPrism = false
+        let secrets = CountingSecrets(FakePhotoPrism.password)
+        let library = PhotoPrismLibrary(settings: settings, secrets: secrets, session: FakePhotoPrism.session(), cacheFolder: folder)
+        XCTAssertFalse(library.isConfigured)
+        library.connectIfNeeded()
+        library.connect()
+        library.checkForChanges()
+        XCTAssertFalse(library.hasAppPassword)
+        try await Task.sleep(for: .milliseconds(200))
+        XCTAssertEqual(library.connection, .notSet)
+        XCTAssertEqual(secrets.reads, 0)
+        XCTAssertEqual(FakePhotoPrism.requests, 0)
+        _ = made
+    }
+
+    func testTurningItOffForgetsTheAlbumsAndKeepsWhatWasSet() async throws {
+        let (library, settings, _) = try makeLibrary()
+        library.connect()
+        await wait { library.datesRead == nil && library.connection != .connecting && !library.isLoadingPhotos }
+        library.toggleMark(try XCTUnwrap(library.photos.first))
+        try FileManager.default.createDirectory(at: library.downloadFolder, withIntermediateDirectories: true)
+        let original = library.downloadFolder.appendingPathComponent("photo.jpg")
+        try FakePhotoPrism.jpeg.write(to: original)
+        settings.usePhotoPrism = false
+        library.turnOff()
+        XCTAssertEqual(library.connection, .notSet)
+        XCTAssertTrue(library.catalogue.albums.isEmpty && library.photos.isEmpty && library.marked.isEmpty)
+        let requests = FakePhotoPrism.requests
+        library.checkForChanges()
+        library.connectIfNeeded()
+        try await Task.sleep(for: .milliseconds(200))
+        XCTAssertEqual(FakePhotoPrism.requests, requests, "no request after turning it off")
+        XCTAssertEqual(settings.photoPrismAddress, FakePhotoPrism.address)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: original.path), "a photo of the list may be one of them")
+        // On again: the address and the password are still there.
+        settings.usePhotoPrism = true
+        library.connectIfNeeded()
+        await wait { library.connection != .connecting && !library.catalogue.albums.isEmpty }
+        XCTAssertEqual(library.connection, .connected(version: "261029-fake"))
     }
 
     func testSecretsInMemory() throws {

@@ -73,6 +73,13 @@ public enum PhotoImport {
         }
     }
 
+    /// Removes what is in `folder` (the app's own copies), except for the files named in `kept`.
+    public static func empty(_ folder: URL, keeping kept: Set<String>) {
+        let files = FileManager.default
+        guard let items = try? files.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil) else { return }
+        for item in items where !kept.contains(item.lastPathComponent) { try? files.removeItem(at: item) }
+    }
+
     /// Whether a file handed to the app is only lent: it lives in a temporary folder or in another
     /// app's container (where the Share extension and the apps that share photos put them) and can
     /// disappear at any moment, so the app works on its own copy. A photo in the user's folders

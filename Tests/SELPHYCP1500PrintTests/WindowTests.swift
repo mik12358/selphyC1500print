@@ -234,7 +234,24 @@ final class WindowTests: XCTestCase {
         settings.language = .italian
         try main("07-photos-it-grey", theme: .neutralGrey)
         try snapshot(SettingsView().environment(settings), size: CGSize(width: 540, height: 680), name: "08-settings-it-grey", dark: true, wait: 1, to: out)
+        // The other languages (1.4): the main window in each, and the longest texts (German) in Settings.
+        for language in [AppLanguage.german, .french, .spanish] {
+            settings.language = language
+            try main("07-photos-\(language.rawValue)-grey", theme: .neutralGrey)
+        }
+        settings.language = .german
+        for (tab, name) in [(SettingsView.Tab.colour, "colour"), (.files, "files"), (.general, "general")] {
+            try snapshot(SettingsView(tab: tab).environment(settings), size: CGSize(width: 540, height: 680), name: "08-settings-\(name)-de-grey",
+                         dark: true, wait: 1, to: out)
+        }
         settings.language = .english
+        // PhotoPrism off (the default), then on.
+        for on in [false, true] {
+            settings.usePhotoPrism = on
+            try snapshot(SettingsView(tab: .photoPrism).environment(settings), size: CGSize(width: 540, height: 680),
+                         name: "09f-settings-photoprism-\(on ? "on" : "off")-grey", dark: true, wait: 1, to: out)
+        }
+        settings.usePhotoPrism = false
         settings.theme = .light
         try snapshot(SettingsView().environment(settings), size: CGSize(width: 540, height: 680), name: "09-settings-light", wait: 1, to: out)
         settings.theme = .neutralGrey
@@ -344,6 +361,7 @@ final class WindowTests: XCTestCase {
             // test pictures, three of them marked for printing.
             let showcaseFolder = try makeFolder()
             defer { try? FileManager.default.removeItem(at: showcaseFolder) }
+            settings.usePhotoPrism = true
             settings.photoPrismAddress = ShowcasePhotoPrism.address
             let showcase = PhotoPrismLibrary(settings: settings, secrets: MemorySecrets(ShowcasePhotoPrism.password),
                                              session: ShowcasePhotoPrism.session(), cacheFolder: showcaseFolder)
@@ -360,6 +378,7 @@ final class WindowTests: XCTestCase {
                          name: "readme-5-photoprism-dark", dark: true, wait: 8, to: out)
             UserDefaults.standard.removeObject(forKey: "sidebarSource")
             settings.photoPrismAddress = ""
+            settings.usePhotoPrism = false
             try ReadmeFrames.render(to: out)
             settings.theme = .neutralGrey
         }

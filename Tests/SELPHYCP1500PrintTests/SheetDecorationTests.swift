@@ -62,14 +62,22 @@ final class SheetDecorationTests: XCTestCase {
 
     /// Every frame, on a place that lies like the photo: the photo's pixels in the framed place
     /// are exactly the photo scaled to the window the frame leaves.
+    /// The frame's colours are converted for the printer (1.4); the photo's never.
     private func checkPhotoUntouched(_ styles: [SheetStyle]) throws {
         XCTAssertFalse(styles.isEmpty)
+        var colours: FrameColours?
+        if let path = ProcessInfo.processInfo.environment["SELPHY_TEST_PRINTER_PROFILE"] {
+            colours = try FrameColours.make(printerICC: Data(contentsOf: URL(fileURLWithPath: path)), intent: .perceptual,
+                                            blackPointCompensation: true, purpose: .print)
+        }
         for style in styles where style != .plain {
             for (layout, source) in [(SheetLayout.one, photo(width: 400, height: 600)), (.two, photo(width: 600, height: 400)),
                                      (.four, photo(width: 300, height: 450))] {
-                let painter = SheetPainter(decoration: decoration(style), layout: layout)
+                var decoration = self.decoration(style)
+                decoration.colours = colours
+                let painter = SheetPainter(decoration: decoration, layout: layout)
                 let cell = PrintRaster.cells(for: layout, width: postcard.width, height: postcard.height)[0]
-                let framed = try painter.framedCell(photo: source, cell: cell, texts: decoration(style).texts[0], index: 0)
+                let framed = try painter.framedCell(photo: source, cell: cell, texts: decoration.texts[0], index: 0)
                 XCTAssertEqual(framed.width, cell.width, "\(style) \(layout)")
                 XCTAssertEqual(framed.height, cell.height, "\(style) \(layout)")
                 let bounds = CGRect(x: 0, y: 0, width: cell.width, height: cell.height)
@@ -163,10 +171,36 @@ final class SheetDecorationTests: XCTestCase {
     }
 
     func testItalianHolidaysIncludeEasterMonday() {
-        XCTAssertEqual(SheetPainter.italianHolidays(year: 2027, month: 3), [29])           // Easter 28 March 2027
-        XCTAssertEqual(SheetPainter.italianHolidays(year: 2027, month: 1), [1, 6])
-        XCTAssertEqual(SheetPainter.italianHolidays(year: 2026, month: 4), [6, 25])        // Easter 5 April 2026
-        XCTAssertEqual(SheetPainter.italianHolidays(year: 2026, month: 12), [8, 25, 26])
+        for language in [AppLanguage.italian, .english] {
+            func holidays(_ year: Int, _ month: Int) -> Set<Int> { SheetPainter.holidays(year: year, month: month, language: language) }
+            XCTAssertEqual(holidays(2027, 3), [29])           // Easter 28 March 2027
+            XCTAssertEqual(holidays(2027, 1), [1, 6])
+            XCTAssertEqual(holidays(2026, 4), [6, 25])        // Easter 5 April 2026
+            XCTAssertEqual(holidays(2026, 12), [8, 25, 26])
+            XCTAssertEqual(holidays(2025, 10), [])
+            XCTAssertEqual(holidays(2026, 10), [4], "Saint Francis, since 2026")
+        }
+    }
+
+    /// The other languages: the holidays of the whole country. Easter 28 March 2027.
+    func testTheHolidaysFollowTheLanguage() {
+        func year(_ language: AppLanguage) -> [Set<Int>] { (1...12).map { SheetPainter.holidays(year: 2027, month: $0, language: language) } }
+        XCTAssertEqual(year(.german), [[1], [], [26, 29], [], [1, 6, 17], [], [], [], [], [3], [], [25, 26]])
+        XCTAssertEqual(year(.french), [[1], [], [29], [], [1, 6, 8, 17], [], [14], [15], [], [], [1, 11], [25]])
+        XCTAssertEqual(year(.spanish), [[1, 6], [], [26], [], [1], [], [], [15], [], [12], [1], [6, 8, 25]])
+    }
+
+    /// The words the app itself writes on the paper, in every language.
+    func testTheWordsOnThePaperFollowTheLanguage() {
+        let painters = AppLanguage.allCases.map { language in
+            var decoration = decoration(.holly)
+            decoration.language = language
+            return SheetPainter(decoration: decoration, layout: .one)
+        }
+        XCTAssertEqual(painters.map(\.greeting), ["Merry Christmas", "Buon Natale", "Frohe Weihnachten", "Joyeux Noël", "Feliz Navidad"])
+        XCTAssertEqual(painters.map(\.shortGreeting), ["Christmas", "Natale", "Weihnachten", "Noël", "Navidad"])
+        let date = PhotoMetadata.parse("2024:04:14 10:32:05")
+        XCTAssertEqual(painters.map { $0.longDate(date) }, ["April 14, 2024", "14 aprile 2024", "14. April 2024", "14 avril 2024", "14 de abril de 2024"])
     }
 
     func testExifDatesAreRead() {

@@ -166,14 +166,18 @@ final class PhotoPrismLibrary {
         return caches.appendingPathComponent("PhotoPrism", isDirectory: true)
     }
 
-    /// The originals downloaded to print: emptied at every launch, like the photos received
-    /// (the list of the previous session is gone).
+    /// The originals downloaded to print: emptied at every launch, like the photos received, of
+    /// those no longer in the list.
     var downloadFolder: URL { cacheFolder.appendingPathComponent("Originals", isDirectory: true) }
 
-    func clearDownloads() {
-        try? FileManager.default.removeItem(at: downloadFolder)
+    /// Empties the folder, except for the files named in `kept` (still in the list reopened).
+    func clearDownloads(keeping kept: Set<String> = []) {
+        PhotoImport.empty(downloadFolder, keeping: kept)
         downloaded = [:]
     }
+
+    /// A file downloaded in an earlier session, back in the list: which photo it is.
+    func adopt(_ file: URL, uid: String) { downloaded[uid] = file }
 
     /// The PhotoPrism photo a downloaded file belongs to (its UID), for the print history.
     func photoUID(of file: URL) -> String? {
@@ -186,8 +190,9 @@ final class PhotoPrismLibrary {
 
     // MARK: The app password
 
-    /// The app password kept in the Keychain, if any.
+    /// The app password kept in the Keychain, if any (never read while PhotoPrism is turned off).
     var appPassword: String? {
+        guard settings.usePhotoPrism else { return nil }
         if let password { return password }
         let read = secrets.appPassword()
         password = .some(read)
@@ -228,7 +233,7 @@ final class PhotoPrismLibrary {
         datesRead = nil
         client = nil
         config = nil
-        guard let password = appPassword, !settings.photoPrismAddress.isEmpty else {
+        guard settings.usePhotoPrism, let password = appPassword, !settings.photoPrismAddress.isEmpty else {
             forgetServer()
             connection = .notSet
             return
@@ -274,6 +279,22 @@ final class PhotoPrismLibrary {
                 connection = .failed(Self.describe(error))
             }
         }
+    }
+
+    /// PhotoPrism turned off in Settings: every request under way stops, the albums and marks go,
+    /// the password read from the Keychain is let go. The address, the password in the Keychain
+    /// and the originals already downloaded stay.
+    func turnOff() {
+        downloadTask?.cancel()
+        connectTask?.cancel()
+        photosTask?.cancel()
+        stopChecking()
+        datesRead = nil
+        client = nil
+        config = nil
+        password = nil
+        forgetServer()
+        connection = .notSet
     }
 
     private func forgetServer() {

@@ -124,6 +124,19 @@ final class AppSettings {
         didSet { defaults.set(repeatEachPhoto, forKey: Keys.repeatEachPhoto) }
     }
 
+    /// Whether the PhotoPrism library is offered at all (1.4): off by default. While off, the app
+    /// makes no request to a server and never reads its app password. The address and the
+    /// password are kept for when it is turned on again.
+    var usePhotoPrism: Bool {
+        didSet { defaults.set(usePhotoPrism, forKey: Keys.usePhotoPrism) }
+    }
+
+    /// Whether the photos of the last session are in the list again when the app opens (1.4, see
+    /// `WorkInProgress`): on by default.
+    var reopenWork: Bool {
+        didSet { defaults.set(reopenWork, forKey: Keys.reopenWork) }
+    }
+
     /// The PhotoPrism server on the local network (1.3), as typed; empty: none. Its app password
     /// is kept in the Keychain (PhotoPrismSecrets), never here.
     var photoPrismAddress: String {
@@ -295,6 +308,8 @@ final class AppSettings {
         static let previewNeutralSurround = "previewNeutralSurround"
         static let photosPerSheet = "photosPerSheet"
         static let repeatEachPhoto = "repeatEachPhoto"
+        static let usePhotoPrism = "usePhotoPrism"
+        static let reopenWork = "reopenWork"
         static let photoPrismAddress = "photoPrismAddress"
         static let photoPrismAlbumOrder = "photoPrismAlbumOrder"
         static let photoPrismNewestFirst = "photoPrismNewestFirst"
@@ -345,7 +360,18 @@ final class AppSettings {
         self.previewNeutralSurround = defaults.object(forKey: Keys.previewNeutralSurround) as? Bool ?? true
         self.photosPerSheet = SheetLayout(rawValue: defaults.integer(forKey: Keys.photosPerSheet)) ?? .one
         self.repeatEachPhoto = defaults.bool(forKey: Keys.repeatEachPhoto)
-        self.photoPrismAddress = defaults.string(forKey: Keys.photoPrismAddress) ?? ""
+        let photoPrismAddress = defaults.string(forKey: Keys.photoPrismAddress) ?? ""
+        self.photoPrismAddress = photoPrismAddress
+        if let chosen = defaults.object(forKey: Keys.usePhotoPrism) as? Bool {
+            self.usePhotoPrism = chosen
+        } else {
+            // From a version without the switch: on for those who had connected a server (the
+            // address and the app password are always saved together), written down so that
+            // forgetting the server later does not turn it off.
+            self.usePhotoPrism = !photoPrismAddress.isEmpty
+            if !photoPrismAddress.isEmpty { defaults.set(true, forKey: Keys.usePhotoPrism) }
+        }
+        self.reopenWork = defaults.object(forKey: Keys.reopenWork) as? Bool ?? true
         self.photoPrismAlbumOrder = defaults.string(forKey: Keys.photoPrismAlbumOrder).flatMap(PhotoPrismAlbumOrder.init(rawValue:)) ?? .date
         self.photoPrismNewestFirst = defaults.object(forKey: Keys.photoPrismNewestFirst) as? Bool ?? true
         self.sheetStyle = defaults.string(forKey: Keys.sheetStyle).flatMap(SheetStyle.init(rawValue:)) ?? .plain

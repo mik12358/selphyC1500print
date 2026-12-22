@@ -29,6 +29,8 @@ struct ContentView: View {
     @Environment(PrintRecordStore.self) private var records: PrintRecordStore?
     /// The PhotoPrism library (1.3; absent where the window is shown on its own, in the tests).
     @Environment(PhotoPrismLibrary.self) private var photoPrism: PhotoPrismLibrary?
+    /// The work in progress kept between launches (absent where the window is shown on its own).
+    private let work: WorkInProgress?
     @AppStorage("sidebarVisible") private var sidebarVisible = true
     /// What the sidebar lists: the photos to print or the PhotoPrism library.
     @AppStorage("sidebarSource") private var sidebarSource = SidebarSource.print
@@ -39,6 +41,8 @@ struct ContentView: View {
     @State private var generatedWith: CopySettings?
     @State private var statusKind: MessageKind = .info
     @State private var selectedPhotos: [URL]
+    /// The list of the last session has been looked for: from now on the list is kept.
+    @State private var workRestored = false
     /// Each photo's pixel size (EXIF orientation applied), read from its header in the background.
     @State private var photoSizes: [URL: CGSize] = [:]
     @State private var previewPhoto: URL?
@@ -84,7 +88,8 @@ struct ContentView: View {
     /// `initialPhotos` is only used to present the window with photos already loaded (snapshots).
     /// `copiesReady` shows them as if their corrected copies had just been made (snapshots of the
     /// banner and of the list; the photos themselves stand for the copies).
-    init(initialPhotos: [URL] = [], copiesReady: Bool = false) {
+    init(initialPhotos: [URL] = [], copiesReady: Bool = false, work: WorkInProgress? = nil) {
+        self.work = work
         _selectedPhotos = State(initialValue: initialPhotos)
         _previewPhoto = State(initialValue: initialPhotos.first)
         if copiesReady, let first = initialPhotos.first {
@@ -146,7 +151,7 @@ struct ContentView: View {
     var body: some View {
         NavigationSplitView(columnVisibility: columnVisibility) {
             VStack(spacing: 0) {
-                if photoPrism != nil {
+                if photoPrism != nil && settings.usePhotoPrism {
                     Picker(tr("Sidebar"), selection: $sidebarSource) {
                         ForEach(SidebarSource.allCases) { Text($0.title).tag($0) }
                     }
@@ -221,6 +226,9 @@ struct ContentView: View {
         .focusedSceneValue(\.mainWindowActions, actions)
         // Keep the Statistics window in step with the photo list and the previewed photo, and
         // follow a photo chosen there.
+        .background { workKeeper }
+        // PhotoPrism turned off in Settings: back to the photos to print.
+        .onChange(of: settings.usePhotoPrism) { if !settings.usePhotoPrism { sidebarSource = .print } }
         .onAppear { publishSelection() }
         .onChange(of: selectedPhotos) { publishSelection() }
         // Photos opened from the Finder, AirDrop or another app's Share menu (see IncomingPhotos):
@@ -540,10 +548,18 @@ struct ContentView: View {
 
     /// The frame, caption and date of each sheet, from the chosen style and each original photo's
     /// texts, and the white border of sheets of several photos.
-    private func decorations(for sheets: [[URL?]]) -> [SheetDecoration] {
+    private func decorations(for sheets: [[URL?]]) throws -> [SheetDecoration] {
         let style = settings.sheetStyle
         let year = Calendar(identifier: .gregorian).component(.year, from: Date())
         let frames = PhotoFrames.shared
+        // The frame's colours converted as the copies were (they match the settings, or they
+        // could not be printed).
+        var colours: FrameColours?
+        if style != .plain || frames.hasOwnFrames, let profile = try settings.readProfile() {
+            let made = generatedWith ?? currentCopySettings
+            colours = try FrameColours.make(printerICC: profile, intent: made.intent, blackPointCompensation: made.blackPointCompensation,
+                                            purpose: .print)
+        }
         return sheets.map { places in
             let originals = places.map { $0.flatMap(original(of:)) }
             let own = originals.map { frames.ownStyle(for: $0) }
@@ -551,7 +567,8 @@ struct ContentView: View {
             return SheetDecoration(style: style, styles: own.contains { $0 != nil } ? own : [],
                             texts: plain ? [] : originals.map { PhotoCaptions.shared.texts(for: $0) },
                             calendarYear: settings.calendarYear, calendarMonth: settings.calendarMonth,
-                            greetingYear: year, language: settings.language, spacing: settings.sheetSpacing)
+                            greetingYear: year, language: settings.language, spacing: settings.sheetSpacing,
+                            colours: plain ? nil : colours)
         }
     }
 
@@ -610,8 +627,17 @@ struct ContentView: View {
                 return
             }
             await loadDates(of: sheets)
+            let sheetDecorations: [SheetDecoration]
+            do {
+                sheetDecorations = try decorations(for: sheets)
+            } catch {
+                statusMessage = trf("Printing failed: %@", error.localizedDescription)
+                statusKind = .error
+                isPrinting = false
+                return
+            }
             let outcome = await printService.print(sheets: sheets, fit: fit, layout: layout, remembered: settings.printChoice,
-                                                   positions: positions, decorations: decorations(for: sheets),
+                                                   positions: positions, decorations: sheetDecorations,
                                                    in: NSApp.keyWindow)
             if let last = outcome.sent.last { settings.printChoice = PrintChoice(printer: last.printer, paper: last.paper) }
             // Every sheet sent goes in the history, as the printer received it.
@@ -676,9 +702,9 @@ struct ContentView: View {
         isQueueing = true
         Task {
             await loadDates(of: sheets)
-            let sheetDecorations = decorations(for: sheets)
             var added = 0
             do {
+                let sheetDecorations = try decorations(for: sheets)
                 for (index, places) in sheets.enumerated() {
                     statusMessage = trf("Adding sheet %d of %d to the print queue…", index + 1, sheets.count)
                     statusKind = .progress
@@ -799,6 +825,46 @@ struct ContentView: View {
         return true
     }
 
+    // MARK: The work in progress
+
+    /// Keeps the list and what belongs to its photos for the next launch.
+    @ViewBuilder
+    private var workKeeper: some View {
+        if let work {
+            WorkKeeper(work: work, photos: selectedPhotos, selected: currentPhoto, arrangement: sheetArrangement, crops: cropPositions,
+                       isReady: workRestored, photoPrismUID: { photoPrism?.photoUID(of: $0) })
+                .task { await reopenWork() }
+        }
+    }
+
+    /// Brings back the list of the last session, before the photos added meanwhile (opened with
+    /// the app, or dropped while a slow disk was answering).
+    private func reopenWork() async {
+        guard let work, !work.isRestored else { return }
+        let restored = await work.restore()
+        let already = Set(selectedPhotos)
+        let photos = restored.snapshot.photos.filter { !already.contains($0.url) }
+        for photo in photos {
+            access.retain(photo.url)
+            PhotoCaptions.shared.prefill(photo.url, caption: photo.caption, place: photo.place, date: photo.date)
+            if let frame = photo.frame { PhotoFrames.shared.set(frame, for: photo.url, common: settings.sheetStyle) }
+            if let crop = photo.crop, cropPositions[photo.url] == nil { cropPositions[photo.url] = crop }
+            if let uid = photo.photoPrism { photoPrism?.adopt(photo.url, uid: uid) }
+        }
+        if !photos.isEmpty {
+            if sheetArrangement == SheetArrangement() { sheetArrangement = restored.snapshot.arrangement }
+            selectedPhotos = photos.map(\.url) + selectedPhotos
+            if previewPhoto == nil { previewPhoto = restored.snapshot.selected ?? selectedPhotos.first }
+            resetGeneratedCopies()
+        }
+        if restored.missing > 0 {
+            statusMessage = trn(restored.missing, one: "1 photo of the last session was not found (moved, deleted or on a disk not connected) and was left out.",
+                                other: "%d photos of the last session were not found (moved, deleted or on a disk not connected) and were left out.")
+            statusKind = .warning
+        }
+        workRestored = true
+    }
+
     /// Adds the photos received from outside the window, shows the first of them and says what
     /// happened.
     private func takeIncomingPhotos() {
@@ -895,7 +961,7 @@ struct ContentView: View {
         }
     }
 
-    private var showsPhotoPrism: Bool { photoPrism != nil && sidebarSource == .photoPrism }
+    private var showsPhotoPrism: Bool { photoPrism != nil && settings.usePhotoPrism && sidebarSource == .photoPrism }
 
     /// The originals downloaded from PhotoPrism join the list, and the window goes back to it;
     /// the status says how many were added and how many had no file the app can read.

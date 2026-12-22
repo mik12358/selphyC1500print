@@ -125,6 +125,13 @@ enum PreviewService {
 
         deinit { selphy_preview_free(handle) }
 
+        /// Packed 8-bit R, G, B device values as the display shows them.
+        func apply8(_ packedRGB: [UInt8]) -> [UInt8] {
+            var output = [UInt8](repeating: 0, count: packedRGB.count)
+            selphy_preview_apply_rgb8(handle, packedRGB, &output, packedRGB.count / 3, nil)
+            return output
+        }
+
         /// Share (0...1) of the given packed RGB device pixels whose colour lies outside the display
         /// gamut. Meant for a reduced sample: the float evaluation is much slower than rendering.
         func outOfGamutFraction(packedRGB: [UInt8]) -> Double {

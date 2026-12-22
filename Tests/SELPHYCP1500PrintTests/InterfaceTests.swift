@@ -481,7 +481,7 @@ final class InterfaceTests: XCTestCase {
         let photos = try interfacePhotos(1)
         let window = HostedView(ContentView(initialPhotos: photos).environment(settings).environment(PhotoSelection()))
         defer { window.close() }
-        for language in [AppLanguage.english, .italian] {
+        for language in AppLanguage.allCases {
             settings.language = language
             let caption = tr("Shows the sheet as the print dialog would place the image; the dimmed part is cut off.")
             window.choose(tr("Postcard layout"))
@@ -517,10 +517,48 @@ final class InterfaceTests: XCTestCase {
         XCTAssertFalse(window.shows(english))
     }
 
+    // MARK: The work in progress (1.4)
+
+    func testTheListOfTheLastSessionIsThereAgain() throws {
+        let settings = try interfaceSettings(profile: false)
+        let photos = try interfacePhotos(2)
+        let folder = photos[0].deletingLastPathComponent()
+        func open() -> WorkInProgress {
+            WorkInProgress(settings: settings, file: folder.appendingPathComponent("work.json"),
+                           receivedFolder: folder.appendingPathComponent("received"), downloadFolder: folder.appendingPathComponent("downloads"))
+        }
+        let first = open()
+        let window = HostedView(ContentView(initialPhotos: photos, work: first).environment(settings).environment(PhotoSelection()))
+        XCTAssertTrue(window.waitUntil { first.isRestored && window.shows(photos[1].lastPathComponent) }, window.dump())
+        PhotoCaptions.shared.setCaption("Val d'Orcia", for: photos[1])
+        window.pump(0.3)
+        first.writeNow()
+        window.close()
+        PhotoCaptions.shared.setCaption("", for: photos[1])
+
+        // The app opened again, one of the two photos deleted meanwhile.
+        try FileManager.default.removeItem(at: photos[0])
+        let second = open()
+        let again = HostedView(ContentView(work: second).environment(settings).environment(PhotoSelection()))
+        defer { again.close() }
+        XCTAssertTrue(again.waitUntil(timeout: 20) { again.shows(photos[1].lastPathComponent) }, again.dump())
+        XCTAssertFalse(again.shows(photos[0].lastPathComponent))
+        XCTAssertTrue(again.shows(trn(1, one: "1 photo of the last session was not found (moved, deleted or on a disk not connected) and was left out.",
+                                      other: "%d photos of the last session were not found (moved, deleted or on a disk not connected) and were left out.")),
+                      again.dump())
+        let found = try XCTUnwrap(try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)
+            .first { $0.lastPathComponent == photos[1].lastPathComponent })
+        let captions = [photos[1], found, found.resolvingSymlinksInPath(), URL(fileURLWithPath: "/private" + photos[1].path)]
+            .map { PhotoCaptions.shared.caption(for: $0) }
+        XCTAssertTrue(captions.contains("Val d'Orcia"), "the caption comes back with its photo: \(captions)")
+        for url in [photos[1], found, found.resolvingSymlinksInPath()] { PhotoCaptions.shared.setCaption("", for: url) }
+    }
+
     // MARK: PhotoPrism (1.3)
 
     func testPhotoPrismAlbumsPhotosMarksAndAddingToThePrintList() throws {
         let settings = try interfaceSettings(profile: false)
+        settings.usePhotoPrism = true
         settings.photoPrismAddress = FakePhotoPrism.address
         FakePhotoPrism.reset()
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("selphy-photoprism-\(UUID().uuidString)", isDirectory: true)
@@ -557,6 +595,7 @@ final class InterfaceTests: XCTestCase {
 
     func testPhotoPrismAsksForSettingsUntilConnected() throws {
         let settings = try interfaceSettings(profile: false)
+        settings.usePhotoPrism = true
         let library = PhotoPrismLibrary(settings: settings, secrets: MemorySecrets(), session: FakePhotoPrism.session(),
                                         cacheFolder: FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString))
         UserDefaults.standard.set(SidebarSource.photoPrism.rawValue, forKey: "sidebarSource")
@@ -565,10 +604,19 @@ final class InterfaceTests: XCTestCase {
         defer { window.close() }
         XCTAssertTrue(window.waitUntil { window.shows(tr("Connect your PhotoPrism")) }, window.dump())
         XCTAssertTrue(window.shows(tr("PhotoPrism Settings…")))
+        // Turned off while it is shown: back to the photos to print, and the switch is gone.
+        XCTAssertTrue(window.shows(tr("To print")))
+        settings.usePhotoPrism = false
+        XCTAssertTrue(window.waitUntil { !window.shows(tr("Connect your PhotoPrism")) }, window.dump())
+        XCTAssertFalse(window.shows(tr("To print")), "no choice in the sidebar without PhotoPrism")
+        XCTAssertTrue(window.shows(tr("Drop photos here")), window.dump())
         let settingsWindow = HostedView(SettingsView(tab: .photoPrism).environment(settings).environment(library),
                                         size: CGSize(width: 540, height: 700))
         defer { settingsWindow.close() }
-        XCTAssertTrue(settingsWindow.shows(tr("PhotoPrism on your local network")), settingsWindow.dump())
+        XCTAssertFalse(settingsWindow.shows(tr("PhotoPrism on your local network")), "off: only the switch")
+        settingsWindow.press(tr("Use PhotoPrism"))
+        XCTAssertTrue(settings.usePhotoPrism)
+        XCTAssertTrue(settingsWindow.waitUntil { settingsWindow.shows(tr("PhotoPrism on your local network")) }, settingsWindow.dump())
         XCTAssertEqual(settingsWindow.control(tr("Test and Save"))?.enabled, false, "nothing typed yet")
     }
 
@@ -593,6 +641,9 @@ final class InterfaceTests: XCTestCase {
         let notice = settings.hidePrintNotice
         general.press(tr("Show the notice before printing"))
         XCTAssertEqual(settings.hidePrintNotice, !notice, general.dump())
+
+        general.press(tr("Reopen the photos of the last session"))
+        XCTAssertFalse(settings.reopenWork, general.dump())
 
         XCTAssertTrue(settings.checkForUpdates, "the update check is on by default")
         general.press(tr("Check for updates automatically (once a day)"))
@@ -915,6 +966,8 @@ final class ObservationTests: XCTestCase {
         XCTAssertEqual(settings.photosPerSheet, .one)
         XCTAssertTrue(invalidates({ _ = settings.previewNeutralSurround }, { settings.previewNeutralSurround = false }))
         XCTAssertTrue(invalidates({ _ = settings.photosPerSheet }, { settings.photosPerSheet = .four }))
+        XCTAssertTrue(invalidates({ _ = settings.usePhotoPrism }, { settings.usePhotoPrism.toggle() }))
+        XCTAssertTrue(invalidates({ _ = settings.reopenWork }, { settings.reopenWork.toggle() }))
         // A view reading one setting is not redrawn for another one.
         XCTAssertFalse(invalidates({ _ = settings.theme }, { settings.outputFormat = .png }))
 
