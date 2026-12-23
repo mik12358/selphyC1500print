@@ -78,6 +78,7 @@ final class PrintRecordsTests: XCTestCase {
         sent.photoPrism = ["p-a", nil]
         var later = record("later", state: .sent, sent: Date(timeIntervalSince1970: 2_000))
         later.photoPrism = ["p-a"]
+        later.immich = ["i-a"]
         var failed = record("failed", state: .sent, sent: Date())
         failed.photoPrism = ["p-failed"]
         let added = try [queued, sent, later, failed].enumerated().map { index, sheet in
@@ -85,9 +86,10 @@ final class PrintRecordsTests: XCTestCase {
         }
         store.markFinished(added[3].id, printed: false)
         store.markFinished(added[2].id, printed: true)
-        XCTAssertEqual(store.photoPrismPrints, ["p-a": Date(timeIntervalSince1970: 2_000)],
+        XCTAssertEqual(store.prints(from: .photoPrism), ["p-a": Date(timeIntervalSince1970: 2_000)],
                        "queued and failed sheets do not count; the last time printed is kept")
-        XCTAssertEqual(PrintRecordStore(folder: folder).photoPrismPrints, store.photoPrismPrints)
+        XCTAssertEqual(PrintRecordStore(folder: folder).prints(from: .photoPrism), store.prints(from: .photoPrism))
+        XCTAssertEqual(PrintRecordStore(folder: folder).prints(from: .immich), ["i-a": Date(timeIntervalSince1970: 2_000)], "Immich's apart")
         // A history written before 1.3 has no PhotoPrism photos: it still reads.
         XCTAssertNil(record("old", state: .printed).photoPrism)
     }

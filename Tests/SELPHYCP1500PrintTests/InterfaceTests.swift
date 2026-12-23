@@ -562,14 +562,14 @@ final class InterfaceTests: XCTestCase {
         settings.photoPrismAddress = FakePhotoPrism.address
         FakePhotoPrism.reset()
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("selphy-photoprism-\(UUID().uuidString)", isDirectory: true)
-        let library = PhotoPrismLibrary(settings: settings, secrets: MemorySecrets(FakePhotoPrism.password),
+        let library = PhotoServerLibrary(service: .photoPrism, settings: settings, secrets: MemorySecrets(FakePhotoPrism.password),
                                         session: FakePhotoPrism.session(), cacheFolder: folder)
         UserDefaults.standard.set(SidebarSource.photoPrism.rawValue, forKey: "sidebarSource")
         addTeardownBlock {
             UserDefaults.standard.removeObject(forKey: "sidebarSource")
             try? FileManager.default.removeItem(at: folder)
         }
-        let window = HostedView(ContentView().environment(settings).environment(PhotoSelection()).environment(library),
+        let window = HostedView(ContentView().environment(settings).environment(PhotoSelection()).environment(PhotoServers(settings: settings, library)),
                                 size: CGSize(width: 1280, height: 800))
         defer { window.close() }
         // The albums in the sidebar, newest first; every photo in the grid, by day.
@@ -593,14 +593,51 @@ final class InterfaceTests: XCTestCase {
         XCTAssertTrue(library.marked.isEmpty, "the photos added are no longer marked")
     }
 
+    func testImmichHasItsOwnPlaceInTheSidebarAndInSettings() throws {
+        let settings = try interfaceSettings(profile: false)
+        settings.useImmich = true
+        settings.immichAddress = FakeImmich.address
+        FakeImmich.reset()
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("selphy-immich-\(UUID().uuidString)", isDirectory: true)
+        let library = PhotoServerLibrary(service: .immich, settings: settings, secrets: MemorySecrets(FakeImmich.key),
+                                         session: FakeImmich.session(), cacheFolder: folder)
+        let servers = PhotoServers(settings: settings, library)
+        UserDefaults.standard.set(SidebarSource.immich.rawValue, forKey: "sidebarSource")
+        addTeardownBlock {
+            UserDefaults.standard.removeObject(forKey: "sidebarSource")
+            try? FileManager.default.removeItem(at: folder)
+        }
+        let window = HostedView(ContentView().environment(settings).environment(PhotoSelection()).environment(servers),
+                                size: CGSize(width: 1280, height: 800))
+        defer { window.close() }
+        XCTAssertTrue(window.waitUntil { window.shows("250601 - Viaggio") && window.shows("iphone.heic") }, window.dump())
+        XCTAssertFalse(window.shows("PhotoPrism"), "PhotoPrism is off")
+        library.toggleMark(try XCTUnwrap(library.photos.first { $0.uid == "i-jpeg" }))
+        XCTAssertTrue(window.waitUntil { window.control(trf("Add to print (%d)", 1))?.enabled == true }, window.dump())
+        window.press(trf("Add to print (%d)", 1))
+        XCTAssertTrue(window.waitUntil { window.shows(trn(1, one: "1 photo from Immich was added to the list.",
+                                                          other: "%d photos from Immich were added to the list.")) }, window.dump())
+        XCTAssertEqual(FakeImmich.downloads, ["i-jpeg original"])
+
+        settings.useImmich = false
+        let settingsWindow = HostedView(SettingsView(tab: .server(.immich)).environment(settings).environment(servers),
+                                        size: CGSize(width: 540, height: 700))
+        defer { settingsWindow.close() }
+        XCTAssertFalse(settingsWindow.shows(tr("Immich on your local network")), "off: only the switch")
+        settingsWindow.press(tr("Use Immich (experimental)"))
+        XCTAssertTrue(settings.useImmich)
+        XCTAssertFalse(settings.usePhotoPrism)
+        XCTAssertTrue(settingsWindow.waitUntil { settingsWindow.shows(tr("Immich on your local network")) }, settingsWindow.dump())
+    }
+
     func testPhotoPrismAsksForSettingsUntilConnected() throws {
         let settings = try interfaceSettings(profile: false)
         settings.usePhotoPrism = true
-        let library = PhotoPrismLibrary(settings: settings, secrets: MemorySecrets(), session: FakePhotoPrism.session(),
+        let library = PhotoServerLibrary(service: .photoPrism, settings: settings, secrets: MemorySecrets(), session: FakePhotoPrism.session(),
                                         cacheFolder: FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString))
         UserDefaults.standard.set(SidebarSource.photoPrism.rawValue, forKey: "sidebarSource")
         addTeardownBlock { UserDefaults.standard.removeObject(forKey: "sidebarSource") }
-        let window = HostedView(ContentView().environment(settings).environment(PhotoSelection()).environment(library))
+        let window = HostedView(ContentView().environment(settings).environment(PhotoSelection()).environment(PhotoServers(settings: settings, library)))
         defer { window.close() }
         XCTAssertTrue(window.waitUntil { window.shows(tr("Connect your PhotoPrism")) }, window.dump())
         XCTAssertTrue(window.shows(tr("PhotoPrism Settings…")))
@@ -610,7 +647,7 @@ final class InterfaceTests: XCTestCase {
         XCTAssertTrue(window.waitUntil { !window.shows(tr("Connect your PhotoPrism")) }, window.dump())
         XCTAssertFalse(window.shows(tr("To print")), "no choice in the sidebar without PhotoPrism")
         XCTAssertTrue(window.shows(tr("Drop photos here")), window.dump())
-        let settingsWindow = HostedView(SettingsView(tab: .photoPrism).environment(settings).environment(library),
+        let settingsWindow = HostedView(SettingsView(tab: .server(.photoPrism)).environment(settings).environment(PhotoServers(settings: settings, library)),
                                         size: CGSize(width: 540, height: 700))
         defer { settingsWindow.close() }
         XCTAssertFalse(settingsWindow.shows(tr("PhotoPrism on your local network")), "off: only the switch")
@@ -967,6 +1004,7 @@ final class ObservationTests: XCTestCase {
         XCTAssertTrue(invalidates({ _ = settings.previewNeutralSurround }, { settings.previewNeutralSurround = false }))
         XCTAssertTrue(invalidates({ _ = settings.photosPerSheet }, { settings.photosPerSheet = .four }))
         XCTAssertTrue(invalidates({ _ = settings.usePhotoPrism }, { settings.usePhotoPrism.toggle() }))
+        XCTAssertTrue(invalidates({ _ = settings.useImmich }, { settings.useImmich.toggle() }))
         XCTAssertTrue(invalidates({ _ = settings.reopenWork }, { settings.reopenWork.toggle() }))
         // A view reading one setting is not redrawn for another one.
         XCTAssertFalse(invalidates({ _ = settings.theme }, { settings.outputFormat = .png }))

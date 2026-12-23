@@ -14,10 +14,12 @@ final class WorkInProgressTests: XCTestCase {
         var file: URL { folder.appendingPathComponent("Work in progress.json") }
         var received: URL { folder.appendingPathComponent("Received", isDirectory: true) }
         var downloads: URL { folder.appendingPathComponent("Originals", isDirectory: true) }
+        var immich: URL { folder.appendingPathComponent("Immich originals", isDirectory: true) }
 
         /// The app opened: a new object that reads the file, as at launch.
         @MainActor func open(startEmpty: Bool = false) -> WorkInProgress {
-            WorkInProgress(settings: settings, file: file, receivedFolder: received, downloadFolder: downloads, startEmpty: startEmpty)
+            WorkInProgress(settings: settings, file: file, receivedFolder: received, downloadFolder: downloads,
+                           immichFolder: immich, startEmpty: startEmpty)
         }
 
         func photo(_ name: String, in folder: URL? = nil) throws -> URL {
@@ -39,7 +41,7 @@ final class WorkInProgressTests: XCTestCase {
             try? FileManager.default.removeItem(at: folder)
         }
         let place = Place(folder: folder, settings: AppSettings(defaults: try XCTUnwrap(UserDefaults(suiteName: suite))))
-        for url in [place.folder, place.received, place.downloads] {
+        for url in [place.folder, place.received, place.downloads, place.immich] {
             try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
         }
         return place
@@ -128,7 +130,7 @@ final class WorkInProgressTests: XCTestCase {
         let inbox = IncomingPhotos(folder: place.received)
         inbox.keptAtLaunch = work.keptReceived
         inbox.clearFolder()
-        let library = PhotoPrismLibrary(settings: place.settings, secrets: MemorySecrets(), session: FakePhotoPrism.session(),
+        let library = PhotoServerLibrary(service: .photoPrism, settings: place.settings, secrets: MemorySecrets(), session: FakePhotoPrism.session(),
                                         cacheFolder: place.folder.appendingPathComponent("PhotoPrism"))
         XCTAssertNoThrow(library.clearDownloads(keeping: work.keptDownloads), "a folder not there yet")
         XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: place.received.path), ["shared.jpg"])
@@ -136,6 +138,20 @@ final class WorkInProgressTests: XCTestCase {
         XCTAssertEqual(place.names(restored), ["shared.jpg", "raw.jpg"])
         XCTAssertEqual(restored.snapshot.photos.last?.photoPrism, "p-raw")
         XCTAssertEqual(restored.snapshot.photos.last?.date, date)
+    }
+
+    func testAnImmichOriginalIsFoundAgainInItsOwnFolder() async throws {
+        let place = try makePlace()
+        let photoPrism = try place.photo("same.jpg", in: place.downloads), immich = try place.photo("same.jpg", in: place.immich)
+        await leave(WorkSnapshot(photos: [WorkSnapshot.Photo(url: photoPrism, photoPrism: "p"), WorkSnapshot.Photo(url: immich, immich: "i")]), in: place)
+        let work = place.open()
+        XCTAssertEqual(work.keptDownloads, ["same.jpg"])
+        XCTAssertEqual(work.keptImmichDownloads, ["same.jpg"])
+        let restored = await work.restore()
+        XCTAssertEqual(restored.missing, 0)
+        XCTAssertEqual(restored.snapshot.photos.map(\.photoPrism), ["p", nil])
+        XCTAssertEqual(restored.snapshot.photos.map(\.immich), [nil, "i"])
+        XCTAssertEqual(restored.snapshot.photos.last?.url.deletingLastPathComponent().lastPathComponent, "Immich originals")
     }
 
     func testTurnedOffOrShiftHeldStartsEmpty() async throws {

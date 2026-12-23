@@ -5,7 +5,21 @@ checklist in `Documentation/RELEASE.md` is fully ticked.
 
 ## [Unreleased]
 
+### Added
+- **Photos from Immich (experimental)**: the app browses your own Immich server (version 3 or
+  later) like PhotoPrism: albums and photos by day in the sidebar, originals downloaded for
+  printing, captions, place and date filled in, the mark of the photos already printed. Photos
+  edited in Immich print as edited. Off by default (Settings > Immich > *Use Immich*); local
+  network only; an API key with four read permissions, kept in the Keychain; nothing on the server
+  is changed. It can be on together with PhotoPrism. Tested against the official servers 3.4.3 and
+  4.0.1 with a small test library, not yet with a real one.
+
 ### Maintenance
+- The code that browses a photo server is shared by PhotoPrism and Immich (`PhotoServerClient`,
+  `PhotoServerLibrary`). PhotoPrism works as before.
+- CI: a Linux job tests the Immich client against the official Immich at a fixed version, beside
+  the macOS jobs; the weekly check (*Photo servers latest*) also tries the newest Immich and
+  one of version 3.
 - CI: the pictures of the README and the showcase site are rendered only when asked for
   ("readme_images" when the workflow is started by hand), not on every run: about two minutes
   less. No test and no design review snapshot was removed.

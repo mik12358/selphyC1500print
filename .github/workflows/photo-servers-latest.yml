@@ -1,0 +1,78 @@
+name: Photo servers latest
+
+# Every week, the clients of PhotoPrism and Immich are tested against the newest server (the Docker
+# images "latest" and "release"), and Immich's also against the oldest major version the app
+# supports, while the builds and releases keep testing against the fixed versions named in
+# macos-build.yml (PHOTOPRISM_IMAGE, IMMICH_IMAGE). A new server that breaks a client is noticed
+# here, without turning any build red: the run fails and an issue is opened (or commented, if one
+# is already open). A newer server that passes is shown as a notice, a hint to move the fixed
+# version forward. Scheduled runs come from the default branch (main); start it by hand on any
+# branch from Actions → Photo servers latest → Run workflow.
+
+on:
+  schedule:
+    - cron: '17 5 * * 1'   # Mondays, 05:17 UTC
+  workflow_dispatch:
+
+concurrency:
+  group: photo-servers-latest-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  latest:
+    name: ${{ matrix.image }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {server: PhotoPrism, image: 'photoprism/photoprism:latest', pinned: PHOTOPRISM_IMAGE}
+          - {server: Immich, image: 'ghcr.io/immich-app/immich-server:release', pinned: IMMICH_IMAGE}
+          - {server: Immich, image: 'ghcr.io/immich-app/immich-server:v3.4.3', pinned: ''}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+      - name: PhotoPrism client tests
+        id: photoprism
+        if: matrix.server == 'PhotoPrism'
+        uses: ./.github/actions/photoprism-tests
+        with:
+          image: ${{ matrix.image }}
+      - name: Immich client tests
+        id: immich
+        if: matrix.server == 'Immich'
+        uses: ./.github/actions/immich-tests
+        with:
+          image: ${{ matrix.image }}
+      - name: Compare with the fixed version of the builds
+        if: matrix.pinned != ''
+        env:
+          SERVER: ${{ matrix.server }}
+          PINNED: ${{ matrix.pinned }}
+          VERSION: ${{ steps.photoprism.outputs.version || steps.immich.outputs.version }}
+        run: |
+          pinned=$(grep -oE "$PINNED: *[^ ]+" .github/workflows/macos-build.yml | sed 's/.*://')
+          echo "Fixed version in the builds: $pinned; newest: $VERSION"
+          if [[ "$VERSION" != "$pinned"* ]]; then
+            echo "::notice title=Newer $SERVER passes::$VERSION passes the client tests; the builds test against $pinned ($PINNED in macos-build.yml)."
+          fi
+      - name: Open or update the issue when a server breaks the client
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SERVER: ${{ matrix.server }}
+          IMAGE: ${{ matrix.image }}
+          VERSION: ${{ steps.photoprism.outputs.version || steps.immich.outputs.version }}
+        run: |
+          title="The weekly check of $SERVER fails"
+          body="The weekly check against $IMAGE (${VERSION:-version not read}) failed: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID. Builds and releases are not affected: they test against the fixed version in macos-build.yml."
+          number=$(gh api "repos/$GITHUB_REPOSITORY/issues?state=open&per_page=100" \
+                     -q ".[] | select(.pull_request == null and .title == \"$title\") | .number" | head -1)
+          if [ -n "$number" ]; then
+            gh api "repos/$GITHUB_REPOSITORY/issues/$number/comments" -f body="$body" >/dev/null
+          else
+            gh api "repos/$GITHUB_REPOSITORY/issues" -f title="$title" -f body="$body" >/dev/null
+          fi

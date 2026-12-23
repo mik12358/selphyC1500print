@@ -3,7 +3,7 @@ import Foundation
 #if canImport(FoundationNetworking)
 import FoundationNetworking
 #endif
-@testable import PhotoPrismClient
+@testable import PhotoServerClient
 
 /// A stand-in PhotoPrism: answers each request from a handler, by path and query.
 final class StubProtocol: URLProtocol {
@@ -67,26 +67,26 @@ final class PhotoPrismClientTests: XCTestCase {
     // MARK: Address
 
     func testTheAddressIsNormalised() {
-        XCTAssertEqual(PhotoPrismAddress.normalized("192.168.1.110:2342")?.absoluteString, "http://192.168.1.110:2342")
-        XCTAssertEqual(PhotoPrismAddress.normalized(" http://nas.local:2342/library/browse ")?.absoluteString, "http://nas.local:2342")
-        XCTAssertEqual(PhotoPrismAddress.normalized("HTTPS://photos.lan")?.absoluteString, "https://photos.lan")
-        XCTAssertNil(PhotoPrismAddress.normalized(""))
-        XCTAssertNil(PhotoPrismAddress.normalized("ftp://192.168.1.2"))
-        XCTAssertNil(PhotoPrismAddress.normalized("http://user:pw@192.168.1.2"), "no credentials in the address")
-        XCTAssertNil(PhotoPrismAddress.normalized("192.168.1.2 2342"))
+        XCTAssertEqual(PhotoServerAddress.normalized("192.168.1.110:2342")?.absoluteString, "http://192.168.1.110:2342")
+        XCTAssertEqual(PhotoServerAddress.normalized(" http://nas.local:2342/library/browse ")?.absoluteString, "http://nas.local:2342")
+        XCTAssertEqual(PhotoServerAddress.normalized("HTTPS://photos.lan")?.absoluteString, "https://photos.lan")
+        XCTAssertNil(PhotoServerAddress.normalized(""))
+        XCTAssertNil(PhotoServerAddress.normalized("ftp://192.168.1.2"))
+        XCTAssertNil(PhotoServerAddress.normalized("http://user:pw@192.168.1.2"), "no credentials in the address")
+        XCTAssertNil(PhotoServerAddress.normalized("192.168.1.2 2342"))
     }
 
     func testOnlyLocalServersAreAllowed() {
         for host in ["192.168.1.110", "10.0.0.5", "172.20.1.1", "127.0.0.1", "localhost", "nas", "photoprism.local",
                      "fe80::1", "fd00::5", "169.254.3.4", "100.100.1.1", "photos.home.arpa"] {
-            XCTAssertTrue(PhotoPrismAddress.isLocal(host: host), host)
+            XCTAssertTrue(PhotoServerAddress.isLocal(host: host), host)
         }
         for host in ["8.8.8.8", "172.32.0.1", "photos.example.com", "2001:db8::1", "192.169.1.1", "1234"] {
-            XCTAssertFalse(PhotoPrismAddress.isLocal(host: host), host)
+            XCTAssertFalse(PhotoServerAddress.isLocal(host: host), host)
         }
-        XCTAssertEqual(PhotoPrismAddress.check("photos.example.com"), .failure(.notLocal))
-        XCTAssertEqual(PhotoPrismAddress.check("::::"), .failure(.badAddress))
-        XCTAssertEqual(try PhotoPrismAddress.check("192.168.1.110:2342").get().absoluteString, "http://192.168.1.110:2342")
+        XCTAssertEqual(PhotoServerAddress.check("photos.example.com"), .failure(.notLocal))
+        XCTAssertEqual(PhotoServerAddress.check("::::"), .failure(.badAddress))
+        XCTAssertEqual(try PhotoServerAddress.check("192.168.1.110:2342").get().absoluteString, "http://192.168.1.110:2342")
     }
 
     // MARK: Requests
@@ -105,24 +105,24 @@ final class PhotoPrismClientTests: XCTestCase {
         do {
             _ = try await client(password: "wrong").config()
             XCTFail("a password without tokens must be refused")
-        } catch let error as PhotoPrismError {
+        } catch let error as PhotoServerError {
             XCTAssertEqual(error, .unauthorized)
         }
         do {
             _ = try await client(password: "").config()
             XCTFail("no password")
-        } catch let error as PhotoPrismError {
+        } catch let error as PhotoServerError {
             XCTAssertEqual(error, .noPassword)
         }
     }
 
     func testHTTPErrorsAreTold() async {
-        for (status, expected) in [(401, PhotoPrismError.unauthorized), (403, .forbidden), (500, .http(500))] {
+        for (status, expected) in [(401, PhotoServerError.unauthorized), (403, .forbidden), (500, .http(500))] {
             StubProtocol.handler = { _ in StubProtocol.Answer(status: status) }
             do {
                 _ = try await client().albums(offset: 0)
                 XCTFail("status \(status)")
-            } catch let error as PhotoPrismError {
+            } catch let error as PhotoServerError {
                 XCTAssertEqual(error, expected)
             } catch {
                 XCTFail("\(error)")
@@ -132,7 +132,7 @@ final class PhotoPrismClientTests: XCTestCase {
         do {
             _ = try await client().albums(offset: 0)
             XCTFail("not JSON")
-        } catch let error as PhotoPrismError {
+        } catch let error as PhotoServerError {
             XCTAssertEqual(error, .invalidResponse)
         } catch {
             XCTFail("\(error)")
@@ -195,7 +195,7 @@ final class PhotoPrismClientTests: XCTestCase {
             return q["s"] == "empty" ? self.json([]) : self.json([["UID": "p", "TakenAtLocal": "2025-07-04T12:30:00Z"]], headers: ["X-Count": "1"])
         }
         let date = try await client().newestPhotoDate(album: "a")
-        XCTAssertEqual(date, PhotoPrismDates.parse("2025-07-04T12:30:00Z"))
+        XCTAssertEqual(date, ServerDates.parse("2025-07-04T12:30:00Z"))
         let none = try await client().newestPhotoDate(album: "empty")
         XCTAssertNil(none)
     }
@@ -214,27 +214,27 @@ final class PhotoPrismClientTests: XCTestCase {
 
     func testTheOriginalIsPrintedWhenTheAppCanReadIt() {
         // As PhotoPrism lists an iPhone HEIC: its JPEG (made by PhotoPrism, sidecar) is primary.
-        let heic = PhotoPrismPhoto(uid: "p", files: [
-            PhotoPrismFile(name: "2025/iphone.heic.jpg", root: "sidecar", hash: "jpg", fileType: "jpg", primary: true, width: 4032, height: 3024),
-            PhotoPrismFile(name: "2025/iphone.heic", root: "/", hash: "heic", fileType: "heic", primary: false, width: 4032, height: 3024)
+        let heic = ServerPhoto(uid: "p", files: [
+            ServerFile(name: "2025/iphone.heic.jpg", root: "sidecar", hash: "jpg", fileType: "jpg", primary: true, width: 4032, height: 3024),
+            ServerFile(name: "2025/iphone.heic", root: "/", hash: "heic", fileType: "heic", primary: false, width: 4032, height: 3024)
         ])
         XCTAssertEqual(heic.printFile(readable: readable)?.hash, "heic", "the original, not PhotoPrism's JPEG")
-        let jpeg = PhotoPrismPhoto(uid: "j", files: [PhotoPrismFile(name: "a/b.JPG", root: "/", hash: "b", primary: true)])
+        let jpeg = ServerPhoto(uid: "j", files: [ServerFile(name: "a/b.JPG", root: "/", hash: "b", primary: true)])
         XCTAssertEqual(jpeg.printFile(readable: readable)?.hash, "b", "upper-case extensions too")
     }
 
     func testARawOriginalPrintsPhotoPrismsJPEG() {
-        let raw = PhotoPrismPhoto(uid: "r", type: "raw", files: [
-            PhotoPrismFile(name: "2025/IMG_1.CR2", root: "/", hash: "raw", fileType: "raw", mediaType: "raw", primary: false, width: 6000, height: 4000),
-            PhotoPrismFile(name: "2025/IMG_1.CR2.jpg", root: "sidecar", hash: "jpg", fileType: "jpg", primary: true, width: 6000, height: 4000)
+        let raw = ServerPhoto(uid: "r", type: "raw", files: [
+            ServerFile(name: "2025/IMG_1.CR2", root: "/", hash: "raw", fileType: "raw", mediaType: "raw", primary: false, width: 6000, height: 4000),
+            ServerFile(name: "2025/IMG_1.CR2.jpg", root: "sidecar", hash: "jpg", fileType: "jpg", primary: true, width: 6000, height: 4000)
         ])
         XCTAssertEqual(raw.printFile(readable: readable)?.hash, "jpg")
-        let rawAndCameraJPEG = PhotoPrismPhoto(uid: "r2", files: [
-            PhotoPrismFile(name: "2025/IMG_2.NEF", root: "/", hash: "nef", mediaType: "raw"),
-            PhotoPrismFile(name: "2025/IMG_2.JPG", root: "/", hash: "cam", primary: true)
+        let rawAndCameraJPEG = ServerPhoto(uid: "r2", files: [
+            ServerFile(name: "2025/IMG_2.NEF", root: "/", hash: "nef", mediaType: "raw"),
+            ServerFile(name: "2025/IMG_2.JPG", root: "/", hash: "cam", primary: true)
         ])
         XCTAssertEqual(rawAndCameraJPEG.printFile(readable: readable)?.hash, "cam", "the camera's own JPEG beside the RAW")
-        let video = PhotoPrismPhoto(uid: "v", type: "video", files: [PhotoPrismFile(name: "clip.mp4", hash: "v", mediaType: "video")])
+        let video = ServerPhoto(uid: "v", type: "video", files: [ServerFile(name: "clip.mp4", hash: "v", mediaType: "video")])
         XCTAssertNil(video.printFile(readable: readable))
     }
 
@@ -248,14 +248,14 @@ final class PhotoPrismClientTests: XCTestCase {
           "Files":[{"UID":"f1","Name":"2025/iphone.heic","Root":"/","Hash":"5e5a","FileType":"heic","MediaType":"image","Primary":false,
                     "Width":2000,"Height":1500,"Size":2444,"OriginalName":null,"ColorProfile":null}]}]
         """
-        let photos = try JSONDecoder().decode([PhotoPrismPhoto].self, from: Data(body.utf8))
+        let photos = try JSONDecoder().decode([ServerPhoto].self, from: Data(body.utf8))
         XCTAssertEqual(photos.first?.takenAtLocal, "2025-07-04T12:00:00Z", "the camera's local time, not UTC")
         XCTAssertEqual(photos.first?.favorite, true)
         XCTAssertEqual(photos.first?.files.first?.size, 2444)
-        let missing = try JSONDecoder().decode(PhotoPrismPhoto.self, from: Data(#"{"UID":"x"}"#.utf8))
+        let missing = try JSONDecoder().decode(ServerPhoto.self, from: Data(#"{"UID":"x"}"#.utf8))
         XCTAssertNil(missing.takenDate)
-        XCTAssertNil(PhotoPrismDates.parse("0001-01-01T00:00:00Z"), "PhotoPrism's empty date")
-        XCTAssertNotNil(PhotoPrismDates.parse("2025-07-04T12:00:00.123Z"))
+        XCTAssertNil(ServerDates.parse("0001-01-01T00:00:00Z"), "PhotoPrism's empty date")
+        XCTAssertNotNil(ServerDates.parse("2025-07-04T12:00:00.123Z"))
     }
 
     func testDatesAreReadAsTheSystemReadsThem() {
@@ -265,19 +265,19 @@ final class PhotoPrismClientTests: XCTestCase {
         for _ in 0..<2000 {
             let date = Date(timeIntervalSince1970: Double(Int.random(in: -2_000_000_000...4_000_000_000, using: &generator)))
             let text = formatter.string(from: date)
-            XCTAssertEqual(PhotoPrismDates.parse(text), date, text)
+            XCTAssertEqual(ServerDates.parse(text), date, text)
         }
-        XCTAssertEqual(PhotoPrismDates.parse("2024-02-29T23:59:59Z"), formatter.date(from: "2024-02-29T23:59:59Z"), "a leap day")
-        XCTAssertEqual(PhotoPrismDates.parse("2025-07-04T12:00:00+02:00"), formatter.date(from: "2025-07-04T10:00:00Z"))
-        XCTAssertEqual(PhotoPrismDates.parse("2025-07-04T12:00:00.5Z")?.timeIntervalSince1970,
+        XCTAssertEqual(ServerDates.parse("2024-02-29T23:59:59Z"), formatter.date(from: "2024-02-29T23:59:59Z"), "a leap day")
+        XCTAssertEqual(ServerDates.parse("2025-07-04T12:00:00+02:00"), formatter.date(from: "2025-07-04T10:00:00Z"))
+        XCTAssertEqual(ServerDates.parse("2025-07-04T12:00:00.5Z")?.timeIntervalSince1970,
                        formatter.date(from: "2025-07-04T12:00:00Z")!.timeIntervalSince1970 + 0.5)
         for wrong in ["", "2025-07-04", "2025-13-01T00:00:00Z", "2025-07-04T25:00:00Z", "abcd-07-04T12:00:00Z", "0001-01-01T00:00:00Z"] {
-            XCTAssertNil(PhotoPrismDates.parse(wrong), wrong)
+            XCTAssertNil(ServerDates.parse(wrong), wrong)
         }
     }
 
     func testWhatAFrameCanTakeFromPhotoPrism() throws {
-        let listed = try JSONDecoder().decode([PhotoPrismPhoto].self, from: Data("""
+        let listed = try JSONDecoder().decode([ServerPhoto].self, from: Data("""
             [{"UID": "a", "TakenAtLocal": "2025-07-04T12:00:00Z", "TakenSrc": "meta", "PlaceCity": "Roma", "PlaceState": "Lazio", "PlaceCountry": "it"},
              {"UID": "b", "TakenAtLocal": "2025-07-04T12:00:00Z", "TakenSrc": "estimate", "PlaceCity": "Unknown", "PlaceState": "Toscana", "PlaceCountry": "it"},
              {"UID": "c", "TakenAtLocal": "0001-01-01T00:00:00Z", "TakenSrc": "", "PlaceCity": "Unknown", "PlaceState": "Unknown", "PlaceCountry": "zz"}]
@@ -341,12 +341,12 @@ final class PhotoPrismClientTests: XCTestCase {
 
     // MARK: Catalogue
 
-    private func album(_ uid: String, _ title: String, count: Int = 3, updated: String = "u1") -> PhotoPrismAlbum {
-        PhotoPrismAlbum(uid: uid, title: title, thumb: "t", photoCount: count, updatedAt: updated)
+    private func album(_ uid: String, _ title: String, count: Int = 3, updated: String = "u1") -> ServerAlbum {
+        ServerAlbum(uid: uid, title: title, thumb: "t", photoCount: count, updatedAt: updated)
     }
 
     func testAlbumsAreSearchedByEveryWordIgnoringCaseAndAccents() {
-        let catalogue = PhotoPrismCatalogue(albums: [album("a", "250601 - Viaggio in Città"), album("b", "Natale 2024"), album("c", "città vecchia")])
+        let catalogue = ServerCatalogue(albums: [album("a", "250601 - Viaggio in Città"), album("b", "Natale 2024"), album("c", "città vecchia")])
         XCTAssertEqual(catalogue.listed(search: "citta", order: .name).map(\.uid), ["a", "c"])
         XCTAssertEqual(catalogue.listed(search: "VIAGGIO città", order: .name).map(\.uid), ["a"])
         XCTAssertEqual(catalogue.listed(search: "  ", order: .name).count, 3)
@@ -354,20 +354,20 @@ final class PhotoPrismClientTests: XCTestCase {
     }
 
     func testAlbumsAreSortedByTheirNewestPhotoOrByName() {
-        var catalogue = PhotoPrismCatalogue(albums: [album("a", "Album 10"), album("b", "album 9"), album("c", "Vuoto", count: 0),
+        var catalogue = ServerCatalogue(albums: [album("a", "Album 10"), album("b", "album 9"), album("c", "Vuoto", count: 0),
                                                      album("d", "Senza data")])
         XCTAssertEqual(catalogue.listed(search: "", order: .name).map(\.uid), ["b", "a", "d", "c"], "numbers by value, case ignored")
         XCTAssertEqual(Set(catalogue.albumsNeedingDates.map(\.uid)), ["a", "b", "d"], "an empty album has no date to read")
-        catalogue.setDate(PhotoPrismDates.parse("2024-12-25T10:00:00Z"), for: catalogue.albums[0])
-        catalogue.setDate(PhotoPrismDates.parse("2025-06-01T10:00:00Z"), for: catalogue.albums[1])
+        catalogue.setDate(ServerDates.parse("2024-12-25T10:00:00Z"), for: catalogue.albums[0])
+        catalogue.setDate(ServerDates.parse("2025-06-01T10:00:00Z"), for: catalogue.albums[1])
         catalogue.setDate(nil, for: catalogue.albums[3])
         XCTAssertEqual(catalogue.albumsNeedingDates, [])
         XCTAssertEqual(catalogue.listed(search: "", order: .date).map(\.uid), ["b", "a", "d", "c"], "newest first, undated last")
     }
 
     func testTheDateIsReadAgainWhenTheAlbumChanges() {
-        var catalogue = PhotoPrismCatalogue(albums: [album("a", "A")])
-        catalogue.setDate(PhotoPrismDates.parse("2024-12-25T10:00:00Z"), for: catalogue.albums[0])
+        var catalogue = ServerCatalogue(albums: [album("a", "A")])
+        catalogue.setDate(ServerDates.parse("2024-12-25T10:00:00Z"), for: catalogue.albums[0])
         catalogue.albums = [album("a", "A", count: 4, updated: "u2"), album("n", "New")]
         XCTAssertEqual(catalogue.albumsNeedingDates.map(\.uid), ["a", "n"])
         XCTAssertNil(catalogue.date(of: catalogue.albums[0]), "a date of an older state is not used")
@@ -377,13 +377,13 @@ final class PhotoPrismClientTests: XCTestCase {
     }
 
     func testPhotosAreGroupedByTheDayTheyWereTaken() {
-        let photos = [PhotoPrismPhoto(uid: "late", takenAtLocal: "2025-06-02T23:30:00Z"),
-                      PhotoPrismPhoto(uid: "x", takenAtLocal: ""),
-                      PhotoPrismPhoto(uid: "early", takenAtLocal: "2025-06-02T00:10:00Z"),
-                      PhotoPrismPhoto(uid: "first", takenAtLocal: "2025-06-01T12:00:00Z")]
-        let oldest = PhotoPrismDayGroup.grouped(photos, order: .oldest)
+        let photos = [ServerPhoto(uid: "late", takenAtLocal: "2025-06-02T23:30:00Z"),
+                      ServerPhoto(uid: "x", takenAtLocal: ""),
+                      ServerPhoto(uid: "early", takenAtLocal: "2025-06-02T00:10:00Z"),
+                      ServerPhoto(uid: "first", takenAtLocal: "2025-06-01T12:00:00Z")]
+        let oldest = ServerDayGroup.grouped(photos, order: .oldest)
         XCTAssertEqual(oldest.map { $0.photos.map(\.uid) }, [["first"], ["early", "late"], ["x"]],
                        "the camera's local day: 23:30 stays on its day")
-        XCTAssertEqual(PhotoPrismDayGroup.grouped(photos, order: .newest).map { $0.photos.map(\.uid) }, [["late", "early"], ["first"], ["x"]])
+        XCTAssertEqual(ServerDayGroup.grouped(photos, order: .newest).map { $0.photos.map(\.uid) }, [["late", "early"], ["first"], ["x"]])
     }
 }

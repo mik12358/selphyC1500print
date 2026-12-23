@@ -3,21 +3,30 @@ import Observation
 import ImageIO
 import Security
 import PhotoImport
-import PhotoPrismClient
+import PhotoServerClient
 
-typealias PhotoPrismAlbumOrder = PhotoPrismCatalogue.Order
+typealias PhotoServerAlbumOrder = ServerCatalogue.Order
 
-/// Where the PhotoPrism app password is kept: the Keychain in the app, memory in the tests.
-protocol PhotoPrismSecrets: AnyObject, Sendable {
+/// Where a server's app password or API key is kept: the Keychain in the app, memory in the tests.
+protocol PhotoServerSecrets: AnyObject, Sendable {
     func appPassword() -> String?
     func setAppPassword(_ password: String?) throws
 }
 
-/// The app password in the user's login Keychain (a generic password of this app).
-final class KeychainSecrets: PhotoPrismSecrets, @unchecked Sendable {
-    static let shared = KeychainSecrets()
-    private let service = "it.spinolo.selphycp1500print.photoprism"
-    private let account = "app password"
+/// The app password or API key in the user's login Keychain (a generic password of this app, one
+/// for each service).
+final class KeychainSecrets: PhotoServerSecrets, Sendable {
+    private let name: String
+    private let service: String
+    private let account: String
+
+    init(_ service: PhotoService) {
+        name = service.name
+        switch service {
+        case .photoPrism: (self.service, account) = ("it.spinolo.selphycp1500print.photoprism", "app password")
+        case .immich: (self.service, account) = ("it.spinolo.selphycp1500print.immich", "API key")
+        }
+    }
 
     private var query: [CFString: Any] {
         [kSecClass: kSecClassGenericPassword, kSecAttrService: service, kSecAttrAccount: account]
@@ -37,7 +46,7 @@ final class KeychainSecrets: PhotoPrismSecrets, @unchecked Sendable {
         guard let password, !password.isEmpty else { return }
         var item = query
         item[kSecValueData] = Data(password.utf8)
-        item[kSecAttrLabel] = "SELPHY CP1500 Print – PhotoPrism"
+        item[kSecAttrLabel] = "SELPHY CP1500 Print – \(name)"
         let status = SecItemAdd(item as CFDictionary, nil)
         guard status == errSecSuccess else {
             throw NSError(domain: NSOSStatusErrorDomain, code: Int(status),
@@ -47,7 +56,7 @@ final class KeychainSecrets: PhotoPrismSecrets, @unchecked Sendable {
 }
 
 /// The app password kept in memory only (tests).
-final class MemorySecrets: PhotoPrismSecrets, @unchecked Sendable {
+final class MemorySecrets: PhotoServerSecrets, @unchecked Sendable {
     private let lock = NSLock()
     private var stored: String?
 
@@ -57,13 +66,13 @@ final class MemorySecrets: PhotoPrismSecrets, @unchecked Sendable {
     func setAppPassword(_ password: String?) throws { lock.withLock { stored = password?.isEmpty == true ? nil : password } }
 }
 
-/// The user's PhotoPrism library as the main window browses it (1.3): the albums with their
+/// The user's PhotoPrism or Immich library as the main window browses it: the albums with their
 /// covers and dates, the photos of the album chosen, the photos marked for printing (a temporary
 /// tag, for this session only) and the originals downloaded to print. Read only: nothing is ever
 /// changed on the server.
 @MainActor
 @Observable
-final class PhotoPrismLibrary {
+final class PhotoServerLibrary {
     enum Connection: Equatable {
         /// No address or no app password in Settings.
         case notSet
@@ -81,8 +90,9 @@ final class PhotoPrismLibrary {
         case album(String)
     }
 
+    let service: PhotoService
     private let settings: AppSettings
-    private let secrets: PhotoPrismSecrets
+    private let secrets: PhotoServerSecrets
     /// Where the caption, place and date of the photos added are written.
     private let captions: PhotoCaptions
     private let session: URLSession
@@ -90,9 +100,10 @@ final class PhotoPrismLibrary {
     let cacheFolder: URL
 
     private(set) var connection: Connection = .notSet
-    private(set) var client: PhotoPrismClient?
-    private(set) var config: PhotoPrismConfig?
-    private(set) var catalogue = PhotoPrismCatalogue()
+    private(set) var server: (any PhotoServer)?
+    /// Changes when the pictures must be asked for again (connected, or new tokens in their addresses).
+    private(set) var thumbnailRevision = 0
+    private(set) var catalogue = ServerCatalogue()
     /// The server the albums, photos and marks belong to.
     private var root: URL?
     /// While the album dates are read: done and total.
@@ -110,17 +121,17 @@ final class PhotoPrismLibrary {
             loadPhotos()
         }
     }
-    private(set) var photos: [PhotoPrismPhoto] = [] { didSet { regroup() } }
+    private(set) var photos: [ServerPhoto] = [] { didSet { regroup() } }
     private(set) var isLoadingPhotos = false
     private(set) var photosError: String?
     /// In the photo grid: only the photos marked among those of the album.
     var showMarkedOnly = false { didSet { if showMarkedOnly != oldValue { regroup() } } }
     /// The photos shown, by day: worked out when they change, not at every drawing (thousands
     /// of photos in *All photos*).
-    private(set) var groups: [PhotoPrismDayGroup] = []
+    private(set) var groups: [ServerDayGroup] = []
 
     /// The photos marked, in the order they were marked.
-    private(set) var marked: [PhotoPrismPhoto] = []
+    private(set) var marked: [ServerPhoto] = []
     private var markedIDs: Set<String> = []
 
     /// Downloading the originals: done and total.
@@ -143,27 +154,29 @@ final class PhotoPrismLibrary {
     private var checkTask: Task<Void, Never>?
     private var checkGeneration = 0
     /// What the library held at the last look (nil: not read yet).
-    private var libraryMark: PhotoPrismLibraryMark?
-    /// How often the app looks for changes while PhotoPrism is shown and the app is in front.
+    private var libraryMark: ServerLibraryMark?
+    /// How often the app looks for changes while the library is shown and the app is in front.
     static let checkInterval: Duration = .seconds(120)
-    let thumbnails: PhotoPrismThumbnails
+    let thumbnails: PhotoServerThumbnails
 
-    /// One session for every request to PhotoPrism: no shared cache (the app keeps the thumbnails).
-    nonisolated static let session = PhotoPrismClient.makeSession()
+    /// One session for every request to the servers: no shared cache (the app keeps the thumbnails).
+    nonisolated static let session = ServerRequests.makeSession()
 
-    init(settings: AppSettings, secrets: PhotoPrismSecrets = KeychainSecrets.shared, session: URLSession = PhotoPrismLibrary.session,
-         cacheFolder: URL = PhotoPrismLibrary.defaultCacheFolder, captions: PhotoCaptions = .shared) {
+    init(service: PhotoService, settings: AppSettings, secrets: PhotoServerSecrets? = nil, session: URLSession = PhotoServerLibrary.session,
+         cacheFolder: URL? = nil, captions: PhotoCaptions = .shared) {
+        let cacheFolder = cacheFolder ?? Self.defaultCacheFolder(of: service)
+        self.service = service
         self.settings = settings
-        self.secrets = secrets
+        self.secrets = secrets ?? KeychainSecrets(service)
         self.captions = captions
         self.session = session
         self.cacheFolder = cacheFolder
-        thumbnails = PhotoPrismThumbnails(folder: cacheFolder.appendingPathComponent("Thumbnails", isDirectory: true))
+        thumbnails = PhotoServerThumbnails(folder: cacheFolder.appendingPathComponent("Thumbnails", isDirectory: true))
     }
 
-    nonisolated static var defaultCacheFolder: URL {
+    nonisolated static func defaultCacheFolder(of service: PhotoService) -> URL {
         let caches = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first ?? FileManager.default.temporaryDirectory
-        return caches.appendingPathComponent("PhotoPrism", isDirectory: true)
+        return caches.appendingPathComponent(service.name, isDirectory: true)
     }
 
     /// The originals downloaded to print: emptied at every launch, like the photos received, of
@@ -179,20 +192,20 @@ final class PhotoPrismLibrary {
     /// A file downloaded in an earlier session, back in the list: which photo it is.
     func adopt(_ file: URL, uid: String) { downloaded[uid] = file }
 
-    /// The PhotoPrism photo a downloaded file belongs to (its UID), for the print history.
+    /// The server's photo a downloaded file belongs to (its UID), for the print history.
     func photoUID(of file: URL) -> String? {
         let path = file.standardizedFileURL.path
         return downloaded.first { $0.value.standardizedFileURL.path == path }?.key
     }
 
-    /// The formats the app reads: a RAW original is printed from PhotoPrism's JPEG.
+    /// The formats the app reads: a RAW original is printed from the server's JPEG.
     nonisolated static let readable = PhotoImport.fileExtensions
 
     // MARK: The app password
 
-    /// The app password kept in the Keychain, if any (never read while PhotoPrism is turned off).
+    /// The app password kept in the Keychain, if any (never read while the service is turned off).
     var appPassword: String? {
-        guard settings.usePhotoPrism else { return nil }
+        guard settings.uses(service) else { return nil }
         if let password { return password }
         let read = secrets.appPassword()
         password = .some(read)
@@ -220,7 +233,7 @@ final class PhotoPrismLibrary {
     // MARK: Connecting
 
     /// Whether an address and an app password are set.
-    var isConfigured: Bool { !settings.photoPrismAddress.isEmpty && hasAppPassword }
+    var isConfigured: Bool { !settings.address(of: service).isEmpty && hasAppPassword }
 
     /// Connects (or connects again after a change in Settings): reads the tokens and the albums,
     /// then the dates of the albums that need them, in the background. Another server forgets the
@@ -231,39 +244,38 @@ final class PhotoPrismLibrary {
         stopChecking()
         // A reading of album dates cut short leaves no progress behind (it no longer clears it).
         datesRead = nil
-        client = nil
-        config = nil
-        guard settings.usePhotoPrism, let password = appPassword, !settings.photoPrismAddress.isEmpty else {
+        server = nil
+        guard settings.uses(service), let password = appPassword, !settings.address(of: service).isEmpty else {
             forgetServer()
             connection = .notSet
             return
         }
         let root: URL
-        switch PhotoPrismAddress.check(settings.photoPrismAddress) {
+        switch PhotoServerAddress.check(settings.address(of: service)) {
         case .success(let url): root = url
         case .failure(let error):
             forgetServer()
-            connection = .failed(Self.describe(error))
+            connection = .failed(service.describe(error))
             return
         }
         if root != self.root { forgetServer() }
         self.root = root
-        let client = PhotoPrismClient(root: root, appPassword: password, session: session)
+        let server = service.server(root: root, secret: password, session: session)
         connection = .connecting
         connectTask = Task {
             do {
-                let config = try await client.config()
-                let albums = try await client.allAlbums()
+                let version = try await server.connect()
+                let albums = try await server.allAlbums()
                 guard !Task.isCancelled else { return }
-                self.client = client
-                self.config = config
+                self.server = server
+                thumbnailRevision += 1
                 var catalogue = loadDates(for: root)
                 catalogue.albums = albums
                 catalogue.dropMissing()
                 self.catalogue = catalogue
-                libraryMark = try? await client.libraryMark()
+                libraryMark = try? await server.libraryMark()
                 guard !Task.isCancelled else { return }
-                connection = .connected(version: config.version)
+                connection = .connected(version: version)
                 // An album gone from the server, or nothing browsed yet: All photos (setting it reads them).
                 if case .album(let uid) = browse, !albums.contains(where: { $0.uid == uid }) {
                     browse = .all
@@ -272,16 +284,16 @@ final class PhotoPrismLibrary {
                 } else {
                     loadPhotos()
                 }
-                await readAlbumDates(client: client, root: root)
+                await readAlbumDates(server: server, root: root)
             } catch is CancellationError {
             } catch {
                 guard !Task.isCancelled else { return }
-                connection = .failed(Self.describe(error))
+                connection = .failed(service.describe(error))
             }
         }
     }
 
-    /// PhotoPrism turned off in Settings: every request under way stops, the albums and marks go,
+    /// The service turned off in Settings: every request under way stops, the albums and marks go,
     /// the password read from the Keychain is let go. The address, the password in the Keychain
     /// and the originals already downloaded stay.
     func turnOff() {
@@ -290,8 +302,7 @@ final class PhotoPrismLibrary {
         photosTask?.cancel()
         stopChecking()
         datesRead = nil
-        client = nil
-        config = nil
+        server = nil
         password = nil
         forgetServer()
         connection = .notSet
@@ -300,7 +311,7 @@ final class PhotoPrismLibrary {
     private func forgetServer() {
         root = nil
         libraryMark = nil
-        catalogue = PhotoPrismCatalogue()
+        catalogue = ServerCatalogue()
         browse = nil
         photos = []
         marked = []
@@ -339,22 +350,20 @@ final class PhotoPrismLibrary {
     }
 
     /// Looks, quietly, for photos and albums added, changed or removed on the server since the
-    /// last look: three light requests (the configuration, the photo added last, the albums).
+    /// last look: a few light requests (what the library holds, the albums).
     /// Only what changed is read again: the albums' list and the dates of the albums changed,
     /// and the photos shown when their album (or, in *All photos*, the library) changed, which
     /// replace those on screen when read, keeping the marks and the place in the grid. A failure
     /// shows nothing: the next look tries again.
     func checkForChanges() {
-        guard case .connected = connection, let client, let root, checkTask == nil,
+        guard case .connected = connection, let server, let root, checkTask == nil,
               datesRead == nil, !isLoadingPhotos else { return }
         let generation = checkGeneration
         checkTask = Task {
             defer { if checkGeneration == generation { checkTask = nil } }
-            guard let mark = try? await client.libraryMark(), let albums = try? await client.allAlbums(),
+            guard let mark = try? await server.libraryMark(), let albums = try? await server.allAlbums(),
                   !Task.isCancelled, checkGeneration == generation, self.root == root else { return }
-            if mark.config.previewToken != config?.previewToken || mark.config.downloadToken != config?.downloadToken {
-                config = mark.config
-            }
+            if mark.thumbnailsMoved { thumbnailRevision += 1 }
             var reload = false
             if albums != catalogue.albums {
                 let before = Dictionary(catalogue.albums.map { ($0.uid, $0) }, uniquingKeysWith: { a, _ in a })
@@ -371,7 +380,7 @@ final class PhotoPrismLibrary {
             if browse == .all, mark != libraryMark { reload = true }
             libraryMark = mark
             if reload, !isLoadingPhotos { loadPhotos(quietly: true) }
-            await readAlbumDates(client: client, root: root)
+            await readAlbumDates(server: server, root: root)
         }
     }
 
@@ -381,27 +390,27 @@ final class PhotoPrismLibrary {
         case failed(String)
     }
 
-    /// Checks the address and password given in Settings: what the server answered.
-    static func test(address: String, password: String, session: URLSession = PhotoPrismLibrary.session) async -> TestOutcome {
-        guard !password.isEmpty else { return .failed(describe(PhotoPrismError.noPassword)) }
-        switch PhotoPrismAddress.check(address) {
-        case .failure(let error): return .failed(describe(error))
+    /// Checks the address and the password or key given in Settings: what the server answered.
+    static func test(_ service: PhotoService, address: String, password: String, session: URLSession = PhotoServerLibrary.session) async -> TestOutcome {
+        guard !password.isEmpty else { return .failed(service.describe(PhotoServerError.noPassword)) }
+        switch PhotoServerAddress.check(address) {
+        case .failure(let error): return .failed(service.describe(error))
         case .success(let root):
-            let client = PhotoPrismClient(root: root, appPassword: password, session: session)
+            let server = service.server(root: root, secret: password, session: session)
             do {
-                guard try await client.status() else { return .failed(tr("The server answered, but it is not a PhotoPrism ready to use.")) }
-                let config = try await client.config()
-                let albums = try await client.allAlbums()
-                return .connected(version: config.version, albums: albums.count)
+                guard try await server.isReady() else { return .failed(service.notReady) }
+                let version = try await server.connect()
+                let albums = try await server.allAlbums()
+                return .connected(version: version, albums: albums.count)
             } catch {
-                return .failed(describe(error))
+                return .failed(service.describe(error))
             }
         }
     }
 
     /// The date of each album that needs one (new or changed), six at a time; kept on disk as
     /// they come (every 25), so that an interrupted reading is not lost.
-    private func readAlbumDates(client: PhotoPrismClient, root: URL) async {
+    private func readAlbumDates(server: any PhotoServer, root: URL) async {
         let needed = catalogue.albumsNeedingDates
         guard !needed.isEmpty else { return }
         datesRead = (0, needed.count)
@@ -412,14 +421,14 @@ final class PhotoPrismLibrary {
             if self.root == root { saveDates(for: root) }
         }
         var index = 0
-        await withTaskGroup(of: (album: PhotoPrismAlbum, read: Bool, date: Date?).self) { group in
+        await withTaskGroup(of: (album: ServerAlbum, read: Bool, date: Date?).self) { group in
             func next() {
                 guard index < needed.count else { return }
                 let album = needed[index]
                 index += 1
                 group.addTask {
                     // A failure is not kept: the date is read again at the next connection.
-                    do { return (album, true, try await client.newestPhotoDate(album: album.uid)) } catch { return (album, false, nil) }
+                    do { return (album, true, try await server.newestPhotoDate(album: album.uid)) } catch { return (album, false, nil) }
                 }
             }
             for _ in 0..<min(6, needed.count) { next() }
@@ -440,10 +449,10 @@ final class PhotoPrismLibrary {
         return cacheFolder.appendingPathComponent("Album dates \(name).json")
     }
 
-    private func loadDates(for root: URL) -> PhotoPrismCatalogue {
+    private func loadDates(for root: URL) -> ServerCatalogue {
         guard let data = try? Data(contentsOf: datesFile(for: root)),
-              let dates = try? JSONDecoder().decode([String: PhotoPrismCatalogue.DateEntry].self, from: data) else { return PhotoPrismCatalogue() }
-        return PhotoPrismCatalogue(dates: dates)
+              let dates = try? JSONDecoder().decode([String: ServerCatalogue.DateEntry].self, from: data) else { return ServerCatalogue() }
+        return ServerCatalogue(dates: dates)
     }
 
     private func saveDates(for root: URL) {
@@ -454,13 +463,13 @@ final class PhotoPrismLibrary {
     // MARK: Albums and photos
 
     /// The albums to list in the sidebar.
-    var listedAlbums: [PhotoPrismAlbum] { catalogue.listed(search: albumSearch, order: settings.photoPrismAlbumOrder) }
+    var listedAlbums: [ServerAlbum] { catalogue.listed(search: albumSearch, order: settings.albumOrder(of: service)) }
 
-    func date(of album: PhotoPrismAlbum) -> Date? { catalogue.date(of: album) }
+    func date(of album: ServerAlbum) -> Date? { catalogue.date(of: album) }
 
-    func album(_ uid: String) -> PhotoPrismAlbum? { catalogue.albums.first { $0.uid == uid } }
+    func album(_ uid: String) -> ServerAlbum? { catalogue.albums.first { $0.uid == uid } }
 
-    var photoOrder: PhotoPrismPhotoOrder { settings.photoPrismNewestFirst ? .newest : .oldest }
+    var photoOrder: PhotoServerOrder { settings.newestFirst(of: service) ? .newest : .oldest }
 
     /// The order chosen changed: the photos on hand are sorted again; a reading under way starts
     /// again in the new order, so that the first photos shown are the right ones.
@@ -470,7 +479,7 @@ final class PhotoPrismLibrary {
 
     private func regroup() {
         let shown = browse == .marked ? marked : (showMarkedOnly ? photos.filter { markedIDs.contains($0.uid) } : photos)
-        groups = PhotoPrismDayGroup.grouped(shown, order: photoOrder)
+        groups = ServerDayGroup.grouped(shown, order: photoOrder)
     }
 
     /// The number of photos shown.
@@ -481,7 +490,7 @@ final class PhotoPrismLibrary {
     /// (no progress shown, an error leaves them as they are).
     func loadPhotos(quietly: Bool = false) {
         photosTask?.cancel()
-        guard let client, let browse, browse != .marked else {
+        guard let server, let browse, browse != .marked else {
             isLoadingPhotos = false
             regroup()
             return
@@ -492,7 +501,7 @@ final class PhotoPrismLibrary {
             photosError = nil
         }
         let order = photoOrder
-        var progress: (@Sendable ([PhotoPrismPhoto]) async -> Void)?
+        var progress: (@Sendable ([ServerPhoto]) async -> Void)?
         if !quietly {
             progress = { @Sendable [weak self] partial in
                 await self?.received(partial, for: browse)
@@ -501,7 +510,7 @@ final class PhotoPrismLibrary {
         let report = progress
         photosTask = Task {
             do {
-                let photos = try await client.allPhotos(album: album, order: order, received: report)
+                let photos = try await server.allPhotos(album: album, order: order, received: report)
                 guard !Task.isCancelled, self.browse == browse else { return }
                 if photos != self.photos { self.photos = photos }
                 photosError = nil
@@ -509,27 +518,27 @@ final class PhotoPrismLibrary {
             } catch is CancellationError {
             } catch {
                 guard !quietly, !Task.isCancelled, self.browse == browse else { return }
-                photosError = Self.describe(error)
+                photosError = service.describe(error)
                 isLoadingPhotos = false
             }
         }
     }
 
-    private func received(_ partial: [PhotoPrismPhoto], for browse: Browse) {
+    private func received(_ partial: [ServerPhoto], for browse: Browse) {
         guard self.browse == browse, isLoadingPhotos else { return }
         photos = partial
     }
 
     // MARK: Marks
 
-    func isMarked(_ photo: PhotoPrismPhoto) -> Bool { markedIDs.contains(photo.uid) }
+    func isMarked(_ photo: ServerPhoto) -> Bool { markedIDs.contains(photo.uid) }
 
     /// The marks change what is shown only with *Only marked* or in *Marked photos*.
     private func marksChanged() {
         if showMarkedOnly || browse == .marked { regroup() }
     }
 
-    func toggleMark(_ photo: PhotoPrismPhoto) {
+    func toggleMark(_ photo: ServerPhoto) {
         if markedIDs.remove(photo.uid) != nil {
             marked.removeAll { $0.uid == photo.uid }
         } else {
@@ -540,7 +549,7 @@ final class PhotoPrismLibrary {
     }
 
     /// Marks every photo of `photos`, or takes the mark off them all when they are all marked.
-    func toggleMarks(_ photos: [PhotoPrismPhoto]) {
+    func toggleMarks(_ photos: [ServerPhoto]) {
         if photos.allSatisfy(isMarked) {
             unmark(photos)
         } else {
@@ -550,7 +559,7 @@ final class PhotoPrismLibrary {
     }
 
     /// Takes the marks off `photos` (also those added to the list).
-    func unmark(_ photos: [PhotoPrismPhoto]) {
+    func unmark(_ photos: [ServerPhoto]) {
         let ids = Set(photos.map(\.uid))
         markedIDs.subtract(ids)
         marked.removeAll { ids.contains($0.uid) }
@@ -566,14 +575,13 @@ final class PhotoPrismLibrary {
 
     // MARK: Downloading
 
-    /// Downloads the file to print of each photo (the original, or PhotoPrism's JPEG of a RAW)
+    /// Downloads the file to print of each photo (the original, or the server's JPEG of a RAW)
     /// into the app's own folder, three at a time; the files in the order the photos were taken,
-    /// and how many photos had none the app can read. A download token refused (the server
-    /// restarted) is read again once.
-    func download(_ photos: [PhotoPrismPhoto]) async throws -> (files: [URL], skipped: Int) {
-        guard let client, let config else { throw PhotoPrismError.unreachable(tr("Not connected.")) }
+    /// and how many photos had none the app can read.
+    func download(_ photos: [ServerPhoto]) async throws -> (files: [URL], skipped: Int) {
+        guard let server else { throw PhotoServerError.unreachable(tr("Not connected.")) }
         let ordered = photos.sorted { ($0.takenDate ?? .distantFuture, $0.uid) < ($1.takenDate ?? .distantFuture, $1.uid) }
-        var wanted: [(index: Int, photo: PhotoPrismPhoto, file: PhotoPrismFile)] = []
+        var wanted: [(index: Int, photo: ServerPhoto, file: ServerFile)] = []
         var found: [Int: URL] = [:], skipped = 0
         for (index, photo) in ordered.enumerated() {
             if let done = downloaded[photo.uid], FileManager.default.fileExists(atPath: done.path) {
@@ -588,69 +596,52 @@ final class PhotoPrismLibrary {
         defer { downloadProgress = nil }
         let folder = downloadFolder
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        var token = config.downloadToken
-        var refreshed = false
         var pending = wanted[...]
-        while !pending.isEmpty {
-            try Task.checkCancellation()
-            var refused: [(index: Int, photo: PhotoPrismPhoto, file: PhotoPrismFile)] = []
-            try await withThrowingTaskGroup(of: (Int, PhotoPrismPhoto, PhotoPrismFile, Result<URL, Error>, PhotoPrismPhotoDetails?).self) { group in
-                func start() {
-                    guard let next = pending.popFirst() else { return }
-                    let url = client.downloadURL(hash: next.file.hash, downloadToken: token)
-                    group.addTask {
-                        do {
-                            let location = try await client.download(url)
-                            defer { try? FileManager.default.removeItem(at: location) }
-                            let copy = try PhotoImport.copy(location, named: next.file.fileName, into: folder)
-                            // Its title and caption (a page of its own); none if it cannot be read.
-                            let details = try? await client.details(of: next.photo.uid)
-                            return (next.index, next.photo, next.file, .success(copy), details)
-                        } catch {
-                            return (next.index, next.photo, next.file, .failure(error), nil)
-                        }
-                    }
-                }
-                for _ in 0..<3 { start() }
-                while let item = try await group.next() {
-                    let (index, photo, file, result, details) = item
-                    switch result {
-                    case .success(let copy):
-                        downloaded[photo.uid] = copy
-                        prefillTexts(of: copy, photo: photo, details: details)
-                        found[index] = copy
-                        downloadProgress = (found.count + skipped, ordered.count)
-                    case .failure(let error as PhotoPrismError) where error == .forbidden || error == .unauthorized:
-                        guard !refreshed else { throw error }
-                        refused.append((index, photo, file))
-                    case .failure(let error):
-                        throw error
-                    }
-                    if refused.isEmpty { start() }
+        try await withThrowingTaskGroup(of: Downloaded.self) { group in
+            func start() {
+                guard let next = pending.popFirst() else { return }
+                group.addTask {
+                    let (location, name) = try await server.download(next.file, of: next.photo)
+                    defer { try? FileManager.default.removeItem(at: location) }
+                    let copy = try PhotoImport.copy(location, named: name, into: folder)
+                    let caption = await server.personalCaption(of: next.photo)
+                    // A date that may be only the file's counts when the photo has one of its own.
+                    let unconfirmed = next.photo.unconfirmedTakenDate.flatMap { PhotoMetadata.dateTaken(copy) == nil ? nil : $0 }
+                    return Downloaded(index: next.index, photo: next.photo, copy: copy, caption: caption,
+                                      date: next.photo.knownTakenDate ?? unconfirmed)
                 }
             }
-            if !refused.isEmpty {
-                // The token is read again once; the refused files and those not started are tried with it.
-                let fresh = try await client.config()
-                self.config = fresh
-                token = fresh.downloadToken
-                refreshed = true
-                pending = (refused + Array(pending))[...]
+            for _ in 0..<3 { start() }
+            while let item = try await group.next() {
+                downloaded[item.photo.uid] = item.copy
+                prefillTexts(of: item)
+                found[item.index] = item.copy
+                downloadProgress = (found.count + skipped, ordered.count)
+                start()
             }
         }
         return (found.keys.sorted().compactMap { found[$0] }, skipped)
     }
 
-    /// Writes what PhotoPrism knows of a photo into the captions of the file downloaded: the
-    /// title or caption a person wrote, the town (else region, else country) for the postmark,
-    /// and the date when PhotoPrism knows it.
-    private func prefillTexts(of file: URL, photo: PhotoPrismPhoto, details: PhotoPrismPhotoDetails?) {
-        let locale = Localizer.shared.language.locale
-        let place = photo.postmarkPlace ?? photo.placeCountryCode.flatMap { locale.localizedString(forRegionCode: $0.uppercased()) }
-        captions.prefill(file, caption: details?.personalCaption, place: place, date: photo.knownTakenDate.map(Self.wallClock))
+    private struct Downloaded: Sendable {
+        var index: Int
+        var photo: ServerPhoto
+        var copy: URL
+        var caption: String?
+        var date: Date?
     }
 
-    /// PhotoPrism's local time (read as UTC so that it is never shifted) as the same clock time
+    /// Writes what the server knows of a photo into the captions of the file downloaded: the title
+    /// or caption a person wrote, the town (else region, else country) for the postmark, and the
+    /// date when the server knows it.
+    private func prefillTexts(of item: Downloaded) {
+        let photo = item.photo, locale = Localizer.shared.language.locale
+        let country = photo.placeCountryCode.flatMap { locale.localizedString(forRegionCode: $0.uppercased()) }
+            ?? (photo.placeCountryName.isEmpty ? nil : photo.placeCountryName)
+        captions.prefill(item.copy, caption: item.caption, place: photo.postmarkPlace ?? country, date: item.date.map(Self.wallClock))
+    }
+
+    /// The server's local time (read as UTC so that it is never shifted) as the same clock time
     /// here, as the app reads the dates of the files.
     static func wallClock(_ date: Date) -> Date {
         var utc = Calendar(identifier: .gregorian)
@@ -658,29 +649,11 @@ final class PhotoPrismLibrary {
         let parts = utc.dateComponents([.year, .month, .day, .hour, .minute, .second], from: date)
         return Calendar(identifier: .gregorian).date(from: parts) ?? date
     }
-
-    // MARK: Messages
-
-    /// A sentence for the user.
-    static func describe(_ error: Error) -> String {
-        guard let error = error as? PhotoPrismError else { return error.localizedDescription }
-        switch error {
-        case .badAddress: return tr("The address cannot be read: write it as in the browser, e.g. http://192.168.1.110:2342.")
-        case .notLocal: return tr("Only a PhotoPrism on your local network can be used (an address such as 192.168.x.x, 10.x.x.x or a .local name).")
-        case .noPassword: return tr("Enter the app password created in PhotoPrism.")
-        case .unreachable(let reason): return trf("The server cannot be reached: %@", reason)
-        case .timedOut: return tr("The server did not answer in time.")
-        case .unauthorized: return tr("PhotoPrism refused the app password (401): it may be wrong, expired or revoked.")
-        case .forbidden: return tr("PhotoPrism refused access (403): create the app password with full access, not WebDAV only.")
-        case .http(let status): return trf("PhotoPrism answered with an error (HTTP %d).", status)
-        case .invalidResponse: return tr("The answer is not one of PhotoPrism: check the address and the port.")
-        }
-    }
 }
 
-/// The thumbnails of the PhotoPrism photos and album covers: in memory, and on disk in the app's
+/// The thumbnails of the servers' photos and album covers: in memory, and on disk in the app's
 /// caches (at most `limit` bytes; the least recently used go first).
-final class PhotoPrismThumbnails: @unchecked Sendable {
+final class PhotoServerThumbnails: @unchecked Sendable {
     let folder: URL
     let limit: Int
     private let memory = NSCache<NSString, CGImage>()
@@ -697,12 +670,15 @@ final class PhotoPrismThumbnails: @unchecked Sendable {
         memory.setObject(image, forKey: key as NSString, cost: image.bytesPerRow * image.height)
     }
 
+    static func key(_ hash: String, _ size: ThumbnailSize) -> String { "\(hash)_\(size.rawValue)" }
+
     func cached(_ key: String) -> CGImage? { memory.object(forKey: key as NSString) }
 
-    /// The thumbnail at `url`, saved as `key` (hash and size): from memory, from disk, or from the server.
+    /// The thumbnail kept as `key` (hash and size): from memory, from disk, or from the server.
     /// Off the main thread: reading and decoding the files.
     @concurrent
-    func image(key: String, url: URL, client: PhotoPrismClient) async -> CGImage? {
+    func image(_ hash: String, size: ThumbnailSize, server: any PhotoServer) async -> CGImage? {
+        let key = Self.key(hash, size)
         if let image = memory.object(forKey: key as NSString) { return image }
         let file = folder.appendingPathComponent(key + ".jpg")
         if let data = try? Data(contentsOf: file), let image = Self.decode(data) {
@@ -712,7 +688,7 @@ final class PhotoPrismThumbnails: @unchecked Sendable {
         }
         await gate.enter()
         defer { Task { await gate.leave() } }
-        guard !Task.isCancelled, let data = try? await client.data(at: url), let image = Self.decode(data) else { return nil }
+        guard !Task.isCancelled, let data = try? await server.thumbnail(hash, size: size), let image = Self.decode(data) else { return nil }
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         try? data.write(to: file, options: .atomic)
         keep(image, key)

@@ -461,9 +461,38 @@ already in the list.
   says it is on a sheet sent to the printer, from the print history; sheets only queued or that
   did not print do not count. Only photos added from PhotoPrism with this version are known.
 
+### Photos from Immich (experimental)
+
+The app can browse your own [Immich](https://immich.app) server in the same way. This is
+**experimental**: it is tested against the official Immich server (versions 3.4 and 4.0) with a small
+test library, not yet with a real one. If you use it, please say how it goes in an
+[issue](https://github.com/mik12358/selphyC1500print/issues). It is off until you turn on
+**Settings > Immich > Use Immich**, and it works beside PhotoPrism: with both on, the sidebar has
+a place for each.
+
+- **Connect once.** You need Immich **version 3 or later**. In Immich open *Account Settings > API
+  Keys* and create a key with only these permissions: `album.read`, `asset.read`, `asset.view`,
+  `asset.download`. In the app, **Settings > Immich**, turn on **Use Immich**, write the address as
+  in the browser (e.g. `http://192.168.1.20:2283`), paste the key and press **Test and Save**. The
+  key is kept in the macOS Keychain; only addresses on your local network are accepted.
+- **Browse, mark and add to print** as described above for PhotoPrism. *All photos* is Immich's
+  timeline (archived and locked photos are not in it; those partners show in your timeline are);
+  the albums are yours and those shared with you.
+- **A photo edited in Immich prints as edited** (badge **Edited**). Of a **RAW** original Immich's
+  JPEG is printed; unless Immich is set to make full-size pictures it is a smaller preview
+  (1440 pixels on the short side), and the app can say how sharp it prints only once it is in the
+  list. Every other photo is downloaded as the original.
+- **Captions, place and date.** The caption is the first line of the photo's description in
+  Immich, the place its town, else the region, else the country (in English, as Immich writes
+  them). A photo without a date of its own arrives without one: Immich shows the file's date
+  there, which is not when it was taken.
+- The automatic check notices photos added or removed; a photo of *All photos* only edited in
+  Immich shows the change after the button with the circular arrows.
+- The app never changes anything in Immich.
+
 ## 7. Settings
 
-Four tabs:
+Five tabs:
 
 - **Colour**: the printer profile (the included Farbenwerk one, or another you choose), rendering
   intent and black point compensation (BPC is always on for Perceptual and Saturation with a v4
@@ -474,6 +503,8 @@ Four tabs:
   from other apps and from the iPhone*).
 - **PhotoPrism**: *Use PhotoPrism* (off by default), the address of your PhotoPrism server and its app password (see *Photos from
   PhotoPrism*).
+- **Immich**: *Use Immich* (experimental, off by default), the address of your Immich server and its API key (see
+  *Photos from Immich*).
 - **General**: language (English, Italiano, Deutsch, Français, Español), interface theme (**neutral grey**, the default —
   darktable's grey, recommended when judging colours — light or dark), the neutral grey behind the
   photo in the preview, **Frame pictures** (the selected photo in each frame, as it prints, or

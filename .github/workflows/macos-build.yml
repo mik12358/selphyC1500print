@@ -34,9 +34,11 @@ env:
   # test runs in parallel in the job "test". One definition for both, so that no test is lost.
   WINDOW_TESTS: '^SELPHYCP1500PrintTests\.(AppLifecycleTests|InterfaceDrawingTests|InterfaceTests|WindowTests)/'
   # The PhotoPrism the job "photoprism" tests against: a fixed version, so that a red run always
-  # means a change of ours. The newest PhotoPrism is tried every week by photoprism-latest.yml,
+  # means a change of ours. The newest PhotoPrism is tried every week by photo-servers-latest.yml,
   # which opens an issue when it breaks the client, without stopping builds or releases.
   PHOTOPRISM_IMAGE: photoprism/photoprism:261029
+  # The same for Immich and the job "immich".
+  IMMICH_IMAGE: ghcr.io/immich-app/immich-server:v4.0.1
 
 jobs:
   plan:
@@ -46,7 +48,7 @@ jobs:
     # - a push that changes only documentation or the showcase site (the Markdown files at the top,
     #   LICENSE, Documentation/, docs/ and the scripts that make the site's and README's pictures)
     #   runs only the quick Linux checks of facts kept in more than one place: no colour core build, no
-    #   PhotoPrism, no macOS jobs.
+    #   PhotoPrism or Immich, no macOS jobs.
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -73,10 +75,10 @@ jobs:
             for id in $runs; do
               [ "$id" = "$GITHUB_RUN_ID" ] && continue
               jobs=$(gh api "repos/$repo/actions/runs/$id/jobs" \
-                       -q '[.jobs[] | select(.name == "core-linux" or .name == "photoprism" or .name == "test" or .name == "windows" or .name == "package") | select(.conclusion == "success")] | length' || echo 0)
+                       -q '[.jobs[] | select(.name == "core-linux" or .name == "photoprism" or .name == "immich" or .name == "test" or .name == "windows" or .name == "package") | select(.conclusion == "success")] | length' || echo 0)
               app=$(gh api "repos/$repo/actions/runs/$id/artifacts" \
                       -q '[.artifacts[] | select(.name == "SELPHY-CP1500-Print-app" and .expired == false)] | length' || echo 0)
-              if [ "$jobs" = 5 ] && [ "$app" = 1 ]; then reuse=$id; build=false; break; fi
+              if [ "$jobs" = 6 ] && [ "$app" = 1 ]; then reuse=$id; build=false; break; fi
             done
           fi
           if [ -n "$reuse" ]; then
@@ -135,7 +137,7 @@ jobs:
           SELPHY_CORE_LIB="$PWD/build/libselphy_core_shared.so" python3 -W ignore -m unittest discover -s validation/tests -v
 
   photoprism:
-    # The PhotoPrism client (Sources/PhotoPrismClient, portable Swift) built and tested on Linux,
+    # The PhotoPrism client (Sources/PhotoServerClient, portable Swift) built and tested on Linux,
     # also against the official PhotoPrism Docker image with the small library of
     # scripts/photoprism-fixtures.py: the requests the app makes, checked on a real server.
     # Not on a push that changes only documentation.
@@ -151,6 +153,22 @@ jobs:
         uses: ./.github/actions/photoprism-tests
         with:
           image: ${{ env.PHOTOPRISM_IMAGE }}
+
+  immich:
+    # The same for the Immich client, against the official Immich with the small library of
+    # scripts/immich-fixtures.py.
+    needs: plan
+    if: needs.plan.outputs.build == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+      - name: Immich client tests (pinned Immich)
+        uses: ./.github/actions/immich-tests
+        with:
+          image: ${{ env.IMMICH_IMAGE }}
 
   test:
     # The build and the Swift tests that compute, in parallel (one process per test). The tests
@@ -294,7 +312,7 @@ jobs:
         if: ${{ !cancelled() }}
         run: |
           listed=$(grep -c . "$RUNNER_TEMP/window-tests.txt")
-          # The count of the app's test bundle (the PhotoPrism client's bundle runs after it, with none).
+          # The count of the app's test bundle (the photo servers' clients' bundle runs after it, with none).
           ran=$(grep -A1 -E "Test Suite 'SELPHYCP1500PrintTests.xctest' (passed|failed)" "$RUNNER_TEMP/windows.log" 2>/dev/null \
                   | grep -oE 'Executed [0-9]+ tests' | tail -1 | grep -oE '[0-9]+' || echo 0)
           echo "window tests: $listed listed, $ran run"
@@ -404,10 +422,10 @@ jobs:
       always() && needs.plan.result == 'success' && needs['large-images'].result == 'success' &&
       (startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.release)) &&
       (needs.plan.outputs.reuse_run != '' ||
-       (needs.core-linux.result == 'success' && needs.photoprism.result == 'success' &&
+       (needs.core-linux.result == 'success' && needs.photoprism.result == 'success' && needs.immich.result == 'success' &&
         needs.test.result == 'success' && needs.windows.result == 'success' &&
         needs.package.result == 'success'))
-    needs: [plan, core-linux, photoprism, test, windows, package, large-images]
+    needs: [plan, core-linux, photoprism, immich, test, windows, package, large-images]
     runs-on: ubuntu-latest
     permissions:
       contents: write

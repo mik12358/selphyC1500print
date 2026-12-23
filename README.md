@@ -38,7 +38,8 @@ The app is free. If it gives you better prints, a coffee helps keep it going. â˜
   then *Add to print*: the app fetches the full-resolution originals for you, with their title,
   place and date already written in the captions and the postmark. A green printer icon shows the
   photos you have already printed, new photos and albums show up by themselves, and nothing in
-  PhotoPrism is ever changed.
+  PhotoPrism is ever changed. *Experimental:* the same for an [Immich](https://immich.app) server
+  (Settings > Immich), tested so far only with a small test library.
 - **One, two or four photos per sheet.** Drag them to the place you want; empty places stay white,
   and the white border between them is yours to choose.
 - **Repeat each photo.** One switch, and every photo gets a sheet of its own with two or four
@@ -131,8 +132,8 @@ the history.
 - Nothing about you or your photos is sent over the network. Once a day the app asks GitHub
   whether a new version is out (you can turn it off in Settings > General); if there is one it
   shows what changed and downloads the new zip when you ask. Nothing is installed by itself.
-  If you connect a PhotoPrism server (Settings > PhotoPrism), the app talks only to that server,
-  on your local network, and only reads from it; its app password stays in the macOS Keychain.
+  If you connect a PhotoPrism or Immich server (in Settings), the app also talks to that server,
+  on your local network, and only reads from it; its password or key stays in the macOS Keychain.
 - The list of photos is there again when the app opens, with its captions, frames and places on the
   sheets; hold Shift while opening the app to start with an empty one.
 

@@ -1,7 +1,7 @@
 import Foundation
 import Observation
 import AppKit
-import PhotoPrismClient
+import PhotoServerClient
 
 enum RenderingIntent: String, CaseIterable, Identifiable, Sendable, Hashable {
     case perceptual
@@ -138,19 +138,38 @@ final class AppSettings {
     }
 
     /// The PhotoPrism server on the local network (1.3), as typed; empty: none. Its app password
-    /// is kept in the Keychain (PhotoPrismSecrets), never here.
+    /// is kept in the Keychain (PhotoServerSecrets), never here.
     var photoPrismAddress: String {
         didSet { defaults.set(photoPrismAddress, forKey: Keys.photoPrismAddress) }
     }
 
     /// How the PhotoPrism albums are listed: by the date of their newest photo (default) or by name.
-    var photoPrismAlbumOrder: PhotoPrismAlbumOrder {
+    var photoPrismAlbumOrder: PhotoServerAlbumOrder {
         didSet { defaults.set(photoPrismAlbumOrder.rawValue, forKey: Keys.photoPrismAlbumOrder) }
     }
 
     /// The order of the PhotoPrism photos: newest first (default, as PhotoPrism shows them) or oldest first.
     var photoPrismNewestFirst: Bool {
         didSet { defaults.set(photoPrismNewestFirst, forKey: Keys.photoPrismNewestFirst) }
+    }
+
+    /// The Immich library, with the same rules as PhotoPrism's: off by default, nothing asked to
+    /// the server or the Keychain while it is off, address and API key kept.
+    var useImmich: Bool {
+        didSet { defaults.set(useImmich, forKey: Keys.useImmich) }
+    }
+
+    /// The Immich server on the local network, as typed; empty: none. Its API key is in the Keychain.
+    var immichAddress: String {
+        didSet { defaults.set(immichAddress, forKey: Keys.immichAddress) }
+    }
+
+    var immichAlbumOrder: PhotoServerAlbumOrder {
+        didSet { defaults.set(immichAlbumOrder.rawValue, forKey: Keys.immichAlbumOrder) }
+    }
+
+    var immichNewestFirst: Bool {
+        didSet { defaults.set(immichNewestFirst, forKey: Keys.immichNewestFirst) }
     }
 
     /// The captions, dates or frame drawn around the photos when printing (1.2); none by default.
@@ -313,6 +332,10 @@ final class AppSettings {
         static let photoPrismAddress = "photoPrismAddress"
         static let photoPrismAlbumOrder = "photoPrismAlbumOrder"
         static let photoPrismNewestFirst = "photoPrismNewestFirst"
+        static let useImmich = "useImmich"
+        static let immichAddress = "immichAddress"
+        static let immichAlbumOrder = "immichAlbumOrder"
+        static let immichNewestFirst = "immichNewestFirst"
         static let sheetStyle = "sheetStyle"
         static let frameThumbnails = "frameThumbnails"
         static let calendarMonth = "calendarMonth"
@@ -372,8 +395,12 @@ final class AppSettings {
             if !photoPrismAddress.isEmpty { defaults.set(true, forKey: Keys.usePhotoPrism) }
         }
         self.reopenWork = defaults.object(forKey: Keys.reopenWork) as? Bool ?? true
-        self.photoPrismAlbumOrder = defaults.string(forKey: Keys.photoPrismAlbumOrder).flatMap(PhotoPrismAlbumOrder.init(rawValue:)) ?? .date
+        self.photoPrismAlbumOrder = defaults.string(forKey: Keys.photoPrismAlbumOrder).flatMap(PhotoServerAlbumOrder.init(rawValue:)) ?? .date
         self.photoPrismNewestFirst = defaults.object(forKey: Keys.photoPrismNewestFirst) as? Bool ?? true
+        self.useImmich = defaults.bool(forKey: Keys.useImmich)
+        self.immichAddress = defaults.string(forKey: Keys.immichAddress) ?? ""
+        self.immichAlbumOrder = defaults.string(forKey: Keys.immichAlbumOrder).flatMap(PhotoServerAlbumOrder.init(rawValue:)) ?? .date
+        self.immichNewestFirst = defaults.object(forKey: Keys.immichNewestFirst) as? Bool ?? true
         self.sheetStyle = defaults.string(forKey: Keys.sheetStyle).flatMap(SheetStyle.init(rawValue:)) ?? .plain
         self.frameThumbnails = defaults.string(forKey: Keys.frameThumbnails).flatMap(FrameThumbnailStyle.init(rawValue:)) ?? .photo
         let today = Calendar(identifier: .gregorian).dateComponents([.year, .month], from: Date())

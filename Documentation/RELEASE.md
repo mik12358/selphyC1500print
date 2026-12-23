@@ -73,10 +73,12 @@ every release's notes.
   settings suite.
 - The job `photoprism` (Linux, beside the macOS jobs) tests the PhotoPrism client against a fixed
   PhotoPrism version (`PHOTOPRISM_IMAGE` in the workflow), so a red run always means a change of
-  ours; it counts like the other jobs for releases and for reusing a verified commit. The workflow
-  *PhotoPrism latest* (`photoprism-latest.yml`, Mondays, or by hand) tries the newest PhotoPrism
-  without stopping builds or releases: if it breaks the client it opens an issue (or comments on
-  the open one); if a newer version passes, a notice suggests moving the fixed version forward.
+  ours; the job `immich` does the same for the Immich client (`IMMICH_IMAGE`). They count like the
+  other jobs for releases and for reusing a verified commit. The workflow *Photo servers latest*
+  (`photo-servers-latest.yml`, Mondays, or by hand) tries the newest PhotoPrism, the newest Immich
+  and an Immich of version 3 (the oldest supported) without stopping builds or releases: if one
+  breaks its client it opens an issue (or comments on the open one); if a newer version passes, a
+  notice suggests moving the fixed version forward.
 
 ## Checklist for 1.0.0 (owner plan, 2026-12-06: 1.0 follows the physical checks)
 - [x] The owner has run the app on a real Mac: file pickers and bookmarks in the sandbox,

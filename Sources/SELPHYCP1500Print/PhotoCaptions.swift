@@ -28,9 +28,9 @@ final class PhotoCaptions {
         return date
     }
 
-    /// The texts PhotoPrism knows of a photo added from it (1.3): its caption and place are
+    /// The texts the photo server (PhotoPrism or Immich) knows of a photo added from it: its caption and place are
     /// written only where nothing was typed, and stay editable; its date replaces the one of the
-    /// file (PhotoPrism's may have been corrected there).
+    /// file (the server's may have been corrected there).
     func prefill(_ photo: URL, caption: String?, place: String?, date: Date?) {
         if let caption, !caption.isEmpty, (captions[photo] ?? "").isEmpty { captions[photo] = caption }
         if let place, !place.isEmpty, (places[photo] ?? "").isEmpty { places[photo] = place }

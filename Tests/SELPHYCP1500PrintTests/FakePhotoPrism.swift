@@ -3,10 +3,10 @@ import CoreGraphics
 import ImageIO
 import UniformTypeIdentifiers
 @testable import SELPHYCP1500Print
-import PhotoPrismClient
+import PhotoServerClient
 
 /// A stand-in PhotoPrism server for the app's tests, answering as the real one does (the answers
-/// were checked against the official Docker image, see Tests/PhotoPrismClientTests): three albums,
+/// were checked against the official Docker image, see Tests/PhotoServerClientTests): three albums,
 /// four photos (a JPEG, an iPhone HEIC with PhotoPrism's JPEG of it, a RAW with its JPEG, a video).
 final class FakePhotoPrism: URLProtocol {
     static let password = "abcdef-ghijkl-mnopqr-stuvwx"

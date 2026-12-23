@@ -38,8 +38,8 @@
             </array>
         </dict>
     </array>
-    <!-- PhotoPrism (1.3): the app connects only to a server on the local network (checked by
-         PhotoPrismAddress before any request), often over plain HTTP. ATS does not apply to IP
+    <!-- PhotoPrism (1.3) and Immich: the app connects only to a server on the local network (checked by
+         PhotoServerAddress before any request), often over plain HTTP. ATS does not apply to IP
          addresses; NSAllowsLocalNetworking lets plain HTTP reach .local and unqualified names. -->
     <key>NSAppTransportSecurity</key>
     <dict>
@@ -52,7 +52,7 @@
             <key>internal</key><dict><key>NSIncludesSubdomains</key><true/><key>NSExceptionAllowsInsecureHTTPLoads</key><true/></dict>
         </dict>
     </dict>
-    <key>NSLocalNetworkUsageDescription</key><string>To show the albums of your PhotoPrism server and download the photos you choose to print. / Per mostrare gli album del tuo server PhotoPrism e scaricare le foto che scegli di stampare.</string>
+    <key>NSLocalNetworkUsageDescription</key><string>To show the albums of your PhotoPrism or Immich server and download the photos you choose to print. / Per mostrare gli album del tuo server PhotoPrism o Immich e scaricare le foto che scegli di stampare.</string>
     <key>NSHumanReadableCopyright</key><string>© 2026 Michele Spinolo. LittleCMS © 2023 Marti Maria Saguer, MIT License.</string>
 </dict>
 </plist>

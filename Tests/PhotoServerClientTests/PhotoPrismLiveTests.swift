@@ -3,10 +3,10 @@ import Foundation
 #if canImport(FoundationNetworking)
 import FoundationNetworking
 #endif
-@testable import PhotoPrismClient
+@testable import PhotoServerClient
 
 /// Against a real PhotoPrism (the official Docker image, started by the CI job "photoprism" or
-/// by scripts/test-photoprism-linux.sh): run only when PHOTOPRISM_LIVE_URL and
+/// by scripts/test-photo-servers-linux.sh): run only when PHOTOPRISM_LIVE_URL and
 /// PHOTOPRISM_LIVE_PASSWORD (an app password with full access) are set. The library is the one
 /// scripts/photoprism-fixtures.py makes: 12 dated JPEGs, one HEIC, the albums "250601 - Viaggio"
 /// (6 photos), "250704 - iPhone" (the HEIC and one JPEG) and "Vuoto" (empty).
@@ -18,7 +18,7 @@ final class PhotoPrismLiveTests: XCTestCase {
         guard let address = environment["PHOTOPRISM_LIVE_URL"], let password = environment["PHOTOPRISM_LIVE_PASSWORD"] else {
             throw XCTSkip("No PhotoPrism server given (PHOTOPRISM_LIVE_URL, PHOTOPRISM_LIVE_PASSWORD).")
         }
-        let root = try XCTUnwrap(PhotoPrismAddress.check(address).get())
+        let root = try XCTUnwrap(PhotoServerAddress.check(address).get())
         client = PhotoPrismClient(root: root, appPassword: password)
     }
 
@@ -44,20 +44,20 @@ final class PhotoPrismLiveTests: XCTestCase {
         do {
             _ = try await wrong.config()
             XCTFail("a wrong app password must be refused")
-        } catch let error as PhotoPrismError {
+        } catch let error as PhotoServerError {
             XCTAssertEqual(error, .unauthorized)
         }
         do {
             _ = try await wrong.albums(offset: 0)
             XCTFail("the albums need the password")
-        } catch let error as PhotoPrismError {
+        } catch let error as PhotoServerError {
             XCTAssertEqual(error, .unauthorized)
         }
     }
 
     func testAlbumsTheirDatesAndCovers() async throws {
         let config = try await client.config()
-        var catalogue = PhotoPrismCatalogue(albums: try await client.allAlbums())
+        var catalogue = ServerCatalogue(albums: try await client.allAlbums())
         XCTAssertEqual(Set(catalogue.albums.map(\.title)), ["250601 - Viaggio", "250704 - iPhone", "Vuoto"])
         for album in catalogue.albumsNeedingDates {
             catalogue.setDate(try await client.newestPhotoDate(album: album.uid), for: album)
@@ -89,7 +89,7 @@ final class PhotoPrismLiveTests: XCTestCase {
         XCTAssertEqual(dates, dates.sorted())
         let newest = try await client.allPhotos(album: nil, order: .newest)
         XCTAssertEqual(newest.map(\.uid), all.map(\.uid).reversed())
-        XCTAssertEqual(PhotoPrismDayGroup.grouped(all, order: .oldest).count, 13, "one photo a day")
+        XCTAssertEqual(ServerDayGroup.grouped(all, order: .oldest).count, 13, "one photo a day")
         // A title typed in PhotoPrism becomes the caption; a title PhotoPrism made itself does not.
         let titled = try XCTUnwrap(all.first { $0.title == "Tramonto al mare" }, all.map(\.title).joined(separator: ", "))
         let details = try await client.details(of: titled.uid)
@@ -120,8 +120,30 @@ final class PhotoPrismLiveTests: XCTestCase {
         do {
             _ = try await client.download(client.downloadURL(hash: file.hash, downloadToken: "stale"))
             XCTFail("a wrong download token must be refused")
-        } catch let error as PhotoPrismError {
+        } catch let error as PhotoServerError {
             XCTAssertTrue(error == .forbidden || error == .unauthorized, "\(error)")
         }
+    }
+
+    /// As the app browses it: the tokens read by themselves, and again when the server refuses them.
+    func testTheServerAsTheAppBrowsesIt() async throws {
+        let password = try XCTUnwrap(ProcessInfo.processInfo.environment["PHOTOPRISM_LIVE_PASSWORD"])
+        let server = PhotoPrismServer(root: client.root, appPassword: password)
+        let version = try await server.connect()
+        XCTAssertFalse(version.isEmpty)
+        let photos = try await server.allPhotos(album: nil, order: .oldest, received: nil)
+        let photo = try XCTUnwrap(photos.first)
+        for size in ThumbnailSize.allCases {
+            let picture = try await server.thumbnail(photo.hash, size: size)
+            XCTAssertEqual(Array(picture.prefix(2)), [0xFF, 0xD8])
+        }
+        let (location, name) = try await server.download(try XCTUnwrap(photo.printFile(readable: readable)), of: photo)
+        defer { try? FileManager.default.removeItem(at: location) }
+        XCTAssertEqual(name, "img00.jpg")
+        let caption = await server.personalCaption(of: photo)
+        XCTAssertEqual(caption, "Tramonto al mare")
+        let mark = try await server.libraryMark(), again = try await server.libraryMark()
+        XCTAssertEqual(mark, again)
+        XCTAssertFalse(again.thumbnailsMoved)
     }
 }

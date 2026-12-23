@@ -1,10 +1,11 @@
 import Foundation
 
-/// What the app reads from a PhotoPrism server (REST API /api/v1), only the fields it uses.
+/// What the app reads from a photo server, only the fields it uses. The JSON is PhotoPrism's (REST
+/// API /api/v1); `ImmichClient` makes the same values from Immich's answers.
 /// Every field is optional in the JSON: a server that leaves one out still decodes.
 
-/// An album (manual albums only: type "album").
-public struct PhotoPrismAlbum: Codable, Equatable, Hashable, Sendable, Identifiable {
+/// An album (for PhotoPrism manual albums only: type "album").
+public struct ServerAlbum: Codable, Equatable, Hashable, Sendable, Identifiable {
     public var uid: String
     public var title: String
     /// The hash of the cover photo's file: its thumbnail is the cover (empty: an empty album).
@@ -13,16 +14,21 @@ public struct PhotoPrismAlbum: Codable, Equatable, Hashable, Sendable, Identifia
     /// Changes when photos are added or removed: the date of the album is read again then.
     public var updatedAt: String
     public var createdAt: String
+    /// When its newest photo was taken, when the server says it with the album (Immich; PhotoPrism
+    /// does not, so the app reads it: see `ServerCatalogue`).
+    public var newestDate: Date?
 
     public var id: String { uid }
 
-    public init(uid: String, title: String, thumb: String = "", photoCount: Int = 0, updatedAt: String = "", createdAt: String = "") {
+    public init(uid: String, title: String, thumb: String = "", photoCount: Int = 0, updatedAt: String = "", createdAt: String = "",
+                newestDate: Date? = nil) {
         self.uid = uid
         self.title = title
         self.thumb = thumb
         self.photoCount = photoCount
         self.updatedAt = updatedAt
         self.createdAt = createdAt
+        self.newestDate = newestDate
     }
 
     enum CodingKeys: String, CodingKey {
@@ -40,12 +46,13 @@ public struct PhotoPrismAlbum: Codable, Equatable, Hashable, Sendable, Identifia
     }
 }
 
-/// One file of a photo: the original, its sidecar JPEG made by PhotoPrism, a video...
-public struct PhotoPrismFile: Codable, Equatable, Hashable, Sendable {
+/// One file of a photo: the original, a JPEG the server made of it, a video...
+public struct ServerFile: Codable, Equatable, Hashable, Sendable {
     public var uid: String
     /// The path under its root, e.g. "2025/trip/img01.jpg".
     public var name: String
-    /// "/" for the originals folder, "sidecar" for files PhotoPrism made (a JPEG of a HEIC or RAW).
+    /// "/" for the originals folder, "sidecar" for files PhotoPrism made (a JPEG of a HEIC or RAW),
+    /// "immich" for a picture Immich made.
     public var root: String
     public var hash: String
     public var fileType: String
@@ -54,6 +61,8 @@ public struct PhotoPrismFile: Codable, Equatable, Hashable, Sendable {
     public var width: Int
     public var height: Int
     public var size: Int
+    /// The photo as edited on the server (Immich: cropped, rotated, mirrored), not its original.
+    public var isEdited = false
 
     public init(uid: String = "", name: String, root: String = "/", hash: String, fileType: String = "",
                 mediaType: String = "image", primary: Bool = false, width: Int = 0, height: Int = 0, size: Int = 0) {
@@ -94,20 +103,20 @@ public struct PhotoPrismFile: Codable, Equatable, Hashable, Sendable {
     /// Its extension, lower case.
     public var fileExtension: String { (name as NSString).pathExtension.lowercased() }
 
-    /// In the originals folder (not a file PhotoPrism made).
+    /// In the originals folder (not a file the server made).
     public var isOriginal: Bool { root == "/" || root.isEmpty }
 
     public var isImage: Bool { mediaType.isEmpty || mediaType == "image" || mediaType == "raw" }
 }
 
 /// A photo of the library.
-public struct PhotoPrismPhoto: Codable, Equatable, Hashable, Sendable, Identifiable {
+public struct ServerPhoto: Codable, Equatable, Hashable, Sendable, Identifiable {
     public var uid: String
     public var title: String
     /// When it was taken, in the local time of the place (PhotoPrism writes it with a "Z", but it
     /// is the clock of the camera): shown as it is, never converted to another time zone.
     public var takenAtLocal: String {
-        didSet { takenDate = PhotoPrismDates.parse(takenAtLocal) }
+        didSet { takenDate = ServerDates.parse(takenAtLocal) }
     }
     /// The moment it was taken (the camera's clock, read as UTC so that it is never shifted), or
     /// nil when unknown. Parsed once: thousands of photos are sorted and grouped by it.
@@ -124,25 +133,27 @@ public struct PhotoPrismPhoto: Codable, Equatable, Hashable, Sendable, Identifia
     public var caption: String
     public var placeLabel: String
     /// Where the date comes from: "meta" (the file), "manual" (typed in PhotoPrism), "name",
-    /// "xmp", "batch", "estimate" (guessed) or "" (unknown).
+    /// "xmp", "batch", "estimate" (guessed) or "" (unknown); `unconfirmedSource` for Immich.
     public var takenSource: String
     /// The place where it was taken ("Unknown" and "zz" when PhotoPrism does not know it).
     public var placeCity: String
     public var placeState: String
     /// A two-letter country code ("it"), "zz" when unknown.
     public var placeCountry: String
-    public var files: [PhotoPrismFile]
+    /// The country's name, when the server gives that and not its code (Immich, in English).
+    public var placeCountryName = ""
+    public var files: [ServerFile]
 
     public var id: String { uid }
 
     public init(uid: String, title: String = "", takenAtLocal: String = "", width: Int = 0, height: Int = 0, hash: String = "",
                 fileName: String = "", type: String = "image", isPrivate: Bool = false, favorite: Bool = false,
                 caption: String = "", placeLabel: String = "", takenSource: String = "", placeCity: String = "",
-                placeState: String = "", placeCountry: String = "", files: [PhotoPrismFile] = []) {
+                placeState: String = "", placeCountry: String = "", files: [ServerFile] = []) {
         self.uid = uid
         self.title = title
         self.takenAtLocal = takenAtLocal
-        self.takenDate = PhotoPrismDates.parse(takenAtLocal)
+        self.takenDate = ServerDates.parse(takenAtLocal)
         self.width = width
         self.height = height
         self.hash = hash
@@ -172,7 +183,7 @@ public struct PhotoPrismPhoto: Codable, Equatable, Hashable, Sendable, Identifia
         title = try c.decodeIfPresent(String.self, forKey: .title) ?? ""
         let local = try c.decodeIfPresent(String.self, forKey: .takenAtLocal) ?? ""
         takenAtLocal = local.isEmpty ? (try c.decodeIfPresent(String.self, forKey: .takenAt) ?? "") : local
-        takenDate = PhotoPrismDates.parse(takenAtLocal)
+        takenDate = ServerDates.parse(takenAtLocal)
         width = try c.decodeIfPresent(Int.self, forKey: .width) ?? 0
         height = try c.decodeIfPresent(Int.self, forKey: .height) ?? 0
         hash = try c.decodeIfPresent(String.self, forKey: .hash) ?? ""
@@ -186,7 +197,7 @@ public struct PhotoPrismPhoto: Codable, Equatable, Hashable, Sendable, Identifia
         placeCity = try c.decodeIfPresent(String.self, forKey: .placeCity) ?? ""
         placeState = try c.decodeIfPresent(String.self, forKey: .placeState) ?? ""
         placeCountry = try c.decodeIfPresent(String.self, forKey: .placeCountry) ?? ""
-        files = try c.decodeIfPresent([PhotoPrismFile].self, forKey: .files) ?? []
+        files = try c.decodeIfPresent([ServerFile].self, forKey: .files) ?? []
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -226,6 +237,13 @@ public struct PhotoPrismPhoto: Codable, Equatable, Hashable, Sendable, Identifia
         return code.count == 2 && code != "zz" ? code : nil
     }
 
+    /// Immich gives every photo a date and does not say when it is only the file's.
+    public static let unconfirmedSource = "unconfirmed"
+
+    /// The server's date of a photo that may be only the date of its file: to be trusted when the
+    /// photo itself has a date (this one may have been corrected on the server).
+    public var unconfirmedTakenDate: Date? { takenSource == Self.unconfirmedSource ? takenDate : nil }
+
     /// The date it was taken when PhotoPrism knows it (from the file, typed in PhotoPrism, from
     /// the file name or a sidecar), not when it is guessed ("estimate") or unknown.
     public var knownTakenDate: Date? {
@@ -237,9 +255,9 @@ public struct PhotoPrismPhoto: Codable, Equatable, Hashable, Sendable, Identifia
 
     /// The file to print. The original when the app can read it (JPEG, HEIC, JPEG XL, PNG, TIFF...:
     /// `readable`, lower-case extensions), so that its full resolution and colour profile are
-    /// kept; for a RAW original (or another format the app cannot read) the JPEG that PhotoPrism
-    /// made of it. nil: no image file the app can read.
-    public func printFile(readable: Set<String>) -> PhotoPrismFile? {
+    /// kept; for a RAW original (or another format the app cannot read) the JPEG that the server
+    /// made of it, and so for a photo edited in Immich. nil: no image file the app can read.
+    public func printFile(readable: Set<String>) -> ServerFile? {
         let images = files.filter { $0.isImage && !$0.hash.isEmpty && readable.contains($0.fileExtension) }
         let originals = images.filter(\.isOriginal)
         if let original = originals.first(where: \.primary) ?? originals.max(by: { $0.width * $0.height < $1.width * $1.height }) {
@@ -325,8 +343,8 @@ public struct PhotoPrismConfig: Codable, Equatable, Sendable {
     }
 }
 
-/// PhotoPrism's dates ("2025-07-04T12:00:00Z", sometimes with fractions of a second).
-public enum PhotoPrismDates {
+/// The servers' dates ("2025-07-04T12:00:00Z", sometimes with fractions of a second).
+public enum ServerDates {
     /// "2025-07-04T12:00:00Z", with or without fractions of a second, "Z" or an offset (+02:00).
     /// Read by hand: a formatter per photo was slow with thousands of photos. "0001-..." is
     /// PhotoPrism's empty date.

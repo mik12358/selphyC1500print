@@ -27,12 +27,12 @@ struct ContentView: View {
     @Environment(\.openWindow) private var openWindow
     /// The print queue and history (absent where the window is shown on its own, in the tests).
     @Environment(PrintRecordStore.self) private var records: PrintRecordStore?
-    /// The PhotoPrism library (1.3; absent where the window is shown on its own, in the tests).
-    @Environment(PhotoPrismLibrary.self) private var photoPrism: PhotoPrismLibrary?
+    /// The PhotoPrism and Immich libraries (absent where the window is shown on its own, in the tests).
+    @Environment(PhotoServers.self) private var servers: PhotoServers?
     /// The work in progress kept between launches (absent where the window is shown on its own).
     private let work: WorkInProgress?
     @AppStorage("sidebarVisible") private var sidebarVisible = true
-    /// What the sidebar lists: the photos to print or the PhotoPrism library.
+    /// What the sidebar lists: the photos to print or the library of a photo server.
     @AppStorage("sidebarSource") private var sidebarSource = SidebarSource.print
     @AppStorage("inspectorVisible") private var inspectorVisible = true
     @State private var analysis = PreviewAnalysis()
@@ -151,17 +151,18 @@ struct ContentView: View {
     var body: some View {
         NavigationSplitView(columnVisibility: columnVisibility) {
             VStack(spacing: 0) {
-                if photoPrism != nil && settings.usePhotoPrism {
+                if sidebarSources.count > 1 {
                     Picker(tr("Sidebar"), selection: $sidebarSource) {
-                        ForEach(SidebarSource.allCases) { Text($0.title).tag($0) }
+                        ForEach(sidebarSources) { Text($0.title).tag($0) }
                     }
                     .pickerStyle(.segmented)
                     .labelsHidden()
                     .padding(.horizontal, Design.m)
                     .padding(.vertical, Design.s)
                 }
-                if let photoPrism, showsPhotoPrism {
-                    PhotoPrismSidebar(library: photoPrism, openSettings: showPhotoPrismSettings)
+                if let library {
+                    // Its own state (search, scrolling) for each server.
+                    PhotoServerSidebar(library: library, openSettings: { showSettings(of: library.service) }).id(library.service)
                 } else {
                     PhotoSidebar(
                         photos: selectedPhotos,
@@ -181,12 +182,12 @@ struct ContentView: View {
             // The inspector is a column of the detail rather than SwiftUI's .inspector: that one
             // looped in AppKit's constraint passes when the window is hosted outside a scene.
             HStack(spacing: 0) {
-                if let photoPrism, showsPhotoPrism {
-                    PhotoPrismBrowser(library: photoPrism, addToPrint: addFromPhotoPrism)
+                if let library {
+                    PhotoServerBrowser(library: library, addToPrint: { add($0, skipped: $1, from: library.service) }).id(library.service)
                 } else {
                     detail
                 }
-                if inspectorVisible && !showsWelcome && !showsPhotoPrism {
+                if inspectorVisible && !showsWelcome && library == nil {
                     Divider()
                     MainInspector(analysis: analysis, openSettings: showSettings,
                                   resolution: currentPhoto.flatMap(resolution(of:)))
@@ -227,8 +228,9 @@ struct ContentView: View {
         // Keep the Statistics window in step with the photo list and the previewed photo, and
         // follow a photo chosen there.
         .background { workKeeper }
-        // PhotoPrism turned off in Settings: back to the photos to print.
-        .onChange(of: settings.usePhotoPrism) { if !settings.usePhotoPrism { sidebarSource = .print } }
+        // The server shown turned off in Settings: back to the photos to print.
+        .onChange(of: settings.usePhotoPrism) { leaveServerTurnedOff() }
+        .onChange(of: settings.useImmich) { leaveServerTurnedOff() }
         .onAppear { publishSelection() }
         .onChange(of: selectedPhotos) { publishSelection() }
         // Photos opened from the Finder, AirDrop or another app's Share menu (see IncomingPhotos):
@@ -237,13 +239,13 @@ struct ContentView: View {
         // Settings > AirDrop: the photos AirDrop saves in the chosen folder, while the app is open.
         .task(id: settings.airDropFolderChanges) { await watchAirDrop() }
         .task(id: selectedPhotos) { await loadPhotoSizes() }
-        // Connects to PhotoPrism the first time its albums are shown (not at launch: the local
+        // Connects to a photo server the first time its albums are shown (not at launch: the local
         // network permission is asked only of those who use it).
-        // While shown, looks for photos added or removed in PhotoPrism every two minutes and
+        // While shown, looks for photos added or removed on the server every two minutes and
         // whenever the app comes to the front (only what changed is read again).
-        .task(id: showsPhotoPrism) { await followPhotoPrism() }
+        .task(id: library?.service) { await followLibrary() }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
-            if showsPhotoPrism { photoPrism?.becameActive() }
+            library?.becameActive()
         }
         .onChange(of: IncomingPhotos.shared.deliveries) { takeIncomingPhotos() }
         .onChange(of: currentPhoto) { publishSelection() }
@@ -596,13 +598,14 @@ struct ContentView: View {
                            layout: settings.photosPerSheet.rawValue, fit: settings.printFit.rawValue,
                            printer: printer, paper: paper, area: area, created: sent ?? Date(), state: state, sent: sent,
                            frame: settings.sheetStyle.rawValue, gapBetween: settings.sheetGapBetween, gapEdge: settings.sheetGapEdge,
-                           frames: ownFrames(of: files), photoPrism: photoPrismUIDs(of: files))
+                           frames: ownFrames(of: files), photoPrism: serverUIDs(of: files, in: .photoPrism),
+                           immich: serverUIDs(of: files, in: .immich))
     }
 
-    /// The PhotoPrism photo of each photo of a sheet, when some came from PhotoPrism (nil otherwise).
-    private func photoPrismUIDs(of files: [URL]) -> [String?]? {
-        guard let photoPrism else { return nil }
-        let uids = files.map { original(of: $0).flatMap(photoPrism.photoUID(of:)) }
+    /// The server's photo of each photo of a sheet, when some came from it (nil otherwise).
+    private func serverUIDs(of files: [URL], in service: PhotoService) -> [String?]? {
+        guard let library = servers?[service] else { return nil }
+        let uids = files.map { original(of: $0).flatMap(library.photoUID(of:)) }
         return uids.contains { $0 != nil } ? uids : nil
     }
 
@@ -832,7 +835,7 @@ struct ContentView: View {
     private var workKeeper: some View {
         if let work {
             WorkKeeper(work: work, photos: selectedPhotos, selected: currentPhoto, arrangement: sheetArrangement, crops: cropPositions,
-                       isReady: workRestored, photoPrismUID: { photoPrism?.photoUID(of: $0) })
+                       isReady: workRestored, serverUID: { servers?[$1].photoUID(of: $0) })
                 .task { await reopenWork() }
         }
     }
@@ -849,7 +852,8 @@ struct ContentView: View {
             PhotoCaptions.shared.prefill(photo.url, caption: photo.caption, place: photo.place, date: photo.date)
             if let frame = photo.frame { PhotoFrames.shared.set(frame, for: photo.url, common: settings.sheetStyle) }
             if let crop = photo.crop, cropPositions[photo.url] == nil { cropPositions[photo.url] = crop }
-            if let uid = photo.photoPrism { photoPrism?.adopt(photo.url, uid: uid) }
+            if let uid = photo.photoPrism { servers?.photoPrism.adopt(photo.url, uid: uid) }
+            if let uid = photo.immich { servers?.immich.adopt(photo.url, uid: uid) }
         }
         if !photos.isEmpty {
             if sheetArrangement == SheetArrangement() { sheetArrangement = restored.snapshot.arrangement }
@@ -946,33 +950,45 @@ struct ContentView: View {
     /// The responder-chain action ("showSettingsWindow:") does nothing on macOS 14+: use the environment action.
     private func showSettings() { openSettings() }
 
-    private func showPhotoPrismSettings() {
-        SettingsNavigation.shared.requested = .photoPrism
+    private func showSettings(of service: PhotoService) {
+        SettingsNavigation.shared.requested = .server(service)
         openSettings()
     }
 
-    /// Whether the sidebar and the detail show the PhotoPrism library.
-    private func followPhotoPrism() async {
-        guard showsPhotoPrism, let photoPrism else { return }
-        photoPrism.connectIfNeeded()
+    /// Connects to the library shown and keeps it up to date.
+    private func followLibrary() async {
+        guard let library else { return }
+        library.connectIfNeeded()
         while !Task.isCancelled {
-            try? await Task.sleep(for: PhotoPrismLibrary.checkInterval)
-            if !Task.isCancelled, NSApplication.shared.isActive { photoPrism.checkForChanges() }
+            try? await Task.sleep(for: PhotoServerLibrary.checkInterval)
+            if !Task.isCancelled, NSApplication.shared.isActive { library.checkForChanges() }
         }
     }
 
-    private var showsPhotoPrism: Bool { photoPrism != nil && settings.usePhotoPrism && sidebarSource == .photoPrism }
+    /// What the sidebar can list: the photos to print, and the servers turned on in Settings.
+    private var sidebarSources: [SidebarSource] {
+        SidebarSource.allCases.filter { source in source.service.map { servers != nil && settings.uses($0) } ?? true }
+    }
 
-    /// The originals downloaded from PhotoPrism join the list, and the window goes back to it;
+    /// The library the sidebar and the detail show (nil: the photos to print).
+    private var library: PhotoServerLibrary? {
+        guard let servers, let service = sidebarSource.service, settings.uses(service) else { return nil }
+        return servers[service]
+    }
+
+    private func leaveServerTurnedOff() {
+        if let service = sidebarSource.service, !settings.uses(service) { sidebarSource = .print }
+    }
+
+    /// The originals downloaded from a photo server join the list, and the window goes back to it;
     /// the status says how many were added and how many had no file the app can read.
-    private func addFromPhotoPrism(_ files: [URL], skipped: Int) {
+    private func add(_ files: [URL], skipped: Int, from service: PhotoService) {
         let before = selectedPhotos.count
         addPhotos(files)
         let added = selectedPhotos.count - before
         if let first = files.first(where: { selectedPhotos.contains($0) }) { previewPhoto = first }
         sidebarSource = .print
-        var message = added == 0 ? tr("The photos from PhotoPrism are already in the list.")
-            : trn(added, one: "1 photo from PhotoPrism was added to the list.", other: "%d photos from PhotoPrism were added to the list.")
+        var message = added == 0 ? service.alreadyListed : service.added(added)
         if skipped > 0 {
             message += " " + trn(skipped, one: "1 photo has no file the app can read and was left out.",
                                  other: "%d photos have no file the app can read and were left out.")

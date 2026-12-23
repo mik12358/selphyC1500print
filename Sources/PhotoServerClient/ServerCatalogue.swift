@@ -1,10 +1,10 @@
 import Foundation
 
 /// The albums as the sidebar lists them: searched by name and sorted by date or name, locally
-/// (all albums are read at once: a few hundred are a few hundred kilobytes). Manual albums have no
-/// date of their own, so the date of an album is when its newest photo was taken, read once and
-/// kept until the album changes (its UpdatedAt or number of photos).
-public struct PhotoPrismCatalogue: Sendable, Equatable {
+/// (all albums are read at once: a few hundred are a few hundred kilobytes). The date of
+/// an album is when its newest photo was taken. PhotoPrism's manual albums do not say it: it is
+/// read once and kept until the album changes (its UpdatedAt or number of photos).
+public struct ServerCatalogue: Sendable, Equatable {
     public enum Order: String, Sendable, CaseIterable {
         /// Newest first; albums without a date last.
         case date
@@ -26,31 +26,32 @@ public struct PhotoPrismCatalogue: Sendable, Equatable {
         }
     }
 
-    public var albums: [PhotoPrismAlbum]
+    public var albums: [ServerAlbum]
     /// By album UID.
     public var dates: [String: DateEntry]
 
-    public init(albums: [PhotoPrismAlbum] = [], dates: [String: DateEntry] = [:]) {
+    public init(albums: [ServerAlbum] = [], dates: [String: DateEntry] = [:]) {
         self.albums = albums
         self.dates = dates
     }
 
     /// The albums whose date must be read (new, or changed since it was read). Empty albums have none.
-    public var albumsNeedingDates: [PhotoPrismAlbum] {
+    public var albumsNeedingDates: [ServerAlbum] {
         albums.filter { album in
-            guard album.photoCount > 0 else { return false }
+            guard album.photoCount > 0, album.newestDate == nil else { return false }
             guard let entry = dates[album.uid] else { return true }
             return entry.updatedAt != album.updatedAt || entry.photoCount != album.photoCount
         }
     }
 
     /// The date of an album, when known for its current state.
-    public func date(of album: PhotoPrismAlbum) -> Date? {
+    public func date(of album: ServerAlbum) -> Date? {
+        if let date = album.newestDate { return date }
         guard let entry = dates[album.uid], entry.updatedAt == album.updatedAt, entry.photoCount == album.photoCount else { return nil }
         return entry.date
     }
 
-    public mutating func setDate(_ date: Date?, for album: PhotoPrismAlbum) {
+    public mutating func setDate(_ date: Date?, for album: ServerAlbum) {
         dates[album.uid] = DateEntry(updatedAt: album.updatedAt, photoCount: album.photoCount, date: date)
     }
 
@@ -62,7 +63,7 @@ public struct PhotoPrismCatalogue: Sendable, Equatable {
 
     /// Whether `album` matches what was typed: every word of it, anywhere in the title, ignoring
     /// case and accents.
-    public static func matches(_ album: PhotoPrismAlbum, search: String) -> Bool {
+    public static func matches(_ album: ServerAlbum, search: String) -> Bool {
         matches(album, words: searchWords(search))
     }
 
@@ -71,7 +72,7 @@ public struct PhotoPrismCatalogue: Sendable, Equatable {
         search.split(whereSeparator: { $0.isWhitespace }).map { fold(String($0)) }
     }
 
-    private static func matches(_ album: PhotoPrismAlbum, words: [String]) -> Bool {
+    private static func matches(_ album: ServerAlbum, words: [String]) -> Bool {
         guard !words.isEmpty else { return true }
         let title = fold(album.title)
         return words.allSatisfy { title.contains($0) }
@@ -82,7 +83,7 @@ public struct PhotoPrismCatalogue: Sendable, Equatable {
     }
 
     /// The albums to list: those matching `search`, in `order`.
-    public func listed(search: String, order: Order) -> [PhotoPrismAlbum] {
+    public func listed(search: String, order: Order) -> [ServerAlbum] {
         let words = Self.searchWords(search)
         let found = albums.filter { Self.matches($0, words: words) }
         switch order {
@@ -100,7 +101,7 @@ public struct PhotoPrismCatalogue: Sendable, Equatable {
         }
     }
 
-    private func byName(_ a: PhotoPrismAlbum, _ b: PhotoPrismAlbum) -> Bool {
+    private func byName(_ a: ServerAlbum, _ b: ServerAlbum) -> Bool {
         let order = a.title.compare(b.title, options: [.caseInsensitive, .diacriticInsensitive, .numeric])
         return order == .orderedSame ? a.uid < b.uid : order == .orderedAscending
     }
@@ -108,15 +109,15 @@ public struct PhotoPrismCatalogue: Sendable, Equatable {
 
 /// The photos of an album grouped by the day they were taken, in the order asked for; undated
 /// photos in a group of their own at the end.
-public struct PhotoPrismDayGroup: Equatable, Sendable, Identifiable {
+public struct ServerDayGroup: Equatable, Sendable, Identifiable {
     /// nil: photos without a date.
     public var day: Date?
-    public var photos: [PhotoPrismPhoto]
+    public var photos: [ServerPhoto]
     public var id: String { day.map { String(Int($0.timeIntervalSince1970)) } ?? "undated" }
 
-    public static func grouped(_ photos: [PhotoPrismPhoto], order: PhotoPrismPhotoOrder) -> [PhotoPrismDayGroup] {
-        let calendar = PhotoPrismDates.calendar
-        var dated: [(photo: PhotoPrismPhoto, date: Date)] = []
+    public static func grouped(_ photos: [ServerPhoto], order: PhotoServerOrder) -> [ServerDayGroup] {
+        let calendar = ServerDates.calendar
+        var dated: [(photo: ServerPhoto, date: Date)] = []
         for photo in photos {
             if let date = photo.takenDate { dated.append((photo, date)) }
         }
@@ -124,13 +125,13 @@ public struct PhotoPrismDayGroup: Equatable, Sendable, Identifiable {
             if a.date == b.date { return a.photo.uid < b.photo.uid }
             return order == .oldest ? a.date < b.date : a.date > b.date
         }
-        var groups: [PhotoPrismDayGroup] = []
+        var groups: [ServerDayGroup] = []
         for (photo, date) in dated {
             let day = calendar.startOfDay(for: date)
-            if groups.last?.day == day { groups[groups.count - 1].photos.append(photo) } else { groups.append(PhotoPrismDayGroup(day: day, photos: [photo])) }
+            if groups.last?.day == day { groups[groups.count - 1].photos.append(photo) } else { groups.append(ServerDayGroup(day: day, photos: [photo])) }
         }
         let undated = photos.filter { $0.takenDate == nil }
-        if !undated.isEmpty { groups.append(PhotoPrismDayGroup(day: nil, photos: undated)) }
+        if !undated.isEmpty { groups.append(ServerDayGroup(day: nil, photos: undated)) }
         return groups
     }
 }

@@ -8,10 +8,11 @@ import SwiftUI
 struct SavedWork: Codable, Equatable, Sendable {
     struct Photo: Codable, Equatable, Sendable {
         /// Where the photo is: a security-scoped bookmark of a file of the user's, or the name of
-        /// a copy in the app's own folder of received photos or of PhotoPrism originals.
+        /// a copy in the app's own folder of received photos or of originals from PhotoPrism or Immich.
         var bookmark: Data?
         var received: String?
         var downloaded: String?
+        var downloadedImmich: String?
         var caption: String?
         var place: String?
         /// The frame of its own, if any (`SheetStyle`).
@@ -21,6 +22,8 @@ struct SavedWork: Codable, Equatable, Sendable {
         var cropY: Double?
         /// The PhotoPrism photo it was downloaded from, and the date PhotoPrism gives it.
         var photoPrism: String?
+        /// The same for a photo from Immich.
+        var immich: String?
         var date: Date?
     }
 
@@ -44,6 +47,8 @@ struct WorkSnapshot: Equatable, Sendable {
         var frame: SheetStyle?
         var crop: CropPosition?
         var photoPrism: String?
+        /// The same for a photo from Immich.
+        var immich: String?
         var date: Date?
     }
 
@@ -73,6 +78,7 @@ final class WorkInProgress {
     private let file: URL
     private let receivedFolder: URL
     private let downloadFolder: URL
+    private let immichFolder: URL?
     /// The work of the last session, until it is restored.
     private var saved: SavedWork?
     /// Nothing is written before the work of the last session is back.
@@ -90,11 +96,13 @@ final class WorkInProgress {
     }
 
     /// `startEmpty`: the list of the last session is not wanted this time (Shift held at launch).
-    init(settings: AppSettings, file: URL = WorkInProgress.defaultFile, receivedFolder: URL, downloadFolder: URL, startEmpty: Bool = false) {
+    init(settings: AppSettings, file: URL = WorkInProgress.defaultFile, receivedFolder: URL, downloadFolder: URL,
+         immichFolder: URL? = nil, startEmpty: Bool = false) {
         self.settings = settings
         self.file = file
         self.receivedFolder = receivedFolder
         self.downloadFolder = downloadFolder
+        self.immichFolder = immichFolder
         if settings.reopenWork, !startEmpty, let data = try? Data(contentsOf: file),
            let work = try? JSONDecoder().decode(SavedWork.self, from: data), work.version == SavedWork.currentVersion {
             saved = work
@@ -111,6 +119,7 @@ final class WorkInProgress {
     /// The app's own copies still in the list (file names): not to be removed at launch.
     var keptReceived: Set<String> { Set(saved?.photos.compactMap(\.received) ?? []) }
     var keptDownloads: Set<String> { Set(saved?.photos.compactMap(\.downloaded) ?? []) }
+    var keptImmichDownloads: Set<String> { Set(saved?.photos.compactMap(\.downloadedImmich) ?? []) }
 
     // MARK: Finding it again
 
@@ -121,11 +130,11 @@ final class WorkInProgress {
         defer { isRestored = true; saved = nil }
         guard let saved, !saved.photos.isEmpty else { return Restored() }
         let found = FoundPhotos()
-        let photos = saved.photos, received = receivedFolder, downloads = downloadFolder
+        let photos = saved.photos, received = receivedFolder, downloads = downloadFolder, immich = immichFolder
         // On a thread of its own: a disk that does not answer must not hold one of Swift's.
         DispatchQueue.global(qos: .userInitiated).async {
             for (index, photo) in photos.enumerated() {
-                if let place = Self.locate(photo, received: received, downloads: downloads) { found.add(place, at: index) }
+                if let place = Self.locate(photo, received: received, downloads: downloads, immich: immich) { found.add(place, at: index) }
             }
             found.finish()
         }
@@ -135,11 +144,13 @@ final class WorkInProgress {
     }
 
     /// Where a photo is now, if it can be read (a file in the Trash counts as deleted).
-    nonisolated private static func locate(_ photo: SavedWork.Photo, received: URL, downloads: URL) -> (url: URL, stale: Bool)? {
-        if let name = photo.received ?? photo.downloaded {
+    nonisolated private static func locate(_ photo: SavedWork.Photo, received: URL, downloads: URL,
+                                           immich: URL?) -> (url: URL, stale: Bool)? {
+        if let name = photo.received ?? photo.downloaded ?? photo.downloadedImmich {
             // A name only, never a path.
-            guard !name.contains("/") else { return nil }
-            let url = (photo.received != nil ? received : downloads).appendingPathComponent(name)
+            guard !name.contains("/"),
+                  let folder = photo.received != nil ? received : photo.downloaded != nil ? downloads : immich else { return nil }
+            let url = folder.appendingPathComponent(name)
             return FileManager.default.isReadableFile(atPath: url.path) ? (url, false) : nil
         }
         guard let data = photo.bookmark else { return nil }
@@ -163,7 +174,7 @@ final class WorkInProgress {
             if let x = photo.cropX, let y = photo.cropY { crop = CropPosition(x: x, y: y) }
             result.snapshot.photos.append(WorkSnapshot.Photo(
                 url: place.url, caption: photo.caption ?? "", place: photo.place ?? "", frame: photo.frame.flatMap(SheetStyle.init(rawValue:)),
-                crop: crop, photoPrism: photo.photoPrism, date: photo.date))
+                crop: crop, photoPrism: photo.photoPrism, immich: photo.immich, date: photo.date))
         }
         result.snapshot.selected = saved.selected.flatMap { urls[$0] }
         result.snapshot.arrangement = SheetArrangement(places: saved.places.map { $0.flatMap { urls[$0] } }, perSheet: saved.perSheet)
@@ -224,6 +235,7 @@ final class WorkInProgress {
             switch ownCopy(photo.url) {
             case .received(let name): entry.received = name
             case .downloaded(let name): entry.downloaded = name
+            case .immich(let name): entry.downloadedImmich = name
             case nil:
                 guard let data = bookmarks[photo.url] else { continue }
                 entry.bookmark = data
@@ -234,6 +246,7 @@ final class WorkInProgress {
             entry.cropX = photo.crop?.x
             entry.cropY = photo.crop?.y
             entry.photoPrism = photo.photoPrism
+            entry.immich = photo.immich
             entry.date = photo.date
             numbers[photo.url] = work.photos.count
             work.photos.append(entry)
@@ -244,7 +257,7 @@ final class WorkInProgress {
         return work
     }
 
-    private enum OwnCopy { case received(String), downloaded(String) }
+    private enum OwnCopy { case received(String), downloaded(String), immich(String) }
 
     /// A photo that is a copy in one of the app's own folders.
     private func ownCopy(_ url: URL) -> OwnCopy? {
@@ -252,6 +265,7 @@ final class WorkInProgress {
         let parent = folderPath(url.deletingLastPathComponent())
         if parent == folderPath(receivedFolder) { return .received(url.lastPathComponent) }
         if parent == folderPath(downloadFolder) { return .downloaded(url.lastPathComponent) }
+        if let immichFolder, parent == folderPath(immichFolder) { return .immich(url.lastPathComponent) }
         return nil
     }
 
@@ -286,7 +300,7 @@ struct WorkKeeper: View {
     let crops: [URL: CropPosition]
     /// The work of the last session is back: this one is written from now on.
     let isReady: Bool
-    let photoPrismUID: (URL) -> String?
+    let serverUID: (URL, PhotoService) -> String?
 
     private struct Change: Equatable {
         var snapshot: WorkSnapshot
@@ -297,11 +311,11 @@ struct WorkKeeper: View {
     private var snapshot: WorkSnapshot {
         let captions = PhotoCaptions.shared, frames = PhotoFrames.shared
         return WorkSnapshot(photos: photos.map { url in
-            let uid = photoPrismUID(url)
+            let photoPrism = serverUID(url, .photoPrism), immich = serverUID(url, .immich)
             return WorkSnapshot.Photo(url: url, caption: captions.caption(for: url), place: captions.place(for: url),
-                                      frame: frames.ownStyle(for: url), crop: crops[url], photoPrism: uid,
+                                      frame: frames.ownStyle(for: url), crop: crops[url], photoPrism: photoPrism, immich: immich,
                                       // Any other photo's date is read from its file.
-                                      date: uid == nil ? nil : captions.knownDate(for: url) ?? nil)
+                                      date: photoPrism == nil && immich == nil ? nil : captions.knownDate(for: url) ?? nil)
         }, selected: selected, arrangement: arrangement)
     }
 

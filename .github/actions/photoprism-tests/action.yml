@@ -50,7 +50,7 @@ runs:
       run: |
         set -o pipefail
         docker run --rm --network host -v "$PWD:/repo:ro" -e PHOTOPRISM_LIVE_URL -e PHOTOPRISM_LIVE_PASSWORD \
-          swift:6.4 bash /repo/scripts/test-photoprism-linux.sh | tee "$RUNNER_TEMP/photoprism.log"
+          swift:6.4 bash /repo/scripts/test-photo-servers-linux.sh | tee "$RUNNER_TEMP/photoprism.log"
         # The live tests must have run against the server, not been skipped.
         grep -q "Test Suite 'PhotoPrismLiveTests' passed" "$RUNNER_TEMP/photoprism.log"
         ! grep -E "PhotoPrismLiveTests.*skipped" "$RUNNER_TEMP/photoprism.log"

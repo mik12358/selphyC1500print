@@ -56,6 +56,8 @@ struct PrintRecord: Codable, Identifiable, Equatable, Sendable {
     /// The PhotoPrism photo (its UID) of each photo, in the order of `photos`, nil for one that
     /// did not come from PhotoPrism (1.3); nil: none did. Marks them as printed in the library.
     var photoPrism: [String?]? = nil
+    /// The same for the photos from Immich.
+    var immich: [String?]? = nil
 
     /// The frames drawn, each named once (none: empty).
     var frameStyles: [SheetStyle] {
@@ -207,12 +209,12 @@ final class PrintRecordStore {
     /// Every record, in queue order for the queued ones (the others are shown by date).
     private(set) var records: [PrintRecord] = []
 
-    /// The PhotoPrism photos on sheets sent to the printer (not those only queued, nor the ones
+    /// The photos of a photo server on sheets sent to the printer (not those only queued, nor the ones
     /// that did not print), with when they were last sent.
-    var photoPrismPrints: [String: Date] {
+    func prints(from service: PhotoService) -> [String: Date] {
         var prints: [String: Date] = [:]
         for record in records where record.state == .sent || record.state == .printed {
-            for case let uid? in record.photoPrism ?? [] where (prints[uid] ?? .distantPast) < record.date {
+            for case let uid? in (service == .immich ? record.immich : record.photoPrism) ?? [] where (prints[uid] ?? .distantPast) < record.date {
                 prints[uid] = record.date
             }
         }

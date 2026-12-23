@@ -1,11 +1,11 @@
 import XCTest
 @testable import SELPHYCP1500Print
-import PhotoPrismClient
+import PhotoServerClient
 
 @MainActor
 final class PhotoPrismLibraryTests: XCTestCase {
     private func makeLibrary(password: String? = FakePhotoPrism.password, address: String = FakePhotoPrism.address,
-                             captions: PhotoCaptions = PhotoCaptions()) throws -> (PhotoPrismLibrary, AppSettings, URL) {
+                             captions: PhotoCaptions = PhotoCaptions()) throws -> (PhotoServerLibrary, AppSettings, URL) {
         FakePhotoPrism.reset()
         let suite = "selphy-photoprism-\(UUID().uuidString)"
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(suite, isDirectory: true)
@@ -16,7 +16,7 @@ final class PhotoPrismLibraryTests: XCTestCase {
         let settings = AppSettings(defaults: try XCTUnwrap(UserDefaults(suiteName: suite)))
         settings.usePhotoPrism = true
         settings.photoPrismAddress = address
-        let library = PhotoPrismLibrary(settings: settings, secrets: MemorySecrets(password), session: FakePhotoPrism.session(),
+        let library = PhotoServerLibrary(service: .photoPrism, settings: settings, secrets: MemorySecrets(password), session: FakePhotoPrism.session(),
                                         cacheFolder: folder, captions: captions)
         return (library, settings, folder)
     }
@@ -36,7 +36,7 @@ final class PhotoPrismLibraryTests: XCTestCase {
     func testAServerOutsideTheLocalNetworkIsRefused() throws {
         let (library, _, _) = try makeLibrary(address: "photos.example.com")
         library.connect()
-        XCTAssertEqual(library.connection, .failed(PhotoPrismLibrary.describe(PhotoPrismError.notLocal)))
+        XCTAssertEqual(library.connection, .failed(PhotoService.photoPrism.describe(PhotoServerError.notLocal)))
     }
 
     func testConnectingListsTheAlbumsByTheDateOfTheirNewestPhoto() async throws {
@@ -53,7 +53,7 @@ final class PhotoPrismLibraryTests: XCTestCase {
         // The dates are kept: a new connection does not read them again.
         let saved = try FileManager.default.contentsOfDirectory(atPath: folder.path).filter { $0.hasPrefix("Album dates") }
         XCTAssertEqual(saved.count, 1)
-        let again = PhotoPrismLibrary(settings: settings, secrets: MemorySecrets(FakePhotoPrism.password), session: FakePhotoPrism.session(),
+        let again = PhotoServerLibrary(service: .photoPrism, settings: settings, secrets: MemorySecrets(FakePhotoPrism.password), session: FakePhotoPrism.session(),
                                       cacheFolder: folder)
         again.connect()
         await wait { again.connection != .connecting }
@@ -65,10 +65,10 @@ final class PhotoPrismLibraryTests: XCTestCase {
         let (library, _, _) = try makeLibrary(password: "wrong")
         library.connect()
         await wait { library.connection != .connecting }
-        XCTAssertEqual(library.connection, .failed(PhotoPrismLibrary.describe(PhotoPrismError.unauthorized)))
-        let result = await PhotoPrismLibrary.test(address: FakePhotoPrism.address, password: "wrong", session: FakePhotoPrism.session())
-        XCTAssertEqual(result, .failed(PhotoPrismLibrary.describe(PhotoPrismError.unauthorized)))
-        let good = await PhotoPrismLibrary.test(address: "192.168.1.110:2342", password: FakePhotoPrism.password, session: FakePhotoPrism.session())
+        XCTAssertEqual(library.connection, .failed(PhotoService.photoPrism.describe(PhotoServerError.unauthorized)))
+        let result = await PhotoServerLibrary.test(.photoPrism, address: FakePhotoPrism.address, password: "wrong", session: FakePhotoPrism.session())
+        XCTAssertEqual(result, .failed(PhotoService.photoPrism.describe(PhotoServerError.unauthorized)))
+        let good = await PhotoServerLibrary.test(.photoPrism, address: "192.168.1.110:2342", password: FakePhotoPrism.password, session: FakePhotoPrism.session())
         XCTAssertEqual(good, .connected(version: "261029-fake", albums: 3))
     }
 
@@ -150,7 +150,7 @@ final class PhotoPrismLibraryTests: XCTestCase {
         XCTAssertTrue(library.isMarked(raw), "the marks stay")
         let trip = try XCTUnwrap(library.album("a-trip"))
         XCTAssertEqual(trip.photoCount, 3)
-        XCTAssertEqual(library.date(of: trip), PhotoPrismDates.parse("2025-08-15T18:00:00Z"), "the album's date read again")
+        XCTAssertEqual(library.date(of: trip), ServerDates.parse("2025-08-15T18:00:00Z"), "the album's date read again")
 
         // A photo added to the library only: All photos shows it at the next look.
         library.browse = .all
@@ -236,13 +236,12 @@ final class PhotoPrismLibraryTests: XCTestCase {
         let (library, _, folder) = try makeLibrary()
         library.connect()
         await wait { library.connection != .connecting }
-        let client = try XCTUnwrap(library.client)
-        let url = client.thumbnailURL(hash: "h-jpeg", size: "tile_224", previewToken: "prev")
-        let image = await library.thumbnails.image(key: "h-jpeg_tile_224", url: url, client: client)
+        let server = try XCTUnwrap(library.server)
+        let image = await library.thumbnails.image("h-jpeg", size: .cover, server: server)
         XCTAssertEqual(image?.width, 40)
-        let file = folder.appendingPathComponent("Thumbnails/h-jpeg_tile_224.jpg")
+        let file = folder.appendingPathComponent("Thumbnails/h-jpeg_cover.jpg")
         XCTAssertTrue(FileManager.default.fileExists(atPath: file.path))
-        let small = PhotoPrismThumbnails(folder: folder.appendingPathComponent("Thumbnails"), limit: 0)
+        let small = PhotoServerThumbnails(folder: folder.appendingPathComponent("Thumbnails"), limit: 0)
         small.trim()
         XCTAssertFalse(FileManager.default.fileExists(atPath: file.path), "over the limit: the least recently used go")
     }
@@ -252,7 +251,7 @@ final class PhotoPrismLibraryTests: XCTestCase {
         let (library, _, _) = try makeLibrary()
         let settings = AppSettings(defaults: try XCTUnwrap(UserDefaults(suiteName: "selphy-pp-\(UUID().uuidString)")))
         settings.usePhotoPrism = true
-        let counted = PhotoPrismLibrary(settings: settings, secrets: secrets, session: FakePhotoPrism.session(), cacheFolder: library.cacheFolder)
+        let counted = PhotoServerLibrary(service: .photoPrism, settings: settings, secrets: secrets, session: FakePhotoPrism.session(), cacheFolder: library.cacheFolder)
         XCTAssertTrue(counted.hasAppPassword)
         XCTAssertTrue(counted.hasAppPassword)
         XCTAssertEqual(counted.appPassword, "pw")
@@ -286,7 +285,7 @@ final class PhotoPrismLibraryTests: XCTestCase {
         let (made, settings, folder) = try makeLibrary()
         settings.usePhotoPrism = false
         let secrets = CountingSecrets(FakePhotoPrism.password)
-        let library = PhotoPrismLibrary(settings: settings, secrets: secrets, session: FakePhotoPrism.session(), cacheFolder: folder)
+        let library = PhotoServerLibrary(service: .photoPrism, settings: settings, secrets: secrets, session: FakePhotoPrism.session(), cacheFolder: folder)
         XCTAssertFalse(library.isConfigured)
         library.connectIfNeeded()
         library.connect()
@@ -335,7 +334,7 @@ final class PhotoPrismLibraryTests: XCTestCase {
     }
 }
 
-final class CountingSecrets: PhotoPrismSecrets, @unchecked Sendable {
+final class CountingSecrets: PhotoServerSecrets, @unchecked Sendable {
     private let lock = NSLock()
     private var stored: String?
     private(set) var reads = 0

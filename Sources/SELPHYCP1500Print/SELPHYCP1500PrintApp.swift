@@ -34,7 +34,7 @@ struct SELPHYCP1500PrintApp: App {
     @State private var validation: ValidationModel
     @State private var printQueue: PrintQueueModel
     @State private var updates: UpdateChecker
-    @State private var photoPrism: PhotoPrismLibrary
+    @State private var servers: PhotoServers
     @State private var work: WorkInProgress
 
     init() {
@@ -66,17 +66,18 @@ struct SELPHYCP1500PrintApp: App {
         _validation = State(initialValue: validation)
         _printQueue = State(initialValue: PrintQueueModel(store: records))
         _updates = State(initialValue: UpdateChecker(settings: settings))
-        let photoPrism = PhotoPrismLibrary(settings: settings)
+        let servers = PhotoServers(settings: settings)
         // The list of the last session (Shift held: an empty one), read before the app's own
         // copies of photos are removed: those still in the list stay.
-        let work = WorkInProgress(settings: settings, receivedFolder: IncomingPhotos.defaultFolder, downloadFolder: photoPrism.downloadFolder,
-                                  startEmpty: NSEvent.modifierFlags.contains(.shift))
+        let work = WorkInProgress(settings: settings, receivedFolder: IncomingPhotos.defaultFolder, downloadFolder: servers.photoPrism.downloadFolder,
+                                  immichFolder: servers.immich.downloadFolder, startEmpty: NSEvent.modifierFlags.contains(.shift))
         _work = State(initialValue: work)
         IncomingPhotos.shared.keptAtLaunch = work.keptReceived
-        photoPrism.clearDownloads(keeping: work.keptDownloads)
-        let thumbnails = photoPrism.thumbnails
-        Task.detached(priority: .background) { thumbnails.trim() }
-        _photoPrism = State(initialValue: photoPrism)
+        servers.photoPrism.clearDownloads(keeping: work.keptDownloads)
+        servers.immich.clearDownloads(keeping: work.keptImmichDownloads)
+        let thumbnails = PhotoService.allCases.map { servers[$0].thumbnails }
+        Task.detached(priority: .background) { thumbnails.forEach { $0.trim() } }
+        _servers = State(initialValue: servers)
     }
 
     var body: some Scene {
@@ -85,7 +86,7 @@ struct SELPHYCP1500PrintApp: App {
                 .environment(settings)
                 .environment(selection)
                 .environment(printQueue.store)
-                .environment(photoPrism)
+                .environment(servers)
                 .onAppear { AppTheme.apply(settings.theme) }
                 .onChange(of: settings.theme) { AppTheme.apply(settings.theme) }
                 .modifier(AutomaticUpdateCheck(updates: updates))
@@ -140,7 +141,7 @@ struct SELPHYCP1500PrintApp: App {
             SettingsView()
                 .environment(settings)
                 .environment(printQueue.store)
-                .environment(photoPrism)
+                .environment(servers)
                 .environment(updates)
         }
     }

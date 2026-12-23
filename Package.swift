@@ -46,15 +46,15 @@ let package = Package(
             name: "PhotoImport",
             path: "Sources/PhotoImport"
         ),
-        // The PhotoPrism REST API, read only (1.3): Foundation only, also built and tested on Linux
-        // (scripts/test-photoprism-linux.sh, against a real PhotoPrism in the CI).
+        // The REST APIs of PhotoPrism (1.3) and Immich, read only: Foundation only, also built and tested on Linux
+        // (scripts/test-photo-servers-linux.sh, against a real PhotoPrism and a real Immich in the CI).
         .target(
-            name: "PhotoPrismClient",
-            path: "Sources/PhotoPrismClient"
+            name: "PhotoServerClient",
+            path: "Sources/PhotoServerClient"
         ),
         .executableTarget(
             name: "SELPHYCP1500Print",
-            dependencies: ["SELPHYColorCore", "CPrintQueue", "PhotoImport", "PhotoPrismClient"],
+            dependencies: ["SELPHYColorCore", "CPrintQueue", "PhotoImport", "PhotoServerClient"],
             path: "Sources/SELPHYCP1500Print"
         ),
         // The Share extension (an .appex inside the app). Its process starts in NSExtensionMain,
@@ -67,13 +67,13 @@ let package = Package(
         ),
         .testTarget(
             name: "SELPHYCP1500PrintTests",
-            dependencies: ["SELPHYCP1500Print", "SELPHYColorCore", "PhotoImport", "PhotoPrismClient"],
+            dependencies: ["SELPHYCP1500Print", "SELPHYColorCore", "PhotoImport", "PhotoServerClient"],
             path: "Tests/SELPHYCP1500PrintTests"
         ),
         .testTarget(
-            name: "PhotoPrismClientTests",
-            dependencies: ["PhotoPrismClient"],
-            path: "Tests/PhotoPrismClientTests"
+            name: "PhotoServerClientTests",
+            dependencies: ["PhotoServerClient"],
+            path: "Tests/PhotoServerClientTests"
         )
     ],
     // Swift 6 language mode: complete, compile-time data-race checking.

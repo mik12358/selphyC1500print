@@ -1,21 +1,30 @@
 import SwiftUI
-import PhotoPrismClient
+import PhotoServerClient
 
-/// What the main window's sidebar lists (1.3): the photos to print or the PhotoPrism library.
+/// What the main window's sidebar lists: the photos to print or the library of a photo server.
 enum SidebarSource: String, CaseIterable, Identifiable {
-    case print, photoPrism
+    case print, photoPrism, immich
 
     var id: String { rawValue }
 
     var title: String {
         switch self {
         case .print: tr("To print")
-        case .photoPrism: "PhotoPrism"
+        case .photoPrism, .immich: service?.name ?? ""
+        }
+    }
+
+    /// The server it lists (nil: the photos to print).
+    var service: PhotoService? {
+        switch self {
+        case .print: nil
+        case .photoPrism: .photoPrism
+        case .immich: .immich
         }
     }
 }
 
-/// Opens Settings on a given tab (the PhotoPrism one, from the sidebar).
+/// Opens Settings on a given tab (a photo server's, from the sidebar).
 @MainActor
 @Observable
 final class SettingsNavigation {
@@ -26,10 +35,10 @@ final class SettingsNavigation {
 
 // MARK: Sidebar
 
-/// The PhotoPrism albums in the sidebar: every photo, the photos marked, then the albums with
+/// A photo server's albums in the sidebar: every photo, the photos marked, then the albums with
 /// their cover, date and number of photos, searched by name and sorted by date or name.
-struct PhotoPrismSidebar: View {
-    @Bindable var library: PhotoPrismLibrary
+struct PhotoServerSidebar: View {
+    @Bindable var library: PhotoServerLibrary
     let openSettings: () -> Void
     @Environment(AppSettings.self) private var settings
     @Environment(\.palette) private var palette
@@ -72,14 +81,14 @@ struct PhotoPrismSidebar: View {
                 .font(.system(size: 28, weight: .light))
                 .foregroundStyle(.secondary)
                 .accessibilityHidden(true)
-            Text(tr("Connect your PhotoPrism"))
+            Text(library.service.connectTitle)
                 .font(.callout.weight(.medium))
                 .foregroundStyle(.secondary)
-            Text(tr("Enter its address on your local network and an app password in Settings: the albums appear here."))
+            Text(library.service.connectHint)
                 .font(.caption)
                 .foregroundStyle(.tertiary)
                 .multilineTextAlignment(.center)
-            Button(tr("PhotoPrism Settings…"), action: openSettings)
+            Button(library.service.settingsTitle, action: openSettings)
         }
         .padding(.horizontal, Design.l)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -102,9 +111,10 @@ struct PhotoPrismSidebar: View {
             .padding(.vertical, Design.xs + 1)
             .background(RoundedRectangle(cornerRadius: 6).fill(Color.primary.opacity(0.06)))
             Menu {
-                Picker(tr("Sort albums"), selection: Bindable(settings).photoPrismAlbumOrder) {
-                    Text(tr("By date, newest first")).tag(PhotoPrismAlbumOrder.date)
-                    Text(tr("By name")).tag(PhotoPrismAlbumOrder.name)
+                Picker(tr("Sort albums"), selection: Binding(get: { settings.albumOrder(of: library.service) },
+                                                             set: { settings.setAlbumOrder($0, of: library.service) })) {
+                    Text(tr("By date, newest first")).tag(PhotoServerAlbumOrder.date)
+                    Text(tr("By name")).tag(PhotoServerAlbumOrder.name)
                 }
                 .pickerStyle(.inline)
             } label: {
@@ -118,7 +128,7 @@ struct PhotoPrismSidebar: View {
         .padding(.vertical, Design.s)
     }
 
-    private func row(_ browse: PhotoPrismLibrary.Browse, title: String, symbol: String, detail: String?) -> some View {
+    private func row(_ browse: PhotoServerLibrary.Browse, title: String, symbol: String, detail: String?) -> some View {
         let selected = library.browse == browse
         return HStack(spacing: Design.s) {
             Image(systemName: symbol)
@@ -143,14 +153,14 @@ struct PhotoPrismSidebar: View {
         .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
     }
 
-    private func albumRow(_ album: PhotoPrismAlbum) -> some View {
+    private func albumRow(_ album: ServerAlbum) -> some View {
         let selected = library.browse == .album(album.uid)
         let date = library.date(of: album)
         return HStack(spacing: Design.s) {
-            PhotoPrismCover(library: library, hash: album.thumb, side: Design.thumbnail)
+            PhotoServerCover(library: library, hash: album.thumb, side: Design.thumbnail)
             VStack(alignment: .leading, spacing: Design.xxs) {
                 Text(album.title).lineLimit(2)
-                Text([date.map { PhotoPrismFormat.day($0, style: .abbreviated) }, trn(album.photoCount, one: "1 photo", other: "%d photos")]
+                Text([date.map { PhotoServerFormat.day($0, style: .abbreviated) }, trn(album.photoCount, one: "1 photo", other: "%d photos")]
                     .compactMap { $0 }.joined(separator: " · "))
                     .font(.caption)
                     .foregroundStyle(.secondary)
@@ -197,7 +207,7 @@ struct PhotoPrismSidebar: View {
                 .disabled(library.connection == .connecting)
             Button(action: openSettings) { Image(systemName: "gearshape") }
                 .buttonStyle(.borderless)
-                .help(tr("PhotoPrism Settings…"))
+                .help(library.service.settingsTitle)
         }
         .padding(.horizontal, Design.m)
         .padding(.vertical, Design.s)
@@ -205,8 +215,8 @@ struct PhotoPrismSidebar: View {
     }
 }
 
-/// Dates as the PhotoPrism views show them: the camera's local time, never moved to another zone.
-enum PhotoPrismFormat {
+/// Dates as the photo servers' views show them: the camera's local time, never moved to another zone.
+enum PhotoServerFormat {
     static func day(_ date: Date, style: Date.FormatStyle.DateStyle) -> String {
         var format = Date.FormatStyle(date: style, time: .omitted)
         format.timeZone = TimeZone(identifier: "UTC")!
@@ -235,34 +245,34 @@ enum PhotoPrismFormat {
 }
 
 /// An album cover (a square tile).
-struct PhotoPrismCover: View {
-    let library: PhotoPrismLibrary
+struct PhotoServerCover: View {
+    let library: PhotoServerLibrary
     let hash: String
     let side: CGFloat
 
     var body: some View {
-        PhotoPrismImage(library: library, hash: hash, size: "tile_224", contentMode: .fill)
+        PhotoServerImage(library: library, hash: hash, size: .cover, contentMode: .fill)
             .frame(width: side, height: side)
             .clipShape(RoundedRectangle(cornerRadius: 4))
     }
 }
 
 /// A thumbnail of the server (from the cache when there).
-struct PhotoPrismImage: View {
-    let library: PhotoPrismLibrary
+struct PhotoServerImage: View {
+    let library: PhotoServerLibrary
     let hash: String
-    let size: String
+    let size: ThumbnailSize
     var contentMode: ContentMode = .fit
     /// The picture loaded, with its key: in the larger view the arrows change the photo, and the
     /// one before must not stay on screen while the next one is read.
     @State private var loaded: (key: String, image: CGImage)?
 
-    private var key: String { "\(hash)_\(size)" }
+    private var key: String { PhotoServerThumbnails.key(hash, size) }
 
-    /// Loads again when the connection comes (or changes): the token is part of the address.
+    /// Loads again when the connection comes (or changes).
     private struct Load: Equatable {
         var key: String
-        var token: String?
+        var revision: Int
     }
 
     var body: some View {
@@ -277,11 +287,10 @@ struct PhotoPrismImage: View {
                 Image(systemName: "photo").foregroundStyle(.tertiary).accessibilityHidden(true)
             }
         }
-        .task(id: Load(key: key, token: library.config?.previewToken)) {
-            guard !hash.isEmpty, let client = library.client, let token = library.config?.previewToken else { return }
+        .task(id: Load(key: key, revision: library.thumbnailRevision)) {
+            guard !hash.isEmpty, let server = library.server else { return }
             let key = key
-            let url = client.thumbnailURL(hash: hash, size: size, previewToken: token)
-            let image = await library.thumbnails.image(key: key, url: url, client: client)
+            let image = await library.thumbnails.image(hash, size: size, server: server)
             if !Task.isCancelled { loaded = image.map { (key, $0) } }
         }
     }
@@ -292,8 +301,8 @@ struct PhotoPrismImage: View {
 /// The photos of the album chosen (or all, or the marked ones), by the day they were taken: a
 /// click marks a photo for printing (a temporary tag, for this session), *Add to print* downloads
 /// the originals of the photos marked and adds them to the list.
-struct PhotoPrismBrowser: View {
-    @Bindable var library: PhotoPrismLibrary
+struct PhotoServerBrowser: View {
+    @Bindable var library: PhotoServerLibrary
     /// Adds the downloaded files to the list of photos to print, with how many photos had no file
     /// the app can read.
     let addToPrint: (_ files: [URL], _ skipped: Int) -> Void
@@ -301,7 +310,7 @@ struct PhotoPrismBrowser: View {
     @Environment(PrintRecordStore.self) private var records: PrintRecordStore?
     @Environment(\.palette) private var palette
     @AppStorage("photoPrismTileSize") private var tileSize = 150.0
-    @State private var previewed: PhotoPrismPhoto?
+    @State private var previewed: ServerPhoto?
     @State private var message: (text: String, kind: MessageKind)?
 
     var body: some View {
@@ -314,7 +323,7 @@ struct PhotoPrismBrowser: View {
         }
         .background(palette.paintsBackgrounds ? palette.windowBackground : Color.clear)
         .sheet(item: $previewed) { photo in
-            PhotoPrismPhotoPreview(library: library, photos: shownPhotos, photo: photo, printed: printed, ppi: ppi(of:)) { previewed = nil }
+            PhotoServerPhotoPreview(library: library, photos: shownPhotos, photo: photo, printed: printed, ppi: ppi(of:)) { previewed = nil }
                 .environment(settings)
         }
     }
@@ -327,7 +336,7 @@ struct PhotoPrismBrowser: View {
         }
     }
 
-    private var shownPhotos: [PhotoPrismPhoto] { library.groups.flatMap(\.photos) }
+    private var shownPhotos: [ServerPhoto] { library.groups.flatMap(\.photos) }
 
     private var header: some View {
         HStack(spacing: Design.m) {
@@ -344,8 +353,8 @@ struct PhotoPrismBrowser: View {
                 .foregroundStyle(.secondary)
             }
             Spacer(minLength: Design.m)
-            Picker(tr("Order"), selection: Binding(get: { settings.photoPrismNewestFirst },
-                                                   set: { settings.photoPrismNewestFirst = $0; library.orderChanged() })) {
+            Picker(tr("Order"), selection: Binding(get: { settings.newestFirst(of: library.service) },
+                                                   set: { settings.setNewestFirst($0, of: library.service); library.orderChanged() })) {
                 Text(tr("Newest first")).tag(true)
                 Text(tr("Oldest first")).tag(false)
             }
@@ -403,8 +412,8 @@ struct PhotoPrismBrowser: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
-    /// The PhotoPrism photos already sent to the printer (the print history), with when.
-    private var printed: [String: Date] { records?.photoPrismPrints ?? [:] }
+    /// The server's photos already sent to the printer (the print history), with when.
+    private var printed: [String: Date] { records?.prints(from: library.service) ?? [:] }
 
     private var grid: some View {
         let printed = printed
@@ -426,10 +435,10 @@ struct PhotoPrismBrowser: View {
         }
     }
 
-    private func dayHeader(_ group: PhotoPrismDayGroup) -> some View {
+    private func dayHeader(_ group: ServerDayGroup) -> some View {
         let all = group.photos.allSatisfy(library.isMarked)
         return HStack {
-            Text(group.day.map(PhotoPrismFormat.dayHeader) ?? tr("Without a date"))
+            Text(group.day.map(PhotoServerFormat.dayHeader) ?? tr("Without a date"))
                 .font(.headline)
             Text(trn(group.photos.count, one: "1 photo", other: "%d photos")).font(.caption).foregroundStyle(.secondary)
             Spacer()
@@ -442,11 +451,11 @@ struct PhotoPrismBrowser: View {
         .background(palette.paintsBackgrounds ? palette.windowBackground : Color(nsColor: .windowBackgroundColor))
     }
 
-    private func tile(_ photo: PhotoPrismPhoto, printed: Date?) -> some View {
+    private func tile(_ photo: ServerPhoto, printed: Date?) -> some View {
         let isMarked = library.isMarked(photo)
         let ppi = ppi(of: photo)
-        let file = photo.printFile(readable: PhotoPrismLibrary.readable)
-        return PhotoPrismImage(library: library, hash: photo.hash, size: "fit_720")
+        let file = photo.printFile(readable: PhotoServerLibrary.readable)
+        return PhotoServerImage(library: library, hash: photo.hash, size: .grid)
             .aspectRatio(1, contentMode: .fit)
             .clipShape(RoundedRectangle(cornerRadius: 4))
             .overlay {
@@ -468,8 +477,10 @@ struct PhotoPrismBrowser: View {
                         badge(trf("%d ppi", Int(ppi.rounded())), color: .orange)
                             .help(tr("The photo has fewer pixels than its place on the sheet: it is enlarged and prints softer."))
                     }
-                    if let file, !file.isOriginal {
-                        badge("RAW", color: .gray).help(tr("The original is a RAW file: PhotoPrism's JPEG of it is printed."))
+                    if let file, file.isEdited {
+                        badge(tr("Edited"), color: .gray).help(tr("Edited in Immich: the photo is printed as edited there."))
+                    } else if let file, !file.isOriginal {
+                        badge("RAW", color: .gray).help(library.service.rawHelp)
                     }
                     if file == nil {
                         badge(tr("Cannot print"), color: .red).help(tr("No file of this photo is one the app can read."))
@@ -487,7 +498,7 @@ struct PhotoPrismBrowser: View {
                     Image(systemName: "printer.fill").font(.caption2).foregroundStyle(.white).padding(4)
                         .background(Circle().fill(Color.green.opacity(0.85)))
                         .padding(5)
-                        .help(PhotoPrismFormat.printed(printed))
+                        .help(PhotoServerFormat.printed(printed))
                 }
             }
             .contentShape(Rectangle())
@@ -504,11 +515,11 @@ struct PhotoPrismBrowser: View {
             .accessibilityAction(named: tr("Show larger")) { previewed = photo }
     }
 
-    private func tileHelp(_ photo: PhotoPrismPhoto, printed: Date?) -> String {
+    private func tileHelp(_ photo: ServerPhoto, printed: Date?) -> String {
         var parts = [photo.fileName.isEmpty ? photo.title : (photo.fileName as NSString).lastPathComponent]
-        if let date = photo.takenDate { parts.append(PhotoPrismFormat.day(date, style: .abbreviated) + " " + PhotoPrismFormat.time(date)) }
+        if let date = photo.takenDate { parts.append(PhotoServerFormat.day(date, style: .abbreviated) + " " + PhotoServerFormat.time(date)) }
         if photo.width > 0 { parts.append("\(photo.width) × \(photo.height)") }
-        if let printed { parts.append(PhotoPrismFormat.printed(printed)) }
+        if let printed { parts.append(PhotoServerFormat.printed(printed)) }
         return parts.joined(separator: " · ")
     }
 
@@ -522,8 +533,10 @@ struct PhotoPrismBrowser: View {
     }
 
     /// The photo's pixels per inch on the sheet with the settings of the moment (the file printed).
-    private func ppi(of photo: PhotoPrismPhoto) -> Double? {
-        let file = photo.printFile(readable: PhotoPrismLibrary.readable)
+    private func ppi(of photo: ServerPhoto) -> Double? {
+        let file = photo.printFile(readable: PhotoServerLibrary.readable)
+        // Immich's JPEG of a RAW: its size is known only once it is downloaded.
+        if let file, !file.isOriginal, file.width == 0 { return nil }
         let width = file.map(\.width).flatMap { $0 > 0 ? $0 : nil } ?? photo.width
         let height = file.map(\.height).flatMap { $0 > 0 ? $0 : nil } ?? photo.height
         guard width > 0, height > 0 else { return nil }
@@ -578,7 +591,7 @@ struct PhotoPrismBrowser: View {
             } catch is CancellationError {
                 message = (tr("Download stopped: nothing was added."), .info)
             } catch {
-                message = (trf("The originals could not be downloaded: %@", PhotoPrismLibrary.describe(error)), .error)
+                message = (trf("The originals could not be downloaded: %@", library.service.describe(error)), .error)
             }
         }
     }
@@ -586,30 +599,29 @@ struct PhotoPrismBrowser: View {
 
 /// One photo larger, with the file that will print and its resolution on the sheet; the arrows
 /// go through the photos shown.
-struct PhotoPrismPhotoPreview: View {
-    let library: PhotoPrismLibrary
-    let photos: [PhotoPrismPhoto]
-    @State var photo: PhotoPrismPhoto
+struct PhotoServerPhotoPreview: View {
+    let library: PhotoServerLibrary
+    let photos: [ServerPhoto]
+    @State var photo: ServerPhoto
     /// The photos already printed, with when.
     let printed: [String: Date]
-    let ppi: @MainActor (PhotoPrismPhoto) -> Double?
+    let ppi: @MainActor (ServerPhoto) -> Double?
     let close: () -> Void
 
     var body: some View {
         let index = photos.firstIndex(of: photo)
-        let file = photo.printFile(readable: PhotoPrismLibrary.readable)
+        let file = photo.printFile(readable: PhotoServerLibrary.readable)
         VStack(spacing: Design.m) {
-            PhotoPrismImage(library: library, hash: photo.hash, size: "fit_1920")
+            PhotoServerImage(library: library, hash: photo.hash, size: .large)
                 .frame(minWidth: 640, idealWidth: 900, minHeight: 440, idealHeight: 620)
             HStack(alignment: .top, spacing: Design.l) {
                 VStack(alignment: .leading, spacing: Design.xxs) {
                     Text(file?.fileName ?? photo.fileName).font(.headline)
                     if let date = photo.takenDate {
-                        Text(PhotoPrismFormat.dayHeader(date) + ", " + PhotoPrismFormat.time(date)).foregroundStyle(.secondary)
+                        Text(PhotoServerFormat.dayHeader(date) + ", " + PhotoServerFormat.time(date)).foregroundStyle(.secondary)
                     }
                     if let file {
-                        Text(file.isOriginal ? trf("Prints the original, %d × %d pixels.", file.width, file.height)
-                                             : trf("Prints PhotoPrism's JPEG of the RAW original, %d × %d pixels.", file.width, file.height))
+                        Text(library.service.prints(file))
                             .font(.caption).foregroundStyle(.secondary)
                     }
                     if let ppi = ppi(photo) {
@@ -618,7 +630,7 @@ struct PhotoPrismPhotoPreview: View {
                             .foregroundStyle(PrintResolution.isLow(ppi) ? Color.orange : Color.secondary)
                     }
                     if let date = printed[photo.uid] {
-                        Label(PhotoPrismFormat.printed(date), systemImage: "printer.fill")
+                        Label(PhotoServerFormat.printed(date), systemImage: "printer.fill")
                             .font(.caption)
                             .foregroundStyle(.green)
                     }

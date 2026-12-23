@@ -248,10 +248,14 @@ final class WindowTests: XCTestCase {
         // PhotoPrism off (the default), then on.
         for on in [false, true] {
             settings.usePhotoPrism = on
-            try snapshot(SettingsView(tab: .photoPrism).environment(settings), size: CGSize(width: 540, height: 680),
+            try snapshot(SettingsView(tab: .server(.photoPrism)).environment(settings), size: CGSize(width: 540, height: 680),
                          name: "09f-settings-photoprism-\(on ? "on" : "off")-grey", dark: true, wait: 1, to: out)
         }
         settings.usePhotoPrism = false
+        settings.useImmich = true
+        try snapshot(SettingsView(tab: .server(.immich)).environment(settings), size: CGSize(width: 540, height: 680),
+                     name: "09g-settings-immich-on-grey", dark: true, wait: 1, to: out)
+        settings.useImmich = false
         settings.theme = .light
         try snapshot(SettingsView().environment(settings), size: CGSize(width: 540, height: 680), name: "09-settings-light", wait: 1, to: out)
         settings.theme = .neutralGrey
@@ -365,7 +369,7 @@ final class WindowTests: XCTestCase {
             defer { try? FileManager.default.removeItem(at: showcaseFolder) }
             settings.usePhotoPrism = true
             settings.photoPrismAddress = ShowcasePhotoPrism.address
-            let showcase = PhotoPrismLibrary(settings: settings, secrets: MemorySecrets(ShowcasePhotoPrism.password),
+            let showcase = PhotoServerLibrary(service: .photoPrism, settings: settings, secrets: MemorySecrets(ShowcasePhotoPrism.password),
                                              session: ShowcasePhotoPrism.session(), cacheFolder: showcaseFolder)
             showcase.connect()
             let loaded = Date().addingTimeInterval(15)
@@ -376,7 +380,7 @@ final class WindowTests: XCTestCase {
                 if let photo = showcase.photos.first(where: { $0.uid == uid }) { showcase.toggleMark(photo) }
             }
             UserDefaults.standard.set(SidebarSource.photoPrism.rawValue, forKey: "sidebarSource")
-            try snapshot(ContentView().environment(settings).environment(PhotoSelection()).environment(showcase), size: size,
+            try snapshot(ContentView().environment(settings).environment(PhotoSelection()).environment(PhotoServers(settings: settings, showcase)), size: size,
                          name: "readme-5-photoprism-dark", dark: true, wait: 8, to: out)
             UserDefaults.standard.removeObject(forKey: "sidebarSource")
             settings.photoPrismAddress = ""

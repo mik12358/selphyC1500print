@@ -1,0 +1,56 @@
+name: Immich client tests
+description: >-
+  Starts the official Immich Docker image with the small library of scripts/immich-fixtures.py
+  (scripts/start-immich.sh) and runs the photo servers' clients' tests on Linux, Immich's live
+  tests included (the requests the app makes, checked on a real server). Used by the job "immich"
+  of the macOS build (pinned version) and by the weekly check of other versions.
+inputs:
+  image:
+    description: The Immich server image to test against, with its tag.
+    required: true
+outputs:
+  version:
+    description: The version the Immich server reported.
+    value: ${{ steps.server.outputs.version }}
+runs:
+  using: composite
+  steps:
+    - name: Set up Python
+      uses: actions/setup-python@v7
+      with:
+        python-version: '3.12'
+    - name: Start Immich with the test library
+      id: server
+      shell: bash
+      env:
+        IMAGE: ${{ inputs.image }}
+      run: |
+        set -euo pipefail
+        # The Swift image is downloaded meanwhile.
+        docker pull -q swift:6.4 > /dev/null &
+        python3 -m pip install --quiet pillow pillow-heif numpy tifffile
+        scripts/start-immich.sh "$IMAGE" "$RUNNER_TEMP/immich"
+        key=$(cat "$RUNNER_TEMP/immich/key")
+        [ -n "$key" ] || { echo "::error::No API key created"; exit 1; }
+        echo "::add-mask::$key"
+        echo "IMMICH_LIVE_KEY=$key" >> "$GITHUB_ENV"
+        version=$(curl -sf http://127.0.0.1:2283/api/server/version | python3 -c 'import json,sys; v=json.load(sys.stdin); print("v{major}.{minor}.{patch}".format(**v))')
+        echo "version=$version" >> "$GITHUB_OUTPUT"
+        echo "::notice title=Immich version::$IMAGE: $version"
+        wait
+    - name: Build and test the client, with the live tests
+      shell: bash
+      env:
+        IMMICH_LIVE_URL: http://127.0.0.1:2283
+      run: |
+        set -o pipefail
+        docker run --rm --network host -v "$PWD:/repo:ro" -e IMMICH_LIVE_URL -e IMMICH_LIVE_KEY \
+          swift:6.4 bash /repo/scripts/test-photo-servers-linux.sh | tee "$RUNNER_TEMP/immich.log"
+        # The live tests must have run against the server, not been skipped.
+        grep -q "Test Suite 'ImmichLiveTests' passed" "$RUNNER_TEMP/immich.log"
+        ! grep -E "ImmichLiveTests.*skipped" "$RUNNER_TEMP/immich.log"
+        echo "::notice title=Immich client (Linux)::$(grep -E "^\s*Executed [0-9]+ tests" "$RUNNER_TEMP/immich.log" | tail -1)"
+    - name: Immich log on failure
+      if: failure()
+      shell: bash
+      run: docker logs immich-test-server 2>&1 | tail -80 || true
