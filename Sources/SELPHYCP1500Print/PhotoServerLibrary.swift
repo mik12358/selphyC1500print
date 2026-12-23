@@ -617,11 +617,12 @@ final class PhotoServerLibrary {
         defer { downloadProgress = nil }
         let folder = downloadFolder, service = service
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let onHand = downloaded
         var pending = Array(ordered.enumerated())[...]
         try await withThrowingTaskGroup(of: Downloaded.self) { group in
             func start() {
                 guard let (index, photo) = pending.popFirst() else { return }
-                let kept = downloaded[photo.uid].flatMap { FileManager.default.fileExists(atPath: $0.url.path) ? $0 : nil }
+                let kept = onHand[photo.uid].flatMap { FileManager.default.fileExists(atPath: $0.url.path) ? $0 : nil }
                 group.addTask { try await Self.fetch(photo, at: index, kept: kept, from: server, of: service, into: folder) }
             }
             for _ in 0..<3 { start() }
