@@ -169,12 +169,29 @@ public final class ImmichClient: PhotoServer {
         }
         if file.isEdited {
             // At full size, a file Immich made in the format of its settings.
-            let (location, http) = try await ServerRequests.download(request("assets/\(file.hash)/original", [("edited", "true")]), in: session)
+            let (location, http) = try await downloadEdited(file)
             if let name = Self.renditionName(file.fileName, type: http.mimeType) { return (location, name) }
             try? FileManager.default.removeItem(at: location)
         }
         return try await downloadRendition(of: file)
     }
+
+    /// Immich says that a photo is edited before it has made the edited file, and gives the original
+    /// meanwhile without a word (seen on 4.0.1: a moment on an idle server, longer on a busy one).
+    /// The original is known by its size: then the file is asked for again, for up to
+    /// `editedAttempts` seconds, rather than printed without the edit.
+    private func downloadEdited(_ file: ServerFile) async throws -> (URL, HTTPURLResponse) {
+        for attempt in 1...Self.editedAttempts {
+            let (location, http) = try await ServerRequests.download(request("assets/\(file.hash)/original", [("edited", "true")]), in: session)
+            let size = (try? FileManager.default.attributesOfItem(atPath: location.path)[.size] as? NSNumber)?.intValue
+            if file.originalSize == 0 || size != file.originalSize { return (location, http) }
+            try? FileManager.default.removeItem(at: location)
+            if attempt < Self.editedAttempts { try await Task.sleep(for: .seconds(1)) }
+        }
+        throw PhotoServerError.timedOut
+    }
+
+    private static let editedAttempts = 20
 
     /// Immich's picture of an original the app cannot read (a RAW): at full size when Immich keeps
     /// one, else (it answers with it by itself) its preview, 1440 pixels on the short side by default.
@@ -265,6 +282,7 @@ public final class ImmichClient: PhotoServer {
             // original is not a format the app reads (its size is not known before it is read).
             var made = ServerFile(uid: id, name: (name as NSString).deletingPathExtension + ".jpg", root: "immich", hash: id, primary: true)
             made.isEdited = edited
+            made.originalSize = exifInfo?.fileSizeInByte ?? 0
             if edited { (made.width, made.height) = (width ?? 0, height ?? 0) }
             let original = ServerFile(uid: id, name: name, hash: id, primary: true, width: width ?? 0, height: height ?? 0,
                                       size: exifInfo?.fileSizeInByte ?? 0)

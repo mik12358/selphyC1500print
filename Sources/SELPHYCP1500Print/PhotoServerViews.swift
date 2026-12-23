@@ -609,42 +609,44 @@ struct PhotoServerPhotoPreview: View {
     let close: () -> Void
 
     var body: some View {
-        let index = photos.firstIndex(of: photo)
-        let file = photo.printFile(readable: PhotoServerLibrary.readable)
+        // By identifier: the photo may have been read again meanwhile, changed on the server.
+        let index = photos.firstIndex { $0.uid == self.photo.uid }
+        let shown = index.map { photos[$0] } ?? self.photo
+        let file = shown.printFile(readable: PhotoServerLibrary.readable)
         VStack(spacing: Design.m) {
-            PhotoServerImage(library: library, hash: photo.hash, size: .large)
+            PhotoServerImage(library: library, hash: shown.hash, size: .large)
                 .frame(minWidth: 640, idealWidth: 900, minHeight: 440, idealHeight: 620)
             HStack(alignment: .top, spacing: Design.l) {
                 VStack(alignment: .leading, spacing: Design.xxs) {
-                    Text(file?.fileName ?? photo.fileName).font(.headline)
-                    if let date = photo.takenDate {
+                    Text(file?.fileName ?? shown.fileName).font(.headline)
+                    if let date = shown.takenDate {
                         Text(PhotoServerFormat.dayHeader(date) + ", " + PhotoServerFormat.time(date)).foregroundStyle(.secondary)
                     }
                     if let file {
                         Text(library.service.prints(file))
                             .font(.caption).foregroundStyle(.secondary)
                     }
-                    if let ppi = ppi(photo) {
+                    if let ppi = ppi(shown) {
                         Text(trf("This photo on the sheet: %d pixels per inch", Int(ppi.rounded())))
                             .font(.caption)
                             .foregroundStyle(PrintResolution.isLow(ppi) ? Color.orange : Color.secondary)
                     }
-                    if let date = printed[photo.uid] {
+                    if let date = printed[shown.uid] {
                         Label(PhotoServerFormat.printed(date), systemImage: "printer.fill")
                             .font(.caption)
                             .foregroundStyle(.green)
                     }
                 }
                 Spacer()
-                Button { if let index, index > 0 { photo = photos[index - 1] } } label: { Image(systemName: "chevron.left") }
+                Button { if let index, index > 0 { self.photo = photos[index - 1] } } label: { Image(systemName: "chevron.left") }
                     .keyboardShortcut(.leftArrow, modifiers: [])
                     .disabled((index ?? 0) == 0)
                     .help(tr("Previous photo"))
-                Button { if let index, index + 1 < photos.count { photo = photos[index + 1] } } label: { Image(systemName: "chevron.right") }
+                Button { if let index, index + 1 < photos.count { self.photo = photos[index + 1] } } label: { Image(systemName: "chevron.right") }
                     .keyboardShortcut(.rightArrow, modifiers: [])
                     .disabled(index.map { $0 + 1 >= photos.count } ?? true)
                     .help(tr("Next photo"))
-                Toggle(tr("Marked"), isOn: Binding(get: { library.isMarked(photo) }, set: { _ in library.toggleMark(photo) }))
+                Toggle(tr("Marked"), isOn: Binding(get: { library.isMarked(shown) }, set: { _ in library.toggleMark(shown) }))
                     .toggleStyle(.checkbox)
                     .keyboardShortcut(.space, modifiers: [])
                 Button(tr("Close"), action: close).keyboardShortcut(.cancelAction)

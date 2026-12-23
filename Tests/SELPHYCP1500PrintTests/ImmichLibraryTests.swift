@@ -139,6 +139,18 @@ final class ImmichLibraryTests: XCTestCase {
         for file in original + edited + editedAgain { XCTAssertEqual(library.photoUID(of: file), "i-jpeg", "each is known for the print history") }
     }
 
+    /// Immich gives the original of a photo just edited until its edited file is made: waited for.
+    func testAPhotoJustEditedIsWaitedFor() async throws {
+        let (library, _) = try makeLibrary()
+        await connected(library)
+        let photo = try XCTUnwrap(library.photos.first { $0.uid == "i-jpeg" })
+        FakeImmich.edit("i-jpeg", "2026-12-23T18:00:00.000Z")
+        FakeImmich.lock.withLock { FakeImmich.editsPending = 1 }
+        let files = try await library.download([photo]).files
+        XCTAssertGreaterThan(try Data(contentsOf: files[0]).count, FakePhotoPrism.jpeg.count, "the edited file, not the original")
+        XCTAssertEqual(FakeImmich.downloads.count, 2)
+    }
+
     /// A file of an earlier session: downloaded again (it may have been edited), its texts left alone.
     func testAFileOfAnEarlierSessionIsCheckedAgain() async throws {
         let captions = PhotoCaptions()

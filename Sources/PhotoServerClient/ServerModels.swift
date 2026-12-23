@@ -63,6 +63,8 @@ public struct ServerFile: Codable, Equatable, Hashable, Sendable {
     public var size: Int
     /// The photo as edited on the server (Immich: cropped, rotated, mirrored), not its original.
     public var isEdited = false
+    /// The size of the original an edited photo was made from, in bytes (0: not known).
+    public var originalSize = 0
 
     public init(uid: String = "", name: String, root: String = "/", hash: String, fileType: String = "",
                 mediaType: String = "image", primary: Bool = false, width: Int = 0, height: Int = 0, size: Int = 0) {

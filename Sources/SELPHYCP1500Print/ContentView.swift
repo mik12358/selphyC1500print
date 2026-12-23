@@ -231,7 +231,10 @@ struct ContentView: View {
         // The server shown turned off in Settings: back to the photos to print.
         .onChange(of: settings.usePhotoPrism) { leaveServerTurnedOff() }
         .onChange(of: settings.useImmich) { leaveServerTurnedOff() }
-        .onAppear { publishSelection() }
+        .onAppear {
+            leaveServerTurnedOff()   // it may have been turned off while the window was closed
+            publishSelection()
+        }
         .onChange(of: selectedPhotos) { publishSelection() }
         // Photos opened from the Finder, AirDrop or another app's Share menu (see IncomingPhotos):
         // those received while the window was not there yet, then each new delivery.

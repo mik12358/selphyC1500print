@@ -11,6 +11,8 @@ final class FakeImmich: URLProtocol {
     nonisolated(unsafe) static var downloads: [String] = []
     nonisolated(unsafe) static var requests = 0
     nonisolated(unsafe) static var major = 4
+    /// How many times an edited photo is still answered with its original (its file is being made).
+    nonisolated(unsafe) static var editsPending = 0
     nonisolated(unsafe) static var assets = initialAssets
 
     static func session() -> URLSession {
@@ -24,6 +26,7 @@ final class FakeImmich: URLProtocol {
             downloads = []
             requests = 0
             major = 4
+            editsPending = 0
             assets = initialAssets
         }
     }
@@ -32,7 +35,8 @@ final class FakeImmich: URLProtocol {
                               exif: [String: Any] = [:]) -> [String: Any] {
         ["id": id, "originalFileName": name, "localDateTime": taken, "width": width, "height": height, "isEdited": edited,
          "thumbhash": "1QcSHQRnh493V4dIh4eXh1h4kJUI", "type": "IMAGE", "isFavorite": false, "visibility": "timeline",
-         "exifInfo": exif.merging(["description": ""]) { a, _ in a }]
+         "updatedAt": "2026-12-20T00:00:00.000Z",
+         "exifInfo": exif.merging(["description": "", "fileSizeInByte": FakePhotoPrism.jpeg.count]) { a, _ in a }]
     }
 
     nonisolated(unsafe) static let initialAssets: [[String: Any]] = [
@@ -113,6 +117,10 @@ final class FakeImmich: URLProtocol {
             }
             let size = query["size"].map { "?" + $0 } ?? "", edited = query["edited"].map { _ in " edited" } ?? ""
             if parts[3] == "original" || size == "?fullsize" { downloads.append(parts[2] + " " + parts[3] + size + edited) }
+            if !edited.isEmpty, editsPending > 0 {
+                editsPending -= 1
+                return (200, FakePhotoPrism.jpeg, "image/jpeg")
+            }
             // The original and each edit are different files.
             let edit = (assets.first { $0["id"] as? String == parts[2] }?["updatedAt"] as? String).map { Data($0.utf8) } ?? Data()
             return (200, FakePhotoPrism.jpeg + (edited.isEmpty ? Data() : edit), "image/jpeg")
