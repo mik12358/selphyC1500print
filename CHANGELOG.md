@@ -16,7 +16,8 @@ checklist in `Documentation/RELEASE.md` is fully ticked.
 
 ### Maintenance
 - The code that browses a photo server is shared by PhotoPrism and Immich (`PhotoServerClient`,
-  `PhotoServerLibrary`). PhotoPrism works as before.
+  `PhotoServerLibrary`). PhotoPrism works as before; grouping the photos by day is much faster
+  in large libraries.
 - CI: a Linux job tests the Immich client against the official Immich at a fixed version, beside
   the macOS jobs; the weekly check (*Photo servers latest*) also tries the newest Immich and
   one of version 3.

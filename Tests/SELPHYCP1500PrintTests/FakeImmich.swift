@@ -43,6 +43,16 @@ final class FakeImmich: URLProtocol {
         asset("i-jpeg", "img00.jpg", "2025-06-01T10:00:00.000Z", 1600, 1200,
               exif: ["city": "Rome", "state": "Lazio", "country": "Italy", "description": "Tramonto al mare\nCon i nonni"])
     ]
+    /// The photo cropped in Immich (nil: its edits undone).
+    static func edit(_ id: String, _ when: String?) {
+        lock.withLock {
+            for index in assets.indices where assets[index]["id"] as? String == id {
+                assets[index]["isEdited"] = when != nil
+                assets[index]["updatedAt"] = when ?? "2026-12-23T00:00:00.000Z"
+            }
+        }
+    }
+
     static let trip = ["i-edited", "i-raw", "i-jpeg"]
 
     override class func canInit(with request: URLRequest) -> Bool { true }
@@ -96,13 +106,16 @@ final class FakeImmich: URLProtocol {
             if search["order"] as? String == "asc" { found.reverse() }
             return json(["assets": ["count": found.count, "items": found, "nextPage": NSNull(), "nextCursor": NSNull()]])
         default:
-            let parts = path.split(separator: "/").map(String.init)      // api, assets, id, original or thumbnail
+            let parts = path.split(separator: "/").map(String.init)      // api, assets, id, (original or thumbnail)
+            if parts.count == 3, parts[1] == "assets", let asset = assets.first(where: { $0["id"] as? String == parts[2] }) { return json(asset) }
             guard parts.count == 4, parts[1] == "assets", assets.contains(where: { $0["id"] as? String == parts[2] }) else {
                 return json(["message": "Not found or no asset.read access"], status: 400)
             }
             let size = query["size"].map { "?" + $0 } ?? "", edited = query["edited"].map { _ in " edited" } ?? ""
             if parts[3] == "original" || size == "?fullsize" { downloads.append(parts[2] + " " + parts[3] + size + edited) }
-            return (200, FakePhotoPrism.jpeg, "image/jpeg")
+            // The original and each edit are different files.
+            let edit = (assets.first { $0["id"] as? String == parts[2] }?["updatedAt"] as? String).map { Data($0.utf8) } ?? Data()
+            return (200, FakePhotoPrism.jpeg + (edited.isEmpty ? Data() : edit), "image/jpeg")
         }
     }
 }

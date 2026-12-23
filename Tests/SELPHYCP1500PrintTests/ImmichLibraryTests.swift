@@ -116,6 +116,58 @@ final class ImmichLibraryTests: XCTestCase {
         XCTAssertEqual(library.photoUID(of: raw), "i-raw")
     }
 
+    /// A photo edited in Immich after the app read it, or after it was downloaded, prints as it is now.
+    func testAPhotoEditedMeanwhilePrintsAsItIsNow() async throws {
+        let (library, _) = try makeLibrary()
+        await connected(library)
+        let photo = try XCTUnwrap(library.photos.first { $0.uid == "i-jpeg" })
+        let original = try await library.download([photo]).files
+        let again = try await library.download([photo]).files
+        XCTAssertEqual(again, original)
+        XCTAssertEqual(FakeImmich.downloads, ["i-jpeg original"], "not downloaded twice")
+        // `photo` was read before the edit.
+        FakeImmich.edit("i-jpeg", "2026-12-23T18:00:00.000Z")
+        let edited = try await library.download([photo]).files
+        XCTAssertNotEqual(edited, original)
+        FakeImmich.edit("i-jpeg", "2026-12-23T18:05:00.000Z")
+        let editedAgain = try await library.download([photo]).files
+        XCTAssertNotEqual(editedAgain, edited)
+        XCTAssertEqual(FakeImmich.downloads, ["i-jpeg original", "i-jpeg original edited", "i-jpeg original edited"])
+        FakeImmich.edit("i-jpeg", nil)
+        let undone = try await library.download([photo]).files
+        XCTAssertEqual(undone, original, "the same content is the same file")
+        for file in original + edited + editedAgain { XCTAssertEqual(library.photoUID(of: file), "i-jpeg", "each is known for the print history") }
+    }
+
+    /// A file of an earlier session: downloaded again (it may have been edited), its texts left alone.
+    func testAFileOfAnEarlierSessionIsCheckedAgain() async throws {
+        let captions = PhotoCaptions()
+        let (library, _) = try makeLibrary(captions: captions)
+        await connected(library)
+        let photo = try XCTUnwrap(library.photos.first { $0.uid == "i-jpeg" })
+        let files = try await library.download([photo]).files
+        library.adopt(files[0], uid: photo.uid)
+        captions.setCaption("", for: files[0])
+        let same = try await library.download([photo]).files
+        XCTAssertEqual(same, files)
+        XCTAssertEqual(captions.caption(for: files[0]), "", "a caption removed does not come back")
+        library.adopt(files[0], uid: photo.uid)
+        FakeImmich.edit("i-jpeg", "2026-12-23T18:00:00.000Z")
+        let edited = try await library.download([photo]).files
+        XCTAssertNotEqual(edited, files)
+    }
+
+    func testAMarkedPhotoReadAgainIsShownAsItIsNow() async throws {
+        let (library, _) = try makeLibrary()
+        await connected(library)
+        library.toggleMark(try XCTUnwrap(library.photos.first { $0.uid == "i-jpeg" }))
+        FakeImmich.edit("i-jpeg", "2026-12-23T18:00:00.000Z")
+        library.refresh()
+        await wait { library.connection != .connecting && !library.isLoadingPhotos && library.marked.first?.files.first?.isEdited == true }
+        XCTAssertEqual(library.marked.first?.files.first?.isEdited, true)
+        XCTAssertEqual(library.marked.count, 1)
+    }
+
     func testAWrongKeyAnOldServerAndAGoodOne() async throws {
         let (library, _) = try makeLibrary(key: "wrong")
         await connected(library)

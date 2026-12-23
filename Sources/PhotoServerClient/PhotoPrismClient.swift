@@ -190,17 +190,24 @@ public final class PhotoPrismServer: PhotoServer {
 
     private actor Tokens {
         private(set) var config: PhotoPrismConfig?
-        /// Keeps `new`; whether the thumbnails' addresses changed.
-        func keep(_ new: PhotoPrismConfig) -> Bool {
-            defer { config = new }
-            return config.map { $0.previewToken != new.previewToken } ?? false
+        /// The thumbnails' addresses changed, and `libraryMark` has not said it yet.
+        private var moved = false
+
+        func keep(_ new: PhotoPrismConfig) {
+            if let config, config.previewToken != new.previewToken { moved = true }
+            config = new
+        }
+
+        func takeMoved() -> Bool {
+            defer { moved = false }
+            return moved
         }
     }
 
     private func config() async throws -> PhotoPrismConfig {
         if let config = await tokens.config { return config }
         let read = try await client.config()
-        _ = await tokens.keep(read)
+        await tokens.keep(read)
         return read
     }
 
@@ -208,7 +215,7 @@ public final class PhotoPrismServer: PhotoServer {
 
     public func connect() async throws -> String {
         let config = try await client.config()
-        _ = await tokens.keep(config)
+        await tokens.keep(config)
         return config.version
     }
 
@@ -223,9 +230,13 @@ public final class PhotoPrismServer: PhotoServer {
 
     public func libraryMark() async throws -> ServerLibraryMark {
         let mark = try await client.libraryMark()
-        let moved = await tokens.keep(mark.config)
+        await tokens.keep(mark.config)
+        let moved = await tokens.takeMoved()
         return ServerLibraryMark(content: [mark.latestAdded ?? ""] + mark.counts.map { $0.map(String.init) ?? "" }, thumbnailsMoved: moved)
     }
+
+    /// The file printed is asked for by its hash: a changed one is not found under the old hash.
+    public func current(_ photo: ServerPhoto) async throws -> ServerPhoto { photo }
 
     public func personalCaption(of photo: ServerPhoto) async -> String? {
         // On a page of its own; none if it cannot be read.
@@ -250,7 +261,7 @@ public final class PhotoPrismServer: PhotoServer {
             var fresh = try await config()
             if fresh.downloadToken == token {
                 fresh = try await client.config()
-                _ = await tokens.keep(fresh)
+                await tokens.keep(fresh)
             }
             return (try await client.download(client.downloadURL(hash: file.hash, downloadToken: fresh.downloadToken)), file.fileName)
         }

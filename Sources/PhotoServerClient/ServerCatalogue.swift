@@ -116,19 +116,22 @@ public struct ServerDayGroup: Equatable, Sendable, Identifiable {
     public var id: String { day.map { String(Int($0.timeIntervalSince1970)) } ?? "undated" }
 
     public static func grouped(_ photos: [ServerPhoto], order: PhotoServerOrder) -> [ServerDayGroup] {
-        let calendar = ServerDates.calendar
-        var dated: [(photo: ServerPhoto, date: Date)] = []
-        for photo in photos {
-            if let date = photo.takenDate { dated.append((photo, date)) }
+        // Only the dates are sorted, with the places of the photos: moving the photos themselves
+        // was slow with tens of thousands (this runs on the main thread, at every page read).
+        var dated: [(date: Date, index: Int)] = []
+        dated.reserveCapacity(photos.count)
+        for index in photos.indices {
+            if let date = photos[index].takenDate { dated.append((date, index)) }
         }
         dated.sort { a, b in
-            if a.date == b.date { return a.photo.uid < b.photo.uid }
+            if a.date == b.date { return photos[a.index].uid < photos[b.index].uid }
             return order == .oldest ? a.date < b.date : a.date > b.date
         }
         var groups: [ServerDayGroup] = []
-        for (photo, date) in dated {
-            let day = calendar.startOfDay(for: date)
-            if groups.last?.day == day { groups[groups.count - 1].photos.append(photo) } else { groups.append(ServerDayGroup(day: day, photos: [photo])) }
+        for (date, index) in dated {
+            // The dates are read as UTC (`ServerDates`): a day starts at a multiple of 86400 seconds.
+            let day = Date(timeIntervalSince1970: (date.timeIntervalSince1970 / 86400).rounded(.down) * 86400)
+            if groups.last?.day == day { groups[groups.count - 1].photos.append(photos[index]) } else { groups.append(ServerDayGroup(day: day, photos: [photos[index]])) }
         }
         let undated = photos.filter { $0.takenDate == nil }
         if !undated.isEmpty { groups.append(ServerDayGroup(day: nil, photos: undated)) }

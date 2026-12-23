@@ -322,6 +322,32 @@ final class PhotoPrismClientTests: XCTestCase {
         XCTAssertNotEqual(removed, added, "a photo removed")
     }
 
+    #if !canImport(FoundationNetworking)   // Linux cannot download through a stand-in protocol
+    /// New tokens read by a download (the server restarted) are told by the next look, once: the
+    /// thumbnails that failed with the old ones are asked for again.
+    func testTokensReadByADownloadMoveTheThumbnails() async throws {
+        nonisolated(unsafe) var token = "1"
+        StubProtocol.handler = { request in
+            let path = request.url!.path
+            if path.hasSuffix("/config") { return self.json(["version": "v", "previewToken": "p" + token, "downloadToken": "d" + token]) }
+            if path.contains("/dl/") { return StubProtocol.Answer(status: self.query(request)["t"] == "d" + token ? 200 : 403) }
+            return self.json([["UID": "p1"]], headers: ["X-Count": "1"])
+        }
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [StubProtocol.self]
+        let server = PhotoPrismServer(root: root, appPassword: "pw", session: URLSession(configuration: configuration))
+        _ = try await server.connect()
+        let before = try await server.libraryMark()
+        XCTAssertFalse(before.thumbnailsMoved)
+        token = "2"
+        let (location, _) = try await server.download(ServerFile(name: "a.jpg", hash: "h"), of: ServerPhoto(uid: "p1"))
+        try? FileManager.default.removeItem(at: location)
+        let after = try await server.libraryMark(), later = try await server.libraryMark()
+        XCTAssertTrue(after.thumbnailsMoved)
+        XCTAssertFalse(later.thumbnailsMoved)
+    }
+    #endif
+
     func testAllPhotosReportEachPageAsItArrives() async throws {
         StubProtocol.handler = { request in
             let offset = Int(self.query(request)["offset"]!)!

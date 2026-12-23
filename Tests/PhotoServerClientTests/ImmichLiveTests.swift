@@ -128,6 +128,10 @@ final class ImmichLiveTests: XCTestCase {
         let result = try await printed(edited)
         XCTAssertEqual(Array(result.start.prefix(2)), [0xFF, 0xD8])
         XCTAssertEqual(result.name, "img02.jpg")
+        // Asked for on its own (before a download), it is the photo of the lists.
+        let now = try await client.current(edited)
+        XCTAssertEqual(now, edited)
+        XCTAssertFalse(now.revision.isEmpty)
         // Not the original, which is another file.
         let (location, _) = try await client.download(ServerFile(name: "img02.jpg", hash: edited.uid), of: edited)
         defer { try? FileManager.default.removeItem(at: location) }

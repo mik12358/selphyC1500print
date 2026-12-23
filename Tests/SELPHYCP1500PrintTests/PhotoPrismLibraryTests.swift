@@ -225,6 +225,11 @@ final class PhotoPrismLibraryTests: XCTestCase {
         let again = try await library.download(photos)
         XCTAssertEqual(again.files, result.files)
         XCTAssertEqual(FakePhotoPrism.downloads.count, 3)
+        // A file of an earlier session, back in the list, is taken as it is.
+        library.adopt(result.files[0], uid: "p-jpeg")
+        let adopted = try await library.download(photos)
+        XCTAssertEqual(adopted.files, result.files)
+        XCTAssertEqual(FakePhotoPrism.downloads.count, 3)
         library.clearDownloads()
         let fresh = try await library.download(photos)
         XCTAssertEqual(FakePhotoPrism.downloads.count, 6, "downloaded again with the new token, read once")

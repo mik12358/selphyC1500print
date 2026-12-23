@@ -139,8 +139,18 @@ final class PhotoServerLibrary {
     /// The download under way (*Add to print*): kept here, not in the view, so that *Stop* still
     /// works after the sidebar was switched to the list and back.
     @ObservationIgnored var downloadTask: Task<Void, Never>?
-    /// The originals downloaded in this session, by photo (the same photo is not downloaded twice).
-    private var downloaded: [String: URL] = [:]
+    /// The originals downloaded in this session, by photo (the same photo is not downloaded twice,
+    /// unless what prints of it changed on the server).
+    private var downloaded: [String: Kept] = [:]
+    /// The photo of every file downloaded, by its path (a photo edited on the server and added
+    /// again has two).
+    private var owners: [String: String] = [:]
+
+    /// A file downloaded, and which version of the photo it is (nil: not known, from an earlier session).
+    private struct Kept: Sendable {
+        var url: URL
+        var version: String?
+    }
 
     /// The app password, read from the Keychain once (each read can ask the user's permission).
     @ObservationIgnored private var password: String??
@@ -187,15 +197,25 @@ final class PhotoServerLibrary {
     func clearDownloads(keeping kept: Set<String> = []) {
         PhotoImport.empty(downloadFolder, keeping: kept)
         downloaded = [:]
+        owners = [:]
     }
 
     /// A file downloaded in an earlier session, back in the list: which photo it is.
-    func adopt(_ file: URL, uid: String) { downloaded[uid] = file }
+    func adopt(_ file: URL, uid: String) { keep(Kept(url: file, version: nil), of: uid) }
+
+    private func keep(_ file: Kept, of uid: String) {
+        downloaded[uid] = file
+        owners[file.url.standardizedFileURL.path] = uid
+    }
 
     /// The server's photo a downloaded file belongs to (its UID), for the print history.
     func photoUID(of file: URL) -> String? {
-        let path = file.standardizedFileURL.path
-        return downloaded.first { $0.value.standardizedFileURL.path == path }?.key
+        owners.isEmpty ? nil : owners[file.standardizedFileURL.path]
+    }
+
+    /// What prints of a photo, as it is now: another version is another file.
+    nonisolated private static func version(_ file: ServerFile, of photo: ServerPhoto) -> String {
+        "\(file.root) \(file.hash)" + (file.isEdited ? " \(photo.revision)" : "")
     }
 
     /// The formats the app reads: a RAW original is printed from the server's JPEG.
@@ -361,9 +381,11 @@ final class PhotoServerLibrary {
         let generation = checkGeneration
         checkTask = Task {
             defer { if checkGeneration == generation { checkTask = nil } }
-            guard let mark = try? await server.libraryMark(), let albums = try? await server.allAlbums(),
-                  !Task.isCancelled, checkGeneration == generation, self.root == root else { return }
+            guard let mark = try? await server.libraryMark(), !Task.isCancelled, checkGeneration == generation else { return }
+            // Said once: before anything else can fail.
             if mark.thumbnailsMoved { thumbnailRevision += 1 }
+            guard let albums = try? await server.allAlbums(),
+                  !Task.isCancelled, checkGeneration == generation, self.root == root else { return }
             var reload = false
             if albums != catalogue.albums {
                 let before = Dictionary(catalogue.albums.map { ($0.uid, $0) }, uniquingKeysWith: { a, _ in a })
@@ -513,6 +535,7 @@ final class PhotoServerLibrary {
                 let photos = try await server.allPhotos(album: album, order: order, received: report)
                 guard !Task.isCancelled, self.browse == browse else { return }
                 if photos != self.photos { self.photos = photos }
+                updateMarked(from: photos)
                 photosError = nil
                 isLoadingPhotos = false
             } catch is CancellationError {
@@ -530,6 +553,14 @@ final class PhotoServerLibrary {
     }
 
     // MARK: Marks
+
+    /// The photos marked that were just read again: as they are now (one may have been edited).
+    private func updateMarked(from photos: [ServerPhoto]) {
+        guard !marked.isEmpty else { return }
+        var now: [String: ServerPhoto] = [:]
+        for photo in photos where markedIDs.contains(photo.uid) { now[photo.uid] = photo }
+        marked = marked.map { now[$0.uid] ?? $0 }
+    }
 
     func isMarked(_ photo: ServerPhoto) -> Bool { markedIDs.contains(photo.uid) }
 
@@ -581,41 +612,29 @@ final class PhotoServerLibrary {
     func download(_ photos: [ServerPhoto]) async throws -> (files: [URL], skipped: Int) {
         guard let server else { throw PhotoServerError.unreachable(tr("Not connected.")) }
         let ordered = photos.sorted { ($0.takenDate ?? .distantFuture, $0.uid) < ($1.takenDate ?? .distantFuture, $1.uid) }
-        var wanted: [(index: Int, photo: ServerPhoto, file: ServerFile)] = []
         var found: [Int: URL] = [:], skipped = 0
-        for (index, photo) in ordered.enumerated() {
-            if let done = downloaded[photo.uid], FileManager.default.fileExists(atPath: done.path) {
-                found[index] = done
-            } else if let file = photo.printFile(readable: Self.readable) {
-                wanted.append((index, photo, file))
-            } else {
-                skipped += 1
-            }
-        }
-        downloadProgress = (found.count + skipped, ordered.count)
+        downloadProgress = (0, ordered.count)
         defer { downloadProgress = nil }
-        let folder = downloadFolder
+        let folder = downloadFolder, service = service
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        var pending = wanted[...]
+        var pending = Array(ordered.enumerated())[...]
         try await withThrowingTaskGroup(of: Downloaded.self) { group in
             func start() {
-                guard let next = pending.popFirst() else { return }
-                group.addTask {
-                    let (location, name) = try await server.download(next.file, of: next.photo)
-                    defer { try? FileManager.default.removeItem(at: location) }
-                    let copy = try PhotoImport.copy(location, named: name, into: folder)
-                    let caption = await server.personalCaption(of: next.photo)
-                    // A date that may be only the file's counts when the photo has one of its own.
-                    let unconfirmed = next.photo.unconfirmedTakenDate.flatMap { PhotoMetadata.dateTaken(copy) == nil ? nil : $0 }
-                    return Downloaded(index: next.index, photo: next.photo, copy: copy, caption: caption,
-                                      date: next.photo.knownTakenDate ?? unconfirmed)
-                }
+                guard let (index, photo) = pending.popFirst() else { return }
+                let kept = downloaded[photo.uid].flatMap { FileManager.default.fileExists(atPath: $0.url.path) ? $0 : nil }
+                group.addTask { try await Self.fetch(photo, at: index, kept: kept, from: server, of: service, into: folder) }
             }
             for _ in 0..<3 { start() }
             while let item = try await group.next() {
-                downloaded[item.photo.uid] = item.copy
-                prefillTexts(of: item)
-                found[item.index] = item.copy
+                if let file = item.file {
+                    // Another file than the one on hand: its texts are written.
+                    let isNew = downloaded[item.photo.uid]?.url != file.url
+                    keep(file, of: item.photo.uid)
+                    if isNew { prefillTexts(of: item, in: file.url) }
+                    found[item.index] = file.url
+                } else {
+                    skipped += 1
+                }
                 downloadProgress = (found.count + skipped, ordered.count)
                 start()
             }
@@ -626,19 +645,42 @@ final class PhotoServerLibrary {
     private struct Downloaded: Sendable {
         var index: Int
         var photo: ServerPhoto
-        var copy: URL
+        /// nil: no file the app can read.
+        var file: Kept?
         var caption: String?
         var date: Date?
+    }
+
+    /// The file to print of a photo as it is on the server now: the one on hand (`kept`) when it is
+    /// still that, else downloaded into `folder`.
+    nonisolated private static func fetch(_ listed: ServerPhoto, at index: Int, kept: Kept?, from server: any PhotoServer,
+                                          of service: PhotoService, into folder: URL) async throws -> Downloaded {
+        try Task.checkCancellation()
+        // A file of an earlier session: PhotoPrism's is taken as it is; Immich's may have been
+        // edited since, and is downloaded again (the same content gives the same file).
+        if let kept, kept.version == nil, service == .photoPrism { return Downloaded(index: index, photo: listed, file: kept) }
+        let photo = try await server.current(listed)
+        guard let file = photo.printFile(readable: readable) else { return Downloaded(index: index, photo: photo) }
+        let version = Self.version(file, of: photo)
+        if let kept, kept.version == version { return Downloaded(index: index, photo: photo, file: kept) }
+        let (location, name) = try await server.download(file, of: photo)
+        defer { try? FileManager.default.removeItem(at: location) }
+        let copy = try PhotoImport.copy(location, named: name, into: folder)
+        let caption = await server.personalCaption(of: photo)
+        // A date that may be only the file's counts when the photo has one of its own.
+        let unconfirmed = photo.unconfirmedTakenDate.flatMap { PhotoMetadata.dateTaken(copy) == nil ? nil : $0 }
+        return Downloaded(index: index, photo: photo, file: Kept(url: copy, version: version), caption: caption,
+                          date: photo.knownTakenDate ?? unconfirmed)
     }
 
     /// Writes what the server knows of a photo into the captions of the file downloaded: the title
     /// or caption a person wrote, the town (else region, else country) for the postmark, and the
     /// date when the server knows it.
-    private func prefillTexts(of item: Downloaded) {
+    private func prefillTexts(of item: Downloaded, in file: URL) {
         let photo = item.photo, locale = Localizer.shared.language.locale
         let country = photo.placeCountryCode.flatMap { locale.localizedString(forRegionCode: $0.uppercased()) }
             ?? (photo.placeCountryName.isEmpty ? nil : photo.placeCountryName)
-        captions.prefill(item.copy, caption: item.caption, place: photo.postmarkPlace ?? country, date: item.date.map(Self.wallClock))
+        captions.prefill(file, caption: item.caption, place: photo.postmarkPlace ?? country, date: item.date.map(Self.wallClock))
     }
 
     /// The server's local time (read as UTC so that it is never shifted) as the same clock time

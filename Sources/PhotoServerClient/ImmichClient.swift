@@ -2,12 +2,15 @@ import Foundation
 #if canImport(FoundationNetworking)
 import FoundationNetworking
 #endif
+import Synchronization
 
 /// The Immich REST API (/api), read only: the app never changes anything on the server.
 /// Authenticated by an API key sent as `x-api-key`; it needs only the permissions `permissions`.
 /// Versions 3 and 4 (checked against 3.4.3 and 4.0.1).
 public final class ImmichClient: PhotoServer {
     public let root: URL
+    /// Where the requests go: `root`, or where it redirects (see `connect`).
+    private let base: Mutex<URL>
     private let apiKey: String
     private let session: URLSession
     private let timeout: TimeInterval
@@ -22,6 +25,7 @@ public final class ImmichClient: PhotoServer {
 
     public init(root: URL, apiKey: String, session: URLSession = .shared, timeout: TimeInterval = 30) {
         self.root = root
+        base = Mutex(root)
         self.apiKey = apiKey
         self.session = session
         self.timeout = timeout
@@ -30,7 +34,7 @@ public final class ImmichClient: PhotoServer {
     // MARK: Requests
 
     private func request(_ path: String, _ query: [(String, String)] = [], body: Data? = nil, authenticated: Bool = true) -> URLRequest {
-        var components = URLComponents(url: root, resolvingAgainstBaseURL: false)!
+        var components = URLComponents(url: base.withLock { $0 }, resolvingAgainstBaseURL: false)!
         components.path = "/api/" + path
         if !query.isEmpty { components.queryItems = query.map { URLQueryItem(name: $0.0, value: $0.1) } }
         var request = URLRequest(url: components.url!, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: timeout)
@@ -56,10 +60,19 @@ public final class ImmichClient: PhotoServer {
     }
 
     /// The server's version, once it is one the app knows and the key was accepted.
+    /// The first request goes without the key and tells where the server really is: a proxy may
+    /// redirect http to https, and a redirected search would arrive without its question (POST
+    /// becomes GET). The key is never sent outside the local network.
     public func connect() async throws -> String {
         guard !apiKey.isEmpty else { throw PhotoServerError.noPassword }
         struct Version: Decodable { var major: Int, minor: Int, patch: Int }
-        let version = try await read(Version.self, request("server/version", authenticated: false))
+        base.withLock { $0 = root }
+        let (data, http) = try await ServerRequests.data(for: request("server/version", authenticated: false), in: session)
+        let version = try ServerRequests.decode(Version.self, data)
+        if let answered = http.url.flatMap({ PhotoServerAddress.normalized($0.absoluteString) }), answered != root {
+            guard PhotoServerAddress.isLocal(host: answered.host ?? "") else { throw PhotoServerError.notLocal }
+            base.withLock { $0 = answered }
+        }
         let text = "\(version.major).\(version.minor).\(version.patch)"
         guard version.major >= Self.oldestVersion else { throw PhotoServerError.tooOld(text) }
         // The version needs no key: the lightest request that does.
@@ -85,14 +98,19 @@ public final class ImmichClient: PhotoServer {
 
     public func allPhotos(album: String?, order: PhotoServerOrder,
                           received: (@Sendable ([ServerPhoto]) async -> Void)? = nil) async throws -> [ServerPhoto] {
-        var all: [ServerPhoto] = [], seen = Set<String>(), next: Int? = 1
+        var all: [ServerPhoto] = [], seen = Set<String>(), next: Int? = 1, reported = 0
         while let page = next {
             try Task.checkCancellation()
             let read = try await photos(album: album, order: order, page: page)
             for photo in read.photos where seen.insert(photo.uid).inserted { all.append(photo) }
             // Always forward, whatever the answer says.
             next = read.next.flatMap { $0 > page ? $0 : nil }
-            if next != nil, let received { await received(all) }
+            // The first pages one by one, then less and less often: showing tens of thousands of
+            // photos again at every page would take longer than reading them.
+            if next != nil, let received, all.count >= reported + reported / 4 {
+                reported = all.count
+                await received(all)
+            }
         }
         return all
     }
@@ -111,6 +129,10 @@ public final class ImmichClient: PhotoServer {
 
     public func libraryMark() async throws -> ServerLibraryMark {
         ServerLibraryMark(content: try await buckets().map { "\($0.timeBucket) \($0.count)" })
+    }
+
+    public func current(_ photo: ServerPhoto) async throws -> ServerPhoto {
+        try await read(Asset.self, request("assets/\(photo.uid)")).photo
     }
 
     public func personalCaption(of photo: ServerPhoto) async -> String? { Self.caption(from: photo.caption) }
@@ -234,6 +256,7 @@ public final class ImmichClient: PhotoServer {
         var thumbhash: String?
         var isFavorite: Bool?
         var isEdited: Bool?
+        var updatedAt: String?
         var exifInfo: Exif?
 
         var photo: ServerPhoto {
@@ -255,6 +278,7 @@ public final class ImmichClient: PhotoServer {
                                     takenSource: exifInfo?.make == nil && exifInfo?.model == nil ? ServerPhoto.unconfirmedSource : "meta",
                                     placeCity: exifInfo?.city ?? "", placeState: exifInfo?.state ?? "", files: edited ? [made] : [original, made])
             photo.placeCountryName = exifInfo?.country ?? ""
+            photo.revision = updatedAt ?? ""
             return photo
         }
     }

@@ -111,6 +111,9 @@ public protocol PhotoServer: AnyObject, Sendable {
     func newestPhotoDate(album: String) async throws -> Date?
     /// What the library holds now, in a few light requests: to notice photos added or removed.
     func libraryMark() async throws -> ServerLibraryMark
+    /// The photo as it is on the server now: the one on hand may have been read before it was
+    /// edited there (what prints, then, is another file).
+    func current(_ photo: ServerPhoto) async throws -> ServerPhoto
     /// The caption written for a photo by a person, if any.
     func personalCaption(of photo: ServerPhoto) async -> String?
     /// A picture of a photo or album cover (`ServerPhoto.hash`, `ServerAlbum.thumb`).

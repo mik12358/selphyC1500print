@@ -56,6 +56,7 @@ struct PhotoServerSettings: View {
                 if saved {
                     Button(tr("Forget")) { forget() }
                         .help(service.forgetHelp)
+                        .disabled(testing)
                 }
                 Button(tr("Test and Save")) { Task { await test() } }
                     .disabled(testing || address.isEmpty || (secret.isEmpty && !saved))
@@ -71,6 +72,8 @@ struct PhotoServerSettings: View {
         // A password pasted with a space or a line break around it is the same password.
         let typed = secret.trimmingCharacters(in: .whitespacesAndNewlines)
         let password = typed.isEmpty ? (library.appPassword ?? "") : typed
+        // What is saved is what was tested, not what is typed while the server answers.
+        let address = address
         testing = true
         result = nil
         let outcome = await PhotoServerLibrary.test(service, address: address, password: password)
@@ -85,8 +88,9 @@ struct PhotoServerSettings: View {
                 result = (service.notSaved(error.localizedDescription), false)
                 return
             }
-            if let root = PhotoServerAddress.normalized(address) { address = root.absoluteString }
-            settings.setAddress(address, of: service)
+            let saved = PhotoServerAddress.normalized(address)?.absoluteString ?? address
+            self.address = saved
+            settings.setAddress(saved, of: service)
             secret = ""
             result = (service.connected(version: version, albums: albums), true)
             library.connect()

@@ -143,6 +143,9 @@ public struct ServerPhoto: Codable, Equatable, Hashable, Sendable, Identifiable 
     /// The country's name, when the server gives that and not its code (Immich, in English).
     public var placeCountryName = ""
     public var files: [ServerFile]
+    /// Changes whenever the photo does on the server (Immich, whose photos can be edited; empty
+    /// for PhotoPrism, whose files' hashes tell).
+    public var revision = ""
 
     public var id: String { uid }
 
