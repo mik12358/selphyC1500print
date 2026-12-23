@@ -66,4 +66,4 @@ history: `CHANGELOG.md`; versions and releases: `Documentation/RELEASE.md`.
 - A refused network, permission or folder access is an answer, not an obstacle to get around.
 
 ## Open items (see the ROADMAP)
-- 1.0.0 released (2026-12-08) after the physical checks; 1.3.0 and 1.3.1 released (2026-12-19), 1.3.2 (2026-12-20, borderless Postcard really selected), 1.3.3 (2026-12-22, sturdier launch), 1.4.0 (2026-12-22, list reopened, frame colours, *Use PhotoPrism*, three languages). Next, in the owner's order: Immich, Card and L papers, AI enlargement last (see the ROADMAP).
+- 1.0.0 released (2026-12-08) after the physical checks; 1.3.0 and 1.3.1 released (2026-12-19), 1.3.2 (2026-12-20, borderless Postcard really selected), 1.3.3 (2026-12-22, sturdier launch), 1.4.0 (2026-12-22, list reopened, frame colours, *Use PhotoPrism*, three languages). Next, in the owner's order: Immich, Card and L papers (see the ROADMAP). AI enlargement is dropped for good (2026-12-23).
