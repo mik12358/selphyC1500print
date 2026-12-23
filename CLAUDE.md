@@ -54,6 +54,8 @@ history: `CHANGELOG.md`; versions and releases: `Documentation/RELEASE.md`.
 - Visual review: on every push of `next` the CI publishes the window snapshots (`WindowTests`)
   to the branch `ui-snapshots`. Look at them after UI changes:
   `git fetch origin +ui-snapshots:refs/remotes/origin/ui-snapshots && git archive origin/ui-snapshots | tar -x -C /tmp/snap`.
+  The README's and the site's pictures (`readme-*`) are rendered only by a run started by hand with
+  `-f readme_images=true`, which publishes to `ui-snapshots-review`.
 - Commit messages end with the attribution lines the session asks for (Co-Authored-By and the
   session link).
 

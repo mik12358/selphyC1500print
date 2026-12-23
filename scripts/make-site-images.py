@@ -3,8 +3,9 @@
 
     python3 scripts/make-site-images.py <window snapshots folder>
 
-The snapshots folder is the content of the branch `ui-snapshots` (see CLAUDE.md), which holds the
-window snapshots and the frame sheets (readme-frame-*.jpg) rendered by the CI on macOS.
+The snapshots folder is the content of the branch `ui-snapshots-review` after a run of the
+workflow "macOS build" started by hand with "readme_images" ticked: it holds the window snapshots
+and the frame sheets (readme-frame-*.jpg) rendered by the CI on macOS.
 
 What it writes in docs/images:
 - proof-<photo>-without.jpg / -with.jpg: the predicted print of each test picture without and with

@@ -59,6 +59,11 @@ every release's notes.
   workflow's `WINDOW_TESTS`; each job checks that every test it owns ran exactly once, so no test
   can be lost between the two. Timings and model checks printed by the tests are collected through
   `SELPHY_TEST_DIAGNOSTICS` into the summary annotation.
+- The pictures of the README and the showcase site (the `readme-*` screenshots and one sheet of
+  every frame) are not rendered on every run: they take about two minutes and change rarely. To
+  make them, run the workflow by hand with "readme_images" ticked; they go, with the other
+  snapshots, to the branch `ui-snapshots-review`, where `scripts/make-readme-frames.py` and
+  `scripts/make-site-images.py` take them from.
 - The very large image tests (preview, full-screen layers and export of a camera-size photo) run
   at 2400 × 1600 in `test`: the same full-resolution path for a sixth of the work. At full size,
   6000 × 4000 (24 MP), they run in `large-images` before every release, even when the release

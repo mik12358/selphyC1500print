@@ -1,5 +1,5 @@
 # The README's gallery of frames (Documentation/images/frames.jpg), put together from the sheets
-# that the window snapshots render (readme-frame-*.jpg, WindowTests): python3 scripts/make-readme-frames.py <snapshots folder> <out.jpg>
+# that the window snapshots render (readme-frame-*.jpg, WindowTests; CI run by hand with "readme_images"): python3 scripts/make-readme-frames.py <snapshots folder> <out.jpg>
 import sys, random
 from PIL import Image, ImageFilter, ImageDraw
 src, out = sys.argv[1], sys.argv[2]

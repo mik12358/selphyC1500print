@@ -334,7 +334,9 @@ final class WindowTests: XCTestCase {
 
         // The README's screenshots: the dark theme, with the two portraits and the landscape of the
         // validation assistant's test pictures (free licences, see Packaging/TestPhotos/CREDITS.md).
-        let examples = [PhotoRole.landscape, .portraitFlowers, .portraitLeaves].compactMap { BuiltInTestPhotos.url(for: $0) }
+        // Only when asked for (they take about two minutes): "readme_images" in the workflow.
+        let examples = ProcessInfo.processInfo.environment["SELPHY_README_IMAGES"] == "1"
+            ? [PhotoRole.landscape, .portraitFlowers, .portraitLeaves].compactMap { BuiltInTestPhotos.url(for: $0) } : []
         if examples.count == 3 {
             settings.theme = .dark
             UserDefaults.standard.set(true, forKey: "sidebarVisible")

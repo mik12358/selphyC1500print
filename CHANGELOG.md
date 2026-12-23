@@ -5,6 +5,11 @@ checklist in `Documentation/RELEASE.md` is fully ticked.
 
 ## [Unreleased]
 
+### Maintenance
+- CI: the pictures of the README and the showcase site are rendered only when asked for
+  ("readme_images" when the workflow is started by hand), not on every run: about two minutes
+  less. No test and no design review snapshot was removed.
+
 ## [1.4.0] - 2026-12-22
 Your list of photos is there again when the app opens, frames print in the colours you see, PhotoPrism only if you use it, and German, French and Spanish.
 

@@ -24,6 +24,10 @@ on:
         description: 'Publish a GitHub release (tag v<version from Packaging/Info.plist>) from this commit'
         type: boolean
         default: false
+      readme_images:
+        description: 'Also render the pictures of the README and the showcase site (to the branch ui-snapshots-review)'
+        type: boolean
+        default: false
 
 env:
   # The test classes that open windows: run one after another in the job "windows"; every other
@@ -306,6 +310,9 @@ jobs:
       - name: Render window snapshots (for design review; never fails the build)
         if: ${{ !cancelled() && (github.ref == 'refs/heads/next' || github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && !inputs.release)) }}
         continue-on-error: true
+        env:
+          # The pictures of the README and the site take about two minutes: only when asked for.
+          SELPHY_README_IMAGES: ${{ inputs.readme_images && '1' || '' }}
         run: |
           mkdir -p "$RUNNER_TEMP/snapshots"
           SELPHY_SNAPSHOT_DIR="$RUNNER_TEMP/snapshots" swift test --skip-build --filter WindowTests/testRenderWindowSnapshots > "$RUNNER_TEMP/snap.log" 2>&1 || true
@@ -321,8 +328,8 @@ jobs:
       - name: Publish window snapshots to the ui-snapshots branch (design review of next)
         # The artifact storage is not reachable from every review environment; the branch is.
         # One commit, replaced on every push of next: the branch never grows. A check started by
-        # hand on another branch publishes to ui-snapshots-review instead (feature branches).
-        if: ${{ !cancelled() && ((github.event_name == 'push' && github.ref == 'refs/heads/next') || (github.event_name == 'workflow_dispatch' && !inputs.release && github.ref != 'refs/heads/next')) }}
+        # hand on another branch, or with "readme_images" on any, publishes to ui-snapshots-review.
+        if: ${{ !cancelled() && ((github.event_name == 'push' && github.ref == 'refs/heads/next') || (github.event_name == 'workflow_dispatch' && !inputs.release && (github.ref != 'refs/heads/next' || inputs.readme_images))) }}
         continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
