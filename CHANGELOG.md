@@ -3,7 +3,8 @@
 Versioning: `0.0.x` pre-releases while verification is incomplete; `1.0.0` only once the
 checklist in `Documentation/RELEASE.md` is fully ticked.
 
-## [Unreleased]
+## [2.0.0] - 2026-12-24
+Borderless prints come out as the preview shows, the Postcard can be printed with a border too, dot for dot, and photos can come from your own Immich server (experimental).
 
 ### Added
 - **Photos from Immich (experimental)**: the app browses your own Immich server (version 3 or
