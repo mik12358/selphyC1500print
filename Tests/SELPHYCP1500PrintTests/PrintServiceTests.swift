@@ -199,15 +199,19 @@ final class PrintServiceTests: XCTestCase {
         XCTAssertEqual(paper.width, info.paperSize.width, accuracy: 0.01)
         XCTAssertEqual(paper.height, info.paperSize.height, accuracy: 0.01)
         let width = Int((paper.width * k).rounded(.up)), height = Int((paper.height * k).rounded(.up))
-        let context = try XCTUnwrap(CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
-                                              space: PrintRaster.outputSpace, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue))
-        context.setFillColor(CGColor(gray: 1, alpha: 1))
-        context.fill(CGRect(x: 0, y: 0, width: width, height: height))
-        context.interpolationQuality = .none
-        context.translateBy(x: 0, y: CGFloat(height) - paper.height * k)
-        context.scaleBy(x: k, y: k)
-        context.drawPDFPage(page)
-        let dots = try XCTUnwrap(context.data).assumingMemoryBound(to: UInt8.self)
+        // The dots are kept here, not in the context's own memory, which goes with it after its last use.
+        var dots = [UInt8](repeating: 255, count: width * height * 4)
+        try dots.withUnsafeMutableBytes { raw in
+            let context = try XCTUnwrap(CGContext(
+                data: raw.baseAddress, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
+                space: PrintRaster.outputSpace, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue | CGBitmapInfo.byteOrder32Big.rawValue))
+            context.setFillColor(CGColor(gray: 1, alpha: 1))
+            context.fill(CGRect(x: 0, y: 0, width: width, height: height))
+            context.interpolationQuality = .none
+            context.translateBy(x: 0, y: CGFloat(height) - paper.height * k)
+            context.scaleBy(x: k, y: k)
+            context.drawPDFPage(page)
+        }
         var differing = 0, largest = 0, columns = (Int.max, 0), rows = (Int.max, 0)
         for y in 1..<(area.height - 1) {
             for x in 1..<(area.width - 1) {
@@ -217,26 +221,6 @@ final class PrintServiceTests: XCTestCase {
                 largest = max(largest, difference)
                 columns = (min(columns.0, x), max(columns.1, x))
                 rows = (min(rows.0, y), max(rows.1, y))
-            }
-        }
-        if differing > 0 {   // DIAGNOSTIC, temporary
-            func value(_ x: Int, _ y: Int) -> Int { Int(dots[((area.y + y) * width + area.x + x) * 4]) }
-            var byColumn: [Int: Int] = [:], byRow: [Int: Int] = [:], values: [Int: Int] = [:]
-            for y in 1..<(area.height - 1) { for x in 1..<(area.width - 1) where value(x, y) != Int(lines.pixels[(y * area.width + x) * 4]) {
-                values[value(x, y), default: 0] += 1
-                if y < area.height / 2 { byColumn[x, default: 0] += 1 } else { byRow[y, default: 0] += 1 }
-            } }
-            print("DIAG media", page.getBoxRect(.mediaBox), "crop", page.getBoxRect(.cropBox), "paper", info.paperSize, "imageable", info.imageablePageBounds, "ctx", width, height)
-            print("DIAG columns", byColumn.count, byColumn.sorted { $0.key < $1.key }.prefix(60).map { "\($0.key):\($0.value)" })
-            print("DIAG rows", byRow.count, byRow.sorted { $0.key < $1.key }.prefix(60).map { "\($0.key):\($0.value)" })
-            print("DIAG values", values.sorted { $0.value > $1.value }.prefix(12).map { "\($0.key):\($0.value)" })
-            for (x, y) in [(1, 1), (500, 1), (1100, 1), (1, 400), (500, 400), (1, 1000), (500, 1000), (1, 1640), (1100, 1640)] {
-                print("DIAG at", x, y, "across", (0..<8).map { value(x + $0, y) }, "down", (0..<8).map { value(x, y + $0) })
-            }
-            var stream: CGPDFStreamRef?
-            if let dictionary = page.dictionary, CGPDFDictionaryGetStream(dictionary, "Contents", &stream), let stream {
-                var format = CGPDFDataFormat.raw
-                if let data = CGPDFStreamCopyData(stream, &format) as Data? { print("DIAG contents", String(decoding: data.prefix(900), as: UTF8.self).replacingOccurrences(of: "\n", with: " | ")) }
             }
         }
         XCTAssertEqual(differing, 0, "the job resamples or moves the sheet: by up to \(largest), columns \(columns), rows \(rows)")
