@@ -706,7 +706,7 @@ struct ContentView: View {
         let target = printService.sheetTarget(remembered: settings.printChoice, withBorder: withBorder)
         // The record of each sheet is made now, with the settings of the copies on hand.
         let made = sheets.map { places in
-            record(title: "", files: places.compactMap { $0 }, printer: target.printer, paper: target.paper, withBorder: withBorder, area: target.area,
+            record(title: "", files: places.compactMap { $0 }, printer: target.printer, paper: target.paper, withBorder: target.withBorder, area: target.area,
                    state: .queued, sent: nil)
         }
         isQueueing = true

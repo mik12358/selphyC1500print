@@ -176,6 +176,31 @@ final class PhotoPrismLibraryTests: XCTestCase {
         XCTAssertEqual(library.photos.count, 5)
     }
 
+    /// A quiet reading that fails is done again at the next look, although nothing else changed since.
+    func testAQuietReadingThatFailedIsTriedAgain() async throws {
+        let (library, _, _) = try makeLibrary()
+        library.connect()
+        await wait { library.connection != .connecting && library.datesRead == nil && !library.isLoadingPhotos }
+        library.browse = .album("a-trip")
+        await wait { !library.isLoadingPhotos }
+        XCTAssertEqual(library.photos.count, 2)
+        FakePhotoPrism.change {
+            FakePhotoPrism.members["a-trip"]?.append("p-heic")
+            FakePhotoPrism.albums[0]["PhotoCount"] = 3
+            FakePhotoPrism.albums[0]["UpdatedAt"] = "2026-12-19T08:00:00Z"
+            FakePhotoPrism.photosFail = true
+        }
+        library.checkForChanges()
+        await wait { !library.isChecking && library.photosAreStale }
+        XCTAssertEqual(library.photos.count, 2, "what is on screen stays")
+        XCTAssertNil(library.photosError)
+        FakePhotoPrism.change { FakePhotoPrism.photosFail = false }
+        library.checkForChanges()
+        await wait { !library.isChecking && library.photos.count == 3 }
+        XCTAssertEqual(library.photos.count, 3)
+        XCTAssertFalse(library.photosAreStale)
+    }
+
     func testWhatPhotoPrismKnowsFillsTheCaptionsPlacesAndDates() async throws {
         let captions = PhotoCaptions()
         let (library, _, _) = try makeLibrary(captions: captions)

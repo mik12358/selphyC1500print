@@ -25,6 +25,10 @@ extension ValidationModel {
         return papers.count == 1 ? papers[0].paper : PrinterSetup.borderlessPostcard
     }
 
+    /// The session goes on with the Postcard with a border: it must be asked for, or the borderless
+    /// one would be proposed again for every sheet.
+    var sessionHasBorder: Bool { PrinterSetup.isBorderedPostcard(PrinterSetup.canonicalPaper(sessionPaper)) }
+
     /// The known papers of the printed sheets, each with its sheets in code order.
     var papersUsed: [(paper: String, codes: [String])] {
         var byPaper: [String: [String]] = [:]
@@ -154,7 +158,7 @@ extension ValidationModel {
             }
             // The sheets are made at the size of the borderless Postcard: "fit" prints them dot for dot.
             let outcome = await printService.print(files: [file], fit: .fit, remembered: remembered, showsPanel: first,
-                                                   compensatesEnlargement: false, in: NSApp.keyWindow)
+                                                   compensatesEnlargement: false, withBorder: sessionHasBorder, in: NSApp.keyWindow)
             if let last = outcome.sent.last { settings.printChoice = PrintChoice(printer: last.printer, paper: last.paper) }
             guard case .sent(let sheets) = outcome, let sheet = sheets.first else {
                 if case .failed(let error, _) = outcome { errorMessage = error.localizedDescription } else { message = tr("Printing cancelled.") }

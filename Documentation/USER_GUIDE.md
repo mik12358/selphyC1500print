@@ -310,6 +310,8 @@ landscape picture is turned a quarter turn without resampling. macOS then has no
 or convert.
 A photo is never stretched: *Fit the whole image* (default) leaves white margins where its
 proportions differ from the paper's; *Fill the paper* covers the sheet by cropping the edges.
+A 2:3 photo, as most cameras take them, is slightly longer than the paper: borderless, *Fit the whole
+image* leaves about 0.7 mm of white along its long sides, and *Fill the paper* leaves none.
 With *Fill the paper*, drag the photo in the **Postcard layout** view to choose which part stays
 on the sheet (the dimmed part is cut off); **Centre** puts the crop back in the middle. Only the
 crop moves: the photo keeps its size and proportions. The position is kept for each photo until
