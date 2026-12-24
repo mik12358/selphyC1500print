@@ -79,7 +79,7 @@ final class FakeImmich: URLProtocol {
     }
 
     /// URLSession hands a request's body to a URLProtocol as a stream.
-    private static func body(of request: URLRequest) -> [String: Any] {
+    static func body(of request: URLRequest) -> [String: Any] {
         var data = request.httpBody ?? Data()
         if let stream = request.httpBodyStream {
             stream.open()

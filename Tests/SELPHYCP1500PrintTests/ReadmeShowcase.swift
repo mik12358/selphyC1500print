@@ -131,7 +131,7 @@ final class ShowcasePhotoPrism: URLProtocol {
     }
 
     /// The part of the test picture a photo shows, as a JPEG: square for the tiles, 3:2 otherwise.
-    private static func thumbnail(_ shot: Shot, square: Bool) -> Data? {
+    fileprivate static func thumbnail(_ shot: Shot, square: Bool) -> Data? {
         let key = "\(shot.uid)-\(square)"
         if let data = rendered[key] { return data }
         if pictures[shot.role] == nil, let url = BuiltInTestPhotos.url(for: shot.role),
@@ -158,6 +158,88 @@ final class ShowcasePhotoPrism: URLProtocol {
         guard CGImageDestinationFinalize(destination) else { return nil }
         rendered[key] = data as Data
         return data as Data
+    }
+}
+
+/// A stand-in Immich for the README's screenshot of the Immich sidebar: the photos of
+/// `ShowcasePhotoPrism` in albums of its own, one of them edited in Immich. Read only, like
+/// `FakeImmich`, whose answers were checked against the real server.
+final class ShowcaseImmich: URLProtocol {
+    static let key = "showcase-key"
+    static let address = "http://192.168.1.20:2283"
+    static let edited = "l3"
+    /// The photos the screenshot shows marked.
+    static let marked = ["f1", "l3"]
+
+    static let albums: [ShowcasePhotoPrism.Album] = [
+        .init(uid: "i-market", title: "Farmers' market", shots: ["m1", "m2", "m3", "m4"]),
+        .init(uid: "i-garden", title: "In the garden", shots: ["p1", "p2", "p3", "f2"]),
+        .init(uid: "i-tuscany", title: "Summer in Tuscany", shots: ["l1", "l2", "l3", "l4"]),
+        .init(uid: "i-party", title: "Birthday party", shots: ["f1", "f3"])
+    ]
+
+    static func session() -> URLSession {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [ShowcaseImmich.self]
+        return URLSession(configuration: configuration)
+    }
+
+    override class func canInit(with request: URLRequest) -> Bool { true }
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+    override func stopLoading() {}
+
+    override func startLoading() {
+        // The pictures are made and kept by ShowcasePhotoPrism, under its lock.
+        let (status, body, type) = ShowcasePhotoPrism.lock.withLock { Self.answer(request) }
+        let response = HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: "HTTP/1.1", headerFields: ["Content-Type": type])!
+        client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+        client?.urlProtocol(self, didLoad: body)
+        client?.urlProtocolDidFinishLoading(self)
+    }
+
+    private static func json(_ object: Any, status: Int = 200) -> (Int, Data, String) {
+        (status, try! JSONSerialization.data(withJSONObject: object), "application/json")
+    }
+
+    private static func taken(_ uid: String) -> String { ShowcasePhotoPrism.shots.first { $0.uid == uid }?.taken ?? "" }
+
+    private static func asset(_ shot: ShowcasePhotoPrism.Shot) -> [String: Any] {
+        ["id": shot.uid, "originalFileName": shot.name, "localDateTime": shot.taken, "width": 6000, "height": 4000,
+         "isEdited": shot.uid == edited, "thumbhash": "", "type": "IMAGE", "isFavorite": false, "visibility": "timeline",
+         "updatedAt": shot.taken, "exifInfo": ["description": "", "fileSizeInByte": 8_000_000, "make": "Canon"] as [String: Any]]
+    }
+
+    private static func answer(_ request: URLRequest) -> (Int, Data, String) {
+        let path = URLComponents(url: request.url!, resolvingAgainstBaseURL: false)!.path
+        if path == "/api/server/ping" { return json(["res": "pong"]) }
+        if path == "/api/server/version" { return json(["major": 4, "minor": 0, "patch": 1]) }
+        guard request.value(forHTTPHeaderField: "x-api-key") == key else { return json(["message": "Invalid API key"], status: 401) }
+        let shots = ShowcasePhotoPrism.shots
+        switch path {
+        case "/api/albums":
+            return json(albums.map { album in
+                ["id": album.uid, "albumName": album.title, "albumThumbnailAssetId": album.shots[0], "assetCount": album.shots.count,
+                 "endDate": album.shots.map(taken).max() ?? "", "updatedAt": "2026-12-18T19:03:27.000Z"] as [String: Any]
+            })
+        case "/api/timeline/buckets":
+            let months = Dictionary(grouping: shots) { String($0.taken.prefix(7)) }
+            return json(months.sorted { $0.key > $1.key }.map { ["timeBucket": $0.key + "-01", "count": $0.value.count] as [String: Any] })
+        case "/api/search/metadata":
+            let search = FakeImmich.body(of: request)
+            var found = shots
+            if let album = (search["albumIds"] as? [String])?.first {
+                let uids = albums.first { $0.uid == album }?.shots ?? []
+                found = shots.filter { uids.contains($0.uid) }
+            }
+            let oldest = search["order"] as? String == "asc"
+            found.sort { oldest ? $0.taken < $1.taken : $0.taken > $1.taken }
+            return json(["assets": ["count": found.count, "items": found.map(asset), "nextPage": NSNull()] as [String: Any]])
+        default:
+            let parts = path.split(separator: "/").map(String.init)      // api, assets, id, thumbnail
+            guard parts.count == 4, parts[1] == "assets", parts[3] == "thumbnail", let shot = shots.first(where: { $0.uid == parts[2] }),
+                  let data = ShowcasePhotoPrism.thumbnail(shot, square: false) else { return json(["message": "Not found"], status: 404) }
+            return (200, data, "image/jpeg")
+        }
     }
 }
 

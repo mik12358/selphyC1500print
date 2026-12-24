@@ -363,28 +363,55 @@ final class WindowTests: XCTestCase {
             readmeStatistics.selected = examples[0]
             try snapshot(StatisticsView().environment(settings).environment(readmeStatistics),
                          size: CGSize(width: 1100, height: 780), name: "readme-4-statistics-dark", dark: true, wait: 12, to: out)
-            // PhotoPrism in the sidebar (1.3): a stand-in server whose photos are parts of the same
-            // test pictures, three of them marked for printing.
-            let showcaseFolder = try makeFolder()
-            defer { try? FileManager.default.removeItem(at: showcaseFolder) }
+            // A photo server in the sidebar: PhotoPrism (1.3) and Immich, stand-in servers whose
+            // photos are parts of the same test pictures, some of them marked for printing. In the
+            // dark theme like the others, and in the neutral grey one, where these pictures (drawn
+            // without the window's own vibrancy) keep the names in the sidebar readable.
+            func server(_ library: PhotoServerLibrary, marked: [String], source: SidebarSource, name: String) throws {
+                library.connect()
+                let loaded = Date().addingTimeInterval(15)
+                while Date() < loaded, library.photos.count < ShowcasePhotoPrism.shots.count {
+                    RunLoop.current.run(until: Date().addingTimeInterval(0.1))
+                }
+                XCTAssertEqual(library.photos.count, ShowcasePhotoPrism.shots.count, name)
+                for uid in marked {
+                    if let photo = library.photos.first(where: { $0.uid == uid }) { library.toggleMark(photo) }
+                }
+                UserDefaults.standard.set(source.rawValue, forKey: "sidebarSource")
+                defer { UserDefaults.standard.removeObject(forKey: "sidebarSource") }
+                for (theme, suffix) in [(AppTheme.dark, "dark"), (.neutralGrey, "grey")] {
+                    settings.theme = theme
+                    try snapshot(ContentView().environment(settings).environment(PhotoSelection()).environment(PhotoServers(settings: settings, library)),
+                                 size: size, name: "\(name)-\(suffix)", dark: true, wait: 8, to: out)
+                }
+                settings.theme = .dark
+            }
+            let photoPrismFolder = try makeFolder(), immichFolder = try makeFolder()
+            defer {
+                try? FileManager.default.removeItem(at: photoPrismFolder)
+                try? FileManager.default.removeItem(at: immichFolder)
+            }
             settings.usePhotoPrism = true
             settings.photoPrismAddress = ShowcasePhotoPrism.address
-            let showcase = PhotoServerLibrary(service: .photoPrism, settings: settings, secrets: MemorySecrets(ShowcasePhotoPrism.password),
-                                             session: ShowcasePhotoPrism.session(), cacheFolder: showcaseFolder)
-            showcase.connect()
-            let loaded = Date().addingTimeInterval(15)
-            while Date() < loaded, showcase.photos.count < ShowcasePhotoPrism.shots.count {
-                RunLoop.current.run(until: Date().addingTimeInterval(0.1))
-            }
-            for uid in ShowcasePhotoPrism.marked {
-                if let photo = showcase.photos.first(where: { $0.uid == uid }) { showcase.toggleMark(photo) }
-            }
-            UserDefaults.standard.set(SidebarSource.photoPrism.rawValue, forKey: "sidebarSource")
-            try snapshot(ContentView().environment(settings).environment(PhotoSelection()).environment(PhotoServers(settings: settings, showcase)), size: size,
-                         name: "readme-5-photoprism-dark", dark: true, wait: 8, to: out)
-            UserDefaults.standard.removeObject(forKey: "sidebarSource")
+            try server(PhotoServerLibrary(service: .photoPrism, settings: settings, secrets: MemorySecrets(ShowcasePhotoPrism.password),
+                                          session: ShowcasePhotoPrism.session(), cacheFolder: photoPrismFolder),
+                       marked: ShowcasePhotoPrism.marked, source: .photoPrism, name: "readme-5-photoprism")
             settings.photoPrismAddress = ""
             settings.usePhotoPrism = false
+            settings.useImmich = true
+            settings.immichAddress = ShowcaseImmich.address
+            settings.immichNewestFirst = false
+            try server(PhotoServerLibrary(service: .immich, settings: settings, secrets: MemorySecrets(ShowcaseImmich.key),
+                                          session: ShowcaseImmich.session(), cacheFolder: immichFolder),
+                       marked: ShowcaseImmich.marked, source: .immich, name: "readme-6-immich")
+            settings.immichAddress = ""
+            settings.useImmich = false
+            settings.immichNewestFirst = true
+            // The main window in the default theme, with its sidebar readable.
+            settings.theme = .neutralGrey
+            try snapshot(ContentView(initialPhotos: examples).environment(settings).environment(selection), size: size,
+                         name: "readme-1-main-grey", dark: true, wait: 10, to: out)
+            settings.theme = .dark
             try ReadmeFrames.render(to: out)
             settings.theme = .neutralGrey
         }
