@@ -5,8 +5,9 @@
 The SELPHY reads every photo as plain sRGB and applies its own fixed colour processing: skies,
 greens and skin tones come out different from what you see on screen. SELPHY CP1500 Print uses
 the printer's own ICC profile, measured by Farbenwerk, to pre-correct each photo for that
-processing, shows you on screen what the print will look like, and sends it to the printer
-at the printer's native 300 dpi, without rescaling or converting it again.
+processing, shows you on screen what the print will look like, and prepares each sheet at the
+printer's native 300 dpi, borderless or with a white border, so that macOS has nothing left to
+rescale or convert.
 
 [**Download the latest version**](https://github.com/mik12358/selphyC1500print/releases) ·
 [Website](https://mik12358.github.io/selphyC1500print/) ·
@@ -26,8 +27,8 @@ The app is free. If it gives you better prints, a coffee helps keep it going. �
 - **See the print before you print.** A soft proof shows the expected print without and with
   the correction, side by side or full screen, on a neutral grey; maps show where the colours still
   differ, which shadows the printer cannot reach and which colours it makes duller.
-- **Sharp, undistorted prints, and no blurry surprises.** Each sheet is sent as the printer's own
-  300 dpi raster. A photo is resized at most once, and its proportions never change. Before you
+- **Sharp, undistorted prints, and no blurry surprises.** The app makes each sheet at the printer's
+  own 300 dpi, resizing a photo at most once and never changing its proportions. Before you
   print, the app tells you how sharp each photo will be on its place on the sheet, and marks
   *Low resolution* the ones that would be enlarged too much.
 - **Photos from other apps and from the iPhone.** Send them from the Share menu of Photos, the
@@ -40,6 +41,9 @@ The app is free. If it gives you better prints, a coffee helps keep it going. �
   originals for you, with their title or description, place and date already written in the captions
   and the postmark. A green printer icon shows the photos you have already printed, new photos and
   albums show up by themselves, and nothing on the server is ever changed.
+- **Borderless, or with a white border.** Borderless, the SELPHY enlarges the sheet and cuts off
+  what goes past the paper: the app makes up for it, so that the borders and the crop come out as
+  you see them. With a border, the printer enlarges nothing and prints dot for dot.
 - **One, two or four photos per sheet.** Drag them to the place you want; empty places stay white,
   and the white border between them is yours to choose.
 - **Repeat each photo.** One switch, and every photo gets a sheet of its own with two or four
@@ -106,26 +110,47 @@ step by step in the [user guide](Documentation/USER_GUIDE.md).
 
 ## Printing
 
-The app prepares each sheet as the printer's own 300 dpi raster, already placed on the paper:
-the print dialog only has to send it as it is.
+The app prepares each sheet at 300 dpi, already placed on the paper: the print dialog only has to
+send it as it is.
+
+### Borderless or with a border
+
+Choose in the inspector, under **Printing > Paper on the SELPHY**. The paper in the cassette is the
+same Postcard.
+
+| | Postcard (borderless), the default | Postcard (with border) |
+|---|---|---|
+| Printed area | the whole paper, 100 × 148 mm | about 89 × 132 mm, in the middle |
+| White border | none, or the one you choose | about 5.5 mm at the sides, 8 mm above and below |
+| What the printer does | enlarges the sheet by about 7% and cuts off what goes past the paper | prints it dot for dot |
+| What the app does | makes the sheet smaller, to cancel the enlargement | puts the sheet in the middle of the paper |
+| Choose it for | photos as large as possible, up to the edge | a white frame, and no resizing by the printer |
+
+**How the compensation works.** To leave no white at the edges, the SELPHY enlarges a borderless
+sheet by about 7% and cuts off what falls outside the paper. Left alone, it takes away the white
+borders and the edges of the photo. The app prepares the sheet smaller by as much, so that after the
+enlargement everything is back in its place. It is not perfect: the paper can shift by about 1 mm
+from one print to the next.
+
+### In the print dialog and on the printer
 
 - **On the printer**: switch **Image Optimize** off (Setup > Print settings). It returns to on
   when the printer switches off, so consider setting Auto power off to Off.
-- **Printer and paper**: keep the **Canon SELPHY CP1500** and the **borderless Postcard
-  (100 × 148 mm)** that the app proposes. The print dialog of macOS 27 does not show the paper
-  chosen, so the app always proposes the borderless Postcard on the SELPHY, even if the Postcard
-  with a border was used last time.
+- **Printer and paper**: keep the **Canon SELPHY CP1500** and the **Postcard (100 × 148 mm)** that
+  the app proposes, borderless or with a border as you chose in the inspector. Choose it there and
+  not in the dialog: the print dialog of macOS 27 does not show the paper chosen.
+- **The preview in the dialog** shows a borderless sheet as it is sent, before the enlargement: its
+  white borders look wider than they will be on paper. The *Postcard layout* view of the app shows
+  the sheet as it comes out.
 - **Paper Handling > Scale to fit paper size: off.** This is what made a sheet of four photos
   come out enlarged by 5% and off-centre in 1.2.5. The app turns it off before every print; if it
   is turned on in the dialog, the app turns it off again when printing begins and warns in the
-  status line. To print borderless you do not need it: the Postcard proposed is already borderless.
+  status line. You do not need it to print borderless: the choice is in the inspector.
 - **Layout**: one page per sheet, border *None*. No colour options: the colours are already
   corrected for the printer.
 - **Two or four photos per sheet**: the white border at the edge of the sheet stays at least
-  2 mm (the default). The SELPHY prints borderless by enlarging the sheet past the paper: the app
-  makes up for it, but the paper shifts by about 1 mm from print to print. In the preview of the
-  macOS print dialog the white borders look wider than they will be on paper.
-- **Postcard with a border** (inspector, *Paper on the SELPHY*): a trial; borderless is the default.
+  2 mm (the default), because the paper shifts a little from print to print. With a border it is
+  added to the white the printer leaves.
 
 The [user guide](Documentation/USER_GUIDE.md) (*5. Printing*) has the details, the print queue and
 the history.
@@ -135,6 +160,9 @@ the history.
 - **Checked on real prints.** Corrected and uncorrected prints were measured with a scanner: the
   correction brings the colours closer to the photo. The preview remains the profile's prediction,
   not a print proof. The evidence is in the [roadmap](Documentation/ROADMAP.md) (track P).
+- The enlargement of borderless sheets and the position of those with a border were measured on test
+  sheets, printed on one CP1500 and scanned. Another printer may differ by a fraction of a
+  millimetre.
 - For the best results, give the app the photo as it leaves your editor (16 bits, profile
   embedded), judge colours on a calibrated display, and print from the app rather than from
   the saved copies. More tips in [How it works](Documentation/HOW_IT_WORKS.md).

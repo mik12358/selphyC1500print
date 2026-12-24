@@ -42,7 +42,7 @@ drawn at random and kept in the key. Both halves come out of the same ribbon pan
 paper, so only the correction differs, and they are judged side by side. 5 sheets. Total 10. The
 original half is the original converted to sRGB, as printing the original file does; the
 corrected half is the corrected copy unchanged. The sheet is the borderless Postcard in printer
-dots (1181 x 1748), so it is printed without any further scaling. The app includes a set made for this (`Packaging/TestPhotos`, sources and licences in its `CREDITS.md`):
+dots (1181 x 1748), so the app and macOS do not scale it (the printer enlarges it, see *Native raster*: both halves alike). The app includes a set made for this (`Packaging/TestPhotos`, sources and licences in its `CREDITS.md`):
 
 | Picture | What it shows on the print |
 |---|---|
@@ -75,7 +75,10 @@ The pattern's neutral ramp, wedge and shadow steps settle the open question on n
 3. **Native raster.** Confirmed on the owner's CP1500 (firmware 1.0.7.0 / 1.39, AirPrint printer
    attributes, December 2026): 300 dpi only, 8-bit sRGB raster (URF / PWG) or JPEG, Postcard
    100 x 148 mm with a border (2.5 mm sides, 3.7 mm top and bottom) or borderless; the borderless
-   Postcard is **1181 x 1748** dots, the chart's size. The app prints dot for dot (PrintRaster);
+   Postcard is **1181 x 1748** dots, the chart's size. The app sends the chart dot for dot (PrintRaster),
+   but the printer enlarges every borderless sheet by about 7% and cuts off what goes past the paper
+   (measured on 2026-12-24). The validation sheets are sent as they are, without the app's
+   compensation: the analysis finds the chart by its corner marks, so its size does not matter;
    from another application, do not let macOS/AirPrint rescale, and record it if it must.
 4. **Files from the app** (release 0.0.1 or later): load the chart and the photographs, output
    PNG, generate and save the corrected copies: once with Perceptual (V1) and once with
@@ -88,7 +91,7 @@ The pattern's neutral ramp, wedge and shadow steps settle the open question on n
 - **Print route.** The CP1500 has no macOS driver: it is added in System Settings > Printers & Scanners
   (USB or Wi-Fi) and prints through AirPrint (Canon's macOS guide, see Sources). Print the sheets from the
   app's assistant (Print session > Print the sheets): it uses the app's own print path, borderless Postcard,
-  one dot per printer dot, so what is measured is what the app prints. Record the dialog options.
+  sent dot for dot, so what is measured is what the app prints. Record the dialog options.
 - **Image Optimize** is a setting *on the printer*: Setup > Print settings > Image Optimize (Canon: it "automatically
   corrects brightness and contrast to suit each image", On by default). Canon states that these settings return to
   default when the printer is switched off, so: set Printer Setup > Auto power off to Off, switch Image Optimize to Off, and

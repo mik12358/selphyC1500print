@@ -173,6 +173,20 @@ nav .links a:hover { color: var(--text); text-decoration: none; }
 .ppi .badge.warn { background: #ff9f0a; color: #1a1204; }
 .ppi figcaption { font-size: 14px; color: var(--muted); margin-top: 10px; }
 
+/* Borderless and with a border: drawn to scale, 1 mm = --mm */
+.papers { --mm: 2px; display: flex; gap: 40px; justify-content: center; flex-wrap: wrap; }
+.papers figure { margin: 0; width: calc(113 * var(--mm)); }
+.papers .stage { position: relative; height: calc(163 * var(--mm)); }
+.papers .stage > div { position: absolute; }
+.papers .spill { left: calc(3 * var(--mm)); top: calc(2 * var(--mm)); width: calc(107 * var(--mm)); height: calc(159 * var(--mm)); border: 1.5px dashed var(--accent); border-radius: 3px; background: center / cover no-repeat; }
+.papers .spill::before { content: ""; position: absolute; inset: 0; background: rgba(22, 22, 23, 0.72); }
+.papers .paper { left: calc(6.5 * var(--mm)); top: calc(7.5 * var(--mm)); width: calc(100 * var(--mm)); height: calc(148 * var(--mm)); background: #fff; box-shadow: 0 18px 40px rgba(0, 0, 0, 0.5); overflow: hidden; }
+.papers .paper div { position: absolute; background: center / cover no-repeat; }
+.papers .full div { inset: 0; }
+.papers .bordered div { inset: calc(8 * var(--mm)) calc(5.5 * var(--mm)); }
+.papers figcaption { text-align: center; font-size: 14px; color: var(--muted); margin-top: 14px; }
+.papers figcaption strong { display: block; color: var(--text); font-size: 16px; }
+
 /* Sheets illustration */
 .sheets { display: flex; gap: 26px; justify-content: center; align-items: flex-end; flex-wrap: wrap; }
 .sheet {
@@ -256,6 +270,7 @@ footer a { color: var(--text); }
   .compare-bar .note { text-align: center; }
   .strip img { height: 320px; }
   .sheet { width: 96px; }
+  .papers { --mm: 1.4px; gap: 16px; }
   .sheets { gap: 14px; }
   footer .cols { grid-template-columns: 1fr; }
 }
@@ -339,8 +354,8 @@ footer a { color: var(--text); }
       </div>
       <div class="step">
         <div class="num">3</div>
-        <h3>Sent as the printer's own dots</h3>
-        <p>Every sheet goes out as a 300 dpi raster, already placed on the paper. macOS has nothing left to scale or convert.</p>
+        <h3>Made for the paper</h3>
+        <p>Every sheet goes out at the printer's 300 dpi, already placed on the paper, <a href="#paper">borderless or with a border</a>. macOS has nothing left to scale or convert.</p>
       </div>
     </div>
   </div>
@@ -363,7 +378,7 @@ footer a { color: var(--text); }
       <div class="text">
         <p class="eyebrow">Sharpness</p>
         <h2>Sharp, never stretched.</h2>
-        <p>A photo is resized at most once and its proportions never change: whole photos with white margins, or <strong>Fill the paper</strong> and drag it to choose what stays.</p>
+        <p>The app resizes a photo at most once and its proportions never change: whole photos with white margins, or <strong>Fill the paper</strong> and drag it to choose what stays.</p>
         <p>Before you print, the app tells you how many pixels land on each inch of paper, and marks <strong>Low resolution</strong> the photos that would be enlarged too much.</p>
       </div>
       <div class="ppi">
@@ -378,11 +393,35 @@ footer a { color: var(--text); }
       </div>
     </div>
 
-    <div class="feature">
+    <div class="feature" id="paper">
+      <div class="text">
+        <p class="eyebrow">Two ways to print</p>
+        <h2>Borderless, or with a border.</h2>
+        <p><strong>Borderless</strong>, up to the edge. To leave no white, the SELPHY enlarges the sheet by about 7% and cuts off what goes past the paper. The app prepares the sheet smaller, to cancel the enlargement: borders and crop come out as you see them, give or take the millimetre the paper can shift.</p>
+        <p><strong>With a border</strong>, dot for dot. The printer enlarges nothing: each dot the app prepares is a dot on paper. The photo is a little smaller, about 89 × 132 mm, in a white frame.</p>
+      </div>
+      <div class="papers">
+        <figure>
+          <div class="stage">
+            <div class="spill" style="background-image:url(images/proof-portrait-leaves-with.jpg)"></div>
+            <div class="paper full"><div style="background-image:url(images/proof-portrait-leaves-with.jpg)"></div></div>
+          </div>
+          <figcaption><strong>Borderless</strong>Dashed: what the printer enlarges past the paper and cuts off.</figcaption>
+        </figure>
+        <figure>
+          <div class="stage">
+            <div class="paper bordered"><div style="background-image:url(images/proof-portrait-leaves-with.jpg)"></div></div>
+          </div>
+          <figcaption><strong>With a border</strong>Nothing enlarged, nothing cut off.</figcaption>
+        </figure>
+      </div>
+    </div>
+
+    <div class="feature flip">
       <div class="text">
         <p class="eyebrow">Layouts</p>
         <h2>One, two or four per sheet.</h2>
-        <p>Drag photos to the place you want; empty places stay white, and you choose the white border between them and at the edge.</p>
+        <p>Drag photos to the place you want; empty places stay white, and you choose the white space between them and at the edge.</p>
         <p><strong>Repeat each photo</strong>: one switch, and every photo gets a sheet of its own with two or four copies. Wallet prints for the family, in a single go.</p>
       </div>
       <div>

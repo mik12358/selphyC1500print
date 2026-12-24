@@ -259,22 +259,43 @@ All figures are predictions of the profile's model computed on a reduced copy, n
 
 ## 5. Printing
 
-**Print…** opens the macOS print dialog for the corrected copies. The app proposes the SELPHY and
-its **borderless Postcard (100 × 148 mm)**, and remembers the printer and paper you choose there
-for the next time, except the Postcard with a border: on the SELPHY the borderless Postcard is
-proposed again at every print (the print dialog of macOS 27 does not show the paper chosen). If a
-sheet still goes to the SELPHY on the Postcard with a border, the app says so when printing ends:
-the SELPHY prints that paper off-centre, so print it again on the borderless Postcard. To print on
-it on purpose, choose *Postcard (with border)* under **Printing > Paper on the SELPHY** in the
-inspector (a trial): the printer then prints dot for dot, the sharpest it can, where it enlarges and
-resamples a borderless sheet; the sheet takes about 89 × 132 mm in the middle of the paper, with a
-white border of about 5.5 mm at the sides and 8 mm above and below, as the preview shows. Leave
-scaling and any colour option off, and in particular *Paper Handling > Scale to fit paper size*:
-the app turns it off before every print, and if it is turned on in the dialog the app turns it off
-again and says so, because macOS would enlarge the sheet and move it towards one corner. On the printer, switch **Image
-Optimize** off (Setup > Print settings): it is on by default and **returns to on when the printer
-switches off**, so consider setting Auto power off to Off. Whether Image Optimize acts on AirPrint
-jobs at all is one of the questions the validation assistant answers.
+**Print…** opens the macOS print dialog for the corrected copies. The app proposes the SELPHY and its
+**Postcard (100 × 148 mm)**, borderless or with a border as chosen in the inspector (see below), and
+remembers the printer you choose for the next time (on another printer, the paper too).
+
+Leave scaling and any colour option off, and in particular *Paper Handling > Scale to fit paper
+size*: the app turns it off before every print, and if it is turned on in the dialog the app turns it
+off again and says so, because macOS would enlarge the sheet and move it towards one corner. On the
+printer, switch **Image Optimize** off (Setup > Print settings): it is on by default and **returns to
+on when the printer switches off**, so consider setting Auto power off to Off. Measured on the
+owner's printer, it does act on the photos the app sends, and makes their colours slightly worse.
+
+### Borderless or with a border
+
+Choose under **Printing > Paper on the SELPHY** in the inspector. The paper in the cassette is the
+same; the **Postcard layout** view, the resolution and the queue follow the choice.
+
+- **Postcard (borderless)**, the default: the photo can reach the edge of the paper. To leave no
+  white, the SELPHY enlarges the sheet by about 7% and cuts off what goes past the paper: 3 to
+  3.5 mm at each side, 4.5 to 5.5 mm at the top and at the bottom. **The app makes up for it**: it
+  prepares the sheet smaller by as much, so that after the enlargement the borders, the crop and the
+  photos come out as the Postcard layout view shows them. The paper can still shift by about 1 mm
+  from one print to the next: keep nothing important right at the edge.
+- **Postcard (with border)**: the printer enlarges nothing and prints dot for dot, without
+  resizing the photo a second time. The sheet takes about 89 × 132 mm in the middle of the paper, so
+  photos are about a tenth smaller on each side, with a white border of about 5.5 mm at the sides and
+  8 mm above and below. The border chosen for two or four photos is added to it.
+
+**The preview in the macOS print dialog** shows a borderless sheet as it is sent, before the printer
+enlarges it: its white borders look wider than they will be on paper. That is how it should be; the
+Postcard layout view shows the result.
+
+Choose the paper in the inspector, not in the print dialog, which in macOS 27 does not show the paper
+chosen. If the inspector says borderless and a sheet still goes to the SELPHY on the Postcard with a
+border, the app says so when printing ends: that sheet comes out off-centre, so print it again.
+
+Sheets put in the queue or printed with version 1.4 or earlier were made without the compensation,
+and still come out enlarged: make them again from the photos.
 
 **Resolution on the sheet.** The inspector (Printing) shows how many of the photo's pixels fall on
 each inch of the sheet, for the place it will print on now (photos per sheet, white border, *Fit*
@@ -282,15 +303,11 @@ or *Fill*, its frame). The SELPHY prints 300 dots per inch: at 300 or more the p
 the printer prints; below it is enlarged and a little softer. Under 200 pixels per inch (enlarged
 more than 1.5 times) the inspector warns and the photo's row in the list says *Low resolution*.
 
-What the app sends is the printer's own raster: the SELPHY prints at 300 dpi only, so each copy is
-made into 1181 × 1748 dots for the borderless Postcard (fewer with a border), placed on whole dots,
-and only resampled when its size differs (once, with Lanczos in linear light); a landscape picture
-is turned a quarter turn without resampling. macOS then has nothing left to scale or convert.
-The SELPHY itself enlarges a borderless sheet past the paper, by about 7%, and cuts off what
-overflows: the app makes the sheet smaller by as much, so that the borders, the crop and the photos
-come out as the **Postcard layout** view shows them. The preview in the macOS print dialog shows
-the sheet as it is sent, with wider white borders than the paper will have. Sheets put in the
-queue or printed with an earlier version keep their old size: make them again.
+The SELPHY prints at 300 dpi only, so the app makes each copy into the dots of the sheet, 1181 × 1748
+for the borderless Postcard and 1054 × 1558 for the one with a border, placed on whole dots. The app
+resamples a photo only when its size differs, and only once (with Lanczos in linear light); a
+landscape picture is turned a quarter turn without resampling. macOS then has nothing left to scale
+or convert.
 A photo is never stretched: *Fit the whole image* (default) leaves white margins where its
 proportions differ from the paper's; *Fill the paper* covers the sheet by cropping the edges.
 With *Fill the paper*, drag the photo in the **Postcard layout** view to choose which part stays
@@ -307,7 +324,8 @@ place empty, and a photo added takes the first empty place. Each is scaled whole
 into its part of the sheet — turned if it lies the other way, never cropped or stretched — with a
 white border between the photos and around them (2 mm each by default: set **Between photos**, 0 to 10 mm, and **At the edge**, 2 to 10 mm, in the inspector under Photos per sheet; a wider border only makes the photos smaller; at least 2 mm stays at the edge, because the paper shifts by about 1 mm from print to print); *Image placement* applies to one photo per
 sheet only. For the sharpest result, give each photo at least the dots of its place: 1133 × 838
-with two per sheet, 554 × 838 with four (1181 × 1748 for a whole borderless Postcard).
+with two per sheet, 554 × 838 with four, 1181 × 1748 for a whole borderless Postcard (with a border:
+1006 × 743, 491 × 743 and 1054 × 1558).
 
 **Repeat each photo** (inspector, under Photos per sheet, and at the top of the Postcard layout
 view; off by default): with two or four photos per sheet, every sheet holds copies of one photo,
@@ -567,6 +585,8 @@ off in Settings > General.
 | Immich refuses access (403) | the API key needs all four permissions: `album.read`, `asset.read`, `asset.view`, `asset.download` |
 | "version 3 or later is needed" | update the Immich server |
 | photos missing from the list when the app opens | they were moved to another disk, deleted, or are on a disk not connected: connect it and add them again |
+| borderless: a white border is thinner on one side, or the edge of the photo is cut a little | up to about 1 mm is the paper shifting in the printer; if it is more, check *Scale to fit paper size* in the dialog, and that the sheet was not made with version 1.4 or earlier |
+| the print dialog shows wider white borders than expected | normal for a borderless sheet: the printer enlarges it. The Postcard layout view shows the result |
 | prints look washed out or too contrasty | check Image Optimize on the printer (it turns itself back on) |
 | scanner check far above 5 ΔE00 | read the findings under the result: profile applied twice / not at all, a profile that misses its own patches, wrong chart edition, an automatic scan correction on |
 | "ColorChecker again" differs from the scanner check | a setting of the scanning software changed: compare it with the help in the scanner check before scanning the prints |

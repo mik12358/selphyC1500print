@@ -22,6 +22,10 @@ checklist in `Documentation/RELEASE.md` is fully ticked.
   the history follow the paper chosen. The centring is not yet checked on paper.
 
 ### Documentation
+- README, user guide, printer settings and website: the two ways of printing, borderless and with a
+  border, compared, and how the app makes up for the printer's enlargement. The texts no longer say
+  that nothing is rescaled on the way to the paper: the app and macOS do not, the printer does
+  with a borderless sheet.
 - README and website: Immich beside PhotoPrism, with its own picture; the list there again when the
   app opens; the frames' colours corrected; the five languages. Screenshots made again with today's
   windows.
