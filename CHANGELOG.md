@@ -31,6 +31,8 @@ checklist in `Documentation/RELEASE.md` is fully ticked.
   others are added, and a message says how many are no longer on the server.
 
 ### Maintenance
+- `scripts/make-geometry-chart.py` makes a sheet that measures, with a ruler, how much the printer
+  enlarges, cuts off and shifts a borderless Postcard.
 - The code that browses a photo server is shared by PhotoPrism and Immich (`PhotoServerClient`,
   `PhotoServerLibrary`). PhotoPrism works as before; grouping the photos by day is much faster
   in large libraries.
