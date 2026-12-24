@@ -173,11 +173,11 @@ its **borderless Postcard (100 × 148 mm)**, and remembers the printer and paper
 for the next time, except the Postcard with a border: on the SELPHY the borderless Postcard is
 proposed again at every print (the print dialog of macOS 27 does not show the paper chosen). If a
 sheet still goes to the SELPHY on the Postcard with a border, the app says so when printing ends:
-the SELPHY prints that paper off-centre, so print it again on the borderless Postcard. To print on
+its borders and sizes are not those of the preview, so print it again on the borderless Postcard. To print on
 it on purpose, choose *Postcard (with border)* under **Printing > Paper on the SELPHY** in the
-inspector (a trial): the printer then prints dot for dot, the sharpest it can, where it enlarges and
-resamples a borderless sheet; the sheet takes about 89 × 132 mm in the middle of the paper, with a
-white border of about 5.5 mm at the sides and 8 mm above and below, as the preview shows. Leave
+inspector: the printer then prints dot for dot, the sharpest it can, where it enlarges and
+resamples a borderless sheet; the sheet takes about 94 × 139 mm in the middle of the paper, with a
+white border of about 3 mm at the sides and 4 mm above and below, as the preview shows. Leave
 scaling and any colour option off, and in particular *Paper Handling > Scale to fit paper size*:
 the app turns it off before every print, and if it is turned on in the dialog the app turns it off
 again and says so, because macOS would enlarge the sheet and move it towards one corner. On the printer, switch **Image

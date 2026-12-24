@@ -118,7 +118,7 @@ final class AppSettings {
         didSet { defaults.set(photosPerSheet.rawValue, forKey: Keys.photosPerSheet) }
     }
 
-    /// On the SELPHY, photos go on the Postcard with a border instead of the borderless one (trial,
+    /// On the SELPHY, photos go on the Postcard with a border instead of the borderless one (the
     /// owner's choice 2026-12-24: the printer then prints dot for dot, see SheetPaper). Off by default.
     var printsWithBorder: Bool {
         didSet { defaults.set(printsWithBorder, forKey: Keys.printsWithBorder) }

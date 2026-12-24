@@ -339,6 +339,11 @@ final class PrintImageView: NSView {
 
     override func rectForPage(_ page: Int) -> NSRect { bounds }
 
+    /// The view is the whole paper, so its corner goes on the paper's corner. By default AppKit puts
+    /// it on the corner of the printable area, even with no margins: on a paper with a border the
+    /// sheet, already drawn inside that area, was moved by the unprintable border a second time.
+    override func locationOfPrintRect(_ rect: NSRect) -> NSPoint { .zero }
+
     /// The paper and orientation are chosen in the print panel: the view covers the whole sheet
     /// chosen there, so that its coordinates are the sheet's.
     override func beginDocument() {
@@ -437,9 +442,9 @@ final class PrintService {
         }
     }
 
-    /// The SELPHY prints a sheet made for the Postcard with a border off-centre (owner's print, 2026-12-20).
+    /// A sheet that went out on the Postcard with a border without being asked for (owner's print, 2026-12-20).
     nonisolated static var borderedPaperWarning: String {
-        tr("The sheet went to the SELPHY on the Postcard with a border, which the printer prints off-centre: print on the borderless Postcard.")
+        tr("The sheet went to the SELPHY on the Postcard with a border, so its borders and sizes are not those of the preview: print on the borderless Postcard.")
     }
 
     nonisolated static var paperScalingWarning: String {

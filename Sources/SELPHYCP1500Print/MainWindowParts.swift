@@ -55,7 +55,7 @@ struct MainInspector: View {
                         }
                     }
                     if settings.printsWithBorder {
-                        caption(tr("Trial: printed dot for dot, as sharp as the SELPHY prints, on about 89 × 132 mm in the middle of the paper: a white border of about 5.5 mm at the sides and 8 mm above and below, besides the one chosen for several photos."))
+                        caption(tr("Printed dot for dot, as sharp as the SELPHY prints, on about 94 × 139 mm in the middle of the paper: a white border of about 3 mm at the sides and 4 mm above and below, besides the one chosen for several photos."))
                     }
                     field(tr("Photos per sheet")) {
                         Picker(tr("Photos per sheet"), selection: Bindable(settings).photosPerSheet) {
