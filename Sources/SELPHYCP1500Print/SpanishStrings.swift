@@ -527,7 +527,7 @@ enum SpanishStrings {
         "No paper: put paper in the cassette.": "Sin papel: pon papel en el casete.",
         "No, stop": "No, detener",
         "Not printed yet": "Aún sin imprimir",
-        "On the printer, switch Image Optimize off (Setup > Print settings): it would correct brightness and contrast again after this correction, and it resets when the printer is turned off. In the print dialog keep the SELPHY and the borderless Postcard the app proposes, and leave scaling and any colour adjustment off.": "En la impresora, desactiva Image Optimize (Setup > Print settings): volvería a corregir el brillo y el contraste después de esta corrección, y se reactiva al apagar la impresora. En el diálogo de impresión deja la SELPHY y la postal sin bordes que propone la app, y deja desactivados el ajuste de tamaño y cualquier ajuste de color.",
+        "On the printer, switch Image Optimize off (Setup > Print settings): it would correct brightness and contrast again after this correction, and it resets when the printer is turned off. In the print dialog keep the SELPHY and the Postcard the app proposes, and leave scaling and any colour adjustment off.": "En la impresora, desactiva Image Optimize (Setup > Print settings): volvería a corregir el brillo y el contraste después de esta corrección, y se reactiva al apagar la impresora. En el diálogo de impresión deja la SELPHY y la postal que propone la app, y deja desactivados el ajuste de tamaño y cualquier ajuste de color.",
         "Paper jam: follow the instructions on the printer's screen.": "Atasco de papel: sigue las instrucciones de la pantalla de la impresora.",
         "Print anyway": "Imprimir de todos modos",
         "Print the sheets": "Imprimir las hojas",
@@ -1045,7 +1045,7 @@ enum SpanishStrings {
         "Its own frame: %@": "Su propio marco: %@",
         "Use the frame of all photos": "Usar el marco de todas las fotos",
         "Right-click to use the frame of all photos.": "Clic con el botón derecho para usar el marco de todas las fotos.",
-        "At least 2 mm: the SELPHY prints borderless by enlarging the image slightly past the paper and cutting off what overflows, and the cut varies a little from print to print. A thinner border could vanish on one side and stay on the other.": "Al menos 2 mm: la SELPHY imprime sin bordes ampliando la imagen un poco más allá del papel y cortando lo que sobra, y el corte varía un poco de una impresión a otra. Un borde más fino podría desaparecer por un lado y quedar por el otro.",
+        "At least 2 mm: the SELPHY prints borderless by enlarging the image past the paper and cutting off what overflows. The app makes up for the enlargement, but the cut varies by about 1 mm from print to print: a thinner border could vanish on one side and stay on the other.": "Al menos 2 mm: la SELPHY imprime sin bordes ampliando la imagen más allá del papel y cortando lo que sobra. La app compensa la ampliación, pero el corte varía alrededor de 1 mm de una impresión a otra: un borde más fino podría desaparecer por un lado y quedar por el otro.",
         "Correction by ΔE": "Corrección por ΔE",
         "The original photo, with the predicted print with correction in place of the pixels whose ΔE00 is above the slider: lower it to see where the print departs most, worst first.": "La foto original, con la impresión prevista con corrección en lugar de los píxeles cuyo ΔE00 supera el regulador: bájalo para ver dónde se aparta más la impresión, lo peor primero.",
         "Corrected above ΔE00": "Corregido por encima de ΔE00",
@@ -1101,5 +1101,7 @@ enum SpanishStrings {
         "The server answered, but it is not an Immich ready to use.": "El servidor ha respondido, pero no es un Immich listo para usar.",
         "This server is Immich %@: version 3 or later is needed.": "Este servidor es Immich %@: se necesita la versión 3 o posterior.",
         "Use Immich (experimental)": "Usar Immich (experimental)",
+        "Paper on the SELPHY": "Papel en la SELPHY",
+        "Trial: printed dot for dot, as sharp as the SELPHY prints, on about 89 × 132 mm in the middle of the paper: a white border of about 5.5 mm at the sides and 8 mm above and below, besides the one chosen for several photos.": "Prueba: se imprime punto por punto, con la máxima nitidez de la SELPHY, en unos 89 × 132 mm en el centro del papel: un borde blanco de unos 5,5 mm a los lados y 8 mm arriba y abajo, además del elegido para varias fotos.",
     ]
 }

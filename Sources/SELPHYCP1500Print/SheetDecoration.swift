@@ -121,13 +121,16 @@ extension PrintRaster {
     }
 
     /// The same with each photo made only when its place is drawn (see `PlaceSource`).
+    /// With `enlargement`, made for the printer's enlargement of a borderless sheet
+    /// (BorderlessEnlargement): the finished sheet is brought to it as a whole, then each photo is
+    /// put in again resampled straight from its own pixels, so that it is still resampled once.
     static func renderDecorated(lazy sources: [PlaceSource?], layout: SheetLayout, area: PixelRect, fit: PrintFit,
-                                decoration: SheetDecoration) throws -> Bitmap {
+                                decoration: SheetDecoration, enlargement: BorderlessEnlargement? = nil) throws -> Bitmap {
         if decoration.isPlain {
             if layout == .one, let first = sources.first, let make = first {
-                return try render(make(), area: area, fit: fit)
+                return try render(make(), area: area, fit: fit, enlargement: enlargement)
             }
-            return try renderSheet(lazy: sources, layout: layout, area: area, spacing: decoration.spacing)
+            return try renderSheet(lazy: sources, layout: layout, area: area, spacing: decoration.spacing, enlargement: enlargement)
         }
         let places = cells(for: layout, width: area.width, height: area.height, spacing: decoration.spacing)
         var sheet = Bitmap(white: area.width, area.height)
@@ -142,14 +145,24 @@ extension PrintRaster {
         }
         // The colour behind the frames; each frame converts its own drawing (`framedCell`).
         decoration.colours?.convert(&sheet)
+        var photos: [(bitmap: Bitmap, x: Int, y: Int)] = []
         for (index, cell) in places.enumerated() {
             guard index < sources.count else { break }
             let painter = SheetPainter(decoration: decoration.forPlace(index), layout: layout)
             let texts = index < decoration.texts.count ? decoration.texts[index] : SheetTexts()
-            let framed = try painter.framedCell(photo: try sources[index]?(), cell: cell, texts: texts, index: index)
+            let source = try sources[index]?()
+            let framed = try painter.framedCell(photo: source, cell: cell, texts: texts, index: index)
             sheet.paste(framed, x: cell.x, y: cell.y)
+            if let enlargement, let source {
+                let place = painter.photoPlace(photo: CGSize(width: source.width, height: source.height), cell: cell)
+                let rect = enlargement.sent(place.rect)
+                photos.append((try resampled(source, turningFirst: place.turn, width: rect.width, height: rect.height), rect.x, rect.y))
+            }
         }
-        return sheet
+        guard let enlargement else { return sheet }
+        var sent = try enlargement.sent(sheet)
+        for photo in photos { sent.paste(photo.bitmap, x: photo.x, y: photo.y) }
+        return sent
     }
 }
 
@@ -262,6 +275,18 @@ struct SheetPainter {
     func framedPhotoRect(photo: CGSize, cell: PrintRaster.PixelRect) -> PrintRaster.PixelRect {
         let bounds = upright(cell: cell, photoLandscape: photo.width > photo.height).bounds
         return fitRect(photo: photo, in: photoWindow(in: bounds, photo: photo).rect)
+    }
+
+    /// Where the photo of a framed place lies on the sheet, once `framedCell` has turned it to lie
+    /// like the place, and whether it is turned.
+    func photoPlace(photo: CGSize, cell: PrintRaster.PixelRect) -> (rect: PrintRaster.PixelRect, turn: Bool) {
+        let (bounds, turn) = upright(cell: cell, photoLandscape: photo.width > photo.height)
+        let r = framedPhotoRect(photo: photo, cell: cell)
+        guard turn else {
+            return (PrintRaster.PixelRect(x: cell.x + r.x, y: cell.y + r.y, width: r.width, height: r.height), false)
+        }
+        // As PrintRaster.turned: (x, y) goes to (y, width - 1 - x).
+        return (PrintRaster.PixelRect(x: cell.x + r.y, y: cell.y + Int(bounds.width) - r.x - r.width, width: r.height, height: r.width), true)
     }
 
     /// The photo scaled whole into `rect`, centred on whole dots.

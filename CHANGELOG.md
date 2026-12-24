@@ -13,6 +13,13 @@ checklist in `Documentation/RELEASE.md` is fully ticked.
   network only; an API key with four read permissions, kept in the Keychain; nothing on the server
   is changed. It can be on together with PhotoPrism. Tested against the official servers 3.4.3 and
   4.0.1 with a small test library, not yet with a real one.
+- **Trial: the Postcard with a border** (inspector, *Printing > Paper on the SELPHY*; borderless
+  stays the default). The printer then prints dot for dot (measured on a test sheet scanned at 1200
+  dpi), where it enlarges and resamples a borderless sheet: fine lines come out even and with more
+  contrast. The price is size: the printer moves the page to the right and down, so the sheet keeps
+  to the 89 × 132 mm that come out in the middle of the paper, with a white border of about 5.5 mm
+  at the sides and 8 mm above and below. The preview, the resolution of the photos, the queue and
+  the history follow the paper chosen. The centring is not yet checked on paper.
 
 ### Documentation
 - README and website: Immich beside PhotoPrism, with its own picture; the list there again when the
@@ -23,10 +30,25 @@ checklist in `Documentation/RELEASE.md` is fully ticked.
   the Files settings listed in full.
 
 ### Fixed
+- **Borderless sheets came out enlarged, without their white border at the sides** (owner's print,
+  2026-12-24: 2 mm chosen at the edge, none on paper). The SELPHY enlarges a borderless Postcard past
+  the paper, by about 7%, and what overflows is lost: 3 to 3.5 mm at each side, 4.5 to 5.5 mm at
+  the top and at the bottom. It shows since 1.3.2, the first
+  version that really selects the borderless Postcard. The app now makes the sheet for the part
+  that stays on the paper, with one, two and four photos, *Fit*, *Fill the paper* and every frame:
+  the borders, the crop and the size of the photos come out as the preview shows, within the shift
+  of the paper from print to print (about 1 mm). Each photo is still resampled once. The preview in the macOS print
+  dialog shows wider white borders than the paper will have. Sheets already in the queue or in the
+  history were made before and still print enlarged: add them again. The sheets of the
+  validation assistant are sent as before. The enlargement and the position are measured on a
+  test sheet printed and scanned by the owner; a sheet of photos made with these values is not yet
+  checked on paper.
 - PhotoPrism: a marked photo that was deleted on the server no longer stops *Add to print*: the
   others are added, and a message says how many are no longer on the server.
 
 ### Maintenance
+- `scripts/make-geometry-chart.py` makes a sheet that measures, with a ruler or a scan, how much the printer
+  enlarges, cuts off and shifts a borderless Postcard; with `--border`, a Postcard with a border.
 - The code that browses a photo server is shared by PhotoPrism and Immich (`PhotoServerClient`,
   `PhotoServerLibrary`). PhotoPrism works as before; grouping the photos by day is much faster
   in large libraries.

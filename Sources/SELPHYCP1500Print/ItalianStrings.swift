@@ -527,7 +527,7 @@ enum ItalianStrings {
         "No paper: put paper in the cassette.": "Carta esaurita: metti la carta nel cassetto.",
         "No, stop": "No, interrompi",
         "Not printed yet": "Non ancora stampato",
-        "On the printer, switch Image Optimize off (Setup > Print settings): it would correct brightness and contrast again after this correction, and it resets when the printer is turned off. In the print dialog keep the SELPHY and the borderless Postcard the app proposes, and leave scaling and any colour adjustment off.": "Sulla stampante disattiva Image Optimize (Setup > Print settings): correggerebbe di nuovo luminosità e contrasto dopo questa correzione, e si riattiva quando la stampante si spegne. Nella finestra di stampa tieni la SELPHY e la cartolina senza bordi proposte dall'app, e lascia disattivati il ridimensionamento e ogni regolazione del colore.",
+        "On the printer, switch Image Optimize off (Setup > Print settings): it would correct brightness and contrast again after this correction, and it resets when the printer is turned off. In the print dialog keep the SELPHY and the Postcard the app proposes, and leave scaling and any colour adjustment off.": "Sulla stampante disattiva Image Optimize (Setup > Print settings): correggerebbe di nuovo luminosità e contrasto dopo questa correzione, e si riattiva quando la stampante si spegne. Nella finestra di stampa tieni la SELPHY e la cartolina proposte dall'app, e lascia disattivati il ridimensionamento e ogni regolazione del colore.",
         "Paper jam: follow the instructions on the printer's screen.": "Carta inceppata: segui le istruzioni sullo schermo della stampante.",
         "Print anyway": "Stampa comunque",
         "Print the sheets": "Stampa dei fogli",
@@ -1051,7 +1051,7 @@ enum ItalianStrings {
         "Use the frame of all photos": "Usa la cornice di tutte le foto",
         "Right-click to use the frame of all photos.": "Clic destro per usare la cornice di tutte le foto.",
         // 1.2 Edge border minimum
-        "At least 2 mm: the SELPHY prints borderless by enlarging the image slightly past the paper and cutting off what overflows, and the cut varies a little from print to print. A thinner border could vanish on one side and stay on the other.": "Almeno 2 mm: la SELPHY stampa senza bordi ingrandendo leggermente l'immagine oltre il foglio e tagliando ciò che sborda, e il taglio varia un po' da una stampa all'altra. Un bordo più sottile potrebbe sparire su un lato e restare sull'altro.",
+        "At least 2 mm: the SELPHY prints borderless by enlarging the image past the paper and cutting off what overflows. The app makes up for the enlargement, but the cut varies by about 1 mm from print to print: a thinner border could vanish on one side and stay on the other.": "Almeno 2 mm: la SELPHY stampa senza bordi ingrandendo l'immagine oltre il foglio e tagliando ciò che sborda. L'app compensa l'ingrandimento, ma il taglio varia di circa 1 mm da una stampa all'altra: un bordo più sottile potrebbe sparire su un lato e restare sull'altro.",
         // 1.2 Correction by ΔE view
         "Correction by ΔE": "Correzione per ΔE",
         "The original photo, with the predicted print with correction in place of the pixels whose ΔE00 is above the slider: lower it to see where the print departs most, worst first.": "La foto originale, con la stampa prevista con correzione al posto dei pixel il cui ΔE00 supera il valore del cursore: abbassalo per vedere dove la stampa si allontana di più, partendo dai casi peggiori.",
@@ -1110,5 +1110,7 @@ enum ItalianStrings {
         "The server answered, but it is not an Immich ready to use.": "Il server ha risposto, ma non è un Immich pronto all'uso.",
         "This server is Immich %@: version 3 or later is needed.": "Questo server è Immich %@: serve la versione 3 o successiva.",
         "Use Immich (experimental)": "Usa Immich (sperimentale)",
+        "Paper on the SELPHY": "Carta sulla SELPHY",
+        "Trial: printed dot for dot, as sharp as the SELPHY prints, on about 89 × 132 mm in the middle of the paper: a white border of about 5.5 mm at the sides and 8 mm above and below, besides the one chosen for several photos.": "Prova: stampata punto per punto, con la massima nitidezza della SELPHY, su circa 89 × 132 mm al centro della carta: resta un bordo bianco di circa 5,5 mm ai lati e 8 mm sopra e sotto, oltre a quello scelto per più foto.",
     ]
 }

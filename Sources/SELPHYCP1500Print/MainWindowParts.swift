@@ -48,6 +48,15 @@ struct MainInspector: View {
                         .multilineTextAlignment(.leading)
                 }
                 section(tr("Printing")) {
+                    field(tr("Paper on the SELPHY")) {
+                        Picker(tr("Paper on the SELPHY"), selection: Bindable(settings).printsWithBorder) {
+                            Text(tr("Postcard (borderless)")).tag(false)
+                            Text(tr("Postcard (with border)")).tag(true)
+                        }
+                    }
+                    if settings.printsWithBorder {
+                        caption(tr("Trial: printed dot for dot, as sharp as the SELPHY prints, on about 89 × 132 mm in the middle of the paper: a white border of about 5.5 mm at the sides and 8 mm above and below, besides the one chosen for several photos."))
+                    }
                     field(tr("Photos per sheet")) {
                         Picker(tr("Photos per sheet"), selection: Bindable(settings).photosPerSheet) {
                             ForEach(SheetLayout.allCases) { layout in
@@ -63,7 +72,9 @@ struct MainInspector: View {
                                 }
                             }
                         }
-                        caption(tr("On the borderless Postcard (100 × 148 mm) that the print dialog proposes. The Postcard layout view shows the result."))
+                        if !settings.printsWithBorder {
+                            caption(tr("On the borderless Postcard (100 × 148 mm) that the print dialog proposes. The Postcard layout view shows the result."))
+                        }
                     } else {
                         field(tr("Copies")) {
                             Toggle(tr("Repeat each photo"), isOn: Bindable(settings).repeatEachPhoto)
@@ -115,7 +126,7 @@ struct MainInspector: View {
     /// every menu lines up whatever the length of its title or language.
     /// Why the border at the edge of a sheet of several photos starts at 2 mm.
     static var edgeMinimumHelp: String {
-        tr("At least 2 mm: the SELPHY prints borderless by enlarging the image slightly past the paper and cutting off what overflows, and the cut varies a little from print to print. A thinner border could vanish on one side and stay on the other.")
+        tr("At least 2 mm: the SELPHY prints borderless by enlarging the image past the paper and cutting off what overflows. The app makes up for the enlargement, but the cut varies by about 1 mm from print to print: a thinner border could vanish on one side and stay on the other.")
     }
 
     /// The photo on screen's resolution on the sheet, with a warning when it prints softer.

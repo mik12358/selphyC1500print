@@ -264,7 +264,11 @@ its **borderless Postcard (100 × 148 mm)**, and remembers the printer and paper
 for the next time, except the Postcard with a border: on the SELPHY the borderless Postcard is
 proposed again at every print (the print dialog of macOS 27 does not show the paper chosen). If a
 sheet still goes to the SELPHY on the Postcard with a border, the app says so when printing ends:
-the SELPHY prints that paper off-centre, so print it again on the borderless Postcard. Leave
+the SELPHY prints that paper off-centre, so print it again on the borderless Postcard. To print on
+it on purpose, choose *Postcard (with border)* under **Printing > Paper on the SELPHY** in the
+inspector (a trial): the printer then prints dot for dot, the sharpest it can, where it enlarges and
+resamples a borderless sheet; the sheet takes about 89 × 132 mm in the middle of the paper, with a
+white border of about 5.5 mm at the sides and 8 mm above and below, as the preview shows. Leave
 scaling and any colour option off, and in particular *Paper Handling > Scale to fit paper size*:
 the app turns it off before every print, and if it is turned on in the dialog the app turns it off
 again and says so, because macOS would enlarge the sheet and move it towards one corner. On the printer, switch **Image
@@ -282,6 +286,11 @@ What the app sends is the printer's own raster: the SELPHY prints at 300 dpi onl
 made into 1181 × 1748 dots for the borderless Postcard (fewer with a border), placed on whole dots,
 and only resampled when its size differs (once, with Lanczos in linear light); a landscape picture
 is turned a quarter turn without resampling. macOS then has nothing left to scale or convert.
+The SELPHY itself enlarges a borderless sheet past the paper, by about 7%, and cuts off what
+overflows: the app makes the sheet smaller by as much, so that the borders, the crop and the photos
+come out as the **Postcard layout** view shows them. The preview in the macOS print dialog shows
+the sheet as it is sent, with wider white borders than the paper will have. Sheets put in the
+queue or printed with an earlier version keep their old size: make them again.
 A photo is never stretched: *Fit the whole image* (default) leaves white margins where its
 proportions differ from the paper's; *Fill the paper* covers the sheet by cropping the edges.
 With *Fill the paper*, drag the photo in the **Postcard layout** view to choose which part stays
@@ -296,7 +305,7 @@ them, also between sheets, or onto an empty place to move it there — the sheet
 in that order. **Back to the list order** undoes it; a photo removed from the list leaves its
 place empty, and a photo added takes the first empty place. Each is scaled whole
 into its part of the sheet — turned if it lies the other way, never cropped or stretched — with a
-white border between the photos and around them (2 mm each by default: set **Between photos**, 0 to 10 mm, and **At the edge**, 2 to 10 mm, in the inspector under Photos per sheet; a wider border only makes the photos smaller; at least 2 mm stays at the edge, which a borderless print trims a little); *Image placement* applies to one photo per
+white border between the photos and around them (2 mm each by default: set **Between photos**, 0 to 10 mm, and **At the edge**, 2 to 10 mm, in the inspector under Photos per sheet; a wider border only makes the photos smaller; at least 2 mm stays at the edge, because the paper shifts by about 1 mm from print to print); *Image placement* applies to one photo per
 sheet only. For the sharpest result, give each photo at least the dots of its place: 1133 × 838
 with two per sheet, 554 × 838 with four (1181 × 1748 for a whole borderless Postcard).
 

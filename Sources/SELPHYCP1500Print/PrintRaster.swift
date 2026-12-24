@@ -12,6 +12,8 @@ import Foundation
 /// - A picture that already has the size of the printable area (the corrected copies of the
 ///   chart and the validation sheets, 1181 x 1748 for the borderless Postcard) is sent unchanged.
 /// - Any other size is resampled here, once, with Lanczos in linear light.
+/// - The printer enlarges a borderless Postcard past the paper: the sheets of photos are made so that
+///   they come out as laid out (BorderlessEnlargement), the validation sheets are sent as they are.
 /// - A landscape picture on a portrait sheet is turned a quarter turn (losslessly) instead of
 ///   asking the print system to rotate the page.
 enum PrintRaster {
@@ -257,16 +259,28 @@ enum PrintRaster {
     /// The printable area filled with the picture: turned if it lies the other way, resampled to
     /// the placed size only if that differs from its own, on whole dots; white elsewhere. Centred,
     /// or with `.fill` where `position` (on the photo's own axes) puts the crop.
-    static func render(_ source: Bitmap, area: PixelRect, fit: PrintFit, position: CropPosition = .centre) throws -> Bitmap {
+    ///
+    /// With `enlargement`, made so that the printer's enlargement of a borderless sheet brings the
+    /// photo to that place and size (BorderlessEnlargement).
+    static func render(_ source: Bitmap, area: PixelRect, fit: PrintFit, position: CropPosition = .centre,
+                       enlargement: BorderlessEnlargement? = nil) throws -> Bitmap {
         let turn = needsTurn(width: source.width, height: source.height, area: area)
         let size = placedSize(width: turn ? source.height : source.width, height: turn ? source.width : source.height, area: area, fit: fit)
-        // Turned while it is resampled: no full-size turned copy of a large photo.
-        let placed = try resampled(source, turningFirst: turn, width: size.width, height: size.height)
-        var sheet = Bitmap(white: area.width, area.height)
         let p = fit == .fill ? (turn ? position.turned : position) : .centre
         // A negative offset (fill) crops the overflow.
-        sheet.paste(placed, x: CropPosition.offset(area: area.width, placed: placed.width, fraction: p.x),
-                    y: CropPosition.offset(area: area.height, placed: placed.height, fraction: p.y))
+        let onPaper = PixelRect(x: CropPosition.offset(area: area.width, placed: size.width, fraction: p.x),
+                                y: CropPosition.offset(area: area.height, placed: size.height, fraction: p.y),
+                                width: size.width, height: size.height)
+        let rect = enlargement?.sent(onPaper) ?? onPaper
+        // Turned while it is resampled: no full-size turned copy of a large photo.
+        let placed = try resampled(source, turningFirst: turn, width: rect.width, height: rect.height)
+        var sheet = Bitmap(white: area.width, area.height)
+        sheet.paste(placed, x: rect.x, y: rect.y)
+        if enlargement != nil {
+            // Where the photo reaches the edge of the paper, it goes on past it.
+            sheet.continueEdges(of: rect, left: onPaper.x <= 0, right: onPaper.x + onPaper.width >= area.width,
+                                top: onPaper.y <= 0, bottom: onPaper.y + onPaper.height >= area.height)
+        }
         return sheet
     }
 
@@ -374,15 +388,18 @@ enum PrintRaster {
     typealias PlaceSource = () throws -> Bitmap
 
     /// The same with each photo made when its place is drawn.
-    static func renderSheet(lazy sources: [PlaceSource?], layout: SheetLayout, area: PixelRect, spacing: Spacing = .standard) throws -> Bitmap {
+    static func renderSheet(lazy sources: [PlaceSource?], layout: SheetLayout, area: PixelRect, spacing: Spacing = .standard,
+                            enlargement: BorderlessEnlargement? = nil) throws -> Bitmap {
         var sheet = Bitmap(white: area.width, area.height)
         for (place, cell) in zip(sources, cells(for: layout, width: area.width, height: area.height, spacing: spacing)) {
             guard let make = place else { continue }
             let source = try make()
             let turn = needsTurn(width: source.width, height: source.height, area: cell)
             let size = placedSize(width: turn ? source.height : source.width, height: turn ? source.width : source.height, area: cell, fit: .fit)
-            let placed = try resampled(source, turningFirst: turn, width: size.width, height: size.height)
-            sheet.paste(placed, x: cell.x + (cell.width - placed.width) / 2, y: cell.y + (cell.height - placed.height) / 2)
+            let onPaper = PixelRect(x: cell.x + (cell.width - size.width) / 2, y: cell.y + (cell.height - size.height) / 2,
+                                    width: size.width, height: size.height)
+            let rect = enlargement?.sent(onPaper) ?? onPaper
+            sheet.paste(try resampled(source, turningFirst: turn, width: rect.width, height: rect.height), x: rect.x, y: rect.y)
         }
         return sheet
     }

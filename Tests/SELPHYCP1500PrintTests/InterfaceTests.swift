@@ -1003,6 +1003,8 @@ final class ObservationTests: XCTestCase {
         XCTAssertEqual(settings.photosPerSheet, .one)
         XCTAssertTrue(invalidates({ _ = settings.previewNeutralSurround }, { settings.previewNeutralSurround = false }))
         XCTAssertTrue(invalidates({ _ = settings.photosPerSheet }, { settings.photosPerSheet = .four }))
+        XCTAssertFalse(settings.printsWithBorder, "borderless by default")
+        XCTAssertTrue(invalidates({ _ = settings.printsWithBorder }, { settings.printsWithBorder = true }))
         XCTAssertTrue(invalidates({ _ = settings.usePhotoPrism }, { settings.usePhotoPrism.toggle() }))
         XCTAssertTrue(invalidates({ _ = settings.useImmich }, { settings.useImmich.toggle() }))
         XCTAssertTrue(invalidates({ _ = settings.reopenWork }, { settings.reopenWork.toggle() }))
@@ -1020,6 +1022,7 @@ final class ObservationTests: XCTestCase {
         XCTAssertEqual(reloaded.printChoice, PrintChoice(printer: "SELPHY", paper: "Postcard.Fullbleed"), "printer and paper are remembered")
         XCTAssertFalse(reloaded.previewNeutralSurround)
         XCTAssertEqual(reloaded.photosPerSheet, .four)
+        XCTAssertTrue(reloaded.printsWithBorder)
     }
 
     func testTheProfileAndFolderChoicesAreObserved() throws {

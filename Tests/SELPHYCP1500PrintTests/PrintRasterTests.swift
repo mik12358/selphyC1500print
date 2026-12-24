@@ -215,7 +215,8 @@ final class PrintRasterTests: XCTestCase {
         info.paperSize = postcard
         info.jobDisposition = .save
         info.dictionary()[NSPrintInfo.AttributeKey.jobSavingURL] = pdf
-        let operation = try PrintService.makeOperation(for: file, fit: .fit, printInfo: info, showsPanel: false)
+        let operation = try PrintService.makeOperation(for: file, fit: .fit, printInfo: info, showsPanel: false,
+                                                       compensatesEnlargement: false)
         operation.showsProgressPanel = false
         XCTAssertTrue(operation.run(), "printing to a PDF file")
         let view = try XCTUnwrap(operation.view as? PrintImageView)

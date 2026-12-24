@@ -88,7 +88,7 @@ struct DecoratedSheetPreview: View {
     }
 
     var body: some View {
-        let decoration = self.decoration
+        let decoration = self.decoration, paper = settings.sheetPaper
         GeometryReader { geometry in
             ZStack {
                 if let rendered {
@@ -103,7 +103,7 @@ struct DecoratedSheetPreview: View {
                 }
             }
         }
-        .task(id: Key(decoration: decoration, layout: layout, image: ObjectIdentifier(image))) {
+        .task(id: Key(decoration: decoration, layout: layout, paper: paper, image: ObjectIdentifier(image))) {
             // The date, read in the background first (a date found changes the key: this task
             // stops and a new one draws the sheet with it, once).
             var decoration = decoration
@@ -115,8 +115,8 @@ struct DecoratedSheetPreview: View {
             // While a caption is typed, every key changes the sheet: wait for a pause, so that
             // only the last text is drawn (a task replaced by a newer one is cancelled, and its
             // drawing stopped). Any other change (a frame chosen) is drawn at once.
-            let key = Key(decoration: decoration, layout: layout, image: ObjectIdentifier(image))
-            if rendered != nil, let drawn, drawn.layout == key.layout, drawn.image == key.image,
+            let key = Key(decoration: decoration, layout: layout, paper: paper, image: ObjectIdentifier(image))
+            if rendered != nil, let drawn, drawn.layout == key.layout, drawn.paper == key.paper, drawn.image == key.image,
                decoration.differsOnlyInTexts(from: drawn.decoration) {
                 try? await Task.sleep(for: .milliseconds(250))
                 if Task.isCancelled { return }
@@ -124,7 +124,7 @@ struct DecoratedSheetPreview: View {
             // The photo on screen is the expected print: the frame's colours go the same way.
             decoration.colours = await frameColours()
             if Task.isCancelled { return }
-            let sheet = await Self.render(image: image, layout: layout, decoration: decoration)
+            let sheet = await Self.render(image: image, layout: layout, paper: paper, decoration: decoration)
             if !Task.isCancelled, let sheet {
                 rendered = sheet
                 drawn = key
@@ -146,19 +146,25 @@ struct DecoratedSheetPreview: View {
     private struct Key: Equatable {
         var decoration: SheetDecoration
         var layout: SheetLayout
+        var paper: SheetPaper
         var image: ObjectIdentifier
     }
 
     /// The whole Postcard, as printing makes it (shown portrait or landscape as it is held).
-    nonisolated static func render(image: CGImage, layout: SheetLayout, decoration: SheetDecoration) async -> CGImage? {
+    nonisolated static func render(image: CGImage, layout: SheetLayout, paper: SheetPaper = .borderless, decoration: SheetDecoration) async -> CGImage? {
         await Background.run(priority: .userInitiated) { stop in
             guard let bitmap = try? PrintRaster.bitmap(from: image), !stop.isRaised else { return nil }
             var places: [PrintRaster.Bitmap?] = Array(repeating: nil, count: layout.rawValue)
             places[0] = bitmap
-            let area = PrintRaster.PixelRect(x: 0, y: 0, width: PrintRaster.postcardWidth, height: PrintRaster.postcardHeight)
+            let area = paper.area
             guard var sheet = try? PrintRaster.renderDecorated(places: places, layout: layout, area: area, fit: .fit, decoration: decoration),
                   !stop.isRaised
             else { return nil }
+            if paper == .withBorder {
+                var whole = PrintRaster.Bitmap(white: PrintRaster.postcardWidth, PrintRaster.postcardHeight)
+                whole.paste(sheet, x: area.x, y: area.y)
+                sheet = whole
+            }
             // A single landscape photo prints turned on the portrait sheet: shown the way it is held.
             if layout == .one, decoration.style != .calendar, bitmap.width > bitmap.height {
                 sheet = PrintRaster.turnedClockwise(sheet)

@@ -9,7 +9,7 @@ enum PrintAlerts {
         if settings.hidePrintNotice { return true }
         let alert = NSAlert()
         alert.messageText = tr("Before printing")
-        alert.informativeText = tr("On the printer, switch Image Optimize off (Setup > Print settings): it would correct brightness and contrast again after this correction, and it resets when the printer is turned off. In the print dialog keep the SELPHY and the borderless Postcard the app proposes, and leave scaling and any colour adjustment off.")
+        alert.informativeText = tr("On the printer, switch Image Optimize off (Setup > Print settings): it would correct brightness and contrast again after this correction, and it resets when the printer is turned off. In the print dialog keep the SELPHY and the Postcard the app proposes, and leave scaling and any colour adjustment off.")
         alert.addButton(withTitle: tr("Continue"))
         alert.addButton(withTitle: tr("Cancel"))
         alert.showsSuppressionButton = true
@@ -66,9 +66,9 @@ final class PrintQueueModel {
         let items = store.queue.filter { ids?.contains($0.id) ?? true }
         guard !items.isEmpty, !isPrinting else { return }
         // Each sheet is read when its turn comes; here only whether all are still there.
-        let sheets: [(file: URL, title: String)]
+        let sheets: [PrintService.StoredSheet]
         do {
-            sheets = try items.map { (file: try store.storedSheet($0.id), title: $0.title) }
+            sheets = try items.map { .init(file: try store.storedSheet($0.id), title: $0.title, withBorder: $0.withBorder ?? false) }
         } catch {
             report(error.localizedDescription, .error)
             return
@@ -101,7 +101,7 @@ final class PrintQueueModel {
         }
         guard await confirm(sheets: 1, settings: settings) else { return }
         isPrinting = true
-        let outcome = await printService.print(stored: [(file: file, title: record.title)], remembered: settings.printChoice, in: window)
+        let outcome = await printService.print(stored: [.init(file: file, title: record.title, withBorder: record.withBorder ?? false)], remembered: settings.printChoice, in: window)
         isPrinting = false
         if let last = outcome.sent.last { settings.printChoice = PrintChoice(printer: last.printer, paper: last.paper) }
         guard let sheet = outcome.sent.first else {

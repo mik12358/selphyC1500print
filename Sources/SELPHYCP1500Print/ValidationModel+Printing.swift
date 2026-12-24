@@ -153,7 +153,8 @@ extension ValidationModel {
                 guard alert.runModal() == .alertFirstButtonReturn else { return }
             }
             // The sheets are made at the size of the borderless Postcard: "fit" prints them dot for dot.
-            let outcome = await printService.print(files: [file], fit: .fit, remembered: remembered, showsPanel: first, in: NSApp.keyWindow)
+            let outcome = await printService.print(files: [file], fit: .fit, remembered: remembered, showsPanel: first,
+                                                   compensatesEnlargement: false, in: NSApp.keyWindow)
             if let last = outcome.sent.last { settings.printChoice = PrintChoice(printer: last.printer, paper: last.paper) }
             guard case .sent(let sheets) = outcome, let sheet = sheets.first else {
                 if case .failed(let error, _) = outcome { errorMessage = error.localizedDescription } else { message = tr("Printing cancelled.") }

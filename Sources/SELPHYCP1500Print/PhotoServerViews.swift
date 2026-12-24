@@ -542,7 +542,8 @@ struct PhotoServerBrowser: View {
         guard width > 0, height > 0 else { return nil }
         let style = settings.sheetStyle
         return PrintResolution.ppi(photo: CGSize(width: width, height: height), layout: settings.photosPerSheet,
-                                   fit: settings.printFit, style: style, spacing: settings.sheetSpacing)
+                                   fit: settings.printFit, style: style, spacing: settings.sheetSpacing,
+                                   area: settings.sheetPaper.area)
     }
 
     private var footer: some View {

@@ -58,6 +58,9 @@ struct PrintRecord: Codable, Identifiable, Equatable, Sendable {
     var photoPrism: [String?]? = nil
     /// The same for the photos from Immich.
     var immich: [String?]? = nil
+    /// Made for the Postcard with a border because that was chosen (AppSettings.printsWithBorder):
+    /// printed on it again. nil for the sheets of before, also those that went out on it by mistake.
+    var withBorder: Bool? = nil
 
     /// The frames drawn, each named once (none: empty).
     var frameStyles: [SheetStyle] {

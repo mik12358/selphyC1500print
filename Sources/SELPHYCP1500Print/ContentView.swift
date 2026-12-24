@@ -494,7 +494,7 @@ struct ContentView: View {
         guard let size = photoSizes[url] else { return nil }
         return PrintResolution.ppi(photo: size, layout: settings.photosPerSheet, fit: settings.printFit,
                                    style: PhotoFrames.shared.style(for: url, default: settings.sheetStyle),
-                                   spacing: settings.sheetSpacing)
+                                   spacing: settings.sheetSpacing, area: settings.sheetPaper.area)
     }
 
     /// Reads the pixel size of the photos not read yet, off the main thread.
@@ -593,7 +593,7 @@ struct ContentView: View {
     }
 
     /// A record of the history or of the queue for a sheet of the copies on hand.
-    private func record(title: String, files: [URL], printer: String, paper: String, area: PrintRaster.PixelRect,
+    private func record(title: String, files: [URL], printer: String, paper: String, withBorder: Bool, area: PrintRaster.PixelRect,
                         state: PrintRecord.State, sent: Date?) -> PrintRecord {
         let made = generatedWith ?? currentCopySettings
         return PrintRecord(title: title, photos: files.map(originalName(of:)), intent: made.intent.rawValue,
@@ -602,7 +602,8 @@ struct ContentView: View {
                            printer: printer, paper: paper, area: area, created: sent ?? Date(), state: state, sent: sent,
                            frame: settings.sheetStyle.rawValue, gapBetween: settings.sheetGapBetween, gapEdge: settings.sheetGapEdge,
                            frames: ownFrames(of: files), photoPrism: serverUIDs(of: files, in: .photoPrism),
-                           immich: serverUIDs(of: files, in: .immich))
+                           immich: serverUIDs(of: files, in: .immich),
+                           withBorder: withBorder ? true : nil)
     }
 
     /// The server's photo of each photo of a sheet, when some came from it (nil otherwise).
@@ -624,6 +625,7 @@ struct ContentView: View {
         let layout = settings.photosPerSheet
         let sheets = copySheets.filter { $0.contains { $0 != nil } }
         let positions = copyCropPositions
+        let withBorder = settings.printsWithBorder
         Task {
             let printer = printService.proposedPrinter(remembered: settings.printChoice)
             if let problem = await PrintAlerts.problems(printer: printer, sheets: sheets.count, supplies: records?.supplies),
@@ -642,7 +644,7 @@ struct ContentView: View {
                 isPrinting = false
                 return
             }
-            let outcome = await printService.print(sheets: sheets, fit: fit, layout: layout, remembered: settings.printChoice,
+            let outcome = await printService.print(sheets: sheets, fit: fit, layout: layout, remembered: settings.printChoice, withBorder: withBorder,
                                                    positions: positions, decorations: sheetDecorations,
                                                    in: NSApp.keyWindow)
             if let last = outcome.sent.last { settings.printChoice = PrintChoice(printer: last.printer, paper: last.paper) }
@@ -653,7 +655,8 @@ struct ContentView: View {
                 guard let records, let raster = sheet.raster, let area = sheet.area else { recorded.append(nil); continue }
                 do {
                     let entry = try await records.add(record(title: sheet.title, files: sheet.files, printer: sheet.printer,
-                                                             paper: sheet.paper, area: area, state: .sent, sent: sheet.sentAt),
+                                                             paper: sheet.paper, withBorder: sheet.withBorder, area: area,
+                                                             state: .sent, sent: sheet.sentAt),
                                                       writing: raster)
                     recorded.append(entry.id)
                 } catch {
@@ -699,10 +702,11 @@ struct ContentView: View {
         let positions = copyCropPositions
         let fit = settings.printFit
         let layout = settings.photosPerSheet
-        let target = printService.sheetTarget(remembered: settings.printChoice)
+        let withBorder = settings.printsWithBorder
+        let target = printService.sheetTarget(remembered: settings.printChoice, withBorder: withBorder)
         // The record of each sheet is made now, with the settings of the copies on hand.
         let made = sheets.map { places in
-            record(title: "", files: places.compactMap { $0 }, printer: target.printer, paper: target.paper, area: target.area,
+            record(title: "", files: places.compactMap { $0 }, printer: target.printer, paper: target.paper, withBorder: withBorder, area: target.area,
                    state: .queued, sent: nil)
         }
         isQueueing = true

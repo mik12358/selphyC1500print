@@ -118,6 +118,15 @@ final class AppSettings {
         didSet { defaults.set(photosPerSheet.rawValue, forKey: Keys.photosPerSheet) }
     }
 
+    /// On the SELPHY, photos go on the Postcard with a border instead of the borderless one (trial,
+    /// owner's choice 2026-12-24: the printer then prints dot for dot, see SheetPaper). Off by default.
+    var printsWithBorder: Bool {
+        didSet { defaults.set(printsWithBorder, forKey: Keys.printsWithBorder) }
+    }
+
+    /// The paper the sheets are made for and shown on.
+    var sheetPaper: SheetPaper { printsWithBorder ? .withBorder : .borderless }
+
     /// With 2 or 4 photos per sheet, each sheet filled with copies of one photo (1.3): one sheet
     /// per photo. Off by default.
     var repeatEachPhoto: Bool {
@@ -327,6 +336,7 @@ final class AppSettings {
         static let previewNeutralSurround = "previewNeutralSurround"
         static let photosPerSheet = "photosPerSheet"
         static let repeatEachPhoto = "repeatEachPhoto"
+        static let printsWithBorder = "printsWithBorder"
         static let usePhotoPrism = "usePhotoPrism"
         static let reopenWork = "reopenWork"
         static let photoPrismAddress = "photoPrismAddress"
@@ -383,6 +393,7 @@ final class AppSettings {
         self.previewNeutralSurround = defaults.object(forKey: Keys.previewNeutralSurround) as? Bool ?? true
         self.photosPerSheet = SheetLayout(rawValue: defaults.integer(forKey: Keys.photosPerSheet)) ?? .one
         self.repeatEachPhoto = defaults.bool(forKey: Keys.repeatEachPhoto)
+        self.printsWithBorder = defaults.bool(forKey: Keys.printsWithBorder)
         let photoPrismAddress = defaults.string(forKey: Keys.photoPrismAddress) ?? ""
         self.photoPrismAddress = photoPrismAddress
         if let chosen = defaults.object(forKey: Keys.usePhotoPrism) as? Bool {
