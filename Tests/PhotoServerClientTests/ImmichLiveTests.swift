@@ -111,6 +111,18 @@ final class ImmichLiveTests: XCTestCase {
         XCTAssertEqual(heic.name, "iphone.heic")
     }
 
+    func testAPhotoNoLongerThereIsGone() async throws {
+        let id = "00000000-0000-4000-8000-000000000000", file = ServerFile(name: "a.jpg", hash: "00000000-0000-4000-8000-000000000000")
+        do {
+            _ = try await client.current(ServerPhoto(uid: id))
+            XCTFail("not there")
+        } catch let error as PhotoServerError { XCTAssertEqual(error, .gone) }
+        do {
+            _ = try await client.download(file, of: ServerPhoto(uid: id))
+            XCTFail("not there")
+        } catch is PhotoServerError {}
+    }
+
     func testARawPrintsImmichsJPEG() async throws {
         let raw = try await photo("raw.dng")
         let file = try XCTUnwrap(raw.printFile(readable: readable))

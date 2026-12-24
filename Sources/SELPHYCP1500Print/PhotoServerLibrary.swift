@@ -608,11 +608,11 @@ final class PhotoServerLibrary {
 
     /// Downloads the file to print of each photo (the original, or the server's JPEG of a RAW)
     /// into the app's own folder, three at a time; the files in the order the photos were taken,
-    /// and how many photos had none the app can read.
-    func download(_ photos: [ServerPhoto]) async throws -> (files: [URL], skipped: Int) {
+    /// how many photos had none the app can read, and how many are no longer on the server.
+    func download(_ photos: [ServerPhoto]) async throws -> (files: [URL], skipped: Int, gone: Int) {
         guard let server else { throw PhotoServerError.unreachable(tr("Not connected.")) }
         let ordered = photos.sorted { ($0.takenDate ?? .distantFuture, $0.uid) < ($1.takenDate ?? .distantFuture, $1.uid) }
-        var found: [Int: URL] = [:], skipped = 0
+        var found: [Int: URL] = [:], skipped = 0, gone = 0
         downloadProgress = (0, ordered.count)
         defer { downloadProgress = nil }
         let folder = downloadFolder, service = service
@@ -633,21 +633,27 @@ final class PhotoServerLibrary {
                     keep(file, of: item.photo.uid)
                     if isNew { prefillTexts(of: item, in: file.url) }
                     found[item.index] = file.url
+                } else if item.isGone {
+                    gone += 1
                 } else {
                     skipped += 1
                 }
-                downloadProgress = (found.count + skipped, ordered.count)
+                downloadProgress = (found.count + skipped + gone, ordered.count)
                 start()
             }
         }
-        return (found.keys.sorted().compactMap { found[$0] }, skipped)
+        // A proxy in front of a stopped server may answer "not found" to everything: the photos
+        // are gone only if the server is there.
+        if gone > 0, try await !server.isReady() { throw PhotoServerError.invalidResponse }
+        return (found.keys.sorted().compactMap { found[$0] }, skipped, gone)
     }
 
     private struct Downloaded: Sendable {
         var index: Int
         var photo: ServerPhoto
-        /// nil: no file the app can read.
+        /// nil: no file the app can read, or no longer on the server (`isGone`).
         var file: Kept?
+        var isGone = false
         var caption: String?
         var date: Date?
     }
@@ -655,6 +661,16 @@ final class PhotoServerLibrary {
     /// The file to print of a photo as it is on the server now: the one on hand (`kept`) when it is
     /// still that, else downloaded into `folder`.
     nonisolated private static func fetch(_ listed: ServerPhoto, at index: Int, kept: Kept?, from server: any PhotoServer,
+                                          of service: PhotoService, into folder: URL) async throws -> Downloaded {
+        do {
+            return try await read(listed, at: index, kept: kept, from: server, of: service, into: folder)
+        } catch PhotoServerError.gone {
+            // One photo deleted on the server does not stop the others; a copy on hand is still good.
+            return Downloaded(index: index, photo: listed, file: kept, isGone: kept == nil)
+        }
+    }
+
+    nonisolated private static func read(_ listed: ServerPhoto, at index: Int, kept: Kept?, from server: any PhotoServer,
                                           of service: PhotoService, into folder: URL) async throws -> Downloaded {
         try Task.checkCancellation()
         // A file of an earlier session: PhotoPrism's is taken as it is; Immich's may have been

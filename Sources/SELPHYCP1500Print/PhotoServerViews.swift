@@ -303,9 +303,9 @@ struct PhotoServerImage: View {
 /// the originals of the photos marked and adds them to the list.
 struct PhotoServerBrowser: View {
     @Bindable var library: PhotoServerLibrary
-    /// Adds the downloaded files to the list of photos to print, with how many photos had no file
-    /// the app can read.
-    let addToPrint: (_ files: [URL], _ skipped: Int) -> Void
+    /// Adds the downloaded files to the list of photos to print, with what to say of the photos
+    /// left out (nil: none).
+    let addToPrint: (_ files: [URL], _ leftOut: String?) -> Void
     @Environment(AppSettings.self) private var settings
     @Environment(PrintRecordStore.self) private var records: PrintRecordStore?
     @Environment(\.palette) private var palette
@@ -580,13 +580,13 @@ struct PhotoServerBrowser: View {
             do {
                 let result = try await library.download(photos)
                 library.unmark(photos)
+                let leftOut = PhotoService.leftOut(skipped: result.skipped, gone: result.gone)
                 if result.files.isEmpty {
                     // Nothing to add: the window stays here and says why.
-                    message = (trn(result.skipped, one: "1 photo has no file the app can read and was left out.",
-                                   other: "%d photos have no file the app can read and were left out."), .warning)
+                    message = leftOut.map { ($0, .warning) }
                 } else {
                     // The list says how many were added and how many were left out.
-                    addToPrint(result.files, result.skipped)
+                    addToPrint(result.files, leftOut)
                 }
             } catch is CancellationError {
                 message = (tr("Download stopped: nothing was added."), .info)

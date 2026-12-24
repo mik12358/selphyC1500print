@@ -139,6 +139,25 @@ final class ImmichLibraryTests: XCTestCase {
         for file in original + edited + editedAgain { XCTAssertEqual(library.photoUID(of: file), "i-jpeg", "each is known for the print history") }
     }
 
+    func testAPhotoDeletedOnTheServerDoesNotStopTheOthers() async throws {
+        let (library, _) = try makeLibrary()
+        await connected(library)
+        let photos = library.photos
+        FakeImmich.lock.withLock { FakeImmich.assets.removeAll { $0["id"] as? String == "i-heic" } }
+        let result = try await library.download(photos)
+        XCTAssertEqual(result.files.map(\.lastPathComponent), ["img00.jpg", "IMG_1.jpg", "crop.jpg"])
+        XCTAssertEqual([result.skipped, result.gone], [0, 1])
+        XCTAssertEqual(PhotoService.leftOut(skipped: 0, gone: 1), "1 photo is no longer on the server and was left out.")
+        XCTAssertNil(PhotoService.leftOut(skipped: 0, gone: 0))
+        // Nothing is given up for lost while the server is not running.
+        library.clearDownloads()
+        FakeImmich.lock.withLock { FakeImmich.isStopped = true }
+        do {
+            _ = try await library.download(photos)
+            XCTFail("the server is not there")
+        } catch {}
+    }
+
     /// Immich gives the original of a photo just edited until its edited file is made: waited for.
     func testAPhotoJustEditedIsWaitedFor() async throws {
         let (library, _) = try makeLibrary()

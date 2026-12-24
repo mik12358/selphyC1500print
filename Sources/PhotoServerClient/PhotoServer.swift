@@ -20,6 +20,8 @@ public enum PhotoServerError: Error, Equatable, Sendable {
     case unauthorized
     /// 403: what the app password or API key is allowed to do does not include the request.
     case forbidden
+    /// The photo asked for is no longer on the server.
+    case gone
     /// Another HTTP status.
     case http(Int)
     /// The answer is not what the server's program sends.
@@ -175,6 +177,11 @@ public enum ServerRequests {
             try? FileManager.default.removeItem(at: location)
             throw error
         }
+    }
+
+    /// Runs a request for one photo: the statuses that mean that it is not there any more are `gone`.
+    static func finding<T>(goneFor statuses: Set<Int> = [404], _ request: () async throws -> T) async throws -> T {
+        do { return try await request() } catch PhotoServerError.http(let status) where statuses.contains(status) { throw PhotoServerError.gone }
     }
 
     static func decode<T: Decodable>(_ type: T.Type, _ data: Data) throws -> T {

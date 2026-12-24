@@ -132,7 +132,8 @@ public final class ImmichClient: PhotoServer {
     }
 
     public func current(_ photo: ServerPhoto) async throws -> ServerPhoto {
-        try await read(Asset.self, request("assets/\(photo.uid)")).photo
+        // 400: "Not found or no asset.read access" (4.0.1).
+        try await ServerRequests.finding(goneFor: [400, 404]) { try await read(Asset.self, request("assets/\(photo.uid)")).photo }
     }
 
     public func personalCaption(of photo: ServerPhoto) async -> String? { Self.caption(from: photo.caption) }
@@ -165,7 +166,7 @@ public final class ImmichClient: PhotoServer {
 
     public func download(_ file: ServerFile, of photo: ServerPhoto) async throws -> (location: URL, name: String) {
         if file.isOriginal {
-            return (try await ServerRequests.download(request("assets/\(file.hash)/original"), in: session).0, file.fileName)
+            return (try await ServerRequests.finding { try await ServerRequests.download(request("assets/\(file.hash)/original"), in: session).0 }, file.fileName)
         }
         if file.isEdited {
             // At full size, a file Immich made in the format of its settings.
@@ -182,7 +183,9 @@ public final class ImmichClient: PhotoServer {
     /// `editedAttempts` seconds, rather than printed without the edit.
     private func downloadEdited(_ file: ServerFile) async throws -> (URL, HTTPURLResponse) {
         for attempt in 1...Self.editedAttempts {
-            let (location, http) = try await ServerRequests.download(request("assets/\(file.hash)/original", [("edited", "true")]), in: session)
+            let (location, http) = try await ServerRequests.finding {
+                try await ServerRequests.download(request("assets/\(file.hash)/original", [("edited", "true")]), in: session)
+            }
             let size = (try? FileManager.default.attributesOfItem(atPath: location.path)[.size] as? NSNumber)?.intValue
             if file.originalSize == 0 || size != file.originalSize { return (location, http) }
             try? FileManager.default.removeItem(at: location)

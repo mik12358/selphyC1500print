@@ -148,6 +148,20 @@ enum PhotoService: String, CaseIterable, Identifiable, Sendable {
         }
     }
 
+    /// The photos marked that could not be added, and why (nil: none).
+    static func leftOut(skipped: Int, gone: Int) -> String? {
+        var parts: [String] = []
+        if skipped > 0 {
+            parts.append(trn(skipped, one: "1 photo has no file the app can read and was left out.",
+                             other: "%d photos have no file the app can read and were left out."))
+        }
+        if gone > 0 {
+            parts.append(trn(gone, one: "1 photo is no longer on the server and was left out.",
+                             other: "%d photos are no longer on the server and were left out."))
+        }
+        return parts.isEmpty ? nil : parts.joined(separator: " ")
+    }
+
     var rawHelp: String {
         switch self {
         case .photoPrism: tr("The original is a RAW file: PhotoPrism's JPEG of it is printed.")
@@ -182,6 +196,7 @@ enum PhotoService: String, CaseIterable, Identifiable, Sendable {
         case (.unauthorized, .immich): return tr("Immich refused the API key (401): it may be wrong or deleted.")
         case (.forbidden, .photoPrism): return tr("PhotoPrism refused access (403): create the app password with full access, not WebDAV only.")
         case (.forbidden, .immich): return trf("Immich refused access (403): the API key needs the permissions %@.", ImmichClient.permissions.joined(separator: ", "))
+        case (.gone, _): return Self.leftOut(skipped: 0, gone: 1) ?? ""
         case (.http(let status), .photoPrism): return trf("PhotoPrism answered with an error (HTTP %d).", status)
         case (.http(let status), .immich): return trf("Immich answered with an error (HTTP %d).", status)
         case (.invalidResponse, .photoPrism): return tr("The answer is not one of PhotoPrism: check the address and the port.")

@@ -14,6 +14,8 @@ final class FakePhotoPrism: URLProtocol {
     nonisolated(unsafe) static var downloads: [String] = []
     nonisolated(unsafe) static var requests = 0
     nonisolated(unsafe) static var downloadToken = "down"
+    /// Files (hashes) deleted on the server.
+    nonisolated(unsafe) static var deleted: Set<String> = []
     static let lock = NSLock()
 
     static func session() -> URLSession {
@@ -27,6 +29,7 @@ final class FakePhotoPrism: URLProtocol {
             downloads = []
             requests = 0
             downloadToken = "down"
+            deleted = []
             albums = initialAlbums
             photos = initialPhotos
             members = initialMembers
@@ -118,6 +121,7 @@ final class FakePhotoPrism: URLProtocol {
         }
         if path.hasPrefix("/api/v1/dl/") {
             guard query["t"] == downloadToken else { return (403, Data(), [:]) }
+            if deleted.contains((path as NSString).lastPathComponent) { return (404, Data(), [:]) }
             downloads.append(String(path.dropFirst("/api/v1/dl/".count)))
             return (200, jpeg, ["Content-Type": "application/octet-stream"])
         }

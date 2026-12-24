@@ -448,7 +448,8 @@ already in the list.
 - **Add to print** downloads the **originals** of the marked photos (full resolution, colour
   profile kept; HEIC and JPEG XL as they are), three at a time, into the app's own folder (at every
   launch those no longer in the list are removed),
-  adds them to the list in the order they were taken and goes back to *To print*. The app never
+  adds them to the list in the order they were taken and goes back to *To print*. A marked photo
+  that was deleted on the server meanwhile is left out, and a message says so. The app never
   changes anything in PhotoPrism.
 - **What PhotoPrism knows goes into the frames.** A photo added from PhotoPrism arrives with its
   **caption** already written when you gave it a title in PhotoPrism (or, without a title of yours,

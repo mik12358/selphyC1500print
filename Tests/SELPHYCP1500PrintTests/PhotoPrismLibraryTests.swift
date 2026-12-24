@@ -237,6 +237,23 @@ final class PhotoPrismLibraryTests: XCTestCase {
         library.unmark(photos)
     }
 
+    /// A photo marked and then deleted on the server is left out; the others are downloaded.
+    func testAPhotoDeletedOnTheServerDoesNotStopTheOthers() async throws {
+        let (library, _, _) = try makeLibrary()
+        library.connect()
+        await wait { library.connection != .connecting && !library.isLoadingPhotos }
+        let photos = library.photos
+        FakePhotoPrism.lock.withLock { FakePhotoPrism.deleted = ["h-heic"] }
+        let result = try await library.download(photos)
+        XCTAssertEqual(result.files.map(\.lastPathComponent), ["img00.jpg", "IMG_1.CR2.jpg"])
+        XCTAssertEqual([result.skipped, result.gone], [0, 1])
+        // Downloaded before it was deleted: the copy on hand is used.
+        FakePhotoPrism.lock.withLock { FakePhotoPrism.deleted = ["h-jpeg", "h-heic"] }
+        let again = try await library.download(photos)
+        XCTAssertEqual(again.files, result.files)
+        XCTAssertEqual(again.gone, 1)
+    }
+
     func testThumbnailsAreKeptOnDiskAndTrimmed() async throws {
         let (library, _, folder) = try makeLibrary()
         library.connect()

@@ -11,6 +11,8 @@ final class FakeImmich: URLProtocol {
     nonisolated(unsafe) static var downloads: [String] = []
     nonisolated(unsafe) static var requests = 0
     nonisolated(unsafe) static var major = 4
+    /// A proxy that answers "not found" for a server that is not running.
+    nonisolated(unsafe) static var isStopped = false
     /// How many times an edited photo is still answered with its original (its file is being made).
     nonisolated(unsafe) static var editsPending = 0
     nonisolated(unsafe) static var assets = initialAssets
@@ -26,6 +28,7 @@ final class FakeImmich: URLProtocol {
             downloads = []
             requests = 0
             major = 4
+            isStopped = false
             editsPending = 0
             assets = initialAssets
         }
@@ -91,6 +94,7 @@ final class FakeImmich: URLProtocol {
         let components = URLComponents(url: request.url!, resolvingAgainstBaseURL: false)!
         let query = Dictionary((components.queryItems ?? []).map { ($0.name, $0.value ?? "") }, uniquingKeysWith: { a, _ in a })
         let path = components.path
+        if isStopped { return json(["message": "Not found"], status: 404) }
         if path == "/api/server/ping" { return json(["res": "pong"]) }
         if path == "/api/server/version" { return json(["major": major, "minor": 0, "patch": 1, "prerelease": NSNull()]) }
         guard request.value(forHTTPHeaderField: "x-api-key") == key else { return json(["message": "Invalid API key"], status: 401) }

@@ -173,7 +173,7 @@ public final class PhotoPrismClient: Sendable {
 
     /// Downloads a file to a temporary location of the system; the caller moves it.
     public func download(_ url: URL) async throws -> URL {
-        try await ServerRequests.download(request(url, authenticated: false), in: session).0
+        try await ServerRequests.finding { try await ServerRequests.download(request(url, authenticated: false), in: session).0 }
     }
 }
 

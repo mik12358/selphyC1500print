@@ -125,6 +125,14 @@ final class PhotoPrismLiveTests: XCTestCase {
         }
     }
 
+    func testAFileNoLongerThereIsGone() async throws {
+        let token = try await client.config().downloadToken
+        do {
+            _ = try await client.download(client.downloadURL(hash: String(repeating: "0", count: 40), downloadToken: token))
+            XCTFail("not there")
+        } catch let error as PhotoServerError { XCTAssertEqual(error, .gone) }
+    }
+
     /// As the app browses it: the tokens read by themselves, and again when the server refuses them.
     func testTheServerAsTheAppBrowsesIt() async throws {
         let password = try XCTUnwrap(ProcessInfo.processInfo.environment["PHOTOPRISM_LIVE_PASSWORD"])

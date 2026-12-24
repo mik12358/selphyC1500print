@@ -14,6 +14,10 @@ checklist in `Documentation/RELEASE.md` is fully ticked.
   is changed. It can be on together with PhotoPrism. Tested against the official servers 3.4.3 and
   4.0.1 with a small test library, not yet with a real one.
 
+### Fixed
+- PhotoPrism: a marked photo that was deleted on the server no longer stops *Add to print*: the
+  others are added, and a message says how many are no longer on the server.
+
 ### Maintenance
 - The code that browses a photo server is shared by PhotoPrism and Immich (`PhotoServerClient`,
   `PhotoServerLibrary`). PhotoPrism works as before; grouping the photos by day is much faster

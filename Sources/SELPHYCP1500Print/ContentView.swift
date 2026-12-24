@@ -183,7 +183,7 @@ struct ContentView: View {
             // looped in AppKit's constraint passes when the window is hosted outside a scene.
             HStack(spacing: 0) {
                 if let library {
-                    PhotoServerBrowser(library: library, addToPrint: { add($0, skipped: $1, from: library.service) }).id(library.service)
+                    PhotoServerBrowser(library: library, addToPrint: { add($0, leftOut: $1, from: library.service) }).id(library.service)
                 } else {
                     detail
                 }
@@ -984,20 +984,17 @@ struct ContentView: View {
     }
 
     /// The originals downloaded from a photo server join the list, and the window goes back to it;
-    /// the status says how many were added and how many had no file the app can read.
-    private func add(_ files: [URL], skipped: Int, from service: PhotoService) {
+    /// the status says how many were added and how many were left out.
+    private func add(_ files: [URL], leftOut: String?, from service: PhotoService) {
         let before = selectedPhotos.count
         addPhotos(files)
         let added = selectedPhotos.count - before
         if let first = files.first(where: { selectedPhotos.contains($0) }) { previewPhoto = first }
         sidebarSource = .print
         var message = added == 0 ? service.alreadyListed : service.added(added)
-        if skipped > 0 {
-            message += " " + trn(skipped, one: "1 photo has no file the app can read and was left out.",
-                                 other: "%d photos have no file the app can read and were left out.")
-        }
+        if let leftOut { message += " " + leftOut }
         statusMessage = message
-        statusKind = skipped > 0 ? .warning : added == 0 ? .info : .success
+        statusKind = leftOut != nil ? .warning : added == 0 ? .info : .success
     }
 
     /// Why the corrected copies cannot be generated yet, shown next to the disabled button.
