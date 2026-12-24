@@ -161,8 +161,8 @@ the history.
   correction brings the colours closer to the photo. The preview remains the profile's prediction,
   not a print proof. The evidence is in the [roadmap](Documentation/ROADMAP.md) (track P).
 - The enlargement of borderless sheets and the position of those with a border were measured on test
-  sheets, printed on one CP1500 and scanned. Another printer may differ by a fraction of a
-  millimetre.
+  sheets, printed on one CP1500 and scanned. Sheets of photos made with these values have not been
+  checked on paper yet, and another printer may differ a little.
 - For the best results, give the app the photo as it leaves your editor (16 bits, profile
   embedded), judge colours on a calibrated display, and print from the app rather than from
   the saved copies. More tips in [How it works](Documentation/HOW_IT_WORKS.md).
