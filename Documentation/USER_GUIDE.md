@@ -282,9 +282,9 @@ same; the **Postcard layout** view, the resolution and the queue follow the choi
   photos come out as the Postcard layout view shows them. The paper can still shift by about 1 mm
   from one print to the next: keep nothing important right at the edge.
 - **Postcard (with border)**: the printer enlarges nothing and prints dot for dot, without
-  resizing the photo a second time. The sheet takes about 89 × 132 mm in the middle of the paper, so
-  photos are about a tenth smaller on each side, with a white border of about 5.5 mm at the sides and
-  8 mm above and below. The border chosen for two or four photos is added to it.
+  resizing the photo a second time. The sheet takes about 94 × 139 mm in the middle of the paper, so
+  photos are about 6% smaller, with a white border of about 3 mm at the sides and 4 mm above and
+  below. The border chosen for two or four photos is added to it.
 
 **The preview in the macOS print dialog** shows a borderless sheet as it is sent, before the printer
 enlarges it: its white borders look wider than they will be on paper. That is how it should be; the
@@ -292,7 +292,7 @@ Postcard layout view shows the result.
 
 Choose the paper in the inspector, not in the print dialog, which in macOS 27 does not show the paper
 chosen. If the inspector says borderless and a sheet still goes to the SELPHY on the Postcard with a
-border, the app says so when printing ends: that sheet comes out off-centre, so print it again.
+border, the app says so when printing ends: its borders and sizes are not those of the preview, so print it again.
 
 Sheets put in the queue or printed with version 1.4 or earlier were made without the compensation,
 and still come out enlarged: make them again from the photos.
@@ -304,7 +304,7 @@ the printer prints; below it is enlarged and a little softer. Under 200 pixels p
 more than 1.5 times) the inspector warns and the photo's row in the list says *Low resolution*.
 
 The SELPHY prints at 300 dpi only, so the app makes each copy into the dots of the sheet, 1181 × 1748
-for the borderless Postcard and 1054 × 1558 for the one with a border, placed on whole dots. The app
+for the borderless Postcard and 1112 × 1646 for the one with a border, placed on whole dots. The app
 resamples a photo only when its size differs, and only once (with Lanczos in linear light); a
 landscape picture is turned a quarter turn without resampling. macOS then has nothing left to scale
 or convert.
@@ -325,7 +325,7 @@ into its part of the sheet — turned if it lies the other way, never cropped or
 white border between the photos and around them (2 mm each by default: set **Between photos**, 0 to 10 mm, and **At the edge**, 2 to 10 mm, in the inspector under Photos per sheet; a wider border only makes the photos smaller; at least 2 mm stays at the edge, because the paper shifts by about 1 mm from print to print); *Image placement* applies to one photo per
 sheet only. For the sharpest result, give each photo at least the dots of its place: 1133 × 838
 with two per sheet, 554 × 838 with four, 1181 × 1748 for a whole borderless Postcard (with a border:
-1006 × 743, 491 × 743 and 1054 × 1558).
+1064 × 787, 520 × 787 and 1112 × 1646).
 
 **Repeat each photo** (inspector, under Photos per sheet, and at the top of the Postcard layout
 view; off by default): with two or four photos per sheet, every sheet holds copies of one photo,

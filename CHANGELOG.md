@@ -13,13 +13,12 @@ checklist in `Documentation/RELEASE.md` is fully ticked.
   network only; an API key with four read permissions, kept in the Keychain; nothing on the server
   is changed. It can be on together with PhotoPrism. Tested against the official servers 3.4.3 and
   4.0.1 with a small test library, not yet with a real one.
-- **Trial: the Postcard with a border** (inspector, *Printing > Paper on the SELPHY*; borderless
-  stays the default). The printer then prints dot for dot (measured on a test sheet scanned at 1200
-  dpi), where it enlarges and resamples a borderless sheet: fine lines come out even and with more
-  contrast. The price is size: the printer moves the page to the right and down, so the sheet keeps
-  to the 89 × 132 mm that come out in the middle of the paper, with a white border of about 5.5 mm
-  at the sides and 8 mm above and below. The preview, the resolution of the photos, the queue and
-  the history follow the paper chosen.
+- **The Postcard with a border** (inspector, *Printing > Paper on the SELPHY*; borderless stays the
+  default). The printer then prints dot for dot (measured on a test sheet scanned at 1200 dpi), where
+  it enlarges and resamples a borderless sheet: the fine lines of the test sheet come out even and
+  with more contrast. The price is size: the sheet takes about 94 × 139 mm in the middle of the
+  paper, with a white border of about 3 mm at the sides and 4 mm above and below. The preview, the
+  resolution of the photos, the queue and the history follow the paper chosen.
 
 ### Documentation
 - README, user guide, printer settings and website: the two ways of printing, borderless and with a
@@ -34,6 +33,10 @@ checklist in `Documentation/RELEASE.md` is fully ticked.
   the Files settings listed in full.
 
 ### Fixed
+- **Sheets on a paper with a border came out moved to the right and down** (2.5 and 3.7 mm on the
+  Postcard with a border): the print job added the unprintable border twice, and put the sheet half
+  a dot off the printer's grid. It now goes out dot for dot in its place, checked in the PDF of the
+  job. Borderless papers were not affected.
 - **Borderless sheets came out enlarged, without their white border at the sides** (owner's print,
   2026-12-24: 2 mm chosen at the edge, none on paper). The SELPHY enlarges a borderless Postcard past
   the paper, by about 7%, and what overflows is lost: 3 to 3.5 mm at each side, 4.5 to 5.5 mm at

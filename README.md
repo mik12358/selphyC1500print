@@ -120,8 +120,8 @@ same Postcard.
 
 | | Postcard (borderless), the default | Postcard (with border) |
 |---|---|---|
-| Printed area | the whole paper, 100 × 148 mm | about 89 × 132 mm, in the middle |
-| White border | none, or the one you choose | about 5.5 mm at the sides, 8 mm above and below |
+| Printed area | the whole paper, 100 × 148 mm | about 94 × 139 mm, in the middle |
+| White border | none, or the one you choose | about 3 mm at the sides, 4 mm above and below |
 | What the printer does | enlarges the sheet by about 7% and cuts off what goes past the paper | prints it dot for dot |
 | What the app does | makes the sheet smaller, to cancel the enlargement | puts the sheet in the middle of the paper |
 | Choose it for | photos as large as possible, up to the edge | a white frame, and no resizing by the printer |

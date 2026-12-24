@@ -151,7 +151,7 @@ final class PrintServiceTests: XCTestCase {
         XCTAssertFalse(PrinterSetup.select(paper: "A4", in: info))
     }
 
-    /// *Postcard (with border)* (trial, 2026-12-24): that paper is really selected on the SELPHY's
+    /// *Postcard (with border)* (2026-12-24): that paper is really selected on the SELPHY's
     /// queue, scaling stays off, a picture of the size of its printable area goes out dot for dot,
     /// also through the print job, and the borderless Postcard is proposed again afterwards. A sheet
     /// asked for with a border keeps to the part that comes out in the middle of the paper.
@@ -223,49 +223,6 @@ final class PrintServiceTests: XCTestCase {
                 rows = (min(rows.0, y), max(rows.1, y))
             }
         }
-        if differing > 0 {   // DIAGNOSTIC, temporary
-            func value(_ x: Int, _ y: Int) -> Int { Int(dots[((area.y + y) * width + area.x + x) * 4]) }
-            var byColumn: [Int: Int] = [:], byRow: [Int: Int] = [:], values: [Int: Int] = [:]
-            for y in 1..<(area.height - 1) { for x in 1..<(area.width - 1) where value(x, y) != Int(lines.pixels[(y * area.width + x) * 4]) {
-                values[value(x, y), default: 0] += 1
-                if y < area.height / 2 { byColumn[x, default: 0] += 1 } else { byRow[y, default: 0] += 1 }
-            } }
-            print("DIAG media", page.getBoxRect(.mediaBox), "crop", page.getBoxRect(.cropBox), "paper", info.paperSize, "imageable", info.imageablePageBounds, "ctx", width, height)
-            print("DIAG columns", byColumn.count, byColumn.sorted { $0.key < $1.key }.prefix(60).map { "\($0.key):\($0.value)" })
-            print("DIAG rows", byRow.count, byRow.sorted { $0.key < $1.key }.prefix(60).map { "\($0.key):\($0.value)" })
-            print("DIAG values", values.sorted { $0.value > $1.value }.prefix(12).map { "\($0.key):\($0.value)" })
-            for (x, y) in [(1, 1), (500, 1), (1100, 1), (1, 400), (500, 400), (1, 1000), (500, 1000), (1, 1640), (1100, 1640)] {
-                print("DIAG at", x, y, "across", (0..<8).map { value(x + $0, y) }, "down", (0..<8).map { value(x, y + $0) })
-            }
-            // Where the differing dots lie, 28 x 42 tiles of 40 dots: 0-9 tenths.
-            for ty in 0..<42 {
-                print("DIAG map", (0..<28).map { tx -> String in
-                    var n = 0
-                    for y in (ty * 40)..<min(area.height, ty * 40 + 40) { for x in (tx * 40)..<min(area.width, tx * 40 + 40) where value(x, y) != Int(lines.pixels[(y * area.width + x) * 4]) { n += 1 } }
-                    return n == 0 ? "." : String(min(9, n * 10 / 1600))
-                }.joined())
-            }
-            for (name, quality) in [("none", CGInterpolationQuality.none), ("default", .default), ("high", .high)] {
-                for offset in [CGFloat(0), 0.25] {
-                    var other = [UInt8](repeating: 255, count: width * height * 4)
-                    other.withUnsafeMutableBytes { raw in
-                        let c = CGContext(data: raw.baseAddress, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4, space: PrintRaster.outputSpace, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)!
-                        c.interpolationQuality = quality
-                        c.translateBy(x: offset, y: CGFloat(height) - paper.height * k + offset)
-                        c.scaleBy(x: k, y: k)
-                        c.drawPDFPage(page)
-                    }
-                    var n = 0
-                    for y in 1..<(area.height - 1) { for x in 1..<(area.width - 1) where other[((area.y + y) * width + area.x + x) * 4] != lines.pixels[(y * area.width + x) * 4] { n += 1 } }
-                    print("DIAG render", name, offset, n)
-                }
-            }
-            var stream: CGPDFStreamRef?
-            if let dictionary = page.dictionary, CGPDFDictionaryGetStream(dictionary, "Contents", &stream), let stream {
-                var format = CGPDFDataFormat.raw
-                if let data = CGPDFStreamCopyData(stream, &format) as Data? { print("DIAG contents", String(decoding: data.prefix(900), as: UTF8.self).replacingOccurrences(of: "\n", with: " | ")) }
-            }
-        }
         XCTAssertEqual(differing, 0, "the job resamples or moves the sheet: by up to \(largest), columns \(columns), rows \(rows)")
 
         // Asked for by the option, the sheet is put in the middle of the paper; made again from the
@@ -292,11 +249,11 @@ final class PrintServiceTests: XCTestCase {
         XCTAssertEqual(service.sheetTarget(remembered: remembered, withBorder: true).paper, PrinterSetup.borderedPostcard)
     }
 
-    /// Where the sheet with a border lands on the paper, as measured on the owner's print (moved by 34
-    /// and 51 dots): the same white on opposite sides, to 2 dots, and nothing past the paper.
+    /// Where the sheet with a border lands on the paper, from the owner's print (moved by 34 and 51 dots,
+    /// 29.5 and 43.7 of them by the print job, no longer): the same white on opposite sides, to 2 dots, and nothing past the paper.
     func testTheSheetWithABorderIsInTheMiddleOfThePaper() {
         let sent = SheetPaper.sentWithBorder, shown = SheetPaper.withBorder.area, printable = SheetPaper.printableWithBorder
-        let left = sent.x + 34, top = sent.y + 51
+        let left = sent.x + 4, top = sent.y + 7
         XCTAssertLessThanOrEqual(abs(left - (PrintRaster.postcardWidth - left - sent.width)), 2)
         XCTAssertLessThanOrEqual(abs(top - (PrintRaster.postcardHeight - top - sent.height)), 2)
         XCTAssertLessThanOrEqual(abs(left - shown.x), 1)
