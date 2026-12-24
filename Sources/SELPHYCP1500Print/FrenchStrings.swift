@@ -527,7 +527,7 @@ enum FrenchStrings {
         "No paper: put paper in the cassette.": "Pas de papier : mettez du papier dans la cassette.",
         "No, stop": "Non, arrêter",
         "Not printed yet": "Pas encore imprimée",
-        "On the printer, switch Image Optimize off (Setup > Print settings): it would correct brightness and contrast again after this correction, and it resets when the printer is turned off. In the print dialog keep the SELPHY and the borderless Postcard the app proposes, and leave scaling and any colour adjustment off.": "Sur l’imprimante, désactivez Image Optimize (Setup > Print settings) : il corrigerait de nouveau la luminosité et le contraste après cette correction, et il se réactive quand l’imprimante est éteinte. Dans la fenêtre d’impression, gardez la SELPHY et la carte postale sans bordure que l’app propose, et laissez désactivés la mise à l’échelle et tout réglage des couleurs.",
+        "On the printer, switch Image Optimize off (Setup > Print settings): it would correct brightness and contrast again after this correction, and it resets when the printer is turned off. In the print dialog keep the SELPHY and the Postcard the app proposes, and leave scaling and any colour adjustment off.": "Sur l’imprimante, désactivez Image Optimize (Setup > Print settings) : il corrigerait de nouveau la luminosité et le contraste après cette correction, et il se réactive quand l’imprimante est éteinte. Dans la fenêtre d’impression, gardez la SELPHY et la carte postale que l’app propose, et laissez désactivés la mise à l’échelle et tout réglage des couleurs.",
         "Paper jam: follow the instructions on the printer's screen.": "Bourrage papier : suivez les instructions à l’écran de l’imprimante.",
         "Print anyway": "Imprimer quand même",
         "Print the sheets": "Imprimer les feuilles",
@@ -1101,5 +1101,7 @@ enum FrenchStrings {
         "The server answered, but it is not an Immich ready to use.": "Le serveur a répondu, mais ce n’est pas un Immich prêt à l’emploi.",
         "This server is Immich %@: version 3 or later is needed.": "Ce serveur est Immich %@ : la version 3 ou ultérieure est nécessaire.",
         "Use Immich (experimental)": "Utiliser Immich (expérimental)",
+        "Paper on the SELPHY": "Papier dans la SELPHY",
+        "Trial: the sheet is made dot for dot for the area inside the printer's white border (about 95 × 140 mm). The Postcard layout view still shows the borderless Postcard.": "Essai : la feuille est préparée point par point pour la zone à l’intérieur de la bordure blanche de l’imprimante (environ 95 × 140 mm). La vue Mise en page carte postale montre toujours la carte postale sans bordure.",
     ]
 }

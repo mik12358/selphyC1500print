@@ -115,6 +115,7 @@ the print dialog only has to send it as it is.
   2 mm (the default). The SELPHY prints borderless by enlarging the sheet past the paper: the app
   makes up for it, but the paper shifts by about 1 mm from print to print. In the preview of the
   macOS print dialog the white borders look wider than they will be on paper.
+- **Postcard with a border** (inspector, *Paper on the SELPHY*): a trial; borderless is the default.
 
 The [user guide](Documentation/USER_GUIDE.md) (*5. Printing*) has the details, the print queue and
 the history.

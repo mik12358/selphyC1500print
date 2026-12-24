@@ -13,6 +13,12 @@ checklist in `Documentation/RELEASE.md` is fully ticked.
   network only; an API key with four read permissions, kept in the Keychain; nothing on the server
   is changed. It can be on together with PhotoPrism. Tested against the official servers 3.4.3 and
   4.0.1 with a small test library, not yet with a real one.
+- **Trial: the Postcard with a border** (inspector, *Printing > Paper on the SELPHY*; borderless
+  stays the default). The sheet is made dot for dot for the area the printer declares inside its
+  white border (1121 × 1660 dots, about 95 × 140 mm), with nothing to make up for, and is printed on
+  that paper also from the queue and the history. It is there to find out whether the printer then
+  leaves the dots alone; if it does not, the choice will be removed. The *Postcard layout* view
+  still shows the borderless Postcard.
 
 ### Fixed
 - **Borderless sheets came out enlarged, without their white border at the sides** (owner's print,
@@ -33,7 +39,7 @@ checklist in `Documentation/RELEASE.md` is fully ticked.
 
 ### Maintenance
 - `scripts/make-geometry-chart.py` makes a sheet that measures, with a ruler or a scan, how much the printer
-  enlarges, cuts off and shifts a borderless Postcard.
+  enlarges, cuts off and shifts a borderless Postcard; with `--border`, a Postcard with a border.
 - The code that browses a photo server is shared by PhotoPrism and Immich (`PhotoServerClient`,
   `PhotoServerLibrary`). PhotoPrism works as before; grouping the photos by day is much faster
   in large libraries.

@@ -59,6 +59,12 @@ final class PrintServiceTests: XCTestCase {
         XCTAssertEqual(PrinterSetup.paper(for: "Canon SELPHY CP1500", remembered: bordered), "Postcard.Fullbleed")
         let office = PrintChoice(printer: "Office Laser", paper: "Postcard")
         XCTAssertEqual(PrinterSetup.paper(for: "Office Laser", remembered: office), "Postcard", "another printer keeps its paper")
+        // Asked for (AppSettings.printsWithBorder), the Postcard with a border is the one proposed.
+        for remembered in [none, bordered, PrintChoice(printer: "Canon SELPHY CP1500", paper: "Postcard.Fullbleed")] {
+            XCTAssertEqual(PrinterSetup.paper(for: "Canon SELPHY CP1500", remembered: remembered, withBorder: true), "Postcard")
+        }
+        XCTAssertEqual(PrinterSetup.paper(for: "Canon SELPHY CP1500", remembered: card, withBorder: true), "54x86mm.Fullbleed")
+        XCTAssertNil(PrinterSetup.paper(for: "Office Laser", remembered: none, withBorder: true))
     }
 
     /// macOS names a borderless paper by its PrintCore id ("Postcard-fullbleed"); the app keeps the
@@ -79,6 +85,9 @@ final class PrintServiceTests: XCTestCase {
         var bordered = borderless
         bordered.paper = "Postcard"
         XCTAssertEqual(PrintService.Outcome.sent([borderless, bordered]).printWarning, PrintService.borderedPaperWarning)
+        var chosen = bordered
+        chosen.withBorder = true
+        XCTAssertNil(PrintService.Outcome.sent([chosen]).printWarning, "the paper asked for")
         var office = bordered
         office.printer = "Office Laser"
         XCTAssertNil(PrintService.Outcome.sent([office]).printWarning, "another printer: its own Postcard")
@@ -121,7 +130,7 @@ final class PrintServiceTests: XCTestCase {
         XCTAssertTrue(PrinterSetup.select(paper: "Postcard", in: info))
         XCTAssertEqual(PrinterSetup.choice(in: info).paper, "Postcard")
         XCTAssertFalse(isWholeSheet(info))
-        PrinterSetup.proposeBorderless(info)
+        PrinterSetup.proposePostcard(in: info)
         XCTAssertEqual(PrinterSetup.choice(in: info).paper, PrinterSetup.borderlessPostcard)
         XCTAssertTrue(isWholeSheet(info))
 
@@ -140,6 +149,83 @@ final class PrintServiceTests: XCTestCase {
         XCTAssertTrue(PrinterSetup.select(paper: "54x86mm.Fullbleed", in: info))
         XCTAssertEqual(info.paperSize.width, 153.07, accuracy: 0.01)
         XCTAssertFalse(PrinterSetup.select(paper: "A4", in: info))
+    }
+
+    /// *Postcard (with border)* (trial, 2026-12-24): that paper is really selected on the SELPHY's
+    /// queue, scaling stays off, a picture of the size of its printable area goes out dot for dot,
+    /// also through the print job, and the borderless Postcard is proposed again afterwards.
+    func testThePostcardWithABorderIsSelectedWhenAskedForAndSentDotForDot() throws {
+        guard let name = NSPrinter.printerNames.first(where: PrinterSetup.isSELPHY) else {
+            if ProcessInfo.processInfo.environment["SELPHY_TEST_PRINT_QUEUE"] != nil {
+                XCTFail("the CI should have set up a SELPHY print queue")
+            }
+            throw XCTSkip("no SELPHY print queue on this Mac")
+        }
+        let info = PrintService.defaultPrintInfo()
+        PrinterSetup.apply(PrintChoice(printer: name, paper: "Postcard.Fullbleed"), withBorder: true, to: info)
+        XCTAssertEqual(PrinterSetup.choice(in: info).paper, PrinterSetup.borderedPostcard)
+        XCTAssertFalse(PrintService.scalesToPaper(info))
+        let area = PrintRaster.PixelRect(x: 30, y: 44, width: 1121, height: 1660)
+        XCTAssertEqual(PrintRaster.printableArea(paper: info.paperSize, imageable: info.imageablePageBounds), area)
+
+        // Lines one dot wide, as on the measuring sheet: any resampling would show.
+        var lines = PrintRaster.Bitmap(white: area.width, area.height)
+        for y in 0..<area.height {
+            for x in 0..<area.width where (y < area.height / 2 ? x : y) % 2 == 0 {
+                for channel in 0..<3 { lines.pixels[(y * area.width + x) * 4 + channel] = 0 }
+            }
+        }
+        let url = try writePNG(try PrintRaster.image(from: lines))
+        let pdf = FileManager.default.temporaryDirectory.appendingPathComponent("selphy-border-\(UUID().uuidString).pdf")
+        defer {
+            try? FileManager.default.removeItem(at: url)
+            try? FileManager.default.removeItem(at: pdf)
+        }
+        let saving = try XCTUnwrap(info.copy() as? NSPrintInfo)
+        saving.jobDisposition = .save
+        saving.dictionary()[NSPrintInfo.AttributeKey.jobSavingURL] = pdf
+        let operation = try PrintService.makeOperation(for: url, fit: .fit, printInfo: saving, showsPanel: false)
+        operation.showsProgressPanel = false
+        XCTAssertTrue(operation.run(), "printing to a PDF file")
+        let raster = try XCTUnwrap((operation.view as? PrintImageView)?.raster)
+        XCTAssertEqual(raster.area, area)
+        XCTAssertNil(raster.enlargement, "nothing to make up for")
+        XCTAssertEqual(raster.bitmap, lines, "dot for dot")
+
+        // The page of the job, rendered at 300 dpi: the same dots, in their place.
+        let page = try XCTUnwrap(CGPDFDocument(pdf as CFURL)?.page(at: 1))
+        let paper = page.getBoxRect(.mediaBox).size, k = PrintRaster.pixelsPerPoint
+        XCTAssertEqual(paper.width, info.paperSize.width, accuracy: 0.01)
+        XCTAssertEqual(paper.height, info.paperSize.height, accuracy: 0.01)
+        let width = Int((paper.width * k).rounded(.up)), height = Int((paper.height * k).rounded(.up))
+        let context = try XCTUnwrap(CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
+                                              space: PrintRaster.outputSpace, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue))
+        context.setFillColor(CGColor(gray: 1, alpha: 1))
+        context.fill(CGRect(x: 0, y: 0, width: width, height: height))
+        context.interpolationQuality = .none
+        context.translateBy(x: 0, y: CGFloat(height) - paper.height * k)
+        context.scaleBy(x: k, y: k)
+        context.drawPDFPage(page)
+        let dots = try XCTUnwrap(context.data).assumingMemoryBound(to: UInt8.self)
+        var differing = 0
+        for y in 1..<(area.height - 1) {
+            for x in 1..<(area.width - 1)
+            where dots[((area.y + y) * width + area.x + x) * 4] != lines.pixels[(y * area.width + x) * 4] { differing += 1 }
+        }
+        XCTAssertEqual(differing, 0, "the job resamples or moves the sheet")
+
+        // The next print without the option is borderless again, and the other way round.
+        PrinterSetup.proposePostcard(in: info)
+        XCTAssertEqual(PrinterSetup.choice(in: info).paper, PrinterSetup.borderlessPostcard)
+        PrinterSetup.proposePostcard(withBorder: true, in: info)
+        XCTAssertEqual(PrinterSetup.choice(in: info).paper, PrinterSetup.borderedPostcard)
+
+        // The queue makes its sheets for the paper asked for.
+        let service = PrintService()
+        let remembered = PrintChoice(printer: name, paper: "")
+        XCTAssertEqual(service.sheetTarget(remembered: remembered, withBorder: true).area, area)
+        XCTAssertEqual(service.sheetTarget(remembered: remembered).paper, PrinterSetup.borderlessPostcard)
+        XCTAssertEqual(service.sheetTarget(remembered: remembered, withBorder: true).paper, PrinterSetup.borderedPostcard)
     }
 
     /// *Scale to fit paper size* (Paper Handling) makes macOS resample and move the sheet: it is

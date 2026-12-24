@@ -48,6 +48,15 @@ struct MainInspector: View {
                         .multilineTextAlignment(.leading)
                 }
                 section(tr("Printing")) {
+                    field(tr("Paper on the SELPHY")) {
+                        Picker(tr("Paper on the SELPHY"), selection: Bindable(settings).printsWithBorder) {
+                            Text(tr("Postcard (borderless)")).tag(false)
+                            Text(tr("Postcard (with border)")).tag(true)
+                        }
+                    }
+                    if settings.printsWithBorder {
+                        caption(tr("Trial: the sheet is made dot for dot for the area inside the printer's white border (about 95 × 140 mm). The Postcard layout view still shows the borderless Postcard."))
+                    }
                     field(tr("Photos per sheet")) {
                         Picker(tr("Photos per sheet"), selection: Bindable(settings).photosPerSheet) {
                             ForEach(SheetLayout.allCases) { layout in
@@ -63,7 +72,9 @@ struct MainInspector: View {
                                 }
                             }
                         }
-                        caption(tr("On the borderless Postcard (100 × 148 mm) that the print dialog proposes. The Postcard layout view shows the result."))
+                        if !settings.printsWithBorder {
+                            caption(tr("On the borderless Postcard (100 × 148 mm) that the print dialog proposes. The Postcard layout view shows the result."))
+                        }
                     } else {
                         field(tr("Copies")) {
                             Toggle(tr("Repeat each photo"), isOn: Bindable(settings).repeatEachPhoto)
