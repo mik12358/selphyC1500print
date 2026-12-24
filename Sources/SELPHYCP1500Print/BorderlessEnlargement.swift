@@ -5,24 +5,30 @@ import Foundation
 /// laid out.
 ///
 /// The app's raster of the borderless Postcard is the paper's: 1181 x 1748 dots, 100 x 148 mm. The
-/// printer's own is larger, 1248 x 1872 dots (105.7 x 158.5 mm: the size Gutenprint gives for it),
-/// so that the ink runs past the paper on every side. The printer enlarges what it receives to that
-/// size, by 5.7% across and 7.1% along, and what falls outside the paper is lost: about 2.7 mm of
-/// the raster at each side, 4.9 mm at the top and at the bottom. Measured on the owner's print of
-/// 2026-12-24, matched with the raster sent: 5.9% and 7.4%, 2.5 to 3 mm and 4 to 6 mm; the white
-/// border of 2 mm at the sides was gone.
+/// printer enlarges it past the paper on every side, and what falls outside the paper is lost: about
+/// 3 mm of the raster at the left, 3.5 at the right, 4.5 at the top and 5.5 at the bottom.
+///
+/// The values are measured on paper: the sheet of `scripts/make-geometry-chart.py`, printed by the
+/// owner on 2026-12-24 and scanned at 600 dpi (the paper comes out 100.0 x 148.1 mm). The raster
+/// was enlarged by 6.9% across and 7.5% along, to 1263 x 1879 dots of the paper, give or take 2.
+/// The patches of fine lines say the same without a ruler: the printer resampled the raster to
+/// about 1264 dots across and 1873 along, so it probably enlarges by 1872 / 1748 (its own raster is
+/// 1248 x 1872, in Gutenprint) both ways and drops what is too wide; the rest, along, is the feed
+/// of the paper. The print is not in the middle of the paper: about 0.3 mm to the right, the same
+/// on the owner's two prints, and 0.6 mm down, measured well on that one sheet only: correct `top`
+/// first if other prints come out too high or too low.
 ///
 /// So the sheet is laid out on the paper, as the preview shows it, then put where the printer's
 /// enlargement brings it back to that place and size. The photos are still resampled once, straight
 /// to their size in the raster. What lies outside the paper (the bleed) continues the edge of the
 /// sheet, for the small shifts of the paper from print to print.
 struct BorderlessEnlargement: Equatable, Sendable {
-    /// The printer's own raster.
-    let canvasWidth = 1248, canvasHeight = 1872
+    /// The size the raster sent comes out at, in dots of the paper (300 to the inch).
+    let canvasWidth = 1263, canvasHeight = 1879
     /// The raster the printer receives, the size of the paper.
     let width = PrintRaster.postcardWidth, height = PrintRaster.postcardHeight
-    /// Where the paper lies on the printer's raster: in its middle (on whole dots).
-    let left = 33, top = 62
+    /// Where the paper lies on it.
+    let left = 38, top = 59
 
     static let postcard = BorderlessEnlargement()
 

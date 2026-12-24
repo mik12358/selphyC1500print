@@ -16,22 +16,23 @@ checklist in `Documentation/RELEASE.md` is fully ticked.
 
 ### Fixed
 - **Borderless sheets came out enlarged, without their white border at the sides** (owner's print,
-  2026-12-24: 2 mm chosen at the edge, none on paper). The SELPHY enlarges a borderless Postcard to
-  its own, larger raster (1248 × 1872 dots for a paper of 1181 × 1748) and what overflows is lost:
-  about 2.7 mm at each side, 4.9 mm at the top and at the bottom. It shows since 1.3.2, the first
+  2026-12-24: 2 mm chosen at the edge, none on paper). The SELPHY enlarges a borderless Postcard past
+  the paper, by about 7%, and what overflows is lost: 3 to 3.5 mm at each side, 4.5 to 5.5 mm at
+  the top and at the bottom. It shows since 1.3.2, the first
   version that really selects the borderless Postcard. The app now makes the sheet for the part
   that stays on the paper, with one, two and four photos, *Fit*, *Fill the paper* and every frame:
   the borders, the crop and the size of the photos come out as the preview shows, within the shift
   of the paper from print to print (about 1 mm). Each photo is still resampled once. The preview in the macOS print
   dialog shows wider white borders than the paper will have. Sheets already in the queue or in the
   history were made before and still print enlarged: add them again. The sheets of the
-  validation assistant are sent as before. Measured on one print; the corrected sheet is not yet
+  validation assistant are sent as before. The enlargement and the position are measured on a
+  test sheet printed and scanned by the owner; a sheet of photos made with these values is not yet
   checked on paper.
 - PhotoPrism: a marked photo that was deleted on the server no longer stops *Add to print*: the
   others are added, and a message says how many are no longer on the server.
 
 ### Maintenance
-- `scripts/make-geometry-chart.py` makes a sheet that measures, with a ruler, how much the printer
+- `scripts/make-geometry-chart.py` makes a sheet that measures, with a ruler or a scan, how much the printer
   enlarges, cuts off and shifts a borderless Postcard.
 - The code that browses a photo server is shared by PhotoPrism and Immich (`PhotoServerClient`,
   `PhotoServerLibrary`). PhotoPrism works as before; grouping the photos by day is much faster

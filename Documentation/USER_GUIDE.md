@@ -191,7 +191,7 @@ What the app sends is the printer's own raster: the SELPHY prints at 300 dpi onl
 made into 1181 × 1748 dots for the borderless Postcard (fewer with a border), placed on whole dots,
 and only resampled when its size differs (once, with Lanczos in linear light); a landscape picture
 is turned a quarter turn without resampling. macOS then has nothing left to scale or convert.
-The SELPHY itself enlarges a borderless sheet past the paper, by 6 to 7%, and cuts off what
+The SELPHY itself enlarges a borderless sheet past the paper, by about 7%, and cuts off what
 overflows: the app makes the sheet smaller by as much, so that the borders, the crop and the photos
 come out as the **Postcard layout** view shows them. The preview in the macOS print dialog shows
 the sheet as it is sent, with wider white borders than the paper will have. Sheets put in the
