@@ -38,6 +38,14 @@ checklist in `Documentation/RELEASE.md` is fully ticked.
   validation assistant are sent as before. The enlargement and the position are measured on a
   test sheet printed and scanned by the owner; a sheet of photos made with these values is not yet
   checked on paper.
+- Print validation assistant: a session continued on the Postcard with a border proposed the
+  borderless one again for every next sheet, and stopped because the papers did not match. It now
+  proposes the paper of the session.
+- Print queue and history: a sheet made for another paper (or for another printer) and printed on
+  the borderless Postcard is fitted whole into what stays on the paper, instead of being enlarged
+  and cut at the edges by the printer.
+- PhotoPrism: photos added or removed on the server while a reading failed were not shown until
+  something else changed; the next automatic look now tries again.
 - PhotoPrism: a marked photo that was deleted on the server no longer stops *Add to print*: the
   others are added, and a message says how many are no longer on the server.
 

@@ -165,6 +165,8 @@ final class PhotoServerLibrary {
     private var checkGeneration = 0
     /// What the library held at the last look (nil: not read yet).
     private var libraryMark: ServerLibraryMark?
+    /// The photos shown changed on the server but could not be read again: the next look tries again.
+    private(set) var photosAreStale = false
     /// How often the app looks for changes while the library is shown and the app is in front.
     static let checkInterval: Duration = .seconds(120)
     let thumbnails: PhotoServerThumbnails
@@ -386,14 +388,14 @@ final class PhotoServerLibrary {
             if mark.thumbnailsMoved { thumbnailRevision += 1 }
             guard let albums = try? await server.allAlbums(),
                   !Task.isCancelled, checkGeneration == generation, self.root == root else { return }
-            var reload = false
+            var reload = photosAreStale
             if albums != catalogue.albums {
                 let before = Dictionary(catalogue.albums.map { ($0.uid, $0) }, uniquingKeysWith: { a, _ in a })
                 catalogue.albums = albums
                 catalogue.dropMissing()
                 if case .album(let uid) = browse {
                     if let now = albums.first(where: { $0.uid == uid }) {
-                        reload = before[uid].map { $0.updatedAt != now.updatedAt || $0.photoCount != now.photoCount } ?? true
+                        if before[uid].map({ $0.updatedAt != now.updatedAt || $0.photoCount != now.photoCount }) ?? true { reload = true }
                     } else {
                         browse = .all   // the album is gone: every photo (setting it reads them)
                     }
@@ -512,6 +514,7 @@ final class PhotoServerLibrary {
     /// (no progress shown, an error leaves them as they are).
     func loadPhotos(quietly: Bool = false) {
         photosTask?.cancel()
+        photosAreStale = false
         guard let server, let browse, browse != .marked else {
             isLoadingPhotos = false
             regroup()
@@ -540,7 +543,11 @@ final class PhotoServerLibrary {
                 isLoadingPhotos = false
             } catch is CancellationError {
             } catch {
-                guard !quietly, !Task.isCancelled, self.browse == browse else { return }
+                guard !Task.isCancelled, self.browse == browse else { return }
+                if quietly {
+                    photosAreStale = true
+                    return
+                }
                 photosError = service.describe(error)
                 isLoadingPhotos = false
             }

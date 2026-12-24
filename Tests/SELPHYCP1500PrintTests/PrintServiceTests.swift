@@ -65,6 +65,11 @@ final class PrintServiceTests: XCTestCase {
         }
         XCTAssertEqual(PrinterSetup.paper(for: "Canon SELPHY CP1500", remembered: card, withBorder: true), "54x86mm.Fullbleed")
         XCTAssertNil(PrinterSetup.paper(for: "Office Laser", remembered: none, withBorder: true))
+        // Another paper chosen in the dialog: the sheet is not one of the Postcard with a border.
+        XCTAssertTrue(PrinterSetup.keepsBorder(asked: true, paper: "Postcard"))
+        XCTAssertFalse(PrinterSetup.keepsBorder(asked: true, paper: "Postcard-fullbleed"))
+        XCTAssertFalse(PrinterSetup.keepsBorder(asked: true, paper: "A4"))
+        XCTAssertFalse(PrinterSetup.keepsBorder(asked: false, paper: "Postcard"))
     }
 
     /// macOS names a borderless paper by its PrintCore id ("Postcard-fullbleed"); the app keeps the
@@ -144,6 +149,12 @@ final class PrintServiceTests: XCTestCase {
         XCTAssertEqual((photos.view as? PrintImageView)?.raster?.enlargement, .postcard)
         let stored = try PrintService.makeOperation(stored: PrintRaster.Bitmap(white: 1181, 1748), title: "a", printInfo: info, showsPanel: false)
         XCTAssertNil(try XCTUnwrap((stored.view as? PrintImageView)?.raster).enlargement)
+        // One made for another paper is fitted whole into what stays on this one.
+        for other in [SheetPaper.printableWithBorder, SheetPaper.sentWithBorder] {
+            let refitted = try PrintService.makeOperation(stored: PrintRaster.Bitmap(white: other.width, other.height), title: "a",
+                                                          printInfo: info, showsPanel: false)
+            XCTAssertEqual((refitted.view as? PrintImageView)?.raster?.enlargement, .postcard)
+        }
 
         // Another paper of the printer, by its PPD name; an unknown one is refused.
         XCTAssertTrue(PrinterSetup.select(paper: "54x86mm.Fullbleed", in: info))
@@ -246,6 +257,8 @@ final class PrintServiceTests: XCTestCase {
         let remembered = PrintChoice(printer: name, paper: "")
         XCTAssertEqual(service.sheetTarget(remembered: remembered, withBorder: true).area, SheetPaper.sentWithBorder)
         XCTAssertEqual(service.sheetTarget(remembered: remembered).paper, PrinterSetup.borderlessPostcard)
+        XCTAssertFalse(service.sheetTarget(remembered: remembered).withBorder)
+        XCTAssertTrue(service.sheetTarget(remembered: remembered, withBorder: true).withBorder)
         XCTAssertEqual(service.sheetTarget(remembered: remembered, withBorder: true).paper, PrinterSetup.borderedPostcard)
     }
 
@@ -420,6 +433,7 @@ final class PrintServiceTests: XCTestCase {
         model.data.printed[plan[0].code] = PrintedSheet(date: Date(), printer: "Canon SELPHY CP1500", paper: PrinterSetup.borderlessPostcard)
         XCTAssertEqual(model.nextSheetToPrint, plan[1])
         XCTAssertEqual(model.unexpectedPapers, [])
+        XCTAssertFalse(model.sessionHasBorder)
         model.markAllPrintedElsewhere()
         XCTAssertNil(model.nextSheetToPrint)
         XCTAssertEqual(model.unexpectedPapers, [ValidationModel.printedElsewhere], "sheets printed another way are pointed out")
@@ -430,6 +444,7 @@ final class PrintServiceTests: XCTestCase {
         XCTAssertTrue(model.isDone(.printing, profileChosen: true), "every sheet on the same paper")
         XCTAssertTrue(model.paperForReport?.hasPrefix("Postcard for every sheet") ?? false)
         XCTAssertEqual(model.sessionPaper, "Postcard", "a sheet printed again is proposed on the paper of the others")
+        XCTAssertTrue(model.sessionHasBorder, "and that paper is asked for")
         model.data.printed[plan[0].code] = nil
         XCTAssertEqual(model.sessionPaper, "Postcard", "also with one sheet to print again")
         XCTAssertEqual(PrinterSetup.paperTitle("Postcard"), "Postcard (with border)")

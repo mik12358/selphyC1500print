@@ -16,6 +16,8 @@ final class FakePhotoPrism: URLProtocol {
     nonisolated(unsafe) static var downloadToken = "down"
     /// Files (hashes) deleted on the server.
     nonisolated(unsafe) static var deleted: Set<String> = []
+    /// The lists of photos answer with an error (a busy server); the rest works.
+    nonisolated(unsafe) static var photosFail = false
     static let lock = NSLock()
 
     static func session() -> URLSession {
@@ -30,6 +32,7 @@ final class FakePhotoPrism: URLProtocol {
             requests = 0
             downloadToken = "down"
             deleted = []
+            photosFail = false
             albums = initialAlbums
             photos = initialPhotos
             members = initialMembers
@@ -131,6 +134,7 @@ final class FakePhotoPrism: URLProtocol {
             return json(offset == 0 ? albums : [], ["X-Count": String(offset == 0 ? albums.count : 0)])
         }
         if path == "/api/v1/photos" {
+            if photosFail, query["count"] != "1" { return (500, Data(), [:]) }
             var uids = query["s"].map { members[$0] ?? [] } ?? Array(photos.keys)
             let taken = { (uid: String) in photos[uid]?["TakenAtLocal"] as? String ?? "" }
             let added = { (uid: String) in photos[uid]?["CreatedAt"] as? String ?? "" }
