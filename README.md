@@ -112,8 +112,9 @@ the print dialog only has to send it as it is.
 - **Layout**: one page per sheet, border *None*. No colour options: the colours are already
   corrected for the printer.
 - **Two or four photos per sheet**: the white border at the edge of the sheet stays at least
-  2 mm (the default), because a borderless print trims a little of each edge, by a slightly
-  different amount each time.
+  2 mm (the default). The SELPHY prints borderless by enlarging the sheet past the paper: the app
+  makes up for it, but the paper shifts by about 1 mm from print to print. In the preview of the
+  macOS print dialog the white borders look wider than they will be on paper.
 
 The [user guide](Documentation/USER_GUIDE.md) (*5. Printing*) has the details, the print queue and
 the history.

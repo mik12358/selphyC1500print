@@ -13,7 +13,8 @@ the owner's CP1500, and checked on real prints (track P in `ROADMAP.md`, 2026-12
 ## In the macOS print dialog
 - Keep the **SELPHY** and the **borderless Postcard** the app proposes.
 - Leave **scaling off** and every **colour adjustment** off: the app already sends the printer's own
-  300 dpi raster (1181 x 1748 dots for the borderless Postcard), so nothing has to be rescaled or
+  300 dpi raster (1181 x 1748 dots for the borderless Postcard, made up for the printer's own
+  enlargement past the paper), so nothing has to be rescaled or
   converted again.
 
 ## In the app

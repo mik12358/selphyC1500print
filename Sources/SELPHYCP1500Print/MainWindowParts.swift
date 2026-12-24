@@ -115,7 +115,7 @@ struct MainInspector: View {
     /// every menu lines up whatever the length of its title or language.
     /// Why the border at the edge of a sheet of several photos starts at 2 mm.
     static var edgeMinimumHelp: String {
-        tr("At least 2 mm: the SELPHY prints borderless by enlarging the image slightly past the paper and cutting off what overflows, and the cut varies a little from print to print. A thinner border could vanish on one side and stay on the other.")
+        tr("At least 2 mm: the SELPHY prints borderless by enlarging the image past the paper and cutting off what overflows. The app makes up for the enlargement, but the cut varies by about 1 mm from print to print: a thinner border could vanish on one side and stay on the other.")
     }
 
     /// The photo on screen's resolution on the sheet, with a warning when it prints softer.

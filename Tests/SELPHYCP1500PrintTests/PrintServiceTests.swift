@@ -125,6 +125,17 @@ final class PrintServiceTests: XCTestCase {
         XCTAssertEqual(PrinterSetup.choice(in: info).paper, PrinterSetup.borderlessPostcard)
         XCTAssertTrue(isWholeSheet(info))
 
+        // A sheet of photos is made for the printer's enlargement; a sheet already made is not.
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("selphy-\(UUID().uuidString).png")
+        defer { try? FileManager.default.removeItem(at: url) }
+        let destination = try XCTUnwrap(CGImageDestinationCreateWithURL(url as CFURL, UTType.png.identifier as CFString, 1, nil))
+        CGImageDestinationAddImage(destination, try makeBandsImage(), nil)
+        XCTAssertTrue(CGImageDestinationFinalize(destination))
+        let photos = try PrintService.makeOperation(for: url, fit: .fit, printInfo: info, showsPanel: false)
+        XCTAssertEqual((photos.view as? PrintImageView)?.raster?.enlargement, .postcard)
+        let stored = try PrintService.makeOperation(stored: PrintRaster.Bitmap(white: 1181, 1748), title: "a", printInfo: info, showsPanel: false)
+        XCTAssertNil(try XCTUnwrap((stored.view as? PrintImageView)?.raster).enlargement)
+
         // Another paper of the printer, by its PPD name; an unknown one is refused.
         XCTAssertTrue(PrinterSetup.select(paper: "54x86mm.Fullbleed", in: info))
         XCTAssertEqual(info.paperSize.width, 153.07, accuracy: 0.01)

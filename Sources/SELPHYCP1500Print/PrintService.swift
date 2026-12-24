@@ -209,11 +209,15 @@ final class PrintImageView: NSView {
     let position: CropPosition
     /// The captions, dates and frame drawn around the photos (none by default).
     let decoration: SheetDecoration
+    /// Whether the sheet is made for the printer's enlargement of a borderless Postcard
+    /// (BorderlessEnlargement); off for a sheet sent as it is (stored, or a validation sheet).
+    let compensatesEnlargement: Bool
     /// The photos of the sheet, without the empty places.
     var images: [CGImage] { places.compactMap { $0 } }
     var image: CGImage { images[0] }
     /// The raster made for the current sheet, and the sheet it was made for.
-    private(set) var raster: (bitmap: PrintRaster.Bitmap, image: CGImage, area: PrintRaster.PixelRect, paper: CGSize)?
+    private(set) var raster: (bitmap: PrintRaster.Bitmap, image: CGImage, area: PrintRaster.PixelRect, paper: CGSize,
+                              enlargement: BorderlessEnlargement?)?
     /// The last error while making the raster (shown by the print service).
     private(set) var rasterError: Error?
     /// Whether *Scale to fit paper size* was on when printing began (turned off then: see
@@ -230,13 +234,14 @@ final class PrintImageView: NSView {
     }
 
     init(places: [CGImage?], layout: SheetLayout, fit: PrintFit, size: CGSize, position: CropPosition = .centre,
-         decoration: SheetDecoration = SheetDecoration()) {
+         decoration: SheetDecoration = SheetDecoration(), compensatesEnlargement: Bool = false) {
         precondition(places.contains { $0 != nil })
         self.places = places
         self.layout = layout
         self.fit = fit
         self.position = position
         self.decoration = decoration
+        self.compensatesEnlargement = compensatesEnlargement
         super.init(frame: CGRect(origin: .zero, size: size))
     }
 
@@ -247,21 +252,30 @@ final class PrintImageView: NSView {
 
     /// The sheet this view prints on: the paper and imageable area of the running operation, or
     /// the view's own bounds (whole sheet printable) outside one.
-    private var sheet: (paper: CGSize, imageable: CGRect) {
+    private var sheet: (paper: CGSize, imageable: CGRect, choice: PrintChoice?) {
         if let info = NSPrintOperation.current?.printInfo, info.paperSize.width > 0, info.paperSize.height > 0 {
-            return (info.paperSize, info.imageablePageBounds)
+            return (info.paperSize, info.imageablePageBounds, PrinterSetup.choice(in: info))
         }
-        return (bounds.size, bounds)
+        return (bounds.size, bounds, nil)
+    }
+
+    /// Makes the raster for the sheet of `info`, for its printer and paper.
+    @discardableResult
+    func prepareRaster(for info: NSPrintInfo) -> Bool {
+        prepareRaster(paper: info.paperSize, imageable: info.imageablePageBounds, choice: PrinterSetup.choice(in: info))
     }
 
     /// Makes the raster for a sheet (again only if the sheet changed).
     @discardableResult
-    func prepareRaster(paper: CGSize, imageable: CGRect) -> Bool {
+    func prepareRaster(paper: CGSize, imageable: CGRect, choice: PrintChoice? = nil) -> Bool {
         let area = PrintRaster.printableArea(paper: paper, imageable: imageable)
-        if let raster, raster.area == area, raster.paper == paper { return true }
+        let enlargement = compensatesEnlargement
+            ? choice.flatMap { BorderlessEnlargement.on(printer: $0.printer, paper: $0.paper, area: area) } : nil
+        if let raster, raster.area == area, raster.paper == paper, raster.enlargement == enlargement { return true }
         do {
-            let bitmap = try Self.makeRaster(places: places, layout: layout, fit: fit, position: position, decoration: decoration, area: area)
-            raster = (bitmap, try PrintRaster.image(from: bitmap), area, paper)
+            let bitmap = try Self.makeRaster(places: places, layout: layout, fit: fit, position: position, decoration: decoration,
+                                             area: area, enlargement: enlargement)
+            raster = (bitmap, try PrintRaster.image(from: bitmap), area, paper, enlargement)
             rasterError = nil
             return true
         } catch {
@@ -276,26 +290,28 @@ final class PrintImageView: NSView {
     /// a bitmap only when its place is drawn, so that a sheet of several large photos holds one of
     /// them at full size at a time.
     nonisolated static func makeRaster(places: [CGImage?], layout: SheetLayout, fit: PrintFit, position: CropPosition,
-                                       decoration: SheetDecoration, area: PrintRaster.PixelRect) throws -> PrintRaster.Bitmap {
+                                       decoration: SheetDecoration, area: PrintRaster.PixelRect,
+                                       enlargement: BorderlessEnlargement? = nil) throws -> PrintRaster.Bitmap {
         let lazy = places.map { place -> PrintRaster.PlaceSource? in place.map { image in { try PrintRaster.bitmap(from: image) } } }
         // One photo per sheet without a frame of its own prints as without frames (Fill and its
         // crop position apply), even when the other photos have one.
         let framed = layout == .one ? decoration.style(at: 0) != .plain : !decoration.isPlain
         if framed {
             // A frame keeps the whole photo, made smaller: no crop, so no crop position.
-            return try PrintRaster.renderDecorated(lazy: lazy, layout: layout, area: area, fit: fit, decoration: decoration)
+            return try PrintRaster.renderDecorated(lazy: lazy, layout: layout, area: area, fit: fit, decoration: decoration,
+                                                   enlargement: enlargement)
         }
         if layout == .one {
             guard let image = places.compactMap({ $0 }).first else { throw PrintService.PrintError.noPhotos }
-            return try PrintRaster.render(try PrintRaster.bitmap(from: image), area: area, fit: fit, position: position)
+            return try PrintRaster.render(try PrintRaster.bitmap(from: image), area: area, fit: fit, position: position, enlargement: enlargement)
         }
-        return try PrintRaster.renderSheet(lazy: lazy, layout: layout, area: area, spacing: decoration.spacing)
+        return try PrintRaster.renderSheet(lazy: lazy, layout: layout, area: area, spacing: decoration.spacing, enlargement: enlargement)
     }
 
     override func draw(_ dirtyRect: NSRect) {
         guard let context = NSGraphicsContext.current?.cgContext else { return }
         let sheet = self.sheet
-        guard prepareRaster(paper: sheet.paper, imageable: sheet.imageable), let raster else { return }
+        guard prepareRaster(paper: sheet.paper, imageable: sheet.imageable, choice: sheet.choice), let raster else { return }
         context.saveGState()
         // Dot for dot: no interpolation, the raster's pixels are the printer's dots.
         context.interpolationQuality = .none
@@ -321,7 +337,7 @@ final class PrintImageView: NSView {
                 PrintService.turnOffPaperScaling(info)
             }
             setFrameSize(info.paperSize)
-            prepareRaster(paper: info.paperSize, imageable: info.imageablePageBounds)
+            prepareRaster(for: info)
         }
         super.beginDocument()
     }
@@ -470,8 +486,10 @@ final class PrintService {
 
     /// The sheet is always portrait: a landscape picture is turned by the raster, not by the
     /// print system (PrintRaster).
-    static func makeOperation(for url: URL, fit: PrintFit, printInfo: NSPrintInfo, showsPanel: Bool) throws -> NSPrintOperation {
-        try makeOperation(for: [url], layout: .one, fit: fit, printInfo: printInfo, showsPanel: showsPanel)
+    static func makeOperation(for url: URL, fit: PrintFit, printInfo: NSPrintInfo, showsPanel: Bool,
+                              compensatesEnlargement: Bool = true) throws -> NSPrintOperation {
+        try makeOperation(places: [url], layout: .one, fit: fit, printInfo: printInfo, showsPanel: showsPanel,
+                          compensatesEnlargement: compensatesEnlargement)
     }
 
     /// One sheet: one photo, or up to `layout`'s count of photos side by side.
@@ -481,19 +499,21 @@ final class PrintService {
     }
 
     /// One sheet with the photo of each place given (nil: the place stays white).
+    /// `compensatesEnlargement`: see PrintImageView.
     static func makeOperation(places: [URL?], layout: SheetLayout, fit: PrintFit, printInfo: NSPrintInfo,
                               showsPanel: Bool, position: CropPosition = .centre,
-                              decoration: SheetDecoration = SheetDecoration()) throws -> NSPrintOperation {
+                              decoration: SheetDecoration = SheetDecoration(),
+                              compensatesEnlargement: Bool = true) throws -> NSPrintOperation {
         let images = try places.map { try $0.map(loadImage(from:)) }
         let urls = places.compactMap { $0 }
         guard let url = urls.first else { throw PrintError.noPhotos }
         let info = (printInfo.copy() as? NSPrintInfo) ?? NSPrintInfo()
         removeMargins(info)
         let view = PrintImageView(places: images, layout: layout, fit: fit, size: info.paperSize, position: position,
-                                  decoration: decoration)
+                                  decoration: decoration, compensatesEnlargement: compensatesEnlargement)
         // Made now for the proposed sheet, so that a picture that cannot be prepared stops here
         // and not on a blank sheet; made again if another paper is chosen in the panel.
-        guard view.prepareRaster(paper: info.paperSize, imageable: info.imageablePageBounds) else {
+        guard view.prepareRaster(for: info) else {
             throw PrintError.raster(url, view.rasterError ?? PrintError.unreadable(url))
         }
         let operation = NSPrintOperation(view: view, printInfo: info)
@@ -526,6 +546,8 @@ final class PrintService {
         var area: PrintRaster.PixelRect
         var printer: String
         var paper: String
+        /// The printer's enlargement the sheet must make up for.
+        var enlargement: BorderlessEnlargement? { .on(printer: printer, paper: paper, area: area) }
     }
 
     func sheetTarget(remembered: PrintChoice) -> SheetTarget {
@@ -548,7 +570,7 @@ final class PrintService {
             do {
                 let images = try places.map { try $0.map(PrintService.loadImage(from:)) }
                 raster = try PrintImageView.makeRaster(places: images, layout: layout, fit: fit, position: position,
-                                                       decoration: decoration, area: target.area)
+                                                       decoration: decoration, area: target.area, enlargement: target.enlargement)
             } catch let error as PrintService.PrintError {
                 throw error
             } catch {
@@ -602,24 +624,26 @@ final class PrintService {
 
     /// Prints the files one after the other. The panel is shown for the first sheet only (when
     /// `showsPanel`); the printer, paper and options chosen there are reused for the others and
-    /// for the next print.
+    /// for the next print. `compensatesEnlargement` is off for the validation sheets, sent dot for dot.
     func print(files: [URL], fit: PrintFit, layout: SheetLayout = .one, remembered: PrintChoice, showsPanel: Bool = true,
-               positions: [URL: CropPosition] = [:], in window: NSWindow?) async -> Outcome {
+               positions: [URL: CropPosition] = [:], compensatesEnlargement: Bool = true, in window: NSWindow?) async -> Outcome {
         let sheets = stride(from: 0, to: files.count, by: layout.rawValue).map {
             files[$0..<min($0 + layout.rawValue, files.count)].map { Optional($0) }
         }
         return await print(sheets: sheets, fit: fit, layout: layout, remembered: remembered, showsPanel: showsPanel,
-                           positions: positions, in: window)
+                           positions: positions, compensatesEnlargement: compensatesEnlargement, in: window)
     }
 
     /// Prints the sheets given place by place (nil: an empty place); sheets with no photo are skipped.
     /// `positions`: where the crop of a photo printed alone with `.fill` lies (by file; centred
     /// when absent).
     func print(sheets: [[URL?]], fit: PrintFit, layout: SheetLayout, remembered: PrintChoice, showsPanel: Bool = true,
-               positions: [URL: CropPosition] = [:], decorations: [SheetDecoration] = [], in window: NSWindow?) async -> Outcome {
+               positions: [URL: CropPosition] = [:], decorations: [SheetDecoration] = [],
+               compensatesEnlargement: Bool = true, in window: NSWindow?) async -> Outcome {
         let decorated = sheets.indices.map { (places: sheets[$0], decoration: $0 < decorations.count ? decorations[$0] : SheetDecoration()) }
         return await print(contents: decorated.filter { $0.places.contains { $0 != nil } }.map { SheetContent.photos($0.places, $0.decoration) },
-                    fit: fit, layout: layout, remembered: remembered, showsPanel: showsPanel, positions: positions, in: window)
+                    fit: fit, layout: layout, remembered: remembered, showsPanel: showsPanel, positions: positions,
+                    compensatesEnlargement: compensatesEnlargement, in: window)
     }
 
     /// Prints sheets already made (rasters stored by PrintRecordStore), one after the other; each
@@ -627,11 +651,12 @@ final class PrintService {
     func print(stored sheets: [(file: URL, title: String)], remembered: PrintChoice, showsPanel: Bool = true,
                in window: NSWindow?) async -> Outcome {
         await print(contents: sheets.map { SheetContent.stored($0.file, title: $0.title) },
-                    fit: .fit, layout: .one, remembered: remembered, showsPanel: showsPanel, positions: [:], in: window)
+                    fit: .fit, layout: .one, remembered: remembered, showsPanel: showsPanel, positions: [:],
+                    compensatesEnlargement: false, in: window)
     }
 
     private func print(contents: [SheetContent], fit: PrintFit, layout: SheetLayout, remembered: PrintChoice, showsPanel: Bool,
-                       positions: [URL: CropPosition], in window: NSWindow?) async -> Outcome {
+                       positions: [URL: CropPosition], compensatesEnlargement: Bool, in window: NSWindow?) async -> Outcome {
         configure(remembered)
         var sent: [SentSheet] = []
         for (index, content) in contents.enumerated() {
@@ -646,7 +671,7 @@ final class PrintService {
                     operation = try Self.makeOperation(places: places, layout: layout, fit: fit, printInfo: printInfo,
                                                        showsPanel: showsPanel && index == 0,
                                                        position: group.first.flatMap { positions[$0] } ?? .centre,
-                                                       decoration: decoration)
+                                                       decoration: decoration, compensatesEnlargement: compensatesEnlargement)
                 case .stored(let file, let title):
                     group = []
                     fallbackTitle = title
