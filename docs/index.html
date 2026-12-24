@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>SELPHY CP1500 Print: better colour from your Canon SELPHY, on the Mac</title>
-<meta name="description" content="A free Mac app that pre-corrects your photos with the Canon SELPHY CP1500's own ICC profile and prints them at the printer's native 300 dpi: colours closer to your photo, frames and captions, PhotoPrism and AirDrop.">
+<meta name="description" content="A free Mac app that pre-corrects your photos with the Canon SELPHY CP1500's own ICC profile and prints them at the printer's native 300 dpi: colours closer to your photo, frames and captions, photos from PhotoPrism, Immich and AirDrop.">
 <meta name="google-site-verification" content="Pa33BE2Lz6oRaT2in3fjYHVmXqNmTx8PDdGaQ8pcxOA">
 <link rel="canonical" href="https://mik12358.github.io/selphyC1500print/">
 <meta property="og:type" content="website">
@@ -67,6 +67,7 @@ h2 { font-size: clamp(32px, 4.4vw, 54px); font-weight: 720; }
 h3 { font-size: 22px; font-weight: 650; letter-spacing: -0.01em; }
 p { margin: 0; }
 .eyebrow { color: var(--accent); font-weight: 600; font-size: 15px; letter-spacing: 0.04em; text-transform: uppercase; margin-bottom: 14px; }
+.pill { display: inline-block; margin-left: 8px; padding: 2px 10px; border-radius: 999px; background: rgba(255, 179, 64, 0.14); font-size: 12px; letter-spacing: 0.03em; vertical-align: 1px; text-transform: none; }
 .lead { color: var(--muted); font-size: clamp(18px, 2vw, 22px); line-height: 1.45; }
 .muted { color: var(--muted); }
 section { padding: 110px 0; }
@@ -270,6 +271,7 @@ footer a { color: var(--text); }
       <a href="#how">How it works</a>
       <a href="#features">Features</a>
       <a href="#frames">Frames</a>
+      <a href="#library">PhotoPrism &amp; Immich</a>
       <a href="#start">Get started</a>
       <a href="https://github.com/mik12358/selphyC1500print">GitHub</a>
     </div>
@@ -396,7 +398,7 @@ footer a { color: var(--text); }
   <div class="wrap">
     <p class="eyebrow">Frames, captions and dates</p>
     <h2>Nineteen ways to finish a print.</h2>
-    <p class="lead">Polaroid and typewriter captions with the date the photo was taken, postage stamps with a postmark, film strip, album corners, a month calendar, Christmas, birthday and Valentine. Drawn around the whole photo, which is only made smaller, never cropped.</p>
+    <p class="lead">Polaroid and typewriter captions with the date the photo was taken, postage stamps with a postmark, film strip, album corners, a month calendar, Christmas, birthday and Valentine. Drawn around the whole photo, which is only made smaller, never cropped, in colours corrected for the printer like the photo's.</p>
   </div>
   <div class="strip" id="strip">
     <img src="images/frame-01.jpg" alt="Polaroid caption" loading="lazy">
@@ -428,7 +430,7 @@ footer a { color: var(--text); }
 <section>
   <div class="wrap">
 
-    <div class="feature flip">
+    <div class="feature flip" id="library">
       <div class="text">
         <p class="eyebrow">PhotoPrism</p>
         <h2>Your library, in the sidebar.</h2>
@@ -436,6 +438,16 @@ footer a { color: var(--text); }
         <p>A green printer icon shows what you have already printed. Nothing in PhotoPrism is ever changed.</p>
       </div>
       <img class="shot" src="images/photoprism.png" alt="PhotoPrism albums in the app's sidebar, with photos by day" loading="lazy">
+    </div>
+
+    <div class="feature">
+      <div class="text">
+        <p class="eyebrow">Immich <span class="pill">New · experimental</span></p>
+        <h2>Now with Immich, too.</h2>
+        <p>The same sidebar for your own Immich server: albums, photos by day, originals in full resolution. A photo you edited in Immich prints as edited. Use it alone or beside PhotoPrism.</p>
+        <p>It needs Immich 3 or later and a key that can only read. So far it has been tested with a small test library: if you use Immich, <a href="https://github.com/mik12358/selphyC1500print/issues">say how it goes</a>.</p>
+      </div>
+      <img class="shot" src="images/immich.png" alt="Immich albums in the app's sidebar, with photos by day" loading="lazy">
     </div>
 
     <div class="center" style="padding-top: 60px;">
@@ -460,7 +472,7 @@ footer a { color: var(--text); }
       </div>
     </div>
 
-    <div class="feature" style="padding-top: 110px;">
+    <div class="feature flip" style="padding-top: 110px;">
       <div class="text">
         <p class="eyebrow">Queue and history</p>
         <h2>Print later. Print again.</h2>
@@ -470,7 +482,7 @@ footer a { color: var(--text); }
       <img class="shot" src="images/print-queue.png" alt="The print queue and history, with ink and paper left" loading="lazy">
     </div>
 
-    <div class="feature flip">
+    <div class="feature">
       <div class="text">
         <p class="eyebrow">For the curious</p>
         <h2>Measure, don't guess.</h2>
@@ -478,6 +490,28 @@ footer a { color: var(--text); }
         <p>The <strong>Print validation assistant</strong> prints a test chart and photos in a blind order, measures them from scanner scans and tells you which settings give the most faithful prints on your own printer.</p>
       </div>
       <img class="shot" src="images/statistics.png" alt="Statistics window with the colour deviation of every photo" loading="lazy">
+    </div>
+
+    <div class="center" style="padding-top: 60px;">
+      <p class="eyebrow">Every day</p>
+      <h2>Made to come back to.</h2>
+    </div>
+    <div class="cards">
+      <div class="card">
+        <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12a8 8 0 1 0 2.6-5.9"/><path d="M4 4v4.5h4.5"/><path d="M12 8v4.5l3 1.8"/></svg></div>
+        <h3>Pick up where you left off</h3>
+        <p>Open the app and your list is there again: photos, captions, frames and places on the sheets.</p>
+      </div>
+      <div class="card">
+        <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 2.6 3.8 5.6 3.8 9s-1.2 6.4-3.8 9c-2.6-2.6-3.8-5.6-3.8-9S9.4 5.6 12 3Z"/></svg></div>
+        <h3>Five languages</h3>
+        <p>English, Italian, German, French and Spanish, with month names and calendar holidays to match.</p>
+      </div>
+      <div class="card">
+        <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg></div>
+        <h3>Only what you use</h3>
+        <p>PhotoPrism and Immich each have a switch, off until you turn it on. Without them, the sidebar is just your photos to print.</p>
+      </div>
     </div>
 
   </div>
@@ -492,7 +526,7 @@ footer a { color: var(--text); }
     <ol>
       <li><h3>Download</h3><p>Get the zip from <a class="download-link" href="https://github.com/mik12358/selphyC1500print/releases/latest">the latest release</a> and unzip it. It needs macOS 27. The app is signed ad hoc and not notarised: the first time, right-click it and choose <strong>Open</strong>.</p></li>
       <li><h3>Add the printer</h3><p>In System Settings &gt; Printers &amp; Scanners. It prints through AirPrint over USB or Wi-Fi, with no Canon driver.</p></li>
-      <li><h3>Add your photos</h3><p>Drag them in, send them from Photos or the iPhone, or pick them from PhotoPrism. Check the preview, then <strong>Print…</strong></p></li>
+      <li><h3>Add your photos</h3><p>Drag them in, send them from Photos or the iPhone, or pick them from PhotoPrism or Immich. Check the preview, then <strong>Print…</strong></p></li>
     </ol>
     <p class="tip"><strong>One setting on the printer:</strong> switch <strong>Image Optimize</strong> off (Setup &gt; Print settings), or it would correct the colours a second time. It returns to on when the printer switches off.</p>
     <p class="center muted" style="margin-top: 30px;">Everything step by step in the <a href="https://github.com/mik12358/selphyC1500print/blob/main/Documentation/USER_GUIDE.md">user guide</a>.</p>
@@ -503,7 +537,7 @@ footer a { color: var(--text); }
   <div class="wrap">
     <p class="eyebrow">Private by design</p>
     <h2>Your photos stay yours.</h2>
-    <p class="lead">Your originals are only read, never changed. Nothing about you or your photos is sent anywhere: the app only asks GitHub once a day whether a new version is out (you can turn it off), and talks to your PhotoPrism only on your local network.</p>
+    <p class="lead">Your originals are only read, never changed. Nothing about you or your photos is sent anywhere: the app only asks GitHub once a day whether a new version is out (you can turn it off), and, if you turn them on, talks to your PhotoPrism or Immich, only on your local network.</p>
   </div>
 </section>
 
@@ -524,7 +558,7 @@ footer a { color: var(--text); }
     <div>
       <p><strong style="color: var(--text);">ICC profile provided by <a href="https://www.farbenwerk.com">https://www.farbenwerk.com</a>.</strong> Included with Farbenwerk's written permission, for as long as the app is free and not offered commercially.</p>
       <p>Colour engine: <a href="https://www.littlecms.com">LittleCMS</a>. Canon and SELPHY are trademarks of Canon Inc.; this app is not made or endorsed by Canon.</p>
-      <p>Sample photos: "Tuscan Landscape 6" by Martin Falbisoner (CC BY-SA; the versions shown here are under the same licence), "Mother Nature, Summer" by Autumn Goodman (CC0), "Fresh From the Market" by Anne Preble (CC0) and a copyright-free portrait among leaves. <a href="https://github.com/mik12358/selphyC1500print/blob/main/Packaging/TestPhotos/CREDITS.md">Details</a>.</p>
+      <p>Sample photos: "Tuscan Landscape 6" by Martin Falbisoner (CC BY-SA; the versions shown here are under the same licence), "Mother Nature, Summer" by Autumn Goodman (CC0), "Fresh From the Market" by Anne Preble (CC0) and a copyright-free portrait among leaves; the PhotoPrism and Immich albums shown are made of parts of the same pictures. <a href="https://github.com/mik12358/selphyC1500print/blob/main/Packaging/TestPhotos/CREDITS.md">Details</a>.</p>
     </div>
     <div>
       <p><a href="https://github.com/mik12358/selphyC1500print">Source code on GitHub</a> · <a href="https://github.com/mik12358/selphyC1500print/blob/main/LICENSE">MIT License</a> (the Farbenwerk profile excluded)</p>

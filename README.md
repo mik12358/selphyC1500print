@@ -1,6 +1,6 @@
 # SELPHY CP1500 Print: true-colour photo printing for your Mac
 
-**Better colour from your Canon SELPHY CP1500, straight from your Mac, your iPhone or your PhotoPrism.**
+**Better colour from your Canon SELPHY CP1500, straight from your Mac, your iPhone, your PhotoPrism or your Immich.**
 
 The SELPHY reads every photo as plain sRGB and applies its own fixed colour processing: skies,
 greens and skin tones come out different from what you see on screen. SELPHY CP1500 Print uses
@@ -33,13 +33,13 @@ The app is free. If it gives you better prints, a coffee helps keep it going. â˜
 - **Photos from other apps and from the iPhone.** Send them from the Share menu of Photos, the
   Finder, Preview or Safari, open them with the app from the Finder, or let the photos you AirDrop
   from the iPhone join the list by themselves (Settings > Files > AirDrop).
-- **Your PhotoPrism library, right in the sidebar.** Connect your own PhotoPrism server once and
-  browse its albums, with their covers and dates, next to your prints. Click the photos you want,
-  then *Add to print*: the app fetches the full-resolution originals for you, with their title,
-  place and date already written in the captions and the postmark. A green printer icon shows the
-  photos you have already printed, new photos and albums show up by themselves, and nothing in
-  PhotoPrism is ever changed. *Experimental:* the same for an [Immich](https://immich.app) server
-  (Settings > Immich), tested so far only with a small test library.
+- **Your own photo server, right in the sidebar.** Connect your
+  [PhotoPrism](https://www.photoprism.app) or, new and experimental, your
+  [Immich](https://immich.app), and browse its albums, with their covers and dates, next to your
+  prints. Click the photos you want, then *Add to print*: the app fetches the full-resolution
+  originals for you, with their title or description, place and date already written in the captions
+  and the postmark. A green printer icon shows the photos you have already printed, new photos and
+  albums show up by themselves, and nothing on the server is ever changed.
 - **One, two or four photos per sheet.** Drag them to the place you want; empty places stay white,
   and the white border between them is yours to choose.
 - **Repeat each photo.** One switch, and every photo gets a sheet of its own with two or four
@@ -47,12 +47,16 @@ The app is free. If it gives you better prints, a coffee helps keep it going. â˜
 - **Frames, captions and dates.** Polaroid and typewriter captions with the date the photo was
   taken, postage stamps with a postmark, gallery mat, film strip, album corners, a month calendar,
   Christmas, birthday and Valentine frames: drawn around the whole photo, which is only made
-  smaller, never cropped.
+  smaller, never cropped. Their colours are corrected for the printer too, like the photo's.
+- **Pick up where you left off.** Open the app and your list is there again: the photos with their
+  captions, frames and places on the sheets.
 - **Print later, print again.** Keep sheets in a print queue, find every sheet printed in the
   history and print it again exactly as it was; the app counts the ink and paper left
   (Window > Print Queue and History).
 - **Your originals stay untouched.** The app only reads them and writes corrected copies, which
   you can also save as PNG or JPEG.
+- **In your language.** English, Italian, German, French and Spanish, month names and calendar
+  holidays included.
 - **Check it on your own printer.** The *Print validation assistant* prints a test chart and photos
   in a blind order, measures the prints from scanner scans and tells you which settings give the
   most faithful prints.
@@ -67,16 +71,22 @@ The app is free. If it gives you better prints, a coffee helps keep it going. â˜
 
 ![PhotoPrism in the sidebar: albums with their covers on the left, the photos by day on the right, three of them marked for printing](Documentation/images/photoprism.png)
 
+**Or your Immich albums** (experimental): the same sidebar, and a photo edited in Immich prints as
+edited. It needs Immich 3 or later. So far it has been tested only with a small test library: if you use
+Immich, [say how it goes](https://github.com/mik12358/selphyC1500print/issues).
+
+![Immich in the sidebar: albums with their covers on the left, the photos by day on the right, two of them marked for printing](Documentation/images/immich.png)
+
 **Nineteen frames to choose from**, from a polaroid caption to Christmas holly: a click puts one
 around every photo, a drag puts it around one photo only.
 
 ![A gallery of postcards printed with different frames: polaroid, postage stamp with postmark, film strip, month calendar, Christmas, birthday and more](Documentation/images/frames.jpg)
 
-*Screenshots made by the automated tests in the dark theme, with the test pictures of the validation
+*Screenshots made by the automated tests, with the test pictures of the validation
 assistant: "Tuscan Landscape 6" by Martin Falbisoner (CC BY-SA), "Mother Nature, Summer" by Autumn
 Goodman (CC0), "Fresh From the Market" by Anne Preble (CC0) and a copyright-free portrait among
-leaves (details and licences in `Packaging/TestPhotos/CREDITS.md`). The PhotoPrism albums are a
-stand-in server whose photos are parts of the same pictures; the frames are drawn by the app.*
+leaves (details and licences in `Packaging/TestPhotos/CREDITS.md`). The PhotoPrism and Immich albums are
+stand-in servers whose photos are parts of the same pictures; the frames are drawn by the app.*
 
 ## Get started
 
@@ -88,7 +98,7 @@ stand-in server whose photos are parts of the same pictures; the frames are draw
    USB or Wi-Fi, with no Canon driver. On the printer, switch **Image Optimize** off
    (Setup > Print settings): it would correct the colours a second time.
 3. **Add your photos**: drag them in, send them from Photos or the iPhone, or pick them from your
-   PhotoPrism (turn it on in Settings > PhotoPrism). Check the preview, then **Generate corrected copies** (âŒ˜R)
+   PhotoPrism or Immich (turn it on in Settings). Check the preview, then **Generate corrected copies** (âŒ˜R)
    and **Printâ€¦** (âŒ˜P).
 
 The interface is in English, Italian, German, French or Spanish (Settings > General > Language). Everything is explained
@@ -134,8 +144,11 @@ the history.
   shows what changed and downloads the new zip when you ask. Nothing is installed by itself.
   If you connect a PhotoPrism or Immich server (in Settings), the app also talks to that server,
   on your local network, and only reads from it; its password or key stays in the macOS Keychain.
-- The list of photos is there again when the app opens, with its captions, frames and places on the
-  sheets; hold Shift while opening the app to start with an empty one.
+- To start with an empty list instead of the last one, hold Shift while opening the app, or turn off
+  *Reopen the photos of the last session* in Settings > General.
+- The colours of the frames are checked against the printer's profile, not on test prints. The
+  German, French and Spanish texts have not been reviewed by native speakers yet, and the user guide
+  is in English.
 
 ## â˜• Support the project
 

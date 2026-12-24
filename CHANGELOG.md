@@ -14,6 +14,14 @@ checklist in `Documentation/RELEASE.md` is fully ticked.
   is changed. It can be on together with PhotoPrism. Tested against the official servers 3.4.3 and
   4.0.1 with a small test library, not yet with a real one.
 
+### Documentation
+- README and website: Immich beside PhotoPrism, with its own picture; the list there again when the
+  app opens; the frames' colours corrected; the five languages. Screenshots made again with today's
+  windows.
+- User guide: the photo servers are explained with the other ways of adding photos (section 2), no
+  longer after the validation assistant; what to do when a server does not answer or refuses access;
+  the Files settings listed in full.
+
 ### Fixed
 - PhotoPrism: a marked photo that was deleted on the server no longer stops *Add to print*: the
   others are added, and a message says how many are no longer on the server.

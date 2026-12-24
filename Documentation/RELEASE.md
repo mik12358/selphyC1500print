@@ -8,7 +8,8 @@ The app is sandboxed (`com.apple.security.app-sandbox`) and only reaches files t
 picks (`files.user-selected.read-write`). The ICC profile and the save folder are remembered
 with security-scoped bookmarks, hence `files.bookmarks.app-scope`. The update check asks
 GitHub's API for the releases and downloads the new zip on request (`network.client`) into the
-Downloads folder (`files.downloads.read-write`); no other network access.
+Downloads folder (`files.downloads.read-write`). The only other network access is to the user's
+own PhotoPrism or Immich, on the local network, once turned on in Settings.
 
 ## Signing: ad-hoc only, no notarisation (owner decision)
 There is no Developer ID and the app is not notarised. The CI signs ad-hoc

@@ -32,7 +32,8 @@ evidence. Then it has three columns:
 
 - **Photos** (left; hide or show it with the sidebar button or ⌃⌘S): add JPEG, JPEG XL, HEIC (as an iPhone
   takes them), AVIF, WebP, PNG or TIFF files with **+**, **File > Add Photos…** (⌘O) or by dragging them in, or send
-  them from other apps (see *Photos from other apps and from the iPhone* below); ↑ and ↓ move through
+  them from other apps (see *Photos from other apps and from the iPhone* below) or pick them from
+  your own photo server (*Photos from PhotoPrism*, *Photos from Immich*); ↑ and ↓ move through
   the list, ⌫ removes a photo (the trash button at the foot removes them all). Originals are never
   modified. Once the copies are made, each photo says *Copy ready*, or *Settings
   changed* when the rendering intent, the format or the profile changed after they were made.
@@ -105,12 +106,102 @@ view.
   where it stays as long as it is in the list; a photo in your folders (Downloads, Pictures, a disk)
   is used where it is.
 
+### Photos from PhotoPrism
+
+If you keep your photos in [PhotoPrism](https://www.photoprism.app) on your local network, the app
+can browse it and download the photos to print. It is off until you turn on **Settings > PhotoPrism
+> Use PhotoPrism** (already on if you had connected a server with an earlier version). While it is
+off, the sidebar is only the list of photos to print, and the app makes no request to a server and
+never reads the Keychain. Turning it off again keeps the address, the app password and the photos
+already in the list.
+
+- **Connect once.** In PhotoPrism open *Settings > Account > Apps and Devices* and create an
+  **app password with full access** (one limited to WebDAV cannot list the albums). In the app,
+  **Settings > PhotoPrism**, turn on **Use PhotoPrism**, write the address as in the browser (e.g.
+  `http://192.168.1.110:2342`), paste the app password and press **Test and Save**. The password is
+  kept in the macOS Keychain; **Forget** removes address and password. Only addresses on your local network are accepted
+  (192.168.x.x, 10.x.x.x, 172.16–31.x.x, a `.local` name...), over plain HTTP or HTTPS. The
+  first time, macOS asks whether the app may find devices on the local network: allow it.
+- **Browse.** At the top of the sidebar choose **PhotoPrism** (back with **To print**). The sidebar
+  lists *All photos*, *Marked photos* and your albums with their cover, date and number of
+  photos. **Search albums** finds an album by any word of its title (case and accents ignored);
+  the arrows button sorts them **by date** (the day of their newest photo, newest first: albums
+  in PhotoPrism have no date of their own, so the app reads it once and remembers it) or **by
+  name**. Drag the sidebar's edge to make it wider. The photos of the album fill the window, by
+  the day they were taken, **newest first** (as in PhotoPrism) or **oldest first**; the slider
+  changes their size. A large album shows its first photos at once while the rest are read
+  (*reading…* beside the number of photos); after an error, **Try Again** reads them again.
+- **New photos appear by themselves.** While PhotoPrism is shown, the app looks for photos and
+  albums added, changed or removed every two minutes and whenever you come back to the app, and
+  reads again only what changed: the album list, the dates of the albums changed, and the photos
+  on screen if their album (or, in *All photos*, the library) changed. The grid stays where it
+  is and the marks stay. The button with the circular arrows at the bottom of the sidebar reads
+  everything again at once. Photos copied by hand into PhotoPrism's originals folder appear only
+  after PhotoPrism has indexed them.
+- **Mark the photos to print.** A click marks a photo (a tick and a blue border) or takes the mark
+  off; **Mark the day** marks every photo of a day. The marks are a temporary tag for this
+  session: they stay while you browse other albums, **Only marked** shows only the marked photos
+  of the album, and *Marked photos* in the sidebar gathers them all. **Show larger** (right-click)
+  opens a photo larger, with the arrow keys to go through them and the space bar to mark.
+- Each picture says whether it prints softer: **ppi** in orange under 200 pixels per inch with the
+  current photos per sheet, placement and frame; **RAW** when the original is a RAW file (then
+  PhotoPrism's JPEG of it is printed); a lock when it is private in PhotoPrism.
+- **Add to print** downloads the **originals** of the marked photos (full resolution, colour
+  profile kept; HEIC and JPEG XL as they are), three at a time, into the app's own folder (at every
+  launch those no longer in the list are removed),
+  adds them to the list in the order they were taken and goes back to *To print*. A marked photo
+  that was deleted on the server meanwhile is left out, and a message says so. The app never
+  changes anything in PhotoPrism.
+- **What PhotoPrism knows goes into the frames.** A photo added from PhotoPrism arrives with its
+  **caption** already written when you gave it a title in PhotoPrism (or, without a title of yours,
+  a caption: its first line), and with its **place** for the postmark: the town, else the region,
+  else the country. Titles PhotoPrism makes by itself ("Beach / Rome / 2025") and cameras'
+  descriptions ("OLYMPUS DIGITAL CAMERA") are left out. Its **date** is PhotoPrism's when
+  PhotoPrism knows it (read from the file, typed or corrected in PhotoPrism), not when it only
+  guessed it. Everything stays editable in the inspector, and what you typed is never replaced.
+- **Already printed.** A green printer mark on a photo (and *Printed on…* in its larger view)
+  says it is on a sheet sent to the printer, from the print history; sheets only queued or that
+  did not print do not count. Only photos added to the list from PhotoPrism are known, not the same
+  photo dragged in from a folder.
+
+### Photos from Immich (experimental)
+
+The app can browse your own [Immich](https://immich.app) server in the same way. This is
+**experimental**: it is tested against the official Immich server (versions 3.4 and 4.0) with a small
+test library, not yet with a real one. If you use it, please say how it goes in an
+[issue](https://github.com/mik12358/selphyC1500print/issues). It is off until you turn on
+**Settings > Immich > Use Immich**, and it works beside PhotoPrism: with both on, the sidebar has
+a place for each.
+
+- **Connect once.** You need Immich **version 3 or later**. In Immich open *Account Settings > API
+  Keys* and create a key with only these permissions: `album.read`, `asset.read`, `asset.view`,
+  `asset.download`. In the app, **Settings > Immich**, turn on **Use Immich**, write the address as
+  in the browser (e.g. `http://192.168.1.20:2283`), paste the key and press **Test and Save**. The
+  key is kept in the macOS Keychain (**Forget** removes it with the address); only addresses on your
+  local network are accepted.
+- **Browse, mark and add to print** as described above for PhotoPrism. *All photos* is Immich's
+  timeline (archived and locked photos are not in it; those partners show in your timeline are);
+  the albums are yours and those shared with you.
+- **A photo edited in Immich prints as edited** (badge **Edited**). Of a **RAW** original Immich's
+  JPEG is printed; unless Immich is set to make full-size pictures it is a smaller preview
+  (1440 pixels on the short side), and the app can say how sharp it prints only once it is in the
+  list. Every other photo is downloaded as the original.
+- **Captions, place and date.** The caption is the first line of the photo's description in
+  Immich, the place its town, else the region, else the country (in English, as Immich writes
+  them). A photo without a date of its own arrives without one: Immich shows the file's date
+  there, which is not when it was taken.
+- The automatic check notices photos added or removed; a photo of *All photos* only edited in
+  Immich shows the change after the button with the circular arrows.
+- **Already printed** photos carry the same green printer mark.
+- The app never changes anything in Immich.
+
 ### The list is there again
 
 When the app opens, it finds the list as you left it: the photos in their order, the one on
 screen, captions and places, the frames of single photos, the part of the photo chosen with *Fill
 the paper* and the places on the sheets. The corrected copies are not kept: generate them again.
 
+- The photos downloaded from PhotoPrism or Immich are there too, without asking the server again.
 - A photo moved or renamed on the same disk is found again. One that was deleted, is in the Trash
   or is on a disk not connected is left out of the list, and the status line says how many.
 - To start with an empty list, press **Clear**, or hold **Shift** while opening the app.
@@ -405,92 +496,6 @@ made with ArgyllCMS from such a scan (`colprof -as`) and chosen in the assistant
 check 2.8 ΔE00). A profile applied inside VueScan works only if VueScan made it (Profile scanner).
 Let prints rest 24 hours before scanning.
 
-### Photos from PhotoPrism
-
-If you keep your photos in [PhotoPrism](https://www.photoprism.app) on your local network, the app
-can browse it and download the photos to print. It is off until you turn on **Settings > PhotoPrism
-> Use PhotoPrism** (already on if you had connected a server with an earlier version). While it is
-off, the sidebar is only the list of photos to print, and the app makes no request to a server and
-never reads the Keychain. Turning it off again keeps the address, the app password and the photos
-already in the list.
-
-- **Connect once.** In PhotoPrism open *Settings > Account > Apps and Devices* and create an
-  **app password with full access** (one limited to WebDAV cannot list the albums). In the app,
-  **Settings > PhotoPrism**, turn on **Use PhotoPrism**, write the address as in the browser (e.g. `http://192.168.1.110:2342`),
-  paste the app password and press **Test and Save**. The password is kept in the macOS Keychain;
-  **Forget** removes address and password. Only addresses on your local network are accepted
-  (192.168.x.x, 10.x.x.x, 172.16–31.x.x, a `.local` name...), over plain HTTP or HTTPS. The
-  first time, macOS asks whether the app may find devices on the local network: allow it.
-- **Browse.** At the top of the sidebar choose **PhotoPrism** (back with **To print**). The sidebar
-  lists *All photos*, *Marked photos* and your albums with their cover, date and number of
-  photos. **Search albums** finds an album by any word of its title (case and accents ignored);
-  the arrows button sorts them **by date** (the day of their newest photo, newest first: albums
-  in PhotoPrism have no date of their own, so the app reads it once and remembers it) or **by
-  name**. Drag the sidebar's edge to make it wider. The photos of the album fill the window, by
-  the day they were taken, **newest first** (as in PhotoPrism) or **oldest first**; the slider
-  changes their size. A large album shows its first photos at once while the rest are read
-  (*reading…* beside the number of photos); after an error, **Try Again** reads them again.
-- **New photos appear by themselves.** While PhotoPrism is shown, the app looks for photos and
-  albums added, changed or removed every two minutes and whenever you come back to the app, and
-  reads again only what changed: the album list, the dates of the albums changed, and the photos
-  on screen if their album (or, in *All photos*, the library) changed. The grid stays where it
-  is and the marks stay. The button with the circular arrows at the bottom of the sidebar reads
-  everything again at once. Photos copied by hand into PhotoPrism's originals folder appear only
-  after PhotoPrism has indexed them.
-- **Mark the photos to print.** A click marks a photo (a tick and a blue border) or takes the mark
-  off; **Mark the day** marks every photo of a day. The marks are a temporary tag for this
-  session: they stay while you browse other albums, **Only marked** shows only the marked photos
-  of the album, and *Marked photos* in the sidebar gathers them all. **Show larger** (right-click)
-  opens a photo larger, with the arrow keys to go through them and the space bar to mark.
-- Each picture says whether it prints softer: **ppi** in orange under 200 pixels per inch with the
-  current photos per sheet, placement and frame; **RAW** when the original is a RAW file (then
-  PhotoPrism's JPEG of it is printed); a lock when it is private in PhotoPrism.
-- **Add to print** downloads the **originals** of the marked photos (full resolution, colour
-  profile kept; HEIC and JPEG XL as they are), three at a time, into the app's own folder (at every
-  launch those no longer in the list are removed),
-  adds them to the list in the order they were taken and goes back to *To print*. A marked photo
-  that was deleted on the server meanwhile is left out, and a message says so. The app never
-  changes anything in PhotoPrism.
-- **What PhotoPrism knows goes into the frames.** A photo added from PhotoPrism arrives with its
-  **caption** already written when you gave it a title in PhotoPrism (or, without a title of yours,
-  a caption: its first line), and with its **place** for the postmark: the town, else the region,
-  else the country. Titles PhotoPrism makes by itself ("Beach / Rome / 2025") and cameras'
-  descriptions ("OLYMPUS DIGITAL CAMERA") are left out. Its **date** is PhotoPrism's when
-  PhotoPrism knows it (read from the file, typed or corrected in PhotoPrism), not when it only
-  guessed it. Everything stays editable in the inspector, and what you typed is never replaced.
-- **Already printed.** A green printer mark on a photo (and *Printed on…* in its larger view)
-  says it is on a sheet sent to the printer, from the print history; sheets only queued or that
-  did not print do not count. Only photos added from PhotoPrism with this version are known.
-
-### Photos from Immich (experimental)
-
-The app can browse your own [Immich](https://immich.app) server in the same way. This is
-**experimental**: it is tested against the official Immich server (versions 3.4 and 4.0) with a small
-test library, not yet with a real one. If you use it, please say how it goes in an
-[issue](https://github.com/mik12358/selphyC1500print/issues). It is off until you turn on
-**Settings > Immich > Use Immich**, and it works beside PhotoPrism: with both on, the sidebar has
-a place for each.
-
-- **Connect once.** You need Immich **version 3 or later**. In Immich open *Account Settings > API
-  Keys* and create a key with only these permissions: `album.read`, `asset.read`, `asset.view`,
-  `asset.download`. In the app, **Settings > Immich**, turn on **Use Immich**, write the address as
-  in the browser (e.g. `http://192.168.1.20:2283`), paste the key and press **Test and Save**. The
-  key is kept in the macOS Keychain; only addresses on your local network are accepted.
-- **Browse, mark and add to print** as described above for PhotoPrism. *All photos* is Immich's
-  timeline (archived and locked photos are not in it; those partners show in your timeline are);
-  the albums are yours and those shared with you.
-- **A photo edited in Immich prints as edited** (badge **Edited**). Of a **RAW** original Immich's
-  JPEG is printed; unless Immich is set to make full-size pictures it is a smaller preview
-  (1440 pixels on the short side), and the app can say how sharp it prints only once it is in the
-  list. Every other photo is downloaded as the original.
-- **Captions, place and date.** The caption is the first line of the photo's description in
-  Immich, the place its town, else the region, else the country (in English, as Immich writes
-  them). A photo without a date of its own arrives without one: Immich shows the file's date
-  there, which is not when it was taken.
-- The automatic check notices photos added or removed; a photo of *All photos* only edited in
-  Immich shows the change after the button with the circular arrows.
-- The app never changes anything in Immich.
-
 ## 7. Settings
 
 Five tabs:
@@ -500,12 +505,13 @@ Five tabs:
   profile, as the ICC specification requires), and the scanner profile of the validation assistant.
 - **Files**: the folder for the temporary copies (the system one by default; a chosen folder gets
   a subfolder "SELPHY CP1500 Print temporary", and only the app's own sessions older than 24 hours
-  are ever removed from it) and the photos received with AirDrop (off by default; see *Photos
-  from other apps and from the iPhone*).
-- **PhotoPrism**: *Use PhotoPrism* (off by default), the address of your PhotoPrism server and its app password (see *Photos from
-  PhotoPrism*).
-- **Immich**: *Use Immich* (experimental, off by default), the address of your Immich server and its API key (see
-  *Photos from Immich*).
+  are ever removed from it), the folder of the print queue and history and how many printed sheets
+  are kept (see *Print queue, history, ink and paper*), and the photos received with AirDrop (off by
+  default; see *Photos from other apps and from the iPhone*).
+- **PhotoPrism**: *Use PhotoPrism* (off by default), the address of your PhotoPrism server and its
+  app password (see *Photos from PhotoPrism*).
+- **Immich**: *Use Immich* (experimental, off by default), the address of your Immich server and
+  its API key (see *Photos from Immich*).
 - **General**: language (English, Italiano, Deutsch, Français, Español), interface theme (**neutral grey**, the default —
   darktable's grey, recommended when judging colours — light or dark), the neutral grey behind the
   photo in the preview, **Frame pictures** (the selected photo in each frame, as it prints, or
@@ -533,6 +539,8 @@ off in Settings > General.
 - The preview depends on your display's profile; an uncalibrated screen limits what it can show.
 - Copies are 8-bit files (the printer receives 8 bits); conversions run at 16 bits.
 - Very large photos take a few seconds at full resolution (full-screen view, export).
+- PhotoPrism and Immich are reached only on your local network, not over the internet. Immich is
+  experimental: tested with a small test library, not yet with a real one.
 - The ink and paper count is the app's own: it does not know about sheets printed elsewhere,
   and a sheet that jams may have used its print anyway.
 
@@ -544,6 +552,12 @@ off in Settings > General.
 | no preview, message about the profile | the profile you chose may have moved: choose it again, or **Use the built-in profile** in Settings |
 | thumbnails stay grey | the file cannot be decoded by macOS; check it opens in Preview |
 | *SELPHY CP1500 Print* missing from the Share menu | open the app once from the Applications folder, then turn it on in System Settings > General > Login Items & Extensions > Sharing |
+| PhotoPrism or Immich missing from the sidebar | turn it on in Settings > PhotoPrism or Settings > Immich |
+| "The server cannot be reached" | check that the server is running and that its address opens in the browser of this Mac; allow the app in System Settings > Privacy & Security > Local Network |
+| PhotoPrism refuses the app password, or refuses access (403) | create a new app password with **full access**, not WebDAV only |
+| Immich refuses access (403) | the API key needs all four permissions: `album.read`, `asset.read`, `asset.view`, `asset.download` |
+| "version 3 or later is needed" | update the Immich server |
+| photos missing from the list when the app opens | they were moved to another disk, deleted, or are on a disk not connected: connect it and add them again |
 | prints look washed out or too contrasty | check Image Optimize on the printer (it turns itself back on) |
 | scanner check far above 5 ΔE00 | read the findings under the result: profile applied twice / not at all, a profile that misses its own patches, wrong chart edition, an automatic scan correction on |
 | "ColorChecker again" differs from the scanner check | a setting of the scanning software changed: compare it with the help in the scanner check before scanning the prints |
