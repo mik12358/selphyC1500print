@@ -1102,6 +1102,6 @@ enum SpanishStrings {
         "This server is Immich %@: version 3 or later is needed.": "Este servidor es Immich %@: se necesita la versión 3 o posterior.",
         "Use Immich (experimental)": "Usar Immich (experimental)",
         "Paper on the SELPHY": "Papel en la SELPHY",
-        "Trial: the sheet is made dot for dot for the area inside the printer's white border (about 95 × 140 mm). The Postcard layout view still shows the borderless Postcard.": "Prueba: la hoja se prepara punto por punto para el área dentro del borde blanco de la impresora (unos 95 × 140 mm). La vista Disposición en la postal sigue mostrando la postal sin bordes.",
+        "Trial: printed dot for dot, as sharp as the SELPHY prints, on about 89 × 132 mm in the middle of the paper: a white border of about 5.5 mm at the sides and 8 mm above and below, besides the one chosen for several photos.": "Prueba: se imprime punto por punto, con la máxima nitidez de la SELPHY, en unos 89 × 132 mm en el centro del papel: un borde blanco de unos 5,5 mm a los lados y 8 mm arriba y abajo, además del elegido para varias fotos.",
     ]
 }

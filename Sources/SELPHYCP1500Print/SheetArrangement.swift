@@ -103,6 +103,8 @@ struct SheetsLayoutView: View {
     var select: (URL) -> Void = { _ in }
     /// The white border between the photos and at the edge, as it will print.
     var spacing: PrintRaster.Spacing = .standard
+    /// Borderless, or with the white border the printer leaves.
+    var paper: SheetPaper = .borderless
     /// The frames (1.2): the frame of all photos, the calendar month and the language printed;
     /// each photo takes its own frame if it has one. Plain: the photos alone, as before.
     var decoration = SheetDecoration()
@@ -188,9 +190,10 @@ struct SheetsLayoutView: View {
         let dots = CGSize(width: PrintRaster.postcardWidth, height: PrintRaster.postcardHeight)
         let scale = height / dots.height
         let size = CGSize(width: dots.width * scale, height: height)
-        let cells = PrintRaster.cells(for: layout, width: PrintRaster.postcardWidth, height: PrintRaster.postcardHeight, spacing: spacing)
+        let area = paper.area
+        let cells = PrintRaster.cells(for: layout, width: area.width, height: area.height, spacing: spacing)
         let decorated = sheetDecoration(for: places)
-        let parts = PrintRaster.regions(of: cells, width: PrintRaster.postcardWidth, height: PrintRaster.postcardHeight)
+        let parts = PrintRaster.regions(of: cells, width: area.width, height: area.height)
         return ZStack(alignment: .topLeading) {
             Rectangle().fill(Color.white)
             // The colour behind each place's frame, over its part of the sheet.
@@ -199,12 +202,12 @@ struct SheetsLayoutView: View {
                     let part = parts[index]
                     Rectangle().fill(Self.colour(backdrop))
                         .frame(width: CGFloat(part.width) * scale, height: CGFloat(part.height) * scale)
-                        .offset(x: CGFloat(part.x) * scale, y: CGFloat(part.y) * scale)
+                        .offset(x: CGFloat(area.x + part.x) * scale, y: CGFloat(area.y + part.y) * scale)
                 }
             }
             ForEach(cells.indices, id: \.self) { index in
                 let cell = cells[index]
-                let rect = CGRect(x: CGFloat(cell.x) * scale, y: CGFloat(cell.y) * scale,
+                let rect = CGRect(x: CGFloat(area.x + cell.x) * scale, y: CGFloat(area.y + cell.y) * scale,
                                   width: CGFloat(cell.width) * scale, height: CGFloat(cell.height) * scale)
                 place(index < places.count ? places[index] : nil, number: first + index, cell: cell, scale: scale,
                       decoration: decorated, index: index)

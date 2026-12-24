@@ -119,10 +119,13 @@ final class AppSettings {
     }
 
     /// On the SELPHY, photos go on the Postcard with a border instead of the borderless one (trial,
-    /// owner's choice 2026-12-24: to see whether the printer then prints dot for dot). Off by default.
+    /// owner's choice 2026-12-24: the printer then prints dot for dot, see SheetPaper). Off by default.
     var printsWithBorder: Bool {
         didSet { defaults.set(printsWithBorder, forKey: Keys.printsWithBorder) }
     }
+
+    /// The paper the sheets are made for and shown on.
+    var sheetPaper: SheetPaper { printsWithBorder ? .withBorder : .borderless }
 
     /// With 2 or 4 photos per sheet, each sheet filled with copies of one photo (1.3): one sheet
     /// per photo. Off by default.

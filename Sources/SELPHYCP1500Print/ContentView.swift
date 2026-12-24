@@ -494,7 +494,7 @@ struct ContentView: View {
         guard let size = photoSizes[url] else { return nil }
         return PrintResolution.ppi(photo: size, layout: settings.photosPerSheet, fit: settings.printFit,
                                    style: PhotoFrames.shared.style(for: url, default: settings.sheetStyle),
-                                   spacing: settings.sheetSpacing)
+                                   spacing: settings.sheetSpacing, area: settings.sheetPaper.area)
     }
 
     /// Reads the pixel size of the photos not read yet, off the main thread.

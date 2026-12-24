@@ -14,11 +14,12 @@ checklist in `Documentation/RELEASE.md` is fully ticked.
   is changed. It can be on together with PhotoPrism. Tested against the official servers 3.4.3 and
   4.0.1 with a small test library, not yet with a real one.
 - **Trial: the Postcard with a border** (inspector, *Printing > Paper on the SELPHY*; borderless
-  stays the default). The sheet is made dot for dot for the area the printer declares inside its
-  white border (1121 × 1660 dots, about 95 × 140 mm), with nothing to make up for, and is printed on
-  that paper also from the queue and the history. It is there to find out whether the printer then
-  leaves the dots alone; if it does not, the choice will be removed. The *Postcard layout* view
-  still shows the borderless Postcard.
+  stays the default). The printer then prints dot for dot (measured on a test sheet scanned at 1200
+  dpi), where it enlarges and resamples a borderless sheet: fine lines come out even and with more
+  contrast. The price is size: the printer moves the page to the right and down, so the sheet keeps
+  to the 89 × 132 mm that come out in the middle of the paper, with a white border of about 5.5 mm
+  at the sides and 8 mm above and below. The preview, the resolution of the photos, the queue and
+  the history follow the paper chosen. The centring is not yet checked on paper.
 
 ### Fixed
 - **Borderless sheets came out enlarged, without their white border at the sides** (owner's print,

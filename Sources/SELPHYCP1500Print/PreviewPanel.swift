@@ -368,7 +368,7 @@ struct PreviewPanel: View {
                     if settings.photosPerSheet != .one, let sheets {
                         SheetsLayoutView(arrangement: sheets.arrangement, layout: settings.photosPerSheet, listPhotos: sheets.photos,
                                          current: photo, onChange: sheets.change, select: sheets.select,
-                                         spacing: settings.sheetSpacing, decoration: commonDecoration,
+                                         spacing: settings.sheetSpacing, paper: settings.sheetPaper, decoration: commonDecoration,
                                          setFrame: { style, photo in PhotoFrames.shared.set(style, for: photo, common: settings.sheetStyle) },
                                          repeating: settings.repeatEachPhoto)
                     } else if photoStyle != .plain {
@@ -377,7 +377,7 @@ struct PreviewPanel: View {
                             .modifier(OwnFrameMarks(photo: photo))
                     } else {
                         PostcardLayoutView(image: preview.corrected, fit: settings.printFit, layout: settings.photosPerSheet,
-                                           position: cropPosition, spacing: settings.sheetSpacing)
+                                           position: cropPosition, spacing: settings.sheetSpacing, paper: settings.sheetPaper)
                             .dropDestination(for: String.self) { items, _ in dropFrame(items) }
                             .modifier(OwnFrameMarks(photo: photo))
                     }
@@ -582,6 +582,8 @@ struct PostcardLayoutView: View {
     var position: Binding<CropPosition>? = nil
     /// The white border of a sheet of several photos.
     var spacing: PrintRaster.Spacing = .standard
+    /// Borderless, or with the white border the printer leaves.
+    var paper: SheetPaper = .borderless
     /// The position when the drag started.
     @State private var dragStart: CropPosition?
 
@@ -603,7 +605,8 @@ struct PostcardLayoutView: View {
             let scale = min(available.width / dots.width, available.height / dots.height)
             let size = CGSize(width: dots.width * scale, height: dots.height * scale)
             let origin = CGPoint(x: (geometry.size.width - size.width) / 2, y: (geometry.size.height - 16 - size.height) / 2)
-            let cells = PrintRaster.cells(for: layout, width: PrintRaster.postcardWidth, height: PrintRaster.postcardHeight, spacing: spacing)
+            let area = paper.area
+            let cells = PrintRaster.cells(for: layout, width: area.width, height: area.height, spacing: spacing)
             ZStack(alignment: .topLeading) {
                 Rectangle()
                     .fill(Color.white)
@@ -611,7 +614,7 @@ struct PostcardLayoutView: View {
                     .offset(x: origin.x, y: origin.y)
                 ForEach(cells.indices, id: \.self) { index in
                     let cell = cells[index]
-                    let rect = CGRect(x: origin.x + CGFloat(cell.x) * scale, y: origin.y + CGFloat(cell.y) * scale,
+                    let rect = CGRect(x: origin.x + CGFloat(area.x + cell.x) * scale, y: origin.y + CGFloat(area.y + cell.y) * scale,
                                       width: CGFloat(cell.width) * scale, height: CGFloat(cell.height) * scale)
                     if index == 0 {
                         placedPhoto(in: cell, scale: scale)
@@ -664,8 +667,13 @@ struct PostcardLayoutView: View {
                 width: sheetWidth, height: sheetWidth / aspect
             )
             let current = position?.wrappedValue ?? .centre
+            // The part of the paper printed on: all of it, or what the white border leaves.
+            let dot = min(sheet.width, sheet.height) / CGFloat(PrintRaster.postcardWidth)
+            let border = CGSize(width: CGFloat(landscape ? paper.area.y : paper.area.x) * dot,
+                                height: CGFloat(landscape ? paper.area.x : paper.area.y) * dot)
+            let printed = sheet.insetBy(dx: border.width, dy: border.height)
             let rect = PrintLayout.imageRect(
-                imageSize: CGSize(width: image.width, height: image.height), in: sheet, fit: fit, position: current)
+                imageSize: CGSize(width: image.width, height: image.height), in: printed, fit: fit, position: current)
             let movable = fit == .fill && position != nil
             ZStack(alignment: .topLeading) {
                 Image(decorative: image, scale: 1)
@@ -681,11 +689,11 @@ struct PostcardLayoutView: View {
                     Image(decorative: image, scale: 1)
                         .resizable()
                         .frame(width: rect.width, height: rect.height)
-                        .position(x: rect.midX - sheet.minX, y: rect.midY - sheet.minY)
+                        .position(x: rect.midX - printed.minX, y: rect.midY - printed.minY)
                 }
-                .frame(width: sheet.width, height: sheet.height)
+                .frame(width: printed.width, height: printed.height)
                 .clipped()
-                .position(x: sheet.midX, y: sheet.midY)
+                .position(x: printed.midX, y: printed.midY)
                 Rectangle()
                     .stroke(Color.secondary, lineWidth: 1)
                     .frame(width: sheet.width, height: sheet.height)
@@ -702,7 +710,7 @@ struct PostcardLayoutView: View {
                                 let start = dragStart ?? current
                                 dragStart = start
                                 position.wrappedValue = Self.dragged(start, by: value.translation,
-                                                                     overflow: CGSize(width: rect.width - sheet.width, height: rect.height - sheet.height))
+                                                                     overflow: CGSize(width: rect.width - printed.width, height: rect.height - printed.height))
                             }
                             .onEnded { _ in dragStart = nil })
                         .accessibilityLabel(tr("Photo on the sheet: drag to choose which part stays on the sheet"))

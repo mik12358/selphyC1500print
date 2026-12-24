@@ -153,7 +153,8 @@ final class PrintServiceTests: XCTestCase {
 
     /// *Postcard (with border)* (trial, 2026-12-24): that paper is really selected on the SELPHY's
     /// queue, scaling stays off, a picture of the size of its printable area goes out dot for dot,
-    /// also through the print job, and the borderless Postcard is proposed again afterwards.
+    /// also through the print job, and the borderless Postcard is proposed again afterwards. A sheet
+    /// asked for with a border keeps to the part that comes out in the middle of the paper.
     func testThePostcardWithABorderIsSelectedWhenAskedForAndSentDotForDot() throws {
         guard let name = NSPrinter.printerNames.first(where: PrinterSetup.isSELPHY) else {
             if ProcessInfo.processInfo.environment["SELPHY_TEST_PRINT_QUEUE"] != nil {
@@ -207,12 +208,28 @@ final class PrintServiceTests: XCTestCase {
         context.scaleBy(x: k, y: k)
         context.drawPDFPage(page)
         let dots = try XCTUnwrap(context.data).assumingMemoryBound(to: UInt8.self)
-        var differing = 0
+        var differing = 0, largest = 0, columns = (Int.max, 0), rows = (Int.max, 0)
         for y in 1..<(area.height - 1) {
-            for x in 1..<(area.width - 1)
-            where dots[((area.y + y) * width + area.x + x) * 4] != lines.pixels[(y * area.width + x) * 4] { differing += 1 }
+            for x in 1..<(area.width - 1) {
+                let difference = abs(Int(dots[((area.y + y) * width + area.x + x) * 4]) - Int(lines.pixels[(y * area.width + x) * 4]))
+                guard difference > 0 else { continue }
+                differing += 1
+                largest = max(largest, difference)
+                columns = (min(columns.0, x), max(columns.1, x))
+                rows = (min(rows.0, y), max(rows.1, y))
+            }
         }
-        XCTAssertEqual(differing, 0, "the job resamples or moves the sheet")
+        XCTAssertEqual(differing, 0, "the job resamples or moves the sheet: by up to \(largest), columns \(columns), rows \(rows)")
+
+        // Asked for by the option, the sheet is put in the middle of the paper; made again from the
+        // queue it is the same, dot for dot.
+        let centred = try PrintService.makeOperation(places: [url], layout: .one, fit: .fill, printInfo: info, showsPanel: false, withBorder: true)
+        let made = try XCTUnwrap((centred.view as? PrintImageView)?.raster)
+        XCTAssertEqual(made.area, SheetPaper.sentWithBorder)
+        XCTAssertNil(made.enlargement)
+        let again = try PrintService.makeOperation(stored: made.bitmap, title: "a", printInfo: info, showsPanel: false, withBorder: true)
+        XCTAssertEqual((again.view as? PrintImageView)?.raster?.area, SheetPaper.sentWithBorder)
+        XCTAssertEqual((again.view as? PrintImageView)?.raster?.bitmap, made.bitmap)
 
         // The next print without the option is borderless again, and the other way round.
         PrinterSetup.proposePostcard(in: info)
@@ -223,9 +240,30 @@ final class PrintServiceTests: XCTestCase {
         // The queue makes its sheets for the paper asked for.
         let service = PrintService()
         let remembered = PrintChoice(printer: name, paper: "")
-        XCTAssertEqual(service.sheetTarget(remembered: remembered, withBorder: true).area, area)
+        XCTAssertEqual(service.sheetTarget(remembered: remembered, withBorder: true).area, SheetPaper.sentWithBorder)
         XCTAssertEqual(service.sheetTarget(remembered: remembered).paper, PrinterSetup.borderlessPostcard)
         XCTAssertEqual(service.sheetTarget(remembered: remembered, withBorder: true).paper, PrinterSetup.borderedPostcard)
+    }
+
+    /// Where the sheet with a border lands on the paper, as measured on the owner's print (moved by 34
+    /// and 51 dots): the same white on opposite sides, to 2 dots, and nothing past the paper.
+    func testTheSheetWithABorderIsInTheMiddleOfThePaper() {
+        let sent = SheetPaper.sentWithBorder, shown = SheetPaper.withBorder.area, printable = SheetPaper.printableWithBorder
+        let left = sent.x + 34, top = sent.y + 51
+        XCTAssertLessThanOrEqual(abs(left - (PrintRaster.postcardWidth - left - sent.width)), 2)
+        XCTAssertLessThanOrEqual(abs(top - (PrintRaster.postcardHeight - top - sent.height)), 2)
+        XCTAssertLessThanOrEqual(abs(left - shown.x), 1)
+        XCTAssertLessThanOrEqual(abs(top - shown.y), 1)
+        XCTAssertEqual([shown.width, shown.height], [sent.width, sent.height])
+        XCTAssertGreaterThanOrEqual(sent.x, printable.x)
+        XCTAssertGreaterThanOrEqual(sent.y, printable.y)
+        XCTAssertEqual(SheetPaper.sentArea(printer: "Canon SELPHY CP1500", paper: "Postcard", printable: printable), sent)
+        XCTAssertEqual(SheetPaper.sentArea(printer: "Another", paper: "Postcard", printable: printable), printable)
+        let whole = SheetPaper.borderless.area
+        XCTAssertEqual(SheetPaper.sentArea(printer: "Canon SELPHY CP1500", paper: "Postcard.Fullbleed", printable: whole), whole)
+        // The resolution shown is the one of this paper: a photo of the sheet's own size is at 300.
+        let photo = CGSize(width: shown.width, height: shown.height)
+        XCTAssertEqual(PrintResolution.ppi(photo: photo, layout: .one, fit: .fit, style: .plain, spacing: .standard, area: shown), 300)
     }
 
     /// *Scale to fit paper size* (Paper Handling) makes macOS resample and move the sheet: it is
