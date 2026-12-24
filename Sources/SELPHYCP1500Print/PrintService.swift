@@ -397,6 +397,8 @@ final class PrintService {
         var paperScalingWasOn = false
         /// Asked for, and sent, on the Postcard with a border (AppSettings.printsWithBorder).
         var withBorder = false
+        /// The copies asked for in the print dialog: each takes its paper and ink.
+        var copies = 1
     }
 
     /// What goes on one sheet: photos place by place (nil: an empty place), or a sheet already
@@ -749,9 +751,17 @@ final class PrintService {
                                   printer: choice.printer, paper: choice.paper, sentAt: start,
                                   raster: view?.raster?.bitmap, area: view?.raster?.area,
                                   paperScalingWasOn: view?.paperScalingWasOn ?? false,
-                                  withBorder: PrinterSetup.keepsBorder(asked: contentHasBorder, paper: choice.paper)))
+                                  withBorder: PrinterSetup.keepsBorder(asked: contentHasBorder, paper: choice.paper),
+                                  copies: Self.copies(in: operation.printInfo)))
         }
         return .sent(sent)
+    }
+
+    /// The copies of each sheet chosen in the print dialog.
+    static func copies(in info: NSPrintInfo) -> Int {
+        var copies: UInt32 = 1
+        guard PMGetCopies(OpaquePointer(info.pmPrintSettings()), &copies) == noErr else { return 1 }
+        return max(1, Int(copies))
     }
 
     private func run(_ operation: NSPrintOperation, in window: NSWindow?) async -> Bool {

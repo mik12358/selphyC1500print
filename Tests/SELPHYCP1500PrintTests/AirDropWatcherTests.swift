@@ -106,6 +106,36 @@ final class AirDropWatcherTests: XCTestCase {
         XCTAssertEqual(watch.scan().map(\.lastPathComponent), ["air-1.jpg", "air-2.jpg"])
     }
 
+    /// A folder of old photos is listed only once it changes: its photos were there all along.
+    func testPhotosAlreadyInAFolderChangedLaterAreNotNew() throws {
+        let downloads = try folder()
+        let album = downloads.appendingPathComponent("Holiday", isDirectory: true)
+        try FileManager.default.createDirectory(at: album, withIntermediateDirectories: true)
+        try write("air-old.jpg", in: album)
+        try FileManager.default.setAttributes([.modificationDate: Date(timeIntervalSinceNow: -3600)], ofItemAtPath: album.path)
+        var watch = AirDropWatcher(folder: downloads, started: Date(timeIntervalSinceNow: 60), deliveredByAirDrop: { _ in true })
+        XCTAssertEqual(watch.seenCount, 0, "not listed at the start")
+        try FileManager.default.setAttributes([.modificationDate: Date()], ofItemAtPath: album.path)
+        XCTAssertEqual(watch.scan(), [])
+        XCTAssertEqual(watch.scan(), [])
+        XCTAssertFalse(watch.isDeciding)
+    }
+
+    func testWhatIsInAFolderThatAnswersLateIsNotNew() throws {
+        let parent = try folder()
+        let late = parent.appendingPathComponent("Disk", isDirectory: true)
+        var watch = watcher(late)
+        XCTAssertEqual(watch.scan(), [])
+        XCTAssertFalse(watch.lastScanReadable)
+        try FileManager.default.createDirectory(at: late, withIntermediateDirectories: true)
+        try write("air-old.jpg", in: late)
+        XCTAssertEqual(watch.scan(), [])
+        XCTAssertEqual(watch.scan(), [], "it was there when the folder came back")
+        try write("air-new.jpg", in: late)
+        XCTAssertEqual(watch.scan(), [])
+        XCTAssertEqual(watch.scan().map(\.lastPathComponent), ["air-new.jpg"])
+    }
+
     func testAFolderThatGoesAwayIsReportedUnreadable() throws {
         let watched = try folder()
         var watcher = AirDropWatcher(folder: watched, deliveredByAirDrop: { _ in true })

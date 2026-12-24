@@ -457,6 +457,8 @@ final class AppSettings {
     }
 
     func chooseProfile(at url: URL) throws {
+        let hasAccess = url.startAccessingSecurityScopedResource()
+        defer { if hasAccess { url.stopAccessingSecurityScopedResource() } }
         let bookmark = try url.bookmarkData(
             options: [.withSecurityScope],
             includingResourceValuesForKeys: nil,
@@ -483,9 +485,8 @@ final class AppSettings {
             relativeTo: nil,
             bookmarkDataIsStale: &isStale
         )
-        if isStale {
-            try chooseProfile(at: url)
-        }
+        // The file was found: a bookmark that cannot be renewed now is no reason not to use it.
+        if isStale { try? chooseProfile(at: url) }
         return url
     }
 
@@ -511,9 +512,7 @@ final class AppSettings {
             relativeTo: nil,
             bookmarkDataIsStale: &isStale
         )
-        if isStale {
-            try chooseSaveFolder(at: url)
-        }
+        if isStale { try? chooseSaveFolder(at: url) }
         return url
     }
 

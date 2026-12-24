@@ -178,4 +178,20 @@ private final class CopyResults: @unchecked Sendable {
     }
 
     var taken: (copies: [URL], failures: Int) { lock.withLock { (copies, failures) } }
+
+    /// The Share extension's copies of earlier shares go; one just made, still being read, stays.
+    func testOldSharesAreRemoved() throws {
+        let shares = FileManager.default.temporaryDirectory.appendingPathComponent("selphy-shares-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: shares) }
+        for name in ["old", "new"] {
+            let share = shares.appendingPathComponent(name, isDirectory: true)
+            try FileManager.default.createDirectory(at: share, withIntermediateDirectories: true)
+            try Data("photo".utf8).write(to: share.appendingPathComponent("a.jpg"))
+        }
+        try FileManager.default.setAttributes([.modificationDate: Date(timeIntervalSinceNow: -7200)],
+                                              ofItemAtPath: shares.appendingPathComponent("old").path)
+        PhotoImport.removeOldFolders(in: shares)
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: shares.path), ["new"])
+        PhotoImport.removeOldFolders(in: shares.appendingPathComponent("missing"))
+    }
 }

@@ -654,11 +654,10 @@ struct ContentView: View {
             for sheet in outcome.sent {
                 guard let records, let raster = sheet.raster, let area = sheet.area else { recorded.append(nil); continue }
                 do {
-                    let entry = try await records.add(record(title: sheet.title, files: sheet.files, printer: sheet.printer,
-                                                             paper: sheet.paper, withBorder: sheet.withBorder, area: area,
-                                                             state: .sent, sent: sheet.sentAt),
-                                                      writing: raster)
-                    recorded.append(entry.id)
+                    var made = record(title: sheet.title, files: sheet.files, printer: sheet.printer,
+                                      paper: sheet.paper, withBorder: sheet.withBorder, area: area, state: .sent, sent: sheet.sentAt)
+                    made.copies = sheet.copies > 1 ? sheet.copies : nil
+                    recorded.append(try await records.add(made, writing: raster).id)
                 } catch {
                     recorded.append(nil)
                     historyProblem = error.localizedDescription
@@ -946,7 +945,9 @@ struct ContentView: View {
         resetGeneratedCopies()
     }
 
+    /// The list changed: the copies on hand go, and a conversion of the old list stops.
     private func resetGeneratedCopies() {
+        conversionWork?.cancel()
         generatedCopies.removeAll()
         generatedSources.removeAll()
         generatedWith = nil
@@ -1058,6 +1059,12 @@ struct ContentView: View {
             Task {
                 do {
                     let result = try await work.value
+                    // The copies on hand are always those of the list: a photo removed meanwhile must
+                    // not print, and one added has no copy.
+                    guard selectedPhotos == photoURLs else {
+                        try? FileManager.default.removeItem(at: result.folder)
+                        throw ColorCorrectionService.CorrectionError.cancelled
+                    }
 
                     generatedCopies = result.files
                     // The copies are ready to print: show how they go on the sheets.
@@ -1080,7 +1087,10 @@ struct ContentView: View {
                     statusMessage = message
                     statusKind = .success
                 } catch ColorCorrectionService.CorrectionError.cancelled {
-                    statusMessage = tr("Conversion cancelled. No files were created.")
+                    statusMessage = selectedPhotos == photoURLs
+                        ? tr("Conversion cancelled. No files were created.")
+                        : tr("The list of photos changed during the conversion: generate the corrected copies again.")
+                    if selectedPhotos != photoURLs { statusKind = .warning }
                 } catch {
                     statusMessage = trf("Conversion failed: %@", error.localizedDescription)
                     statusKind = .error

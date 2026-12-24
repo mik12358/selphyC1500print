@@ -107,6 +107,7 @@ enum GermanStrings {
         "Generated %d temporary copies. They were not sent to the printer.": "%d temporäre Kopien erstellt. Sie wurden nicht an den Drucker gesendet.",
         " No embedded profile (assumed sRGB): %@.": " Ohne eingebettetes Profil (als sRGB behandelt): %@.",
         " Converted to sRGB first (grey/CMYK/Lab): %@.": " Zuerst in sRGB umgewandelt (Graustufen/CMYK/Lab): %@.",
+        "The list of photos changed during the conversion: generate the corrected copies again.": "Die Fotoliste hat sich während der Umwandlung geändert: Erzeuge die korrigierten Kopien erneut.",
         "Conversion cancelled. No files were created.": "Umwandlung abgebrochen. Es wurden keine Dateien erstellt.",
         "Conversion failed: %@": "Die Umwandlung ist fehlgeschlagen: %@",
         "Unable to access the ICC profile: %@": "Kein Zugriff auf das ICC-Profil: %@",

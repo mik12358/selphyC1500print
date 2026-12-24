@@ -430,4 +430,44 @@ final class PrintRecordsTests: XCTestCase {
         XCTAssertEqual(PrintQueue.markers(names: "Ribbon", levels: "-2"), [PrintQueue.Marker(name: "Ribbon", level: nil, someLeft: false)])
         XCTAssertEqual(PrintQueue.markers(names: "Ribbon", levels: ""), [PrintQueue.Marker(name: "Ribbon", level: nil, someLeft: false)])
     }
+
+    func testEveryCopyOfASheetTakesItsPaperAndInk() throws {
+        let store = PrintRecordStore(folder: folder)
+        store.updateSupplies { $0.loadInk(prints: 36); $0.loadPaper(sheets: 18) }
+        let queued = try store.add(record("q", state: .queued), sheet: noisyBitmap())
+        store.markSent(queued.id, printer: "Canon SELPHY CP1500", paper: "Postcard", copies: 3)
+        XCTAssertEqual(store.supplies.inkLeft, 33)
+        XCTAssertEqual(PrintRecordStore(folder: folder).record(queued.id)?.copies, 3)
+        let again = try store.duplicate(queued.id, as: .sent, copies: 2)
+        XCTAssertEqual(store.supplies.paperLeft, 13)
+        XCTAssertNil(try store.duplicate(queued.id, as: .queued).copies, "the copies are chosen when it prints")
+        store.markFinished(again.id, printed: false)
+        XCTAssertEqual(store.supplies.paperLeft, 15, "given back as counted")
+        XCTAssertEqual(PrintService.copies(in: PrintService.defaultPrintInfo()), 1)
+    }
+
+    /// The same folder reached through a link: nothing is moved, so nothing may be deleted.
+    func testMovingToTheSameFolderByAnotherPathKeepsTheSheets() throws {
+        let store = PrintRecordStore(folder: folder)
+        let queued = try store.add(record("q", state: .queued), sheet: noisyBitmap(seed: 5))
+        let link = FileManager.default.temporaryDirectory.appendingPathComponent("selphy-records-link-\(UUID().uuidString)")
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: folder)
+        defer { try? FileManager.default.removeItem(at: link) }
+        try store.relocate(to: link)
+        XCTAssertEqual(try store.loadSheet(queued.id), noisyBitmap(seed: 5))
+        XCTAssertEqual(try store.takeIn(from: link), 0)
+        XCTAssertEqual(PrintRecordStore(folder: folder).queue.map(\.id), [queued.id])
+    }
+
+    func testAListThatCannotBeReadNowIsNotWrittenOver() throws {
+        let queued = try PrintRecordStore(folder: folder).add(record("q", state: .queued), sheet: noisyBitmap())
+        let index = folder.appendingPathComponent("records.json")
+        try FileManager.default.setAttributes([.posixPermissions: 0], ofItemAtPath: index.path)
+        let blind = PrintRecordStore(folder: folder)
+        XCTAssertTrue(blind.records.isEmpty)
+        blind.updateSupplies { $0.loadInk(prints: 36) }
+        XCTAssertNotNil(blind.storageWarning)
+        try FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: index.path)
+        XCTAssertEqual(PrintRecordStore(folder: folder).queue.map(\.id), [queued.id], "the list is still there")
+    }
 }

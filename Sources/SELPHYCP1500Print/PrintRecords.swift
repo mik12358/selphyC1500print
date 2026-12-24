@@ -61,6 +61,11 @@ struct PrintRecord: Codable, Identifiable, Equatable, Sendable {
     /// Made for the Postcard with a border because that was chosen (AppSettings.printsWithBorder):
     /// printed on it again. nil for the sheets of before, also those that went out on it by mistake.
     var withBorder: Bool? = nil
+    /// How many copies of the sheet were asked for in the print dialog (nil: one).
+    var copies: Int? = nil
+
+    /// The sheets of paper it took, for the supplies count.
+    var sheetsUsed: Int { max(1, copies ?? 1) }
 
     /// The frames drawn, each named once (none: empty).
     var frameStyles: [SheetStyle] {
@@ -233,6 +238,8 @@ final class PrintRecordStore {
     }
     private var notice: String?
     private var saveProblem: String?
+    /// The list on disk could neither be read nor set aside: it is never written over.
+    private var saveBlocked = false
     /// Where the list and the sheets are kept (see `relocate(to:)`).
     private(set) var folder: URL?
 
@@ -274,6 +281,8 @@ final class PrintRecordStore {
         let fileManager = FileManager.default
         if let folder, folder.standardizedFileURL.path == target.standardizedFileURL.path { return }
         try fileManager.createDirectory(at: target, withIntermediateDirectories: true)
+        // The same folder by another path (a link, other capitals): what was "moved" would be deleted.
+        if let folder, Self.isSameFolder(folder, target) { return }
         var merged = records
         let targetIndex = target.appendingPathComponent("records.json")
         if fileManager.fileExists(atPath: targetIndex.path) {
@@ -297,6 +306,8 @@ final class PrintRecordStore {
         }
         let old = folder
         let oldRecords = records
+        let oldListIsUnread = saveBlocked
+        saveBlocked = false
         folder = target
         records = merged
         markMissingSheets()
@@ -306,7 +317,7 @@ final class PrintRecordStore {
             for record in oldRecords {
                 try? fileManager.removeItem(at: old.appendingPathComponent("\(record.id.uuidString).png"))
             }
-            try? fileManager.removeItem(at: old.appendingPathComponent("records.json"))
+            if !oldListIsUnread { try? fileManager.removeItem(at: old.appendingPathComponent("records.json")) }
         }
         notice = nil
     }
@@ -317,7 +328,8 @@ final class PrintRecordStore {
     @discardableResult
     func takeIn(from other: URL) throws -> Int {
         let fileManager = FileManager.default
-        guard let folder, folder.standardizedFileURL.path != other.standardizedFileURL.path else { return 0 }
+        guard let folder, folder.standardizedFileURL.path != other.standardizedFileURL.path,
+              !Self.isSameFolder(folder, other) else { return 0 }
         let otherIndex = other.appendingPathComponent("records.json")
         guard fileManager.fileExists(atPath: otherIndex.path) else { return 0 }
         let there = try Self.decode(Data(contentsOf: otherIndex))
@@ -360,6 +372,17 @@ final class PrintRecordStore {
                          other: "%d sheets kept in the app's own folder while the chosen folder could not be reached are back in the print queue and history.")
         }
         return arrivals.count
+    }
+
+    /// Whether two paths lead to the same folder on disk (false when one does not exist).
+    nonisolated static func isSameFolder(_ a: URL, _ b: URL) -> Bool {
+        func identity(_ url: URL) -> (any NSObjectProtocol)? {
+            // A URL of its own: resource values are cached in the URL.
+            let fresh = URL(fileURLWithPath: url.resolvingSymlinksInPath().path, isDirectory: true)
+            return (try? fresh.resourceValues(forKeys: [.fileResourceIdentifierKey]))?.fileResourceIdentifier
+        }
+        guard let first = identity(a), let second = identity(b) else { return false }
+        return first.isEqual(second)
     }
 
     nonisolated static var defaultFolder: URL? {
@@ -427,7 +450,7 @@ final class PrintRecordStore {
         var stored = record
         stored.hasSheet = true
         records.append(stored)
-        if stored.state != .queued, stored.state != .failed { supplies.consume() }
+        if stored.state != .queued, stored.state != .failed { supplies.consume(stored.sheetsUsed) }
         prune()
         save()
         return stored
@@ -436,7 +459,7 @@ final class PrintRecordStore {
     /// A sheet already stored, as a new record (a reprint, or the same sheet queued again).
     @discardableResult
     func duplicate(_ id: PrintRecord.ID, as state: PrintRecord.State, printer: String? = nil, paper: String? = nil,
-                   at date: Date = Date()) throws -> PrintRecord {
+                   copies: Int = 1, at date: Date = Date()) throws -> PrintRecord {
         guard let original = record(id) else { throw StoreError.missingSheet("") }
         guard original.hasSheet, let source = sheetURL(id), FileManager.default.fileExists(atPath: source.path) else {
             throw StoreError.missingSheet(original.title)
@@ -448,6 +471,7 @@ final class PrintRecordStore {
         copy.sent = state == .queued ? nil : date
         copy.finished = nil
         copy.problem = nil
+        copy.copies = copies > 1 ? copies : nil
         if let printer { copy.printer = printer }
         if let paper { copy.paper = paper }
         guard let target = sheetURL(copy.id) else { throw StoreError.noFolder }
@@ -457,7 +481,7 @@ final class PrintRecordStore {
             throw StoreError.unwritable(original.title)
         }
         records.append(copy)
-        if state != .queued, state != .failed { supplies.consume() }
+        if state != .queued, state != .failed { supplies.consume(copy.sheetsUsed) }
         prune()
         save()
         return copy
@@ -466,7 +490,7 @@ final class PrintRecordStore {
     // MARK: State
 
     /// A queued sheet was handed to the print system.
-    func markSent(_ id: PrintRecord.ID, printer: String, paper: String, at date: Date = Date()) {
+    func markSent(_ id: PrintRecord.ID, printer: String, paper: String, copies: Int = 1, at date: Date = Date()) {
         guard let index = records.firstIndex(where: { $0.id == id }) else { return }
         let wasCounted = records[index].state != .queued && records[index].state != .failed
         records[index].state = .sent
@@ -475,7 +499,10 @@ final class PrintRecordStore {
         records[index].paper = paper
         records[index].finished = nil
         records[index].problem = nil
-        if !wasCounted { supplies.consume() }
+        if !wasCounted {
+            records[index].copies = copies > 1 ? copies : nil
+            supplies.consume(records[index].sheetsUsed)
+        }
         prune()
         save()
     }
@@ -486,7 +513,7 @@ final class PrintRecordStore {
         records[index].state = printed ? .printed : .failed
         records[index].finished = date
         records[index].problem = printed ? nil : problem
-        if !printed { supplies.giveBack() }
+        if !printed { supplies.giveBack(records[index].sheetsUsed) }
         save()
     }
 
@@ -547,7 +574,11 @@ final class PrintRecordStore {
             throw StoreError.unwritable(url.lastPathComponent)
         }
         CGImageDestinationAddImage(destination, image, nil)
-        guard CGImageDestinationFinalize(destination) else { throw StoreError.unwritable(url.lastPathComponent) }
+        guard CGImageDestinationFinalize(destination) else {
+            // A full disk: no half-written sheet stays behind, which nothing would ever remove.
+            try? FileManager.default.removeItem(at: url)
+            throw StoreError.unwritable(url.lastPathComponent)
+        }
     }
 
     /// Reads a raster written by `write`: its values are taken as they are (sRGB), never converted.
@@ -581,14 +612,26 @@ final class PrintRecordStore {
 
     private func load() {
         guard let indexURL, FileManager.default.fileExists(atPath: indexURL.path) else { return }
+        let data: Data
         do {
-            let stored = try Self.decode(Data(contentsOf: indexURL))
+            data = try Data(contentsOf: indexURL)
+        } catch {
+            // A disk that does not answer, no permission: the list may be fine. Left as it is.
+            blockSaving(error)
+            return
+        }
+        do {
+            let stored = try Self.decode(data)
             records = stored.records
             supplies = stored.supplies
             if stored.unreadable > 0 {
                 // The whole file is kept aside as it was, then the readable records are saved.
                 let aside = Self.asideURL(for: indexURL)
-                try? FileManager.default.copyItem(at: indexURL, to: aside)
+                do { try FileManager.default.copyItem(at: indexURL, to: aside) } catch {
+                    markMissingSheets()
+                    blockSaving(error)
+                    return
+                }
                 notice = trn(stored.unreadable,
                              one: "1 sheet of the print queue and history could not be read and was left out. The old file was kept as “%@”.",
                              other: "%d sheets of the print queue and history could not be read and were left out. The old file was kept as “%@”.",
@@ -599,9 +642,18 @@ final class PrintRecordStore {
         } catch {
             // Kept aside, never deleted: a new list starts.
             let aside = Self.asideURL(for: indexURL)
-            try? FileManager.default.moveItem(at: indexURL, to: aside)
+            do { try FileManager.default.moveItem(at: indexURL, to: aside) } catch {
+                blockSaving(error)
+                return
+            }
             notice = trf("The print queue and history could not be read, so they start empty. The old file was kept as “%@”.", aside.lastPathComponent)
         }
+    }
+
+    /// Nothing is written in this folder for the whole run: the list there would be lost.
+    private func blockSaving(_ error: Error) {
+        saveBlocked = true
+        saveProblem = trf("The print queue and history could not be saved: %@", error.localizedDescription)
     }
 
     /// A sheet whose file went away cannot be printed again; a queued one is dropped.
@@ -641,7 +693,7 @@ final class PrintRecordStore {
     }
 
     private func save() {
-        guard let folder, let indexURL else { return }
+        guard let folder, let indexURL, !saveBlocked else { return }
         do {
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
             try Self.encode(Stored(records: records, supplies: supplies)).write(to: indexURL, options: .atomic)

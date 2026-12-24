@@ -29,9 +29,9 @@ final class ShareViewController: NSViewController {
     }
 
     private func share(_ providers: [NSItemProvider]) async {
-        let folder = FileManager.default.temporaryDirectory
-            .appendingPathComponent("Shared photos", isDirectory: true)
-            .appendingPathComponent(UUID().uuidString, isDirectory: true)
+        let shares = FileManager.default.temporaryDirectory.appendingPathComponent("Shared photos", isDirectory: true)
+        PhotoImport.removeOldFolders(in: shares)
+        let folder = shares.appendingPathComponent(UUID().uuidString, isDirectory: true)
         var copies: [URL] = []
         for provider in providers {
             if let copy = try? await SharedPhotoLoader.copy(provider, into: folder) { copies.append(copy) }

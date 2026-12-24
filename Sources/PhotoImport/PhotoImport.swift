@@ -80,6 +80,19 @@ public enum PhotoImport {
         for item in items where !kept.contains(item.lastPathComponent) { try? files.removeItem(at: item) }
     }
 
+    /// Removes the folders in `folder` not changed for `age` seconds: the Share extension's copies of
+    /// earlier shares, which the app copied at once and the system never removes.
+    public static func removeOldFolders(in folder: URL, olderThan age: TimeInterval = 3600, now: Date = Date()) {
+        let files = FileManager.default
+        let keys: Set<URLResourceKey> = [.isDirectoryKey, .contentModificationDateKey]
+        guard let items = try? files.contentsOfDirectory(at: folder, includingPropertiesForKeys: Array(keys)) else { return }
+        for item in items {
+            guard let values = try? item.resourceValues(forKeys: keys), values.isDirectory == true,
+                  let changed = values.contentModificationDate, now.timeIntervalSince(changed) > age else { continue }
+            try? files.removeItem(at: item)
+        }
+    }
+
     /// Whether a file handed to the app is only lent: it lives in a temporary folder or in another
     /// app's container (where the Share extension and the apps that share photos put them) and can
     /// disappear at any moment, so the app works on its own copy. A photo in the user's folders

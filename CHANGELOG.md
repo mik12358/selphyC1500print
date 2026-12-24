@@ -3,6 +3,23 @@
 Versioning: `0.0.x` pre-releases while verification is incomplete; `1.0.0` only once the
 checklist in `Documentation/RELEASE.md` is fully ticked.
 
+## [Unreleased]
+
+### Fixed
+- A photo removed from the list while the corrected copies were being made was still printed with
+  them, and one added had no copy. A change of the list now stops the conversion, and the status
+  line asks to generate the copies again.
+- Ink and paper count: several copies of a sheet chosen in the print dialog counted as one.
+- AirDrop: photos already in a subfolder of the watched folder were added as new when something else
+  in that subfolder changed, and so was everything in a folder on a disk connected after launch.
+- Share menu: the temporary copies of the photos shared were never removed; those of earlier
+  shares now go at the next one.
+- Print queue and history: a list that cannot be read for a moment (a disk that does not answer) is
+  no longer replaced by an empty one, and choosing the folder already in use by another path no
+  longer deletes the sheets.
+- A printer profile or save folder that was moved is used even when the permission to find it again
+  cannot be renewed at once.
+
 ## [2.0.0] - 2026-12-24
 Borderless prints come out as the preview shows, the Postcard can be printed with a border too, dot for dot, and photos can come from your own Immich server (experimental).
 

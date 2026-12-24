@@ -109,7 +109,7 @@ struct PrintQueueView: View {
                 SectionTitle(text: tr("Printed"))
                 Spacer()
                 Button(tr("Clear the history…")) { confirmingClear = true }
-                    .disabled(store.history.isEmpty)
+                    .disabled(store.history.isEmpty || model.isPrinting)
             }
             if store.history.isEmpty {
                 Text(tr("No sheet printed yet. Every sheet printed from the app is listed here with its settings, and can be printed again exactly as it was."))
@@ -129,6 +129,8 @@ struct PrintQueueView: View {
                             .disabled(!record.hasSheet)
                         Button { store.remove([record.id]) } label: { Image(systemName: "trash") }
                             .help(tr("Remove from the history"))
+                            // Not while it prints again: its new line is made from this one.
+                            .disabled(model.isPrinting)
                     }
                 }
                 Text(trf("The %d most recent sheets are kept for printing again; older ones stay listed.", store.keptSheets))

@@ -245,7 +245,6 @@ final class ValidationModel {
             // New files: none of them is printed yet.
             data.printed = [:]
             data.acceptedPaper = nil
-        data.acceptedPaper = nil
             errorMessage = nil
             message = trf("%d files written to %@.", plan.count, target.lastPathComponent)
             NSWorkspace.shared.activateFileViewerSelecting([target])

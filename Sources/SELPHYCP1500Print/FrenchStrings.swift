@@ -107,6 +107,7 @@ enum FrenchStrings {
         "Generated %d temporary copies. They were not sent to the printer.": "%d copies temporaires créées. Elles n’ont pas été envoyées à l’imprimante.",
         " No embedded profile (assumed sRGB): %@.": " Sans profil incorporé (considéré comme sRGB) : %@.",
         " Converted to sRGB first (grey/CMYK/Lab): %@.": " Converties d’abord en sRGB (gris/CMJN/Lab) : %@.",
+        "The list of photos changed during the conversion: generate the corrected copies again.": "La liste des photos a changé pendant la conversion : générez à nouveau les copies corrigées.",
         "Conversion cancelled. No files were created.": "Conversion annulée. Aucun fichier n’a été créé.",
         "Conversion failed: %@": "La conversion a échoué : %@",
         "Unable to access the ICC profile: %@": "Impossible d’accéder au profil ICC : %@",

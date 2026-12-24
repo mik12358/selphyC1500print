@@ -33,14 +33,23 @@ struct AirDropWatcher {
     /// (the mark checked right before, as a second safety).
     private var bornEmpty: Set<String> = []
 
+    /// When the watch started: what was in a folder before is not new, even when it is first listed
+    /// later (`listing` skips the folders not changed lately).
+    private let started: Date
+    /// Whether what is already in the folder is known: not while it could not be listed yet.
+    private var knowsWhatWasThere: Bool
+
     /// How long a complete photo without the AirDrop mark is looked at again before it is left
     /// alone: macOS can mark it a moment after it is written.
     static let markWait: TimeInterval = 120
 
-    init(folder: URL, deliveredByAirDrop: @escaping (URL) -> Bool = { AirDropWatcher.isFromAirDrop($0) }) {
+    init(folder: URL, started: Date = Date(), deliveredByAirDrop: @escaping (URL) -> Bool = { AirDropWatcher.isFromAirDrop($0) }) {
         self.folder = folder
+        self.started = started
         self.deliveredByAirDrop = deliveredByAirDrop
-        seen = Set(Self.entries(in: folder).map(\.path))
+        let there = Self.listing(of: folder)
+        knowsWhatWasThere = there != nil
+        seen = Set((there ?? []).map(\.path))
     }
 
     /// The photos that arrived with AirDrop since the last scan and are complete.
@@ -56,6 +65,12 @@ struct AirDropWatcher {
         // The folder is listed once per scan (Downloads can hold thousands of items).
         let listed = Self.listing(of: folder)
         lastScanReadable = listed != nil
+        if let listed, !knowsWhatWasThere {
+            // The folder answers only now (a disk just connected): what it holds was there before.
+            knowsWhatWasThere = true
+            seen = Set(listed.map(\.path))
+            return []
+        }
         if let listed {
             // A file that went away before it was decided is no longer waited for.
             let present = Set(listed.map(\.path))
@@ -64,6 +79,10 @@ struct AirDropWatcher {
         }
         for url in listed ?? [] where !seen.contains(url.path) {
             let path = url.path
+            if pending[path] == nil, let added = Self.dateAdded(url), added < started.addingTimeInterval(-1) {
+                seen.insert(path)
+                continue
+            }
             let size = Self.size(of: url)
             if size == 0 && pending[path] == nil && PhotoImport.isSupported(url) { bornEmpty.insert(path) }
             guard let last = pending[path], last.size == size, size > 0 else {
@@ -111,6 +130,11 @@ struct AirDropWatcher {
             }
         }
         return result
+    }
+
+    /// When the file was put in its folder; nil where the disk does not say.
+    private static func dateAdded(_ url: URL) -> Date? {
+        (try? url.resourceValues(forKeys: [.addedToDirectoryDateKey]))?.addedToDirectoryDate
     }
 
     private static func size(of url: URL) -> Int {

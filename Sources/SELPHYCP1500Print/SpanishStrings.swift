@@ -107,6 +107,7 @@ enum SpanishStrings {
         "Generated %d temporary copies. They were not sent to the printer.": "Se han creado %d copias temporales. No se han enviado a la impresora.",
         " No embedded profile (assumed sRGB): %@.": " Sin perfil incrustado (se asume sRGB): %@.",
         " Converted to sRGB first (grey/CMYK/Lab): %@.": " Convertidas primero a sRGB (grises/CMYK/Lab): %@.",
+        "The list of photos changed during the conversion: generate the corrected copies again.": "La lista de fotos cambió durante la conversión: genera de nuevo las copias corregidas.",
         "Conversion cancelled. No files were created.": "Conversión cancelada. No se ha creado ningún archivo.",
         "Conversion failed: %@": "La conversión ha fallado: %@",
         "Unable to access the ICC profile: %@": "No se puede acceder al perfil ICC: %@",

@@ -81,7 +81,7 @@ final class PrintQueueModel {
         var followed: [(PrintRecord.ID, PrintService.SentSheet)] = []
         var refitted = false
         for (item, sheet) in zip(items, outcome.sent) {
-            store.markSent(item.id, printer: sheet.printer, paper: sheet.paper, at: sheet.sentAt)
+            store.markSent(item.id, printer: sheet.printer, paper: sheet.paper, copies: sheet.copies, at: sheet.sentAt)
             if let area = sheet.area, area != item.area { refitted = true }
             followed.append((item.id, sheet))
         }
@@ -109,7 +109,7 @@ final class PrintQueueModel {
             return
         }
         do {
-            let copy = try store.duplicate(id, as: .sent, printer: sheet.printer, paper: sheet.paper, at: sheet.sentAt)
+            let copy = try store.duplicate(id, as: .sent, printer: sheet.printer, paper: sheet.paper, copies: sheet.copies, at: sheet.sentAt)
             reportOutcome(outcome, refitted: sheet.area.map { $0 != record.area } ?? false)
             follow([(copy.id, sheet)])
         } catch {

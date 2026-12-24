@@ -404,7 +404,7 @@ print and what you want to print later.
 - **Ink and paper left.** Tell the app when you load a **new ink cassette** (36 prints for
   KP-36IP and KP-108IN, 54 for RP-54 and RP-108, 18 for the Card-size label sets) and how many
   sheets you put in the **paper cassette** (up to 18). The app then counts one print and one sheet
-  for every sheet it sends, gives them back when the print system reports that a sheet did not
+  for every sheet it sends (for each copy, when you ask for several in the print dialog), gives them back when the print system reports that a sheet did not
   print, and warns before printing more sheets than are left. Sheets printed from other apps or
   from the printer itself are not counted: correct the count with the small arrows. Validation
   sheets printed by the assistant are counted too.
