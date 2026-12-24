@@ -85,7 +85,7 @@ nav .wrap { display: flex; align-items: center; gap: 28px; height: 60px; }
 .brand img { width: 30px; height: 30px; }
 .brand:hover { text-decoration: none; }
 nav .links { display: flex; gap: 24px; margin-left: auto; font-size: 14px; }
-nav .links a { color: var(--muted); }
+nav .links a { color: var(--muted); white-space: nowrap; }
 nav .links a:hover { color: var(--text); text-decoration: none; }
 .button {
   display: inline-flex; align-items: center; gap: 10px; border-radius: 999px; padding: 13px 26px;
@@ -235,8 +235,11 @@ footer .cols { display: grid; grid-template-columns: 1.4fr 1fr; gap: 40px; }
 footer p + p { margin-top: 10px; }
 footer a { color: var(--text); }
 
-@media (max-width: 900px) {
+@media (max-width: 1080px) {
   nav .links { display: none; }
+  .nav-actions { margin-left: auto; }
+}
+@media (max-width: 900px) {
   nav .wrap { justify-content: space-between; }
   .coffee-nav span { display: none; }
   .brand { white-space: nowrap; font-size: 14px; gap: 8px; }
