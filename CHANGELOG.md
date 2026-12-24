@@ -19,7 +19,7 @@ checklist in `Documentation/RELEASE.md` is fully ticked.
   contrast. The price is size: the printer moves the page to the right and down, so the sheet keeps
   to the 89 × 132 mm that come out in the middle of the paper, with a white border of about 5.5 mm
   at the sides and 8 mm above and below. The preview, the resolution of the photos, the queue and
-  the history follow the paper chosen. The centring is not yet checked on paper.
+  the history follow the paper chosen.
 
 ### Documentation
 - README, user guide, printer settings and website: the two ways of printing, borderless and with a
@@ -45,8 +45,7 @@ checklist in `Documentation/RELEASE.md` is fully ticked.
   dialog shows wider white borders than the paper will have. Sheets already in the queue or in the
   history were made before and still print enlarged: add them again. The sheets of the
   validation assistant are sent as before. The enlargement and the position are measured on a
-  test sheet printed and scanned by the owner; a sheet of photos made with these values is not yet
-  checked on paper.
+  test sheet printed and scanned by the owner.
 - PhotoPrism: a marked photo that was deleted on the server no longer stops *Add to print*: the
   others are added, and a message says how many are no longer on the server.
 
