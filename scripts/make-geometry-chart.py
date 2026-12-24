@@ -58,11 +58,11 @@ def chart():
 
     def left(k, a, b, text):
         draw.rectangle([k, a, end, b], fill="black")
-        label(end + 22, (a + b) / 2, text)
+        label(end + 38, (a + b) / 2, text)
 
     def right(k, a, b, text):
         draw.rectangle([W - 1 - end, a, W - 1 - k, b], fill="black")
-        label(W - end - 22, (a + b) / 2, text)
+        label(W - end - 38, (a + b) / 2, text)
 
     steps(16, W, top)
     steps(16, W, bottom)
