@@ -795,6 +795,11 @@ final class PrintService {
         }
         let info = operation.printInfo
         if info.jobDisposition == .spool, let view = operation.view as? PrintImageView {
+            let choice = PrinterSetup.choice(in: info)
+            if PrinterSetup.isSELPHY(choice.printer), choice.paper == PrinterSetup.borderlessPostcard {
+                // Orientation and scaling chosen in the dialog would only move or resample the sheet.
+                Self.removeMargins(info)
+            }
             view.setFrameSize(info.paperSize)
             guard view.prepareRaster(for: info) else { return .cancelled }
             if let raster = view.raster, raster.borderless != nil {

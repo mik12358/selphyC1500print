@@ -16,8 +16,7 @@ Borderless prints are no longer scaled by the printer: every dot of the sheet is
   again and the validation sheets. The Postcard with a border was dot for dot already.
 - The photo is not cropped for it: the sheet is laid out on the paper as before, and the dots past
   the paper (about 3 mm at the sides, 5 mm above and below) continue its edges.
-- The corrected sheet goes through one JPEG at the best quality, with full colour for every dot. The
-  colours of this way of sending were not measured apart.
+- Of what is chosen in the print dialog, a borderless sheet takes the printer, the paper and the copies.
 - Sheets kept in the queue and history by earlier versions, made for the printer to enlarge, are
   enlarged once by the app and come out at the same place and size.
 

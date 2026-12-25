@@ -613,8 +613,7 @@ struct ContentView: View {
         return uids.contains { $0 != nil } ? uids : nil
     }
 
-    /// Sends the generated copies to the macOS print dialog (AirPrint is the only path for the
-    /// CP1500), keeps each sheet sent in the history, then follows them until they are printed.
+    /// Prints the generated copies after the macOS print dialog (PrintService), keeps each sheet sent in the history, then follows them until they are printed.
     private func printCopies() {
         guard !generatedCopies.isEmpty, !isPrinting, !isQueueing else { return }
         if !PrintAlerts.confirmNotice(settings: settings) { return }
