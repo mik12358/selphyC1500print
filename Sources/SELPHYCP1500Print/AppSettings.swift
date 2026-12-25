@@ -50,7 +50,7 @@ enum OutputFormat: String, CaseIterable, Identifiable, Sendable, Hashable {
     var explanation: String {
         switch self {
         case .png: tr("Recommended: no loss after colour correction. Larger files.")
-        case .jpeg: tr("Smaller files, but lossy compression is applied after colour correction.")
+        case .jpeg: tr("Smaller files, with a slight loss, for the copies you save. Prints are always made from the copies without loss.")
         }
     }
 }

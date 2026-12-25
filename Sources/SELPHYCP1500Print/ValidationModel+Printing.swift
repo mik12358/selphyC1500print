@@ -160,8 +160,12 @@ extension ValidationModel {
             let outcome = await printService.print(files: [file], fit: .fit, remembered: remembered, showsPanel: first,
                                                    withBorder: sessionHasBorder, in: NSApp.keyWindow)
             if let last = outcome.sent.last { settings.printChoice = PrintChoice(printer: last.printer, paper: last.paper) }
-            guard case .sent(let sheets) = outcome, let sheet = sheets.first else {
-                if case .failed(let error, _) = outcome { errorMessage = error.localizedDescription } else { message = tr("Printing cancelled.") }
+            guard case .sent = outcome, let sheet = outcome.printed.first else {
+                if case .failed(let error, _) = outcome {
+                    errorMessage = error.localizedDescription
+                } else {
+                    message = outcome.sent.isEmpty ? tr("Printing cancelled.") : PrintService.savedAsPDF
+                }
                 return
             }
             first = false

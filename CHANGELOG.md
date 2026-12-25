@@ -16,9 +16,18 @@ Borderless prints are no longer scaled by the printer: every dot of the sheet is
   again and the validation sheets. The Postcard with a border was dot for dot already.
 - The photo is not cropped for it: the sheet is laid out on the paper as before, and the dots past
   the paper (about 3 mm at the sides, 5 mm above and below) continue its edges.
-- Of what is chosen in the print dialog, a borderless sheet takes the printer, the paper and the copies.
+- Of what is chosen in the print dialog, a borderless sheet takes the printer, the paper, the copies and
+  black and white.
+- *Output file format* is only that of the copies you save: prints are always made from the lossless
+  copies. With JPEG chosen, the sheets used to be made from compressed copies.
 - Sheets kept in the queue and history by earlier versions, made for the printer to enlarge, are
   enlarged once by the app and come out at the same place and size.
+
+### Fixed
+- *Save as PDF* in the print dialog: the sheet no longer counts as printed (history, ink and paper, print
+  queue), and with several sheets the dialog comes back for the next one, which used to overwrite the PDF.
+- The Postcard with a border is always laid out upright and unscaled, whatever is left in the print dialog.
+- A SELPHY given another name in System Settings is recognised by its model.
 
 ## [2.0.1] - 2026-12-25
 Fixes only: a photo removed while the copies are being made no longer prints, every copy counts for the ink and paper, and the print queue and history are safer.

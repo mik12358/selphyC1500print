@@ -73,6 +73,7 @@ final class BorderlessJobTests: XCTestCase {
         let job = try XCTUnwrap((request["job"] as? [String: Any])?["job"] as? [String: Any], file: file, line: line)
         XCTAssertEqual(job["media-col"] as? NSDictionary, Self.triedOnPaper, what, file: file, line: line)
         XCTAssertEqual(job["copies"] as? Int ?? 1, copies, what, file: file, line: line)
+        XCTAssertTrue(["color", nil].contains(job["print-color-mode"] as? String), what, file: file, line: line)
         // Not passed on by the queue: the printer's own choice, which covers a paper without margins.
         XCTAssertTrue(["fill", nil].contains(job["print-scaling"] as? String), what, file: file, line: line)
         let documentAttributes = (request["document"] as? [String: Any])?["operation"] as? [String: Any]
@@ -139,6 +140,23 @@ final class BorderlessJobTests: XCTestCase {
                                          title: title, info: info)
         let (request, _) = try await arrived(title)
         XCTAssertEqual(((request["job"] as? [String: Any])?["job"] as? [String: Any])?["copies"] as? Int, 3)
+    }
+
+    /// Black and white chosen in the print dialog is asked of the printer; colour otherwise.
+    func testBlackAndWhiteIsAskedOfThePrinter() async throws {
+        let info = PrintService.defaultPrintInfo()
+        PrinterSetup.apply(remembered, to: info)
+        XCTAssertFalse(PrintService.isGrayscale(info))
+        XCTAssertEqual(PMPrintSettingsSetValue(OpaquePointer(info.pmPrintSettings()), "ColorModel" as CFString, "Gray" as CFString, false), noErr)
+        info.updateFromPMPrintSettings()
+        XCTAssertTrue(PrintService.isGrayscale(info))
+        let title = UUID().uuidString
+        _ = try await BorderlessJob.send(borderless.withBleed(PrintRaster.Bitmap(white: PrintRaster.postcardWidth, PrintRaster.postcardHeight)),
+                                         title: title, info: info)
+        let (request, document) = try await arrived(title)
+        let job = (request["job"] as? [String: Any])?["job"] as? [String: Any]
+        XCTAssertEqual(job?["print-color-mode"] as? String, "monochrome", "\(job ?? [:])")
+        XCTAssertEqual(JPEGFormat(document), .triedOnPaper)
     }
 
     /// A queue that is not there: an error with a reason, and nothing sent another way.

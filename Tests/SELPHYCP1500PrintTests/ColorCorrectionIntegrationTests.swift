@@ -404,28 +404,42 @@ final class ColorCorrectionIntegrationTests: XCTestCase {
         }
     }
 
-    /// Both output formats must be produced, with the right container, size and sRGB tag.
-    func testBothOutputFormatsAreProduced() throws {
+    /// The copies are always lossless, since the prints are made from them; both formats can be saved, with
+    /// the right container, size and sRGB tag.
+    func testTheCopiesAreLosslessAndBothFormatsCanBeSaved() throws {
         let profileURL = try realProfileURL()
         let sourceURL = try makeRGBJPEG()
-        defer { try? FileManager.default.removeItem(at: sourceURL) }
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("selphy-saved-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer {
+            try? FileManager.default.removeItem(at: sourceURL)
+            try? FileManager.default.removeItem(at: folder)
+        }
+        let result = try ColorCorrectionService.prepareCopies(
+            from: [sourceURL], printerProfileURL: profileURL,
+            intent: .relativeColorimetric, blackPointCompensation: false
+        )
+        defer { try? FileManager.default.removeItem(at: result.folder) }
+        let copy = try XCTUnwrap(result.files.first)
+        XCTAssertEqual(copy.pathExtension, "png")
         let expectedTypes: [OutputFormat: String] = [.png: "public.png", .jpeg: "public.jpeg"]
         for format in OutputFormat.allCases {
-            let result = try ColorCorrectionService.prepareCopies(
-                from: [sourceURL], printerProfileURL: profileURL,
-                intent: .relativeColorimetric, blackPointCompensation: false,
-                outputFormat: format
-            )
-            defer { try? FileManager.default.removeItem(at: result.folder) }
-            let url = try XCTUnwrap(result.files.first)
-            XCTAssertEqual(url.pathExtension, format.fileExtension)
-            let imageSource = try XCTUnwrap(CGImageSourceCreateWithURL(url as CFURL, nil))
+            let first = try XCTUnwrap(try ExportService.save(copies: [copy], to: folder, as: format).first)
+            let second = try XCTUnwrap(try ExportService.save(copies: [copy], to: folder, as: format).first)
+            XCTAssertNotEqual(first, second, "nothing is overwritten")
+            XCTAssertEqual(first.pathExtension, format.fileExtension)
+            let imageSource = try XCTUnwrap(CGImageSourceCreateWithURL(first as CFURL, nil))
             XCTAssertEqual(CGImageSourceGetType(imageSource) as String?, expectedTypes[format])
             let image = try XCTUnwrap(CGImageSourceCreateImageAtIndex(imageSource, 0, nil))
-            XCTAssertEqual(image.width, 64)
-            XCTAssertEqual(image.height, 48)
+            XCTAssertEqual([image.width, image.height], [64, 48])
             XCTAssertEqual(image.colorSpace?.name, CGColorSpace.sRGB, "\(format)")
+            if format == .png {
+                XCTAssertEqual(try Data(contentsOf: first), try Data(contentsOf: copy))
+            } else {
+                diagnostic("Format check (copy saved as JPEG): \(String(describing: JPEGFormat(try Data(contentsOf: first))))")
+            }
         }
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: folder.path).count, 4)
     }
 
     /// PNG and TIFF sources with identical pixels must convert identically; JPEG XL, when the

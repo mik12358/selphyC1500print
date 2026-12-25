@@ -57,10 +57,11 @@ enum PrintQueue {
     }
 
     /// Sends a JPEG to a printer's queue as it is, for `paper` (a PPD name); returns the id of its job.
-    static func send(jpeg: Data, title: String, to printer: String, paper: String, copies: Int) throws -> Int {
+    static func send(jpeg: Data, title: String, to printer: String, paper: String, copies: Int, grayscale: Bool = false) throws -> Int {
         var problem = [CChar](repeating: 0, count: 512)
         let job = jpeg.withUnsafeBytes {
-            selphy_queue_print_jpeg(printer, $0.baseAddress, $0.count, title, paper, Int32(clamping: copies), &problem, problem.count)
+            selphy_queue_print_jpeg(printer, $0.baseAddress, $0.count, title, paper, Int32(clamping: copies),
+                                    grayscale ? 1 : 0, &problem, problem.count)
         }
         guard job > 0 else {
             throw PrintService.PrintError.notSent(String(decoding: problem.prefix { $0 != 0 }.map(UInt8.init(bitPattern:)), as: UTF8.self))

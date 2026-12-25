@@ -132,7 +132,6 @@ enum ColorCorrectionService {
         printerProfileURL: URL,
         intent: RenderingIntent,
         blackPointCompensation: Bool,
-        outputFormat: OutputFormat = .png,
         temporaryParent: URL? = nil,
         progress: ((_ completed: Int, _ total: Int) -> Void)? = nil,
         shouldCancel: (() -> Bool)? = nil
@@ -159,7 +158,7 @@ enum ColorCorrectionService {
         var assumedSRGB: [URL] = []
         var converted: [URL] = []
 
-        // A one-photo pipeline: while a corrected photo is written (PNG/JPEG encoding uses one
+        // A one-photo pipeline: while a corrected photo is written (PNG encoding uses one
         // core), the next one is decoded and converted (on every core). At most one photo waits to
         // be written; the files are the same as writing each one before converting the next.
         let writer = DispatchQueue(label: "SELPHY copy writer", qos: .userInitiated)
@@ -182,11 +181,11 @@ enum ColorCorrectionService {
                     }
                 }
 
-                // "<name>_SELPHY.<ext>", numbered if two sources share a name.
+                // "<name>_SELPHY.png", numbered if two sources share a name.
                 let outputURL = ExportService.uniqueURL(
                     in: sessionFolder,
                     baseName: sourceURL.deletingPathExtension().lastPathComponent + "_SELPHY",
-                    pathExtension: outputFormat.fileExtension
+                    pathExtension: OutputFormat.png.fileExtension
                 )
 
                 let corrected = try correct(
@@ -195,7 +194,6 @@ enum ColorCorrectionService {
                     printerICC: printerICC,
                     intent: intent,
                     blackPointCompensation: blackPointCompensation,
-                    outputFormat: outputFormat,
                     transformCache: &transformCache
                 )
                 // The previous photo is written by now (one waiting at most).
@@ -416,7 +414,6 @@ enum ColorCorrectionService {
         printerICC: Data,
         intent: RenderingIntent,
         blackPointCompensation: Bool,
-        outputFormat: OutputFormat,
         transformCache: inout [Data: ColorTransform]
     ) throws -> CorrectedPhoto {
         var loaded = try loadSource(from: sourceURL)
@@ -456,12 +453,9 @@ enum ColorCorrectionService {
         let sRGB = CGColorSpace(name: CGColorSpace.sRGB)!
         let correctedImage = try makeImage(rgbx: correctedPixels, width: outputWidth, height: outputHeight, colorSpace: sRGB)
 
-        // PNG is the default because it is lossless: a precision pre-correction should not
-        // be followed by a lossy codec. JPEG is offered for smaller files.
+        // Always PNG, lossless: the prints are made from these copies, and a precision pre-correction
+        // must not be followed by a lossy codec. JPEG is for the copies saved (ExportService).
         var encodingOptions: [CFString: Any] = [:]
-        if outputFormat == .jpeg {
-            encodingOptions[kCGImageDestinationLossyCompressionQuality] = 0.98
-        }
         // The orientation is already applied, so the resolution axes follow the rotation.
         // A source without resolution metadata gets none (nothing is invented).
         if let dpi = sourceDPI {
@@ -469,7 +463,7 @@ enum ColorCorrectionService {
             encodingOptions[kCGImagePropertyDPIWidth] = swapped ? dpi.height : dpi.width
             encodingOptions[kCGImagePropertyDPIHeight] = swapped ? dpi.width : dpi.height
         }
-        return CorrectedPhoto(image: correctedImage, outputURL: outputURL, type: outputFormat == .png ? .png : .jpeg,
+        return CorrectedPhoto(image: correctedImage, outputURL: outputURL, type: .png,
                               options: encodingOptions as CFDictionary, interpretation: interpretation)
     }
 

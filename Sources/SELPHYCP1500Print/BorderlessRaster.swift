@@ -80,12 +80,12 @@ struct BorderlessRaster: Equatable, Sendable {
 /// problems and can be paused, as for any other job.
 @MainActor
 enum BorderlessJob {
-    /// Returns the id of the job. Of what was chosen in the print dialog it takes the printer and the copies.
+    /// Returns the id of the job. Of what was chosen in the print dialog it takes the printer, the copies and black and white.
     static func send(_ raster: PrintRaster.Bitmap, title: String, info: NSPrintInfo) async throws -> Int {
-        let printer = info.printer.name, copies = PrintService.copies(in: info)
+        let printer = info.printer.name, copies = PrintService.copies(in: info), grayscale = PrintService.isGrayscale(info)
         return try await Task.detached(priority: .userInitiated) {
             try PrintQueue.send(jpeg: try PrintRaster.jpeg(from: raster), title: title, to: printer,
-                                paper: PrinterSetup.borderlessPostcard, copies: copies)
+                                paper: PrinterSetup.borderlessPostcard, copies: copies, grayscale: grayscale)
         }.value
     }
 }

@@ -80,7 +80,8 @@ final class PrintQueueModel {
         if let last = outcome.sent.last { settings.printChoice = PrintChoice(printer: last.printer, paper: last.paper) }
         var followed: [(PrintRecord.ID, PrintService.SentSheet)] = []
         var refitted = false
-        for (item, sheet) in zip(items, outcome.sent) {
+        // A sheet saved as a PDF was not printed: it stays in the queue.
+        for (item, sheet) in zip(items, outcome.sent) where !sheet.isPDF {
             store.markSent(item.id, printer: sheet.printer, paper: sheet.paper, copies: sheet.copies, at: sheet.sentAt)
             if let area = sheet.area, !item.isMade(for: area) { refitted = true }
             followed.append((item.id, sheet))
@@ -104,7 +105,7 @@ final class PrintQueueModel {
         let outcome = await printService.print(stored: [.init(file: file, title: record.title, withBorder: record.withBorder ?? false)], remembered: settings.printChoice, in: window)
         isPrinting = false
         if let last = outcome.sent.last { settings.printChoice = PrintChoice(printer: last.printer, paper: last.paper) }
-        guard let sheet = outcome.sent.first else {
+        guard let sheet = outcome.printed.first else {
             reportOutcome(outcome, refitted: false)
             return
         }
@@ -192,7 +193,10 @@ final class PrintQueueModel {
 
     private func reportOutcome(_ outcome: PrintService.Outcome, refitted: Bool) {
         switch outcome {
-        case .sent(let sheets):
+        case .sent where outcome.printed.isEmpty:
+            report(PrintService.savedAsPDF, .success)
+        case .sent:
+            let sheets = outcome.printed
             var line = trn(sheets.count, one: "Sent 1 sheet to the printer.", other: "Sent %d sheets to the printer.")
             if refitted {
                 line += " " + tr("The paper chosen is not the one the sheet was made for: the whole sheet was fitted into it.")
@@ -202,7 +206,8 @@ final class PrintQueueModel {
                 return
             }
             report(line, .success)
-        case .cancelled(let sent):
+        case .cancelled:
+            let sent = outcome.printed
             report(sent.isEmpty ? tr("Printing cancelled.")
                    : trn(sent.count, one: "Printing cancelled after 1 sheet.", other: "Printing cancelled after %d sheets."), .info)
         case .failed(let error, _):

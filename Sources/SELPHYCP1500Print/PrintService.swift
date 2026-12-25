@@ -1,6 +1,7 @@
 import AppKit
 import ApplicationServices
 import ImageIO
+import Synchronization
 
 /// How the image is placed on the sheet.
 enum PrintFit: String, CaseIterable, Identifiable, Sendable {
@@ -152,10 +153,25 @@ enum PrinterSetup {
         return false
     }
 
+    /// Whether the printer is a SELPHY: by its name, or, when it was given another one in System
+    /// Settings, by the model its queue reports.
     nonisolated static func isSELPHY(_ name: String) -> Bool {
-        let lower = name.lowercased()
+        if namesSELPHY(name) { return true }
+        guard !name.isEmpty else { return false }
+        if let known = models.withLock({ $0[name] }) { return known }
+        guard let status = PrintQueue.status(of: name) ?? nil else { return false }
+        let answer = namesSELPHY(status.makeAndModel)
+        models.withLock { $0[name] = answer }
+        return answer
+    }
+
+    nonisolated static func namesSELPHY(_ text: String) -> Bool {
+        let lower = text.lowercased()
         return lower.contains("selphy") || lower.contains("cp1500")
     }
+
+    /// What was found of the printers whose name does not tell.
+    nonisolated private static let models = Mutex<[String: Bool]>([:])
 
     /// The remembered printer if it is still set up, else the first SELPHY; nil leaves the system's choice.
     nonisolated static func printer(remembered: String, available: [String]) -> String? {
@@ -179,7 +195,7 @@ enum PrinterSetup {
     }
 
     /// Whether `paper` (a PPD name) is the Postcard, borderless or with a border.
-    nonisolated private static func isPostcard(_ paper: String) -> Bool { paper == borderlessPostcard || isBorderedPostcard(paper) }
+    nonisolated static func isPostcard(_ paper: String) -> Bool { paper == borderlessPostcard || isBorderedPostcard(paper) }
 
     /// Selects the printer and paper in `info`; what the system does not accept stays as it was.
     static func apply(_ choice: PrintChoice, withBorder: Bool = false, to info: NSPrintInfo) {
@@ -420,6 +436,8 @@ final class PrintService {
         var copies = 1
         /// The id of its job, when it is known (BorderlessJob).
         var job: Int? = nil
+        /// A PDF was chosen in the print dialog in place of the printer: no paper and no ink taken.
+        var isPDF = false
     }
 
     /// What goes on one sheet: photos place by place (nil: an empty place), or a sheet already
@@ -458,11 +476,14 @@ final class PrintService {
             }
         }
 
+        /// The sheets that went to the printer, not to a PDF.
+        var printed: [SentSheet] { sent.filter { !$0.isPDF } }
+
         /// A warning to add to the result when *Scale to fit paper size* was on for a sheet sent.
         var printWarning: String? {
             var warnings: [String] = []
-            if sent.contains(where: \.paperScalingWasOn) { warnings.append(PrintService.paperScalingWarning) }
-            if sent.contains(where: { !$0.withBorder && PrinterSetup.isSELPHY($0.printer) && PrinterSetup.isBorderedPostcard($0.paper) }) {
+            if printed.contains(where: \.paperScalingWasOn) { warnings.append(PrintService.paperScalingWarning) }
+            if printed.contains(where: { !$0.withBorder && PrinterSetup.isSELPHY($0.printer) && PrinterSetup.isBorderedPostcard($0.paper) }) {
                 warnings.append(PrintService.borderedPaperWarning)
             }
             return warnings.isEmpty ? nil : warnings.joined(separator: " ")
@@ -473,6 +494,9 @@ final class PrintService {
     nonisolated static var borderedPaperWarning: String {
         tr("The sheet went to the SELPHY on the Postcard with a border, so its borders and sizes are not those of the preview: print on the borderless Postcard.")
     }
+
+    /// The result when every sheet was saved as a PDF from the print dialog.
+    nonisolated static var savedAsPDF: String { tr("Saved as PDF: nothing was sent to the printer.") }
 
     nonisolated static var paperScalingWarning: String {
         tr("“Scale to fit paper size” was on in the print dialog: the app turned it off, but if the sheet came out enlarged or moved, leave it off and print on the borderless Postcard.")
@@ -683,8 +707,8 @@ final class PrintService {
     }
 
     /// Prints the files one after the other. The panel is shown for the first sheet only (when
-    /// `showsPanel`); the printer, paper and options chosen there are reused for the others and
-    /// for the next print. `withBorder` proposes the Postcard with a border.
+    /// `showsPanel`), and again after a sheet saved as a PDF, for the file of the next one; the
+    /// printer, paper and options chosen there are reused for the others and for the next print. `withBorder` proposes the Postcard with a border.
     func print(files: [URL], fit: PrintFit, layout: SheetLayout = .one, remembered: PrintChoice, showsPanel: Bool = true,
                positions: [URL: CropPosition] = [:], withBorder: Bool = false,
                in window: NSWindow?) async -> Outcome {
@@ -721,7 +745,8 @@ final class PrintService {
                        positions: [URL: CropPosition], in window: NSWindow?) async -> Outcome {
         var sent: [SentSheet] = []
         var bordered: Bool?
-        for (index, content) in contents.enumerated() {
+        var asks = showsPanel
+        for content in contents {
             // The paper is proposed at the start, and again only where the queue goes on with sheets
             // made for the other Postcard: a paper chosen in the dialog holds for the sheets after it.
             var contentHasBorder = withBorder
@@ -739,7 +764,7 @@ final class PrintService {
                     group = places.compactMap { $0 }
                     fallbackTitle = Self.jobTitle(for: group)
                     operation = try Self.makeOperation(places: places, layout: layout, fit: fit, printInfo: printInfo,
-                                                       showsPanel: showsPanel && index == 0,
+                                                       showsPanel: asks,
                                                        position: group.first.flatMap { positions[$0] } ?? .centre,
                                                        decoration: decoration, withBorder: contentHasBorder)
                 case .stored(let sheet):
@@ -747,7 +772,7 @@ final class PrintService {
                     fallbackTitle = sheet.title
                     guard let bitmap = PrintRecordStore.read(sheet.file) else { throw PrintRecordStore.StoreError.missingSheet(sheet.title) }
                     operation = try Self.makeOperation(stored: bitmap, title: sheet.title, printInfo: printInfo,
-                                                       showsPanel: showsPanel && index == 0, withBorder: contentHasBorder)
+                                                       showsPanel: asks, withBorder: contentHasBorder)
                 }
             } catch {
                 return .failed(error, sent: sent)
@@ -766,6 +791,9 @@ final class PrintService {
             guard result != .cancelled else { return .cancelled(sent: sent) }
             printInfo = operation.printInfo
             Self.removeMargins(printInfo)
+            let isPDF = printInfo.jobDisposition != .spool
+            Self.sendToPrinter(printInfo)
+            asks = showsPanel && isPDF
             let choice = PrinterSetup.choice(in: operation.printInfo)
             sent.append(SentSheet(file: group.first ?? URL(fileURLWithPath: fallbackTitle), files: group,
                                   title: operation.jobTitle ?? fallbackTitle,
@@ -773,9 +801,23 @@ final class PrintService {
                                   raster: view?.raster?.bitmap, area: view?.raster?.area,
                                   paperScalingWasOn: view?.paperScalingWasOn ?? false,
                                   withBorder: PrinterSetup.keepsBorder(asked: contentHasBorder, paper: choice.paper),
-                                  copies: Self.copies(in: operation.printInfo), job: result.job))
+                                  copies: Self.copies(in: operation.printInfo), job: result.job, isPDF: isPDF))
         }
         return .sent(sent)
+    }
+
+    /// The next sheet goes to the printer, also after one saved as a PDF: it would silently take the place
+    /// of that file.
+    static func sendToPrinter(_ info: NSPrintInfo) {
+        info.jobDisposition = .spool
+        info.dictionary().removeObject(forKey: NSPrintInfo.AttributeKey.jobSavingURL)
+    }
+
+    /// Whether black and white was chosen in the print dialog (Color Mode, by its PPD name).
+    static func isGrayscale(_ info: NSPrintInfo) -> Bool {
+        var value: Unmanaged<CFTypeRef>?
+        guard PMPrintSettingsGetValue(OpaquePointer(info.pmPrintSettings()), "ColorModel" as CFString, &value) == noErr else { return false }
+        return (value?.takeUnretainedValue() as? String)?.lowercased() == "gray"
     }
 
     /// The copies of each sheet chosen in the print dialog.
@@ -796,7 +838,7 @@ final class PrintService {
         let info = operation.printInfo
         if info.jobDisposition == .spool, let view = operation.view as? PrintImageView {
             let choice = PrinterSetup.choice(in: info)
-            if PrinterSetup.isSELPHY(choice.printer), choice.paper == PrinterSetup.borderlessPostcard {
+            if PrinterSetup.isSELPHY(choice.printer), PrinterSetup.isPostcard(choice.paper) {
                 // Orientation and scaling chosen in the dialog would only move or resample the sheet.
                 Self.removeMargins(info)
             }

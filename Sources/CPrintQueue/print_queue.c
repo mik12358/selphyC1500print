@@ -58,7 +58,7 @@ int selphy_queue_status(const char *name, selphy_queue_info *out) {
 }
 
 int selphy_queue_print_jpeg(const char *name, const void *data, size_t length, const char *title, const char *paper,
-                            int copies, char *problem, size_t problem_size) {
+                            int copies, int grayscale, char *problem, size_t problem_size) {
     copy_text(problem, problem_size, "");
     if (!name || !data || length == 0 || !paper) return -1;
     cups_dest_t *dests = NULL;
@@ -72,6 +72,7 @@ int selphy_queue_print_jpeg(const char *name, const void *data, size_t length, c
         int given = cupsAddOption("PageSize", paper, 0, &options);
         given = cupsAddOption("MediaType", "photographic", given, &options);
         given = cupsAddOption("copies", number, given, &options);
+        if (grayscale) given = cupsAddOption("ColorModel", "Gray", given, &options);
         /* A JPEG past the paper covers it: with the borderless paper that is what the printer does by itself
            ("auto"), and all it does when the queue does not pass this on. */
         given = cupsAddOption("print-scaling", "fill", given, &options);

@@ -47,11 +47,11 @@ int selphy_queue_jobs(const char *queue, selphy_job_info *out, int max);
    for following a sheet while it prints. */
 int selphy_queue_active_jobs(const char *queue, selphy_job_info *out, int max);
 
-/* Sends a JPEG to the queue named `name` (queue name or display name) for `paper` (a PPD name): the
-   queue of an AirPrint printer hands it to the printer byte for byte. Returns the job's id, or -1
+/* Sends a JPEG to the queue named `name` (queue name or display name) for `paper` (a PPD name), in black
+   and white if `grayscale`: the queue of an AirPrint printer hands it to the printer byte for byte. Returns the job's id, or -1
    with the reason in `problem`. */
 int selphy_queue_print_jpeg(const char *name, const void *data, size_t length, const char *title, const char *paper,
-                            int copies, char *problem, size_t problem_size);
+                            int copies, int grayscale, char *problem, size_t problem_size);
 
 #ifdef __cplusplus
 }
