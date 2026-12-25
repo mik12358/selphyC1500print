@@ -24,8 +24,9 @@ checklist in `Documentation/RELEASE.md` is fully ticked.
 - The same photo given twice at once joins the list once. When some of the files received are not photos, the
   message also says how many photos were added.
 - *Image placement* in the inspector is off for a photo with a frame, which is always printed whole. *Generate*
-  in the toolbar is off while sheets are being queued. The sign that the preview is being computed stays
-  until the last computation ends.
+  in the toolbar is off while sheets are being queued. The signs that the preview and the statistics are
+  being computed stay until the last computation ends.
+- In the validation assistant an old error no longer hides the result of the next step.
 
 ### Changed
 - Texts and notices reviewed, in the five languages: shorter, and true for each option. Both papers have

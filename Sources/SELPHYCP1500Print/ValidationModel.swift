@@ -399,6 +399,7 @@ final class ValidationModel {
         busy = nil
         if let made {
             alignmentImages[code] = made.image
+            errorMessage = nil
         } else {
             errorMessage = tr("The scan file can no longer be opened: choose it again.")
         }

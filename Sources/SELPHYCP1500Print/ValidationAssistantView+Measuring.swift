@@ -60,7 +60,8 @@ extension ValidationAssistantView {
                 HStack {
                     Button(tr("Take them from a folder…")) {
                         if let folder = chooseFolder(prompt: tr("Use this folder")) {
-                            model.message = trf("%d scans found by their code.", model.matchScans(in: folder))
+                            model.errorMessage = nil
+                            model.message = trf("Scans found by their code: %d.", model.matchScans(in: folder))
                         }
                     }
                     Button(tr("Analyse")) { Task { await model.analyseScans() } }

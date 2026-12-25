@@ -284,7 +284,7 @@ enum SpanishStrings {
         "top": "arriba",
         "ΔE00 distribution (selected photo)": "Distribución de ΔE00 (foto seleccionada)",
         "%d files written to %@.": "%d archivos escritos en %@.",
-        "%d scans found by their code.": "%d escaneos encontrados por su código.",
+        "Scans found by their code: %d.": "Escaneos encontrados por su código: %d.",
         "A CSV file with L, a, b columns (D50), or a CGATS / IT8 file with LAB or XYZ data, in the order of the patches: 24 for a Classic, 140 for an SG.": "Un archivo CSV con las columnas L, a, b (D50), o un archivo CGATS / IT8 con datos LAB o XYZ, en el orden de los parches: 24 para un Classic, 140 para un SG.",
         "A patch lies outside the scan: check the corner points.": "Un parche queda fuera del escaneo: comprueba los puntos de las esquinas.",
         "A1": "A1",

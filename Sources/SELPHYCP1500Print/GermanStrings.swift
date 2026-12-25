@@ -284,7 +284,7 @@ enum GermanStrings {
         "top": "oben",
         "ΔE00 distribution (selected photo)": "ΔE00-Verteilung (ausgewähltes Foto)",
         "%d files written to %@.": "%d Dateien in %@ geschrieben.",
-        "%d scans found by their code.": "%d Scans anhand ihres Codes gefunden.",
+        "Scans found by their code: %d.": "Anhand ihres Codes gefundene Scans: %d.",
         "A CSV file with L, a, b columns (D50), or a CGATS / IT8 file with LAB or XYZ data, in the order of the patches: 24 for a Classic, 140 for an SG.": "Eine CSV-Datei mit den Spalten L, a, b (D50) oder eine CGATS-/IT8-Datei mit LAB- oder XYZ-Daten, in der Reihenfolge der Felder: 24 für einen Classic, 140 für einen SG.",
         "A patch lies outside the scan: check the corner points.": "Ein Feld liegt außerhalb des Scans: Prüfe die Eckpunkte.",
         "A1": "A1",

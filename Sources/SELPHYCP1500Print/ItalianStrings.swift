@@ -284,7 +284,7 @@ enum ItalianStrings {
         "top": "alto",
         "ΔE00 distribution (selected photo)": "Distribuzione del ΔE00 (fotografia selezionata)",
         "%d files written to %@.": "%d file scritti in %@.",
-        "%d scans found by their code.": "%d scansioni trovate dal loro codice.",
+        "Scans found by their code: %d.": "Scansioni trovate dal loro codice: %d.",
         "A CSV file with L, a, b columns (D50), or a CGATS / IT8 file with LAB or XYZ data, in the order of the patches: 24 for a Classic, 140 for an SG.": "Un file CSV con le colonne L, a, b (D50), oppure un file CGATS / IT8 con dati LAB o XYZ, nell'ordine delle tacche: 24 per un Classic, 140 per un SG.",
         "A patch lies outside the scan: check the corner points.": "Una tacca cade fuori dalla scansione: controlla i punti d'angolo.",
         "A1": "A1",

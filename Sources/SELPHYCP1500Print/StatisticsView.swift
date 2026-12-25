@@ -12,6 +12,7 @@ final class StatisticsModel {
     private(set) var done = 0
     private(set) var total = 0
     private(set) var isWorking = false
+    @ObservationIgnored private var rowsRun = 0
     private(set) var scope: DeltaEScope?
     private(set) var gamutPoints: [GamutPoint] = []
     private(set) var printerOutline: GamutOutline?
@@ -45,8 +46,11 @@ final class StatisticsModel {
 
     func loadRows(photos: [URL], printerICC: Data, profileDigest: Data, intent: RenderingIntent,
                   blackPointCompensation: Bool) async {
+        // A cancelled run ends after the one that replaces it has started: only the last one says it is over.
+        rowsRun += 1
+        let run = rowsRun
         isWorking = true
-        defer { isWorking = false }
+        defer { if run == rowsRun { isWorking = false } }
         rows = []
         done = 0
         total = photos.count

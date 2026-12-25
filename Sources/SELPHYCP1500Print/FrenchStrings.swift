@@ -284,7 +284,7 @@ enum FrenchStrings {
         "top": "haut",
         "ΔE00 distribution (selected photo)": "Distribution des ΔE00 (photo sélectionnée)",
         "%d files written to %@.": "%d fichiers écrits dans %@.",
-        "%d scans found by their code.": "%d numérisations trouvées par leur code.",
+        "Scans found by their code: %d.": "Numérisations trouvées par leur code : %d.",
         "A CSV file with L, a, b columns (D50), or a CGATS / IT8 file with LAB or XYZ data, in the order of the patches: 24 for a Classic, 140 for an SG.": "Un fichier CSV avec les colonnes L, a, b (D50), ou un fichier CGATS / IT8 avec des données LAB ou XYZ, dans l’ordre des plages : 24 pour un Classic, 140 pour un SG.",
         "A patch lies outside the scan: check the corner points.": "Une plage se trouve hors de la numérisation : vérifiez les points d’angle.",
         "A1": "A1",
