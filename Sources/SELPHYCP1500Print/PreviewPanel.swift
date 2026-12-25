@@ -339,9 +339,9 @@ struct PreviewPanel: View {
                 .disabled(photoStyle != .plain)
                 Text(photoStyle != .plain
                      ? tr("With a frame the whole photo is always printed, made smaller.")
-                     : settings.printFit == .fill && cropPosition != nil
+                     : settings.printFit == .fill
                      ? tr("Drag the photo to choose which part stays on the sheet; the dimmed part is cut off.")
-                     : tr("Shows the sheet as the print dialog would place the image; the dimmed part is cut off."))
+                     : tr("The whole photo is printed; the rest of the paper stays white."))
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .lineLimit(3)
@@ -508,10 +508,12 @@ struct PreviewPanel: View {
         guard let photo = currentPhoto, settings.hasProfile else {
             preview = nil
             analysis?.preview = nil
+            isRendering = false   // left on by a render this one replaced
             return
         }
         isRendering = true
-        defer { isRendering = false }
+        // A render replaced by a newer one leaves the sign on: it belongs to the newer one.
+        defer { if !Task.isCancelled { isRendering = false } }
         do {
             guard let printerICC = try settings.readProfile() else { return }
             let display = PreviewService.Display.current()

@@ -73,8 +73,8 @@ struct SettingsView: View {
                                         .lineLimit(1)
                                         .truncationMode(.middle)
                                     Text(settings.usesBuiltInProfile
-                                         ? tr("Included in the app: nothing to choose. You can still choose another .icc file or drag one here.")
-                                         : tr("The path is remembered securely between launches. You can also drag an .icc file here."))
+                                         ? tr("Included in the app. You can also choose another .icc file or drag one here.")
+                                         : tr("Remembered between launches. You can also drag an .icc file here."))
                                         .font(.caption)
                                         .foregroundStyle(.secondary)
                                         .fixedSize(horizontal: false, vertical: true)
@@ -134,11 +134,11 @@ struct SettingsView: View {
                         )
                         .disabled(blackPointCompensationForced)
                         if blackPointCompensationForced {
-                            Text(tr("With an ICC v4 profile, black point compensation is always applied for the Perceptual and Saturation intents (ICC rule); the option only matters for Relative colorimetric."))
+                            Text(tr("Only matters for Relative colorimetric: with an ICC v4 profile, such as the built-in one, Perceptual and Saturation always apply it."))
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                         }
-                        Text(tr("Conversion uses the built-in colour engine (LittleCMS). It is a pre-correction: the resulting image is tagged sRGB for the SELPHY's own subsequent processing."))
+                        Text(tr("The copies are converted by the built-in colour engine (LittleCMS) and tagged sRGB, as the SELPHY expects."))
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
@@ -150,7 +150,7 @@ struct SettingsView: View {
                                     .lineLimit(1)
                                     .truncationMode(.middle)
                                     .foregroundStyle(settings.scannerProfileName.isEmpty ? .secondary : .primary)
-                                Text(tr("The ICC profile of your scanner, used by the print validation assistant to measure the scanned prints. It is proposed in every new session; a session already started keeps its own."))
+                                Text(tr("The print validation assistant uses it to measure the scanned prints. New sessions start with it; a session already started keeps its own."))
                                     .font(.caption)
                                     .foregroundStyle(.secondary)
                                     .fixedSize(horizontal: false, vertical: true)
@@ -176,7 +176,7 @@ struct SettingsView: View {
                                 Text(settings.temporaryFolderBookmark == nil ? tr("System temporary folder") : settings.temporaryFolderDisplayName)
                                     .lineLimit(1)
                                     .truncationMode(.middle)
-                                Text(trf("The corrected copies are written to a subfolder named “%@”; sessions older than 24 hours are removed when new copies are made. Nothing else in the folder is touched.",
+                                Text(trf("The copies go in a subfolder named “%@”; those older than 24 hours are removed when new ones are made. Nothing else in the folder is touched.",
                                          ColorCorrectionService.temporarySubfolderName))
                                     .font(.caption)
                                     .foregroundStyle(.secondary)
@@ -203,7 +203,7 @@ struct SettingsView: View {
                                 Text(settings.printRecordsFolderBookmark == nil ? tr("The app's own folder") : settings.printRecordsFolderDisplayName)
                                     .lineLimit(1)
                                     .truncationMode(.middle)
-                                Text(trf("The queued and printed sheets are kept in a subfolder named “%@” of the folder chosen. Changing the folder moves them there; nothing else in the folder is touched.",
+                                Text(trf("The sheets are kept in a subfolder named “%@” and move with it when you change folder. Nothing else in the folder is touched.",
                                          PrintRecordStore.chosenSubfolderName))
                                     .font(.caption)
                                     .foregroundStyle(.secondary)
@@ -223,7 +223,7 @@ struct SettingsView: View {
                             Text(trn(settings.keptSheetsForReprint, one: "Keep the last printed sheet for printing again",
                                      other: "Keep the last %d printed sheets for printing again"))
                         }
-                        Text(tr("Each sheet kept takes about 3 to 5 MB. Lowering the number deletes the oldest kept sheets at once; they stay listed in the history but can no longer be printed again."))
+                        Text(tr("Each takes about 3 to 5 MB. Lowering the number deletes the oldest at once: they stay listed but can no longer be printed again."))
                             .font(.caption)
                             .foregroundStyle(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
@@ -244,8 +244,8 @@ struct SettingsView: View {
                                 if on { chooseAirDropFolder() } else { settings.clearAirDropFolder(); airDropMessage = nil }
                             }))
                         Text(settings.airDropFolderBookmark == nil
-                             ? tr("macOS saves what AirDrop receives in Downloads. Turn this on and choose that folder: while the app is open, the photos that arrive there with AirDrop join the list by themselves.")
-                             : trf("Watching “%@” while the app is open: only the photos that arrive with AirDrop join the list. Other downloads are left alone, and nothing in the folder is moved or deleted.",
+                             ? tr("macOS saves what AirDrop receives in Downloads. Turn this on and choose that folder: the photos that arrive with AirDrop then join the list by themselves.")
+                             : trf("Watching “%@”: only the photos that arrive with AirDrop join the list. Nothing in the folder is moved or deleted.",
                                    settings.airDropFolderDisplayName))
                             .font(.caption)
                             .foregroundStyle(.secondary)
@@ -306,7 +306,7 @@ struct SettingsView: View {
                             .font(.caption)
                             .foregroundStyle(.secondary)
                         Toggle(tr("Reopen the photos of the last session"), isOn: Bindable(settings).reopenWork)
-                        Text(tr("The list of photos is there again when the app opens, with captions, frames and places on the sheets. Hold Shift while opening the app to start with an empty list."))
+                        Text(tr("With their captions, frames and places on the sheets. Hold Shift while opening the app to start with an empty list."))
                             .font(.caption)
                             .foregroundStyle(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
@@ -331,7 +331,7 @@ struct SettingsView: View {
                                 }
                             }
                         }
-                        Text(tr("The app asks GitHub for the list of published releases; nothing about you or your photos is sent. A new version is never installed by itself: you download it and replace the app."))
+                        Text(tr("The app asks GitHub for the list of releases; nothing about you or your photos is sent. A new version is never installed by itself."))
                             .font(.caption)
                             .foregroundStyle(.secondary)
                             .fixedSize(horizontal: false, vertical: true)

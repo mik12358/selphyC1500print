@@ -93,16 +93,16 @@ enum PhotoService: String, CaseIterable, Identifiable, Sendable {
 
     var secretHelp: String {
         switch self {
-        case .photoPrism: tr("In PhotoPrism, open Settings > Account > Apps and Devices and create an app password with full access (a WebDAV-only one cannot list the albums). It is kept in the macOS Keychain. The app only reads: it never changes anything on the server, and it connects only to addresses on your local network, over plain HTTP or HTTPS.")
-        case .immich: trf("In Immich (version 3 or later), open Account Settings > API Keys and create a key with only these permissions: %@. It is kept in the macOS Keychain. The app only reads: it never changes anything on the server, and it connects only to addresses on your local network, over plain HTTP or HTTPS.",
+        case .photoPrism: tr("In PhotoPrism, open Settings > Account > Apps and Devices and create an app password with full access (WebDAV only is not enough). It is kept in the macOS Keychain. The app only reads from the server, and only on your local network.")
+        case .immich: trf("In Immich (version 3 or later), open Account Settings > API Keys and create a key with only these permissions: %@. It is kept in the macOS Keychain. The app only reads from the server, and only on your local network.",
                           ImmichClient.permissions.joined(separator: ", "))
         }
     }
 
     var downloadHelp: String {
         switch self {
-        case .photoPrism: tr("The photos marked are downloaded as originals (a RAW original as PhotoPrism's JPEG of it) into the app's own folder, emptied at every launch of the photos no longer in the list.")
-        case .immich: tr("The photos marked are downloaded as originals (a RAW original, or a photo edited in Immich, as Immich's JPEG of it) into the app's own folder, emptied at every launch of the photos no longer in the list.")
+        case .photoPrism: tr("The marked photos are downloaded as originals (for a RAW file, PhotoPrism's JPEG) into the app's own folder. Those no longer in the list are removed at the next launch.")
+        case .immich: tr("The marked photos are downloaded as originals (for a RAW file or a photo edited in Immich, Immich's JPEG) into the app's own folder. Those no longer in the list are removed at the next launch.")
         }
     }
 
@@ -122,8 +122,8 @@ enum PhotoService: String, CaseIterable, Identifiable, Sendable {
 
     func connected(version: String, albums: Int) -> String {
         switch self {
-        case .photoPrism: trf("Connected to PhotoPrism %@: %d albums. Saved.", version, albums)
-        case .immich: trf("Connected to Immich %@: %d albums. Saved.", version, albums)
+        case .photoPrism: trf("Connected to PhotoPrism %@ and saved. Albums: %d.", version, albums)
+        case .immich: trf("Connected to Immich %@ and saved. Albums: %d.", version, albums)
         }
     }
 

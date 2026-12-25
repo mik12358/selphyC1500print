@@ -68,6 +68,18 @@ final class PrintRecordsTests: XCTestCase {
         XCTAssertEqual(supplies.resetDate, Date(timeIntervalSince1970: 0))
     }
 
+    /// Black point compensation is always applied by Perceptual and Saturation with the built-in
+    /// profile (ICC v4): a record of an earlier version, which kept the setting, says so too.
+    func testTheHistorySaysTheBlackPointCompensationApplied() {
+        var older = record("older", state: .printed)
+        older.blackPointCompensation = false
+        XCTAssertFalse(older.appliedBlackPointCompensation, "another profile: as it was set")
+        older.profile = BuiltInProfile.fileName
+        XCTAssertTrue(older.appliedBlackPointCompensation)
+        older.intent = RenderingIntent.relativeColorimetric.rawValue
+        XCTAssertFalse(older.appliedBlackPointCompensation)
+    }
+
     // MARK: Store
 
     func testThePhotoPrismPhotosSentToThePrinterAreKnownAfterARestart() throws {

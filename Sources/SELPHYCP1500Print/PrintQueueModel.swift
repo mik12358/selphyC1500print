@@ -9,7 +9,7 @@ enum PrintAlerts {
         if settings.hidePrintNotice { return true }
         let alert = NSAlert()
         alert.messageText = tr("Before printing")
-        alert.informativeText = tr("On the printer, switch Image Optimize off (Setup > Print settings): it would correct brightness and contrast again after this correction, and it resets when the printer is turned off. In the print dialog keep the SELPHY and the Postcard the app proposes, and leave scaling and any colour adjustment off.")
+        alert.informativeText = tr("On the printer, switch Image Optimize off (Setup > Print settings): it would change the corrected colours, and it turns back on when the printer switches off. In the print dialog keep the printer and paper proposed, and leave scaling and colour adjustments off.")
         alert.addButton(withTitle: tr("Continue"))
         alert.addButton(withTitle: tr("Cancel"))
         alert.showsSuppressionButton = true
@@ -22,7 +22,7 @@ enum PrintAlerts {
     /// Asks whether to print although the printer, or the supplies count, reports a problem.
     static func confirmPrinting(despite problem: String) -> Bool {
         let alert = NSAlert()
-        alert.messageText = tr("The printer reports a problem")
+        alert.messageText = tr("Check the printer before printing")
         alert.informativeText = problem
         alert.addButton(withTitle: tr("Print anyway"))
         alert.addButton(withTitle: tr("Cancel"))
@@ -65,6 +65,9 @@ final class PrintQueueModel {
     func printQueue(_ ids: Set<PrintRecord.ID>? = nil, settings: AppSettings, in window: NSWindow?) async {
         let items = store.queue.filter { ids?.contains($0.id) ?? true }
         guard !items.isEmpty, !isPrinting else { return }
+        // From here on, also while the questions are asked: a second print cannot start.
+        isPrinting = true
+        defer { isPrinting = false }
         // Each sheet is read when its turn comes; here only whether all are still there.
         let sheets: [PrintService.StoredSheet]
         do {
@@ -74,9 +77,8 @@ final class PrintQueueModel {
             return
         }
         guard await confirm(sheets: items.count, settings: settings) else { return }
-        isPrinting = true
+        clearStatus()
         let outcome = await printService.print(stored: sheets, remembered: settings.printChoice, in: window)
-        isPrinting = false
         if let last = outcome.sent.last { settings.printChoice = PrintChoice(printer: last.printer, paper: last.paper) }
         var followed: [(PrintRecord.ID, PrintService.SentSheet)] = []
         var refitted = false
@@ -86,13 +88,14 @@ final class PrintQueueModel {
             if let area = sheet.area, !item.isMade(for: area) { refitted = true }
             followed.append((item.id, sheet))
         }
-        reportOutcome(outcome, refitted: refitted)
-        follow(followed)
+        follow(followed, reporting: reportOutcome(outcome, refitted: refitted))
     }
 
     /// Prints a sheet of the history again, exactly as it was made; it goes in the history as a new line.
     func printAgain(_ id: PrintRecord.ID, settings: AppSettings, in window: NSWindow?) async {
         guard let record = store.record(id), !isPrinting else { return }
+        isPrinting = true
+        defer { isPrinting = false }
         let file: URL
         do {
             file = try store.storedSheet(id)
@@ -101,9 +104,8 @@ final class PrintQueueModel {
             return
         }
         guard await confirm(sheets: 1, settings: settings) else { return }
-        isPrinting = true
+        clearStatus()
         let outcome = await printService.print(stored: [.init(file: file, title: record.title, withBorder: record.withBorder ?? false)], remembered: settings.printChoice, in: window)
-        isPrinting = false
         if let last = outcome.sent.last { settings.printChoice = PrintChoice(printer: last.printer, paper: last.paper) }
         guard let sheet = outcome.printed.first else {
             reportOutcome(outcome, refitted: false)
@@ -111,8 +113,7 @@ final class PrintQueueModel {
         }
         do {
             let copy = try store.duplicate(id, as: .sent, printer: sheet.printer, paper: sheet.paper, copies: sheet.copies, at: sheet.sentAt)
-            reportOutcome(outcome, refitted: sheet.area.map { !record.isMade(for: $0) } ?? false)
-            follow([(copy.id, sheet)])
+            follow([(copy.id, sheet)], reporting: reportOutcome(outcome, refitted: sheet.area.map { !record.isMade(for: $0) } ?? false))
         } catch {
             report(error.localizedDescription, .error)
         }
@@ -144,7 +145,7 @@ final class PrintQueueModel {
     /// Follows the sheets until each is printed or cannot be followed, recording how each ended.
     /// A new print does not stop following the sheets of an earlier one: each batch is followed to
     /// its end, and only the newest one speaks in the status line.
-    private func follow(_ sheets: [(PrintRecord.ID, PrintService.SentSheet)]) {
+    private func follow(_ sheets: [(PrintRecord.ID, PrintService.SentSheet)], reporting messages: PrintReport) {
         guard !sheets.isEmpty else { return }
         followRun += 1
         let run = followRun
@@ -155,26 +156,21 @@ final class PrintQueueModel {
             for (index, (id, sheet)) in sheets.enumerated() {
                 let result = await PrintMonitor.follow(sheet) { progress in
                     guard case .printing(let explanation) = progress, self?.followRun == run else { return }
-                    let line = trf("Printing sheet %d of %d…", index + 1, sheets.count)
-                    self?.report(explanation.map { line + " " + $0 } ?? line, .progress)
+                    self?.report(messages.printing(index, explanation: explanation))
                 }
                 switch result {
                 case .completed:
                     store.markFinished(id, printed: true)
                 case .failed(let reason):
                     store.markFinished(id, printed: false, problem: reason)
-                    notPrinted.append(trf("Sheet %d of %d was not printed: %@", index + 1, sheets.count, reason))
+                    notPrinted.append(messages.notPrinted(index, reason: reason))
                 case .printing, .unknown:
                     // Cannot be followed: the history says "sent". The next sheets are still followed.
                     unfollowed += 1
                 }
             }
             guard let self, self.followRun == run else { return }
-            if !notPrinted.isEmpty {
-                self.report(notPrinted.joined(separator: " "), .error)
-            } else if unfollowed == 0 {
-                self.report(trn(sheets.count, one: "1 sheet printed.", other: "%d sheets printed."), .success)
-            }
+            self.report(messages.finished(notPrinted: notPrinted, unfollowed: unfollowed))
         }
     }
 
@@ -191,29 +187,24 @@ final class PrintQueueModel {
         return true
     }
 
-    private func reportOutcome(_ outcome: PrintService.Outcome, refitted: Bool) {
-        switch outcome {
-        case .sent where outcome.printed.isEmpty:
-            report(PrintService.savedAsPDF, .success)
-        case .sent:
-            let sheets = outcome.printed
-            var line = trn(sheets.count, one: "Sent 1 sheet to the printer.", other: "Sent %d sheets to the printer.")
-            if refitted {
-                line += " " + tr("The paper chosen is not the one the sheet was made for: the whole sheet was fitted into it.")
-            }
-            if let warning = outcome.printWarning {
-                report(line + " " + warning, .warning)
-                return
-            }
-            report(line, .success)
-        case .cancelled:
-            let sent = outcome.printed
-            report(sent.isEmpty ? tr("Printing cancelled.")
-                   : trn(sent.count, one: "Printing cancelled after 1 sheet.", other: "Printing cancelled after %d sheets."), .info)
-        case .failed(let error, _):
-            report(trf("Printing failed: %@", error.localizedDescription), .error)
-        }
+    /// Says how the sheets went to the printer; what it returns speaks for them until the last is out.
+    /// A sheet fitted into another paper than its own says so, whichever paper it was made for.
+    @discardableResult
+    private func reportOutcome(_ outcome: PrintService.Outcome, refitted: Bool) -> PrintReport {
+        let messages = PrintReport(outcome, warnings: [
+            refitted ? tr("The paper chosen is not the one the sheet was made for: the whole sheet was fitted into it.") : nil,
+            outcome.scalingWarning,
+        ])
+        report(messages.sent)
+        return messages
     }
+
+    private func clearStatus() {
+        status = nil
+        statusKind = .info
+    }
+
+    private func report(_ message: PrintReport.Message) { report(message.text, message.kind) }
 
     private func report(_ text: String, _ kind: MessageKind) {
         status = text

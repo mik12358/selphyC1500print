@@ -155,7 +155,7 @@ struct SheetsLayoutView: View {
     private func content(sheetHeight: CGFloat, columns: Int) -> some View {
         VStack(alignment: .leading, spacing: Design.s) {
             HStack(spacing: Design.m) {
-                Text(trf("%d photos on %d sheets · %d per sheet", arrangement.distinctPhotos.count, arrangement.sheets.count, layout.rawValue))
+                Text(trf("Photos: %d · Sheets: %d · %d per sheet", arrangement.distinctPhotos.count, arrangement.sheets.count, layout.rawValue))
                     .font(.callout.weight(.medium))
                 Spacer()
                 if !repeating {
@@ -177,8 +177,8 @@ struct SheetsLayoutView: View {
                 .padding(Design.s)
             }
             Text(repeating
-                 ? tr("Repeat each photo is on: every sheet holds copies of one photo, in list order. Turn it off in the inspector to move the photos between places. Thumbnails of the originals: the corrected copies are printed.")
-                 : tr("Drag a photo onto another place to swap them, also between sheets; an empty place stays white. The sheets print in this order. Thumbnails of the originals: the corrected copies are printed."))
+                 ? tr("Every sheet holds copies of one photo, in list order. To move the photos between places, turn off “Repeat each photo”. The originals are shown here; the corrected copies are printed.")
+                 : tr("Drag a photo onto another place, also of another sheet, to swap them; an empty place stays white. The originals are shown here; the corrected copies are printed."))
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .lineLimit(3)

@@ -27,9 +27,9 @@ enum AppTheme: String, CaseIterable, Identifiable, Sendable {
     var explanation: String {
         switch self {
         case .neutralGrey:
-            tr("Mid-grey interface with a middle grey (L* 50) around the photo, as in darktable's grey theme: a neutral surround makes colours and brightness easier to judge. Controls are grey too, without the accent colour.")
+            tr("Everything around the photo is grey, the controls too: a neutral surround makes colours and brightness easier to judge.")
         default:
-            tr("The preview keeps a middle grey around the photo, but the light or dark window around it still affects how its colours look: for judging them, the neutral grey theme or the full-screen view is more reliable.")
+            tr("A light or dark window changes how the colours of the photo look: to judge them, use the neutral grey theme or the full-screen view.")
         }
     }
 

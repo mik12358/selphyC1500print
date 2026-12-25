@@ -3,6 +3,35 @@
 Versioning: `0.0.x` pre-releases while verification is incomplete; `1.0.0` only once the
 checklist in `Documentation/RELEASE.md` is fully ticked.
 
+## [Unreleased]
+
+### Fixed
+- **Printing problems stay on screen.** The message of a print that stopped half way, of a paper other than the
+  one set or of a sheet not kept in the history was replaced by "1 copy printed." as soon as the sheets
+  already sent came out. It now stays to the end. A sheet that can no longer be followed goes back to
+  "sent" instead of "Printing…" for ever.
+- A photo arriving in the list (AirDrop, another app) while the print dialog is open or sheets are
+  being queued no longer takes the captions, frames, names and settings from the sheets on their way.
+- The copies chosen in the print dialog are counted in the messages, and for validation sheets also in
+  the ink and paper count.
+- The history said "BPC no" for Perceptual and Saturation, which always apply it with the built-in profile.
+- The app also warns when the Postcard with a border is set and the sheet goes out borderless.
+- The print queue can no longer be started twice while it asks about the printer, and an old message
+  no longer stands beside the progress of a new print.
+- Removing the photo on screen shows the one next to it, not the first of the list; the message about
+  copies that are gone goes too, and emptying the list while copies are generated no longer asks to
+  generate them again.
+- The same photo given twice at once joins the list once. When some of the files received are not photos, the
+  message also says how many photos were added.
+- *Image placement* in the inspector is off for a photo with a frame, which is always printed whole. *Generate*
+  in the toolbar is off while sheets are being queued. The sign that the preview is being computed stays
+  until the last computation ends.
+
+### Changed
+- Texts and notices reviewed, in the five languages: shorter, and true for each option. Both papers have
+  their caption in the inspector; the messages about printing speak of sheets; long lists of file names
+  are cut short; the status line shows its whole text under the pointer.
+
 ## [2.0.2] - 2026-12-25
 Borderless sheets leave at the exact size the printer works at: the photo is resized only once, by the app.
 

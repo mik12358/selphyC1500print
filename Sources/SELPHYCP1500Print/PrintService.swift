@@ -432,6 +432,8 @@ final class PrintService {
         var paperScalingWasOn = false
         /// Asked for, and sent, on the Postcard with a border (AppSettings.printsWithBorder).
         var withBorder = false
+        /// Asked for on the Postcard with a border (the paper chosen in the dialog may be another).
+        var borderAsked = false
         /// The copies asked for in the print dialog: each takes its paper and ink.
         var copies = 1
         /// The id of its job, when it is known (BorderlessJob).
@@ -480,26 +482,28 @@ final class PrintService {
         var printed: [SentSheet] { sent.filter { !$0.isPDF } }
 
         /// A warning to add to the result when *Scale to fit paper size* was on for a sheet sent.
-        var printWarning: String? {
-            var warnings: [String] = []
-            if printed.contains(where: \.paperScalingWasOn) { warnings.append(PrintService.paperScalingWarning) }
-            if printed.contains(where: { !$0.withBorder && PrinterSetup.isSELPHY($0.printer) && PrinterSetup.isBorderedPostcard($0.paper) }) {
-                warnings.append(PrintService.borderedPaperWarning)
-            }
-            return warnings.isEmpty ? nil : warnings.joined(separator: " ")
+        var scalingWarning: String? { printed.contains(where: \.paperScalingWasOn) ? PrintService.paperScalingWarning : nil }
+
+        /// A warning when a sheet went out on the other Postcard than the one set in the app.
+        var paperWarning: String? {
+            printed.first { PrinterSetup.isSELPHY($0.printer) && PrinterSetup.isPostcard($0.paper)
+                && PrinterSetup.isBorderedPostcard($0.paper) != $0.borderAsked }
+                .map { PrintService.otherPaperWarning($0.paper) }
         }
     }
 
-    /// A sheet that went out on the Postcard with a border without being asked for (owner's print, 2026-12-20).
-    nonisolated static var borderedPaperWarning: String {
-        tr("The sheet went to the SELPHY on the Postcard with a border, so its borders and sizes are not those of the preview: print on the borderless Postcard.")
+    /// A sheet that went out on the Postcard with a border without being asked for (owner's print,
+    /// 2026-12-20), or on the borderless one when the border was asked for.
+    nonisolated static func otherPaperWarning(_ paper: String) -> String {
+        trf("The paper used is “%@”, not the one set in the app: borders and sizes are not those of the preview. Set the same paper in the inspector and in the print dialog.",
+            PrinterSetup.paperTitle(paper))
     }
 
     /// The result when every sheet was saved as a PDF from the print dialog.
     nonisolated static var savedAsPDF: String { tr("Saved as PDF: nothing was sent to the printer.") }
 
     nonisolated static var paperScalingWarning: String {
-        tr("“Scale to fit paper size” was on in the print dialog: the app turned it off, but if the sheet came out enlarged or moved, leave it off and print on the borderless Postcard.")
+        tr("“Scale to fit paper size” was on in the print dialog: the app turned it off. If the sheet still came out enlarged or moved, turn it off in the dialog and print again.")
     }
 
     /// Settings chosen in the panel are kept for the following sheets and the next print.
@@ -800,7 +804,7 @@ final class PrintService {
                                   printer: choice.printer, paper: choice.paper, sentAt: start,
                                   raster: view?.raster?.bitmap, area: view?.raster?.area,
                                   paperScalingWasOn: view?.paperScalingWasOn ?? false,
-                                  withBorder: PrinterSetup.keepsBorder(asked: contentHasBorder, paper: choice.paper),
+                                  withBorder: PrinterSetup.keepsBorder(asked: contentHasBorder, paper: choice.paper), borderAsked: contentHasBorder,
                                   copies: Self.copies(in: operation.printInfo), job: result.job, isPDF: isPDF))
         }
         return .sent(sent)

@@ -26,6 +26,13 @@ final class IncomingPhotosTests: XCTestCase {
         URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
     }
 
+    func testAPhotoGivenTwiceInOneDeliveryIsTakenOnce() throws {
+        let incoming = IncomingPhotos(folder: try folder())
+        let photo = URL(fileURLWithPath: "/Users/Shared/selphy-twice.jpg")
+        incoming.receive([photo, photo])
+        XCTAssertEqual(incoming.take().photos, [photo])
+    }
+
     // MARK: Formats
 
     func testTheAppTheExtensionAndTheInfoPlistAgreeOnTheFormats() throws {

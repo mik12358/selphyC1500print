@@ -483,7 +483,7 @@ final class InterfaceTests: XCTestCase {
         defer { window.close() }
         for language in AppLanguage.allCases {
             settings.language = language
-            let caption = tr("Shows the sheet as the print dialog would place the image; the dimmed part is cut off.")
+            let caption = tr("The whole photo is printed; the rest of the paper stays white.")
             window.choose(tr("Postcard layout"))
             XCTAssertTrue(window.waitUntil(timeout: 20) { window.shows(caption) }, window.dump())
             window.pump(0.3)

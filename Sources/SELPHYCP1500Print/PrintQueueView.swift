@@ -73,7 +73,7 @@ struct PrintQueueView: View {
                 .disabled(store.queue.isEmpty || model.isPrinting)
             }
             if store.queue.isEmpty {
-                Text(tr("No sheet is waiting. Sheets added to the queue keep the corrected copies exactly as they were made, also after the temporary copies are removed."))
+                Text(tr("No sheet is waiting. Sheets in the queue stay as they were made, also after the temporary copies are removed."))
                     .font(.callout)
                     .foregroundStyle(.secondary)
             } else {
@@ -112,7 +112,7 @@ struct PrintQueueView: View {
                     .disabled(store.history.isEmpty || model.isPrinting)
             }
             if store.history.isEmpty {
-                Text(tr("No sheet printed yet. Every sheet printed from the app is listed here with its settings, and can be printed again exactly as it was."))
+                Text(tr("No sheet printed yet. The sheets you print are listed here with their settings, to print them again exactly as they were."))
                     .font(.callout)
                     .foregroundStyle(.secondary)
             } else {
@@ -123,7 +123,7 @@ struct PrintQueueView: View {
                         } label: { Label(tr("Print again…"), systemImage: "arrow.clockwise") }
                             .labelStyle(.titleAndIcon)
                             .disabled(!record.hasSheet || model.isPrinting)
-                            .help(record.hasSheet ? tr("Prints the same sheet again, dot for dot") : tr("This sheet is no longer kept: only the most recent ones can be printed again."))
+                            .help(record.hasSheet ? tr("Prints the same sheet again, exactly as it was") : tr("This sheet is no longer kept: only the most recent ones can be printed again."))
                         Button { model.queueAgain(record.id) } label: { Image(systemName: "text.badge.plus") }
                             .help(tr("Add to the queue again"))
                             .disabled(!record.hasSheet)
@@ -133,7 +133,8 @@ struct PrintQueueView: View {
                             .disabled(model.isPrinting)
                     }
                 }
-                Text(trf("The %d most recent sheets are kept for printing again; older ones stay listed.", store.keptSheets))
+                Text(trn(store.keptSheets, one: "Only the most recent sheet is kept for printing again; older ones stay listed.",
+                         other: "The %d most recent sheets are kept for printing again; older ones stay listed."))
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -267,7 +268,7 @@ private struct SuppliesSection: View {
                     }
                     Divider()
                     Text(printerLine).font(.caption).foregroundStyle(.secondary)
-                    Text(tr("The app counts one print and one sheet for every sheet it sends, and gives them back when the print system reports that a sheet did not print. Sheets printed from other apps or from the printer itself are not counted."))
+                    Text(tr("Every sheet the app sends counts as one print and one sheet of paper, given back if it does not print. Prints from other apps or from the printer itself are not counted."))
                         .font(.caption).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }

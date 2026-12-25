@@ -52,7 +52,7 @@ final class IncomingPhotos {
                 ignored += 1
             }
         }
-        pending.append(contentsOf: fresh.filter { !pending.contains($0) })
+        for url in fresh where !pending.contains(url) { pending.append(url) }
         deliveries += 1
     }
 

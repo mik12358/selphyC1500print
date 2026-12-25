@@ -62,7 +62,7 @@ struct SELPHYCP1500PrintApp: App {
         }
         let validation = ValidationModel(settings: settings)
         // The validation sheets use ink and paper too.
-        validation.sheetPrinted = { records.updateSupplies { $0.consume() } }
+        validation.sheetPrinted = { copies in records.updateSupplies { $0.consume(copies) } }
         _validation = State(initialValue: validation)
         _printQueue = State(initialValue: PrintQueueModel(store: records))
         _updates = State(initialValue: UpdateChecker(settings: settings))

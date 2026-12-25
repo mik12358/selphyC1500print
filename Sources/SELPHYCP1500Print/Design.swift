@@ -65,6 +65,8 @@ struct StatusLine: View {
                 .foregroundStyle(kind == .info ? .secondary : .primary)
                 .lineLimit(2)
                 .truncationMode(.tail)
+                // The whole text, when the two lines cut it.
+                .help(text)
         }
         .font(.callout)
         .frame(maxWidth: .infinity, alignment: .leading)

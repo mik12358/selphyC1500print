@@ -34,8 +34,8 @@ final class ValidationModel {
     var sheetPrompt: SheetPrompt?
     @ObservationIgnored var sheetPromptAnswer: CheckedContinuation<Bool, Never>?
     let printService = PrintService()
-    /// Called for every validation sheet that came out (the supplies count).
-    @ObservationIgnored var sheetPrinted: (() -> Void)?
+    /// Called for every validation sheet that came out, with its copies (the supplies count).
+    @ObservationIgnored var sheetPrinted: ((Int) -> Void)?
 
     let settings: AppSettings
     private let storeURL: URL?

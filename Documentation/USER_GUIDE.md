@@ -36,7 +36,7 @@ evidence. Then it has three columns:
   your own photo server (*Photos from PhotoPrism*, *Photos from Immich*); ↑ and ↓ move through
   the list, ⌫ removes a photo (the trash button at the foot removes them all). Originals are never
   modified. Once the copies are made, each photo says *Copy ready*, or *Settings
-  changed* when the rendering intent, the format or the profile changed after they were made.
+  changed* when the rendering intent, BPC or the profile changed after they were made.
 - **Preview** (centre): choose what to look at in the view menu:
   - *Original* — the photo with its own colours (wide-gamut files keep their gamut);
   - *Without correction* — the expected print if the photo is sent as it is;
@@ -99,8 +99,8 @@ view.
   deleted. With the option off (the default), or with the app closed, open them from Downloads:
   the Finder shows them selected, so **Share > SELPHY CP1500 Print**, Open With, the Dock icon or
   a drag into the window.
-- The status line says how many photos were added; files that are not photos the app reads are
-  left out, and it says so.
+- The status line says how many photos were added, and how many files were left out because they
+  are not photos the app reads.
 - Originals stay read-only. A photo that another app only lends for a moment (Photos and the Share
   menu hand over temporary files) is copied first into the app's own folder of received photos,
   where it stays as long as it is in the list; a photo in your folders (Downloads, Pictures, a disk)
@@ -294,8 +294,8 @@ another way. **Save as PDF** sends nothing to the printer: the sheet is not coun
 several sheets the dialog comes back for each of them, one file at a time.
 
 Choose the paper in the inspector, not in the print dialog, which in macOS 27 does not show the paper
-chosen. If the inspector says borderless and a sheet still goes to the SELPHY on the Postcard with a
-border, the app says so when printing ends: its borders and sizes are not those of the preview, so print it again.
+chosen. If a sheet still goes to the SELPHY on the other Postcard than the one in the inspector, the app
+says so until printing ends: its borders and sizes are not those of the preview. Set the same paper in both and print it again.
 
 Sheets kept in the queue or the history by earlier versions were made for the printer to enlarge: the
 app now enlarges them, once, and they come out at the same place and size as before. For the full
@@ -330,7 +330,7 @@ in that order. **Back to the list order** undoes it; a photo removed from the li
 place empty, and a photo added takes the first empty place. Each is scaled whole
 into its part of the sheet — turned if it lies the other way, never cropped or stretched — with a
 white border between the photos and around them (2 mm each by default: set **Between photos**, 0 to 10 mm, and **At the edge**, 2 to 10 mm, in the inspector under Photos per sheet; a wider border only makes the photos smaller; at least 2 mm stays at the edge, because the paper shifts by about 1 mm from print to print); *Image placement* applies to one photo per
-sheet only. For the sharpest result, give each photo at least the dots of its place: 1133 × 838
+sheet only, and not to a photo with a frame. For the sharpest result, give each photo at least the dots of its place: 1133 × 838
 with two per sheet, 554 × 838 with four, 1181 × 1748 for a whole borderless Postcard (with a border:
 1064 × 787, 520 × 787 and 1112 × 1646).
 
@@ -379,7 +379,8 @@ four photos show the frame's own colours.
 
 Before printing, the app looks at the printer's queue: a paused queue, no paper, an empty ink
 cassette or a printer that cannot be reached are reported, and you can still print anyway. After
-sending, the status line follows each copy until it has come out, or says why it stopped. A new
+sending, the status line follows each sheet until it has come out, or says why it stopped; it counts sheets
+of paper, so three copies chosen in the print dialog are three sheets. A new
 print does not stop the app from following the earlier one: the history still records how each of
 its sheets ended. If the state of the queue cannot be read, printing works as before, without
 these checks.
@@ -399,7 +400,7 @@ print and what you want to print later.
 - **History.** Every sheet printed from the main window or from the queue is listed with its
   photos, settings, printer, paper and time, and whether it came out (*Printed*), did not
   (*Not printed*, with the reason) or could not be followed (*Sent*). **Print again…** sends the
-  same sheet again, dot for dot: nothing is converted, corrected, cropped or rescaled again. The
+  same sheet again, exactly as it was: nothing is converted, corrected, cropped or rescaled again. The
   15 most recent sheets are kept for printing again (about 3–5 MB each; from 1 to 200 in
   Settings); older ones stay listed.
   *Add to the queue again* puts a copy of a sheet back in the queue.

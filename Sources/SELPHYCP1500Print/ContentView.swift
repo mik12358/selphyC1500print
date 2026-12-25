@@ -39,6 +39,8 @@ struct ContentView: View {
     /// The photos the copies on hand were made from, and the settings used.
     @State private var generatedSources: [URL] = []
     @State private var generatedWith: CopySettings?
+    /// Whether black point compensation was applied to them (not the same as set: see the service).
+    @State private var generatedWithBPC: Bool?
     @State private var statusKind: MessageKind = .info
     @State private var selectedPhotos: [URL]
     /// The list of the last session has been looked for: from now on the list is kept.
@@ -59,7 +61,6 @@ struct ContentView: View {
     @State private var isPrinting = false
     /// Sheets are being made and stored for the print queue.
     @State private var isQueueing = false
-    /// Follows the copies last sent until they are printed (cancelled by the next print).
     /// Counts the prints: only the newest one speaks in the status line while it is followed
     /// (earlier ones are still followed to their end, so that the history says how they ended).
     @State private var printRun = 0
@@ -106,6 +107,17 @@ struct ContentView: View {
             statusOverride = newValue
             statusKind = .info
         }
+    }
+
+    private func show(_ message: PrintReport.Message) {
+        statusMessage = message.text
+        statusKind = message.kind
+    }
+
+    /// Back to what to do next, with its plain sign.
+    private func showDefaultStatus() {
+        statusOverride = nil
+        statusKind = .info
     }
 
     /// The photo shown in the preview: the chosen one, or the first when the choice is gone.
@@ -189,7 +201,8 @@ struct ContentView: View {
                 if inspectorVisible && !showsWelcome && library == nil {
                     Divider()
                     MainInspector(analysis: analysis, openSettings: showSettings,
-                                  resolution: currentPhoto.flatMap(resolution(of:)))
+                                  resolution: currentPhoto.flatMap(resolution(of:)),
+                                  hasFrame: PhotoFrames.shared.style(for: currentPhoto, default: settings.sheetStyle) != .plain)
                         .frame(width: Design.inspectorWidth.ideal)
                         .transition(.move(edge: .trailing))
                 }
@@ -283,7 +296,7 @@ struct ContentView: View {
                     .labelStyle(.titleAndIcon)
             }
             .buttonStyle(.borderedProminent)
-            .disabled(generateUnavailableReason != nil || isPreparing)
+            .disabled(generateUnavailableReason != nil || isPreparing || isQueueing)
             .help(generateUnavailableReason ?? trn(
                 selectedPhotos.count,
                 one: "Converts the photo in the list with the printer profile into a corrected copy to print or save. The original is not changed.",
@@ -434,8 +447,8 @@ struct ContentView: View {
                 }
                 .font(.callout)
                 Text(settings.temporaryFolderBookmark == nil
-                     ? tr("These copies are temporary and are removed after 24 hours. To keep them, save them to a folder: existing files are never overwritten or deleted.")
-                     : trf("These copies are temporary (in %@) and are removed after 24 hours. To keep them, save them to a folder: existing files are never overwritten or deleted.", settings.temporaryFolderDisplayName))
+                     ? tr("Temporary copies, removed after 24 hours: to keep them, save them to a folder.")
+                     : trf("Temporary copies (in %@), removed after 24 hours: to keep them, save them to a folder.", settings.temporaryFolderDisplayName))
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     // At most two lines: a text fixed to its full height made the window as tall
@@ -537,22 +550,38 @@ struct ContentView: View {
                           uniquingKeysWith: { first, _ in first })
     }
 
-    /// The original photo of a corrected copy.
-    private func original(of copy: URL) -> URL? {
-        guard let index = generatedCopies.firstIndex(of: copy), generatedSources.indices.contains(index) else { return nil }
-        return generatedSources[index]
+    /// What is known of the copies on hand when a print or the queue starts. It is taken once, before
+    /// anything is waited for: a photo that joins the list meanwhile (AirDrop, another app) empties
+    /// the copies on hand, and the sheets on their way must keep their captions, frames and names.
+    private struct CopiesOnHand {
+        /// The original photo of each corrected copy.
+        var originals: [URL: URL]
+        var settings: CopySettings
+        /// Whether black point compensation was applied (an ICC v4 profile may impose it).
+        var appliedBlackPointCompensation: Bool
+
+        func original(of copy: URL) -> URL? { originals[copy] }
+    }
+
+    private var copiesOnHand: CopiesOnHand {
+        let known = generatedSources.count == generatedCopies.count
+        let settings = generatedWith ?? currentCopySettings
+        return CopiesOnHand(
+            originals: known ? Dictionary(zip(generatedCopies, generatedSources), uniquingKeysWith: { first, _ in first }) : [:],
+            settings: settings,
+            appliedBlackPointCompensation: generatedWithBPC ?? settings.blackPointCompensation)
     }
 
     /// Reads the dates the frames write, off the main thread, before the sheets are made.
-    private func loadDates(of sheets: [[URL?]]) async {
+    private func loadDates(of sheets: [[URL?]], from copies: CopiesOnHand) async {
         let framed = settings.sheetStyle != .plain || PhotoFrames.shared.hasOwnFrames
         guard framed else { return }
-        await PhotoCaptions.shared.loadDates(for: sheets.flatMap { $0 }.compactMap { $0.flatMap(original(of:)) })
+        await PhotoCaptions.shared.loadDates(for: sheets.flatMap { $0 }.compactMap { $0.flatMap(copies.original(of:)) })
     }
 
     /// The frame, caption and date of each sheet, from the chosen style and each original photo's
     /// texts, and the white border of sheets of several photos.
-    private func decorations(for sheets: [[URL?]]) throws -> [SheetDecoration] {
+    private func decorations(for sheets: [[URL?]], from copies: CopiesOnHand) throws -> [SheetDecoration] {
         let style = settings.sheetStyle
         let year = Calendar(identifier: .gregorian).component(.year, from: Date())
         let frames = PhotoFrames.shared
@@ -560,12 +589,12 @@ struct ContentView: View {
         // could not be printed).
         var colours: FrameColours?
         if style != .plain || frames.hasOwnFrames, let profile = try settings.readProfile() {
-            let made = generatedWith ?? currentCopySettings
-            colours = try FrameColours.make(printerICC: profile, intent: made.intent, blackPointCompensation: made.blackPointCompensation,
+            colours = try FrameColours.make(printerICC: profile, intent: copies.settings.intent,
+                                            blackPointCompensation: copies.settings.blackPointCompensation,
                                             purpose: .print)
         }
         return sheets.map { places in
-            let originals = places.map { $0.flatMap(original(of:)) }
+            let originals = places.map { $0.flatMap(copies.original(of:)) }
             let own = originals.map { frames.ownStyle(for: $0) }
             let plain = style == .plain && own.allSatisfy { ($0 ?? .plain) == .plain }
             return SheetDecoration(style: style, styles: own.contains { $0 != nil } ? own : [],
@@ -576,39 +605,29 @@ struct ContentView: View {
         }
     }
 
-    /// The original photo of a corrected copy (for the names kept in the history).
-    private func originalName(of copy: URL) -> String {
-        if let index = generatedCopies.firstIndex(of: copy), generatedSources.indices.contains(index) {
-            return generatedSources[index].lastPathComponent
-        }
-        return copy.lastPathComponent
-    }
-
     /// The frame of each photo of a sheet, when some photo has a frame of its own (nil otherwise).
-    private func ownFrames(of files: [URL]) -> [String]? {
-        let originals = files.map(original(of:))
+    private func ownFrames(of files: [URL], from copies: CopiesOnHand) -> [String]? {
+        let originals = files.map(copies.original(of:))
         guard originals.contains(where: { PhotoFrames.shared.ownStyle(for: $0) != nil }) else { return nil }
         return originals.map { PhotoFrames.shared.style(for: $0, default: settings.sheetStyle).rawValue }
     }
 
     /// A record of the history or of the queue for a sheet of the copies on hand.
-    private func record(title: String, files: [URL], printer: String, paper: String, withBorder: Bool, area: PrintRaster.PixelRect,
-                        state: PrintRecord.State, sent: Date?) -> PrintRecord {
-        let made = generatedWith ?? currentCopySettings
-        return PrintRecord(title: title, photos: files.map(originalName(of:)), intent: made.intent.rawValue,
-                           blackPointCompensation: made.blackPointCompensation, profile: settings.activeProfileName,
-                           layout: settings.photosPerSheet.rawValue, fit: settings.printFit.rawValue,
-                           printer: printer, paper: paper, area: area, created: sent ?? Date(), state: state, sent: sent,
-                           frame: settings.sheetStyle.rawValue, gapBetween: settings.sheetGapBetween, gapEdge: settings.sheetGapEdge,
-                           frames: ownFrames(of: files), photoPrism: serverUIDs(of: files, in: .photoPrism),
-                           immich: serverUIDs(of: files, in: .immich),
-                           withBorder: withBorder ? true : nil)
+    private func record(title: String, files: [URL], from copies: CopiesOnHand, printer: String, paper: String, withBorder: Bool,
+                        area: PrintRaster.PixelRect, state: PrintRecord.State, sent: Date?) -> PrintRecord {
+        PrintRecord(title: title, photos: files.map { (copies.original(of: $0) ?? $0).lastPathComponent },
+                    intent: copies.settings.intent.rawValue, blackPointCompensation: copies.appliedBlackPointCompensation,
+                    profile: settings.activeProfileName, layout: settings.photosPerSheet.rawValue, fit: settings.printFit.rawValue,
+                    printer: printer, paper: paper, area: area, created: sent ?? Date(), state: state, sent: sent,
+                    frame: settings.sheetStyle.rawValue, gapBetween: settings.sheetGapBetween, gapEdge: settings.sheetGapEdge,
+                    frames: ownFrames(of: files, from: copies), photoPrism: serverUIDs(of: files, from: copies, in: .photoPrism),
+                    immich: serverUIDs(of: files, from: copies, in: .immich), withBorder: withBorder ? true : nil)
     }
 
     /// The server's photo of each photo of a sheet, when some came from it (nil otherwise).
-    private func serverUIDs(of files: [URL], in service: PhotoService) -> [String?]? {
+    private func serverUIDs(of files: [URL], from copies: CopiesOnHand, in service: PhotoService) -> [String?]? {
         guard let library = servers?[service] else { return nil }
-        let uids = files.map { original(of: $0).flatMap(library.photoUID(of:)) }
+        let uids = files.map { copies.original(of: $0).flatMap(library.photoUID(of:)) }
         return uids.contains { $0 != nil } ? uids : nil
     }
 
@@ -624,6 +643,12 @@ struct ContentView: View {
         let sheets = copySheets.filter { $0.contains { $0 != nil } }
         let positions = copyCropPositions
         let withBorder = settings.printsWithBorder
+        let copies = copiesOnHand
+        // The line of each sheet in the history, but for what the print dialog decides (filled in below).
+        let made = sheets.map { places in
+            record(title: "", files: places.compactMap { $0 }, from: copies, printer: "", paper: "", withBorder: withBorder,
+                   area: settings.sheetPaper.area, state: .sent, sent: nil)
+        }
         Task {
             let printer = printService.proposedPrinter(remembered: settings.printChoice)
             if let problem = await PrintAlerts.problems(printer: printer, sheets: sheets.count, supplies: records?.supplies),
@@ -632,10 +657,10 @@ struct ContentView: View {
                 isPrinting = false
                 return
             }
-            await loadDates(of: sheets)
+            await loadDates(of: sheets, from: copies)
             let sheetDecorations: [SheetDecoration]
             do {
-                sheetDecorations = try decorations(for: sheets)
+                sheetDecorations = try decorations(for: sheets, from: copies)
             } catch {
                 statusMessage = trf("Printing failed: %@", error.localizedDescription)
                 statusKind = .error
@@ -649,48 +674,31 @@ struct ContentView: View {
             // Every sheet sent goes in the history, as the printer received it.
             var recorded: [PrintRecord.ID?] = []
             var historyProblem: String?
-            for sheet in outcome.printed {
+            for (template, sheet) in zip(made, outcome.sent) where !sheet.isPDF {
                 guard let records, let raster = sheet.raster, let area = sheet.area else { recorded.append(nil); continue }
                 do {
-                    var made = record(title: sheet.title, files: sheet.files, printer: sheet.printer,
-                                      paper: sheet.paper, withBorder: sheet.withBorder, area: area, state: .sent, sent: sheet.sentAt)
-                    made.copies = sheet.copies > 1 ? sheet.copies : nil
-                    recorded.append(try await records.add(made, writing: raster).id)
+                    var entry = template
+                    entry.title = sheet.title
+                    entry.printer = sheet.printer
+                    entry.paper = sheet.paper
+                    entry.withBorder = sheet.withBorder ? true : nil
+                    entry.area = area
+                    entry.created = sheet.sentAt
+                    entry.sent = sheet.sentAt
+                    entry.copies = sheet.copies > 1 ? sheet.copies : nil
+                    recorded.append(try await records.add(entry, writing: raster).id)
                 } catch {
                     recorded.append(nil)
                     historyProblem = error.localizedDescription
                 }
             }
-            switch outcome {
-            case .sent where outcome.printed.isEmpty:
-                statusMessage = PrintService.savedAsPDF
-                statusKind = .success
-            case .sent:
-                let sheets = outcome.printed
-                statusMessage = layout == .one
-                    ? trn(sheets.count, one: "Sent 1 copy to the printer.", other: "Sent %d copies to the printer.")
-                    : trn(sheets.count, one: "Sent 1 sheet to the printer.", other: "Sent %d sheets to the printer.")
-                statusKind = .success
-            case .cancelled:
-                let sent = outcome.printed
-                statusMessage = sent.isEmpty
-                    ? tr("Printing cancelled.")
-                    : trn(sent.count, one: "Printing cancelled after 1 copy.", other: "Printing cancelled after %d copies.")
-            case .failed(let error, _):
-                statusMessage = trf("Printing failed: %@", error.localizedDescription)
-                statusKind = .error
-            }
-            if let warning = outcome.printWarning {
-                statusMessage = statusMessage + " " + warning
-                if statusKind == .success { statusKind = .warning }
-            }
-            if let historyProblem {
-                statusMessage = statusMessage + " " + trf("Not kept in the history: %@", historyProblem)
-                if statusKind == .success { statusKind = .warning }
-            }
+            let messages = PrintReport(outcome, warnings: [
+                outcome.scalingWarning, outcome.paperWarning, historyProblem.map { trf("Not kept in the history: %@", $0) },
+            ])
+            show(messages.sent)
             isPrinting = false
             let sent = outcome.printed
-            if !sent.isEmpty { Task { await follow(sent, records: recorded, run: run) } }
+            if !sent.isEmpty { Task { await follow(sent, records: recorded, run: run, reporting: messages) } }
         }
     }
 
@@ -707,16 +715,17 @@ struct ContentView: View {
         let withBorder = settings.printsWithBorder
         let target = printService.sheetTarget(remembered: settings.printChoice, withBorder: withBorder)
         // The record of each sheet is made now, with the settings of the copies on hand.
+        let copies = copiesOnHand
         let made = sheets.map { places in
-            record(title: "", files: places.compactMap { $0 }, printer: target.printer, paper: target.paper, withBorder: target.withBorder, area: target.area,
-                   state: .queued, sent: nil)
+            record(title: "", files: places.compactMap { $0 }, from: copies, printer: target.printer, paper: target.paper,
+                   withBorder: target.withBorder, area: target.area, state: .queued, sent: nil)
         }
         isQueueing = true
         Task {
-            await loadDates(of: sheets)
+            await loadDates(of: sheets, from: copies)
             var added = 0
             do {
-                let sheetDecorations = try decorations(for: sheets)
+                let sheetDecorations = try decorations(for: sheets, from: copies)
                 for (index, places) in sheets.enumerated() {
                     statusMessage = trf("Adding sheet %d of %d to the print queue…", index + 1, sheets.count)
                     statusKind = .progress
@@ -747,43 +756,29 @@ struct ContentView: View {
     /// Reports in the status line how the sent copies print, until the last one is out, and
     /// records in the history how each ended. Every sheet is followed, also after one that did not
     /// print; a newer print takes the status line over (`run`), but this one is still followed.
-    private func follow(_ sheets: [PrintService.SentSheet], records ids: [PrintRecord.ID?], run: Int) async {
-        let several = sheets.count > 1 && sheets.contains(where: { $0.files.count > 1 })
+    private func follow(_ sheets: [PrintService.SentSheet], records ids: [PrintRecord.ID?], run: Int,
+                        reporting messages: PrintReport) async {
         var notPrinted: [String] = []
         var unfollowed = 0
         for (index, sheet) in sheets.enumerated() {
             let id = index < ids.count ? ids[index] : nil
             let result = await PrintMonitor.follow(sheet) { progress in
                 guard case .printing(let explanation) = progress, printRun == run else { return }
-                let line = several
-                    ? trf("Printing sheet %d of %d…", index + 1, sheets.count)
-                    : trf("Printing copy %d of %d…", index + 1, sheets.count)
-                statusMessage = explanation.map { line + " " + $0 } ?? line
-                statusKind = .progress
+                show(messages.printing(index, explanation: explanation))
             }
             switch result {
             case .completed:
                 if let id { records?.markFinished(id, printed: true) }
             case .failed(let reason):
                 if let id { records?.markFinished(id, printed: false, problem: reason) }
-                notPrinted.append(sheet.files.count > 1
-                    ? trf("Sheet %d of %d was not printed: %@", index + 1, sheets.count, reason)
-                    : trf("Copy %d of %d was not printed: %@", index + 1, sheets.count, reason))
+                notPrinted.append(messages.notPrinted(index, reason: reason))
             case .printing, .unknown:
-                // Cannot be followed: the status line keeps "sent"; the next sheets are still followed.
+                // Cannot be followed: the status line goes back to "sent"; the next sheets are still followed.
                 unfollowed += 1
             }
         }
         guard printRun == run else { return }
-        if !notPrinted.isEmpty {
-            statusMessage = notPrinted.joined(separator: " ")
-            statusKind = .error
-        } else if unfollowed == 0 {
-            statusMessage = sheets.contains(where: { $0.files.count > 1 })
-                ? trn(sheets.count, one: "1 sheet printed.", other: "%d sheets printed.")
-                : trn(sheets.count, one: "1 copy printed.", other: "%d copies printed.")
-            statusKind = .success
-        }
+        show(messages.finished(notPrinted: notPrinted, unfollowed: unfollowed))
     }
 
     private func saveToRememberedFolder() {
@@ -827,12 +822,14 @@ struct ContentView: View {
     /// Adds photos to the list (used by the picker and by drag and drop); returns whether any was added.
     @discardableResult
     private func addPhotos(_ urls: [URL]) -> Bool {
-        let fresh = urls.filter { PhotoFiles.isSupported($0) && !selectedPhotos.contains($0) }
+        // Each photo once, also when the same one is given twice.
+        var known = Set(selectedPhotos)
+        let fresh = urls.filter { PhotoFiles.isSupported($0) && known.insert($0).inserted }
         guard !fresh.isEmpty else { return false }
         fresh.forEach(access.retain)
         selectedPhotos.append(contentsOf: fresh)
         if previewPhoto == nil || !selectedPhotos.contains(previewPhoto!) { previewPhoto = selectedPhotos.first }
-        statusOverride = nil   // the default status says how many photos there are and what is next
+        showDefaultStatus()   // how many photos there are and what is next
         resetGeneratedCopies()
         return true
     }
@@ -887,12 +884,13 @@ struct ContentView: View {
         addPhotos(photos)
         let added = selectedPhotos.count - before
         if let first = photos.first(where: { selectedPhotos.contains($0) }) { previewPhoto = first }
+        let received = trn(added, one: "1 photo received was added to the list.", other: "%d photos received were added to the list.")
         if ignored > 0 {
-            statusMessage = trn(ignored, one: "1 file received is not a photo the app can read (JPEG, JPEG XL, HEIC, AVIF, WebP, PNG, TIFF).",
+            statusMessage = (added > 0 ? received + " " : "") + trn(ignored, one: "1 file received is not a photo the app can read (JPEG, JPEG XL, HEIC, AVIF, WebP, PNG, TIFF).",
                                 other: "%d files received are not photos the app can read (JPEG, JPEG XL, HEIC, AVIF, WebP, PNG, TIFF).")
             statusKind = .warning
         } else if added > 0 {
-            statusMessage = trn(added, one: "1 photo received was added to the list.", other: "%d photos received were added to the list.")
+            statusMessage = received
             statusKind = .success
         } else {
             statusMessage = tr("The photos received are already in the list.")
@@ -932,15 +930,24 @@ struct ContentView: View {
     }
 
     private func removePhoto(_ url: URL) {
+        // The next photo takes its place on screen (the one before, for the last).
+        if currentPhoto == url { previewPhoto = Self.neighbour(of: url, in: selectedPhotos) }
         selectedPhotos.removeAll { $0 == url }
         cropPositions[url] = nil
         access.release(url)
-        if previewPhoto == url { previewPhoto = selectedPhotos.first }
+        // What was said of the copies on hand no longer holds.
+        showDefaultStatus()
         resetGeneratedCopies()
     }
 
+    /// The photo after `url` in the list, or the one before when it is the last.
+    static func neighbour(of url: URL, in photos: [URL]) -> URL? {
+        guard let index = photos.firstIndex(of: url) else { return photos.first }
+        return index + 1 < photos.count ? photos[index + 1] : index > 0 ? photos[index - 1] : nil
+    }
+
     private func clearPhotos() {
-        statusOverride = nil
+        showDefaultStatus()
         selectedPhotos.removeAll()
         cropPositions.removeAll()
         access.releaseAll()
@@ -954,6 +961,7 @@ struct ContentView: View {
         generatedCopies.removeAll()
         generatedSources.removeAll()
         generatedWith = nil
+        generatedWithBPC = nil
         generatedFolder = nil
         savedFolder = nil
     }
@@ -1012,12 +1020,20 @@ struct ContentView: View {
         return nil
     }
 
+    /// The names of a few photos and how many more there are: the status line has two lines.
+    static func names(of photos: [URL], atMost shown: Int = 3) -> String {
+        let names = photos.map(\.lastPathComponent)
+        guard names.count > shown else { return names.joined(separator: ", ") }
+        return names.prefix(shown).joined(separator: ", ") + " " + trf("and %d more", names.count - shown)
+    }
+
     private func prepareCopies() {
         // Not while sheets are made for the queue from the copies on hand.
         guard !isQueueing else { return }
         do {
             guard let profileURL = try settings.resolveProfileURL() else {
-                statusMessage = tr("First select the Farbenwerk ICC profile.")
+                statusMessage = tr("Choose the ICC profile in Settings first.")
+                statusKind = .warning
                 return
             }
 
@@ -1043,7 +1059,7 @@ struct ContentView: View {
             let batchProgress = progress
             // prepareCopies opens the access to the bookmarked profile itself, before reading it.
             // A detached task is not cancelled with its parent: the handle is kept so that the
-            // Annulla button can cancel the conversion itself.
+            // Cancel button can cancel the conversion itself.
             let work = Task.detached(priority: .userInitiated) {
                 try ColorCorrectionService.prepareCopies(
                     from: photoURLs,
@@ -1072,26 +1088,31 @@ struct ContentView: View {
                     copiesGeneratedCount += 1
                     generatedSources = result.files.count == photoURLs.count ? photoURLs : []
                     generatedWith = copySettings
+                    generatedWithBPC = result.effectiveBlackPointCompensation
                     generatedFolder = result.folder
                     savedFolder = nil
                     generatedSummary = trf("%@ · BPC %@", intent.title, result.effectiveBlackPointCompensation ? tr("yes") : tr("no"))
-                    var message = trn(result.files.count, one: "Generated 1 temporary copy. It was not sent to the printer.", other: "Generated %d temporary copies. They were not sent to the printer.")
+                    var message = trn(result.files.count, one: "1 corrected copy generated: print it or save it.", other: "%d corrected copies generated: print them or save them.")
                     if !result.assumedSRGBSources.isEmpty {
-                        message += trf(" No embedded profile (assumed sRGB): %@.", result.assumedSRGBSources.map(\.lastPathComponent).joined(separator: ", "))
+                        message += trf(" No embedded profile (assumed sRGB): %@.", Self.names(of: result.assumedSRGBSources))
                     }
                     if temporaryFallback {
                         message += " " + trf("The chosen temporary folder (%@) cannot be reached: the system temporary folder was used.", settings.temporaryFolderDisplayName)
                     }
                     if !result.convertedSources.isEmpty {
-                        message += trf(" Converted to sRGB first (grey/CMYK/Lab): %@.", result.convertedSources.map(\.lastPathComponent).joined(separator: ", "))
+                        message += trf(" Converted to sRGB first (grey/CMYK/Lab): %@.", Self.names(of: result.convertedSources))
                     }
                     statusMessage = message
                     statusKind = .success
                 } catch ColorCorrectionService.CorrectionError.cancelled {
-                    statusMessage = selectedPhotos == photoURLs
-                        ? tr("Conversion cancelled. No files were created.")
-                        : tr("The list of photos changed during the conversion: generate the corrected copies again.")
-                    if selectedPhotos != photoURLs { statusKind = .warning }
+                    if selectedPhotos == photoURLs {
+                        statusMessage = tr("Conversion cancelled. No files were created.")
+                    } else if selectedPhotos.isEmpty {
+                        showDefaultStatus()
+                    } else {
+                        statusMessage = tr("The list of photos changed during the conversion: generate the corrected copies again.")
+                        statusKind = .warning
+                    }
                 } catch {
                     statusMessage = trf("Conversion failed: %@", error.localizedDescription)
                     statusKind = .error

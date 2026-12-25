@@ -19,6 +19,8 @@ struct MainInspector: View {
     let openSettings: () -> Void
     /// The photo on screen's pixels per inch on the sheet, when known (PrintResolution).
     var resolution: Double? = nil
+    /// Whether the photo on screen prints with a frame: it is then always printed whole.
+    var hasFrame = false
 
     // A scroll view of plain sections rather than a grouped Form: the Form's rows are AppKit table
     // cells, rebuilt whenever a section comes and goes (the analysis appears with each preview).
@@ -54,9 +56,9 @@ struct MainInspector: View {
                             Text(tr("Postcard (with border)")).tag(true)
                         }
                     }
-                    if settings.printsWithBorder {
-                        caption(tr("Printed dot for dot, as sharp as the SELPHY prints, on about 94 × 139 mm in the middle of the paper: a white border of about 3 mm at the sides and 4 mm above and below, besides the one chosen for several photos."))
-                    }
+                    caption(settings.printsWithBorder
+                            ? tr("Prints on about 94 × 139 mm in the middle of the paper: the white border is about 3 mm at the sides and 4 mm above and below.")
+                            : tr("Prints up to the edge of the paper (100 × 148 mm)."))
                     field(tr("Photos per sheet")) {
                         Picker(tr("Photos per sheet"), selection: Bindable(settings).photosPerSheet) {
                             ForEach(SheetLayout.allCases) { layout in
@@ -71,9 +73,10 @@ struct MainInspector: View {
                                     Text(fit.title).tag(fit)
                                 }
                             }
+                            .disabled(hasFrame)
                         }
-                        if !settings.printsWithBorder {
-                            caption(tr("On the borderless Postcard (100 × 148 mm) that the print dialog proposes. The Postcard layout view shows the result."))
+                        if hasFrame {
+                            caption(tr("With a frame the whole photo is always printed, made smaller."))
                         }
                     } else {
                         field(tr("Copies")) {
@@ -91,8 +94,8 @@ struct MainInspector: View {
                         }
                         .help(Self.edgeMinimumHelp)
                         caption(settings.repeatEachPhoto
-                                ? trf("Each photo scaled whole into its part of the sheet with a white border around it: never cropped or stretched. Every sheet holds %d copies of one photo: one sheet per photo.", settings.photosPerSheet.rawValue)
-                                : tr("Each photo scaled whole into its part of the sheet with a white border around it: never cropped or stretched. By default the photos of the list in order; in the Postcard layout view you see every sheet and can move the photos between places and sheets."))
+                                ? trf("Every sheet holds %d copies of one photo, each whole: never cropped or stretched.", settings.photosPerSheet.rawValue)
+                                : tr("Each photo is printed whole, never cropped or stretched. In the Postcard layout view you can move the photos between places and sheets."))
                     }
                     if let resolution {
                         resolutionNote(resolution)
@@ -122,11 +125,9 @@ struct MainInspector: View {
         .background(palette.paintsBackgrounds ? palette.windowBackground : Color.clear)
     }
 
-    /// A labelled control: the label above, the control the full width of the inspector, so that
-    /// every menu lines up whatever the length of its title or language.
     /// Why the border at the edge of a sheet of several photos starts at 2 mm.
     static var edgeMinimumHelp: String {
-        tr("At least 2 mm: the SELPHY prints borderless a little past the paper, and the paper can lie up to about 1 mm to one side from print to print: a thinner border could vanish on one side and stay on the other.")
+        tr("At least 2 mm: the paper can shift by about 1 mm in the printer, and on the borderless Postcard a thinner border could vanish on one side.")
     }
 
     /// The photo on screen's resolution on the sheet, with a warning when it prints softer.
@@ -138,13 +139,15 @@ struct MainInspector: View {
                 .font(.callout)
                 .foregroundStyle(PrintResolution.isLow(ppi) ? Color.orange : Color.secondary)
             caption(PrintResolution.isLow(ppi)
-                    ? tr("Fewer pixels than its place on the sheet: the photo is enlarged more than 1.5 times and prints softer than the printer can (300 dots per inch).")
+                    ? tr("Enlarged more than 1.5 times on the sheet: it prints softer than the printer can (300 dots per inch).")
                     : ppi < Double(PrintRaster.dpi)
                     ? tr("Slightly enlarged on the sheet (at most 1.5 times): a little softer, usually hard to see.")
-                    : tr("At least as many pixels as the printer's dots: as sharp as the printer prints."))
+                    : tr("As sharp as the printer prints (300 dots per inch)."))
         }
     }
 
+    /// A labelled control: the label above, the control the full width of the inspector, so that
+    /// every menu lines up whatever the length of its title or language.
     private func field<Control: View>(_ label: String, @ViewBuilder control: () -> Control) -> some View {
         VStack(alignment: .leading, spacing: Design.xs) {
             Text(label).font(.callout)
@@ -294,7 +297,7 @@ struct WelcomeView: View {
                              action: addPhotos)
                     StepCard(number: 3,
                              title: tr("Generate, then print or save"),
-                             detail: tr("Check the preview and the statistics, generate the corrected copies, then print them on the borderless Postcard or save them to a folder."),
+                             detail: tr("Check the preview and the statistics, generate the corrected copies, then print them or save them to a folder."),
                              state: .later,
                              actionTitle: nil,
                              action: {})

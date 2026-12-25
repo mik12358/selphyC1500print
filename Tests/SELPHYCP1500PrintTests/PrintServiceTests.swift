@@ -73,7 +73,7 @@ final class PrintServiceTests: XCTestCase {
     }
 
     /// macOS names a borderless paper by its PrintCore id ("Postcard-fullbleed"); the app keeps the
-    /// PPD name, and a sheet sent on the Postcard with a border to a SELPHY is warned about.
+    /// PPD name, and a sheet that went to the SELPHY on the other Postcard than the one asked for is warned about.
     func testPaperNamesAndTheBorderedPostcardWarning() {
         XCTAssertEqual(PrinterSetup.canonicalPaper("Postcard-fullbleed"), "Postcard.Fullbleed")
         XCTAssertEqual(PrinterSetup.canonicalPaper("54x86mm-fullbleed"), "54x86mm.Fullbleed")
@@ -86,19 +86,21 @@ final class PrintServiceTests: XCTestCase {
 
         let borderless = PrintService.SentSheet(file: URL(fileURLWithPath: "/tmp/a.jpg"), title: "a", printer: "Canon SELPHY CP1500",
                                                 paper: PrinterSetup.borderlessPostcard, sentAt: Date())
-        XCTAssertNil(PrintService.Outcome.sent([borderless]).printWarning)
+        XCTAssertNil(PrintService.Outcome.sent([borderless]).paperWarning)
         var bordered = borderless
         bordered.paper = "Postcard"
-        XCTAssertEqual(PrintService.Outcome.sent([borderless, bordered]).printWarning, PrintService.borderedPaperWarning)
+        XCTAssertEqual(PrintService.Outcome.sent([borderless, bordered]).paperWarning, PrintService.otherPaperWarning("Postcard"))
         var chosen = bordered
-        chosen.withBorder = true
-        XCTAssertNil(PrintService.Outcome.sent([chosen]).printWarning, "the paper asked for")
+        chosen.borderAsked = true
+        XCTAssertNil(PrintService.Outcome.sent([chosen]).paperWarning, "the paper asked for")
+        // The other way round: asked for with a border, sent borderless.
+        chosen.paper = PrinterSetup.borderlessPostcard
+        XCTAssertEqual(PrintService.Outcome.sent([chosen]).paperWarning, PrintService.otherPaperWarning(PrinterSetup.borderlessPostcard))
+        chosen.paper = "54x86mm"
+        XCTAssertNil(PrintService.Outcome.sent([chosen]).paperWarning, "not a Postcard: chosen in the dialog")
         var office = bordered
         office.printer = "Office Laser"
-        XCTAssertNil(PrintService.Outcome.sent([office]).printWarning, "another printer: its own Postcard")
-        bordered.paperScalingWasOn = true
-        XCTAssertEqual(PrintService.Outcome.sent([bordered]).printWarning,
-                       PrintService.paperScalingWarning + " " + PrintService.borderedPaperWarning)
+        XCTAssertNil(PrintService.Outcome.sent([office]).paperWarning, "another printer: its own Postcard")
     }
 
     /// On a print queue made from the SELPHY's own PPD (the owner's CP1500, Tests/Fixtures; set up
@@ -297,10 +299,10 @@ final class PrintServiceTests: XCTestCase {
         XCTAssertFalse(PrintService.scalesToPaper(info), "turned off again before printing")
         let sheet = PrintService.SentSheet(file: URL(fileURLWithPath: "/tmp/a.jpg"), title: "a", printer: "SELPHY",
                                            paper: PrinterSetup.borderlessPostcard, sentAt: Date())
-        XCTAssertNil(PrintService.Outcome.sent([sheet]).printWarning, "no warning when it stayed off")
+        XCTAssertNil(PrintService.Outcome.sent([sheet]).scalingWarning, "no warning when it stayed off")
         var scaled = sheet
         scaled.paperScalingWasOn = true
-        XCTAssertNotNil(PrintService.Outcome.sent([sheet, scaled]).printWarning, "a warning when it was on")
+        XCTAssertNotNil(PrintService.Outcome.sent([sheet, scaled]).scalingWarning, "a warning when it was on")
     }
 
     // MARK: Drawing: the pixels reach the page untouched

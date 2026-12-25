@@ -150,7 +150,7 @@ extension ValidationModel {
             let remembered = PrintChoice(printer: settings.printChoice.printer, paper: sessionPaper)
             if first, let problem = await PrintMonitor.problemBeforePrinting(printService.proposedPrinter(remembered: remembered)) {
                 let alert = NSAlert()
-                alert.messageText = tr("The printer reports a problem")
+                alert.messageText = tr("Check the printer before printing")
                 alert.informativeText = problem
                 alert.addButton(withTitle: tr("Print anyway"))
                 alert.addButton(withTitle: tr("Cancel"))
@@ -241,7 +241,7 @@ extension ValidationModel {
 
     private func markPrinted(_ code: String, sheet: PrintService.SentSheet) {
         data.printed[code] = PrintedSheet(date: Date(), printer: sheet.printer, paper: sheet.paper)
-        sheetPrinted?()
+        sheetPrinted?(max(1, sheet.copies))
     }
 
     /// Before every sheet: the Image Optimize setting on the printer, in a sheet of the window.

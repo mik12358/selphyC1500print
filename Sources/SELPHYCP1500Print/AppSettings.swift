@@ -50,7 +50,7 @@ enum OutputFormat: String, CaseIterable, Identifiable, Sendable, Hashable {
     var explanation: String {
         switch self {
         case .png: tr("Recommended: no loss after colour correction. Larger files.")
-        case .jpeg: tr("Smaller files, with a slight loss, for the copies you save. Prints are always made from the copies without loss.")
+        case .jpeg: tr("For the copies you save: smaller files, with a slight loss. Prints always use the lossless copies.")
         }
     }
 }
@@ -246,7 +246,7 @@ final class AppSettings {
         didSet { defaults.set(theme.rawValue, forKey: Keys.theme) }
     }
 
-    /// Interface language: English by default, Italian on request.
+    /// Interface language: English by default (see `AppLanguage` for the others).
     var language: AppLanguage {
         didSet {
             Localizer.shared.language = language

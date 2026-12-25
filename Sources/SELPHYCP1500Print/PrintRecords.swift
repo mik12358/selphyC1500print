@@ -26,7 +26,8 @@ struct PrintRecord: Codable, Identifiable, Equatable, Sendable {
     var title: String
     /// The file names of the photos on the sheet (the originals are never touched).
     var photos: [String]
-    /// The settings the corrected copies were made with.
+    /// The settings the corrected copies were made with; black point compensation as it was applied
+    /// (up to 2.0.2 as it was set, see `appliedBlackPointCompensation`).
     var intent: String
     var blackPointCompensation: Bool
     var profile: String
@@ -84,11 +85,17 @@ struct PrintRecord: Codable, Identifiable, Equatable, Sendable {
         return seen
     }
 
+    /// Whether black point compensation was applied. The profile built into the app is ICC v4: with
+    /// it Perceptual and Saturation always apply it, also where an older record holds "off".
+    var appliedBlackPointCompensation: Bool {
+        blackPointCompensation || profile == BuiltInProfile.fileName && intent != RenderingIntent.relativeColorimetric.rawValue
+    }
+
     /// The settings used, in words (in the language chosen now).
     var settingsSummary: String {
         let intentTitle = RenderingIntent(rawValue: intent)?.title ?? intent
         let sheet = SheetLayout(rawValue: layout)?.title ?? ""
-        let bpc = blackPointCompensation ? tr("yes") : tr("no")
+        let bpc = appliedBlackPointCompensation ? tr("yes") : tr("no")
         var parts = [trf("%@ · BPC %@", intentTitle, bpc), sheet]
         if layout == 1, fit == PrintFit.fill.rawValue, frameStyles.isEmpty {
             parts.append(PrintFit.fill.title)

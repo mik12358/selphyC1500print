@@ -15,8 +15,8 @@ struct FrameControls: View {
         VStack(alignment: .leading, spacing: 6) {
             FrameStrip(photo: photo)
             Text(settings.photosPerSheet == .one
-                 ? tr("Click a frame to choose it. The photo is made smaller to leave room for the frame: never cropped, its colours unchanged.")
-                 : tr("Click a frame for every photo, or drag it onto one photo of a sheet for that photo only (right-click the photo to give it back the frame of all). The photos are made smaller, never cropped, their colours unchanged."))
+                 ? tr("Click a frame to choose it. The photo is made smaller to leave room for it, never cropped.")
+                 : tr("Click a frame for all the photos, or drag it onto one photo for that photo only (right-click the photo to go back). The photos are made smaller, never cropped."))
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .lineLimit(3)
