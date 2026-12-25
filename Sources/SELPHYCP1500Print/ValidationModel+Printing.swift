@@ -156,12 +156,16 @@ extension ValidationModel {
                 alert.addButton(withTitle: tr("Cancel"))
                 guard alert.runModal() == .alertFirstButtonReturn else { return }
             }
-            // The sheets are made at the size of the borderless Postcard: "fit" prints them dot for dot.
+            // The sheets are made at the size of the Postcard: "fit" prints them dot for dot.
             let outcome = await printService.print(files: [file], fit: .fit, remembered: remembered, showsPanel: first,
-                                                   compensatesEnlargement: false, withBorder: sessionHasBorder, in: NSApp.keyWindow)
+                                                   withBorder: sessionHasBorder, in: NSApp.keyWindow)
             if let last = outcome.sent.last { settings.printChoice = PrintChoice(printer: last.printer, paper: last.paper) }
-            guard case .sent(let sheets) = outcome, let sheet = sheets.first else {
-                if case .failed(let error, _) = outcome { errorMessage = error.localizedDescription } else { message = tr("Printing cancelled.") }
+            guard case .sent = outcome, let sheet = outcome.printed.first else {
+                if case .failed(let error, _) = outcome {
+                    errorMessage = error.localizedDescription
+                } else {
+                    message = outcome.sent.isEmpty ? tr("Printing cancelled.") : PrintService.savedAsPDF
+                }
                 return
             }
             first = false

@@ -42,7 +42,9 @@ enum PrintMonitor {
         var last: Progress?
         var missing = 0
         // The job, once found, is followed by its id and taken: no other sheet follows it.
-        var jobID: Int?
+        // That of a borderless sheet is known from the start.
+        var jobID = sheet.job
+        if let jobID { takenJobs[queue, default: []].insert(jobID) }
         while !Task.isCancelled {
             let title = sheet.title, sent = sheet.sentAt
             let lookup: PrintQueue.Job??

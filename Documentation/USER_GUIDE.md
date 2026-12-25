@@ -54,8 +54,8 @@ evidence. Then it has three columns:
     sheet, the photo on screen in the first place and the places the next photos of the list fill.
   Zoom with the zoom control; the line under the image reads the colour under the pointer.
 - **Inspector** (right; toolbar button or ⌥⌘I): the rendering intent (*Perceptual* by default;
-  *Relative colorimetric* keeps in-gamut colours more exactly), the output format (PNG lossless by
-  default, or JPEG), how many photos go on a sheet and the placement on the Postcard, the preview
+  *Relative colorimetric* keeps in-gamut colours more exactly), the output format of the
+  copies you save (PNG lossless by default, or JPEG; prints are always made from the lossless copies), how many photos go on a sheet and the placement on the Postcard, the preview
   options and what the model predicts for the photo on screen.
 
 The toolbar holds the work: **Generate corrected copies** (⌘R) converts every photo in the list
@@ -276,8 +276,8 @@ Choose under **Printing > Paper on the SELPHY** in the inspector. The paper in t
 same; the **Postcard layout** view, the resolution and the queue follow the choice.
 
 - **Postcard (borderless)**, the default: the photo can reach the edge of the paper. To leave no
-  white, the SELPHY prints an area a little larger than the paper: about 2.8 mm more at each side,
-  5.2 mm more at the top and at the bottom. The app sends the sheet at the exact size of that area, so
+  white, the SELPHY prints an area a little larger than the paper: about 3 mm more at each side,
+  5 mm more at the top and at the bottom. The app sends the sheet at the exact size of that area, so
   the printer has nothing to enlarge. Your photo is placed on the real paper, as the Postcard layout
   view shows it, and the strip outside is filled by continuing the edges: the strip is lost, not the
   photo. The paper can still shift by up to about 1 mm from one print to the next: keep nothing
@@ -286,16 +286,20 @@ same; the **Postcard layout** view, the resolution and the queue follow the choi
   photos are about 6% smaller, with a white border of about 3 mm at the sides and 4 mm above and
   below. The border chosen for two or four photos is added to it.
 
-**The preview in the macOS print dialog** shows a borderless sheet as it is sent, before the printer
-enlarges it: its white borders look wider than they will be on paper. That is how it should be; the
-Postcard layout view shows the result.
+**The preview in the macOS print dialog** shows the sheet on the paper, as it will come out. When you
+press *Print*, the app sends the borderless sheet itself through the printer's queue. Of what the
+dialog offers it takes the printer, the paper, the number of copies and black and white; the other
+options do not apply. If the print system does not take the sheet, the app says so and prints nothing
+another way. **Save as PDF** sends nothing to the printer: the sheet is not counted as printed, and with
+several sheets the dialog comes back for each of them, one file at a time.
 
 Choose the paper in the inspector, not in the print dialog, which in macOS 27 does not show the paper
 chosen. If the inspector says borderless and a sheet still goes to the SELPHY on the Postcard with a
 border, the app says so when printing ends: its borders and sizes are not those of the preview, so print it again.
 
-Sheets put in the queue or printed with version 1.4 or earlier were made without the compensation,
-and still come out enlarged: make them again from the photos.
+Sheets kept in the queue or the history by earlier versions were made for the printer to enlarge: the
+app now enlarges them, once, and they come out at the same place and size as before. For the full
+sharpness make them again from the photos.
 
 **Resolution on the sheet.** The inspector (Printing) shows how many of the photo's pixels fall on
 each inch of the sheet, for the place it will print on now (photos per sheet, white border, *Fit*
@@ -591,7 +595,7 @@ off in Settings > General.
 | "version 3 or later is needed" | update the Immich server |
 | photos missing from the list when the app opens | they were moved to another disk, deleted, or are on a disk not connected: connect it and add them again |
 | borderless: a white border is thinner on one side, or the edge of the photo is cut a little | up to about 1 mm is the paper shifting in the printer; if it is more, check *Scale to fit paper size* in the dialog, and that the sheet was not made with version 1.4 or earlier |
-| the print dialog shows wider white borders than expected | normal for a borderless sheet: the printer enlarges it. The Postcard layout view shows the result |
+| "The print system did not take the sheet" | nothing was printed: check in System Settings > Printers & Scanners that the printer is there and not paused, then print again |
 | prints look washed out or too contrasty | check Image Optimize on the printer (it turns itself back on) |
 | scanner check far above 5 ΔE00 | read the findings under the result: profile applied twice / not at all, a profile that misses its own patches, wrong chart edition, an automatic scan correction on |
 | "ColorChecker again" differs from the scanner check | a setting of the scanning software changed: compare it with the help in the scanner check before scanning the prints |

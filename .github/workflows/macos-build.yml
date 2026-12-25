@@ -189,12 +189,16 @@ jobs:
       SELPHY_LARGE_IMAGES: reduced
       # A print queue made from the SELPHY's PPD is set up below: the paper selection is tested on it.
       SELPHY_TEST_PRINT_QUEUE: '1'
+      # What reaches the printer at the other end of that queue: a stand-in for the SELPHY keeps the
+      # requests and the documents here, and the borderless sheets are compared with the job tried on paper.
+      SELPHY_TEST_PRINTED: ${{ github.workspace }}/.test-printed
     steps:
       - name: Check out repository
         uses: actions/checkout@v7
-      - name: Set up a print queue from the SELPHY's PPD (nothing is ever sent to it)
+      - name: Set up a print queue from the SELPHY's PPD, to a stand-in for the printer
         run: |
-          sudo lpadmin -p Canon_SELPHY_CP1500 -E -v lpd://127.0.0.1/none -P Tests/Fixtures/Canon_SELPHY_CP1500.ppd
+          nohup python3 scripts/fake-selphy.py "$SELPHY_TEST_PRINTED" 8632 > /dev/null 2>&1 &
+          sudo lpadmin -p Canon_SELPHY_CP1500 -E -v ipp://127.0.0.1:8632/ipp/print -P Tests/Fixtures/Canon_SELPHY_CP1500.ppd
           lpstat -p Canon_SELPHY_CP1500
       - name: Select the newest Xcode
         run: |

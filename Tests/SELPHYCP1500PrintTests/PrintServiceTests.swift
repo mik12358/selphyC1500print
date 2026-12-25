@@ -139,21 +139,22 @@ final class PrintServiceTests: XCTestCase {
         XCTAssertEqual(PrinterSetup.choice(in: info).paper, PrinterSetup.borderlessPostcard)
         XCTAssertTrue(isWholeSheet(info))
 
-        // A sheet of photos is made for the printer's enlargement; a sheet already made is not.
+        // The sheet is the printer's own raster; made again from the history it is the same.
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("selphy-\(UUID().uuidString).png")
         defer { try? FileManager.default.removeItem(at: url) }
         let destination = try XCTUnwrap(CGImageDestinationCreateWithURL(url as CFURL, UTType.png.identifier as CFString, 1, nil))
         CGImageDestinationAddImage(destination, try makeBandsImage(), nil)
         XCTAssertTrue(CGImageDestinationFinalize(destination))
         let photos = try PrintService.makeOperation(for: url, fit: .fit, printInfo: info, showsPanel: false)
-        XCTAssertEqual((photos.view as? PrintImageView)?.raster?.enlargement, .postcard)
-        let stored = try PrintService.makeOperation(stored: PrintRaster.Bitmap(white: 1181, 1748), title: "a", printInfo: info, showsPanel: false)
-        XCTAssertNil(try XCTUnwrap((stored.view as? PrintImageView)?.raster).enlargement)
+        XCTAssertEqual((photos.view as? PrintImageView)?.raster?.borderless, .postcard)
+        let made = try XCTUnwrap((photos.view as? PrintImageView)?.raster?.bitmap)
+        let stored = try PrintService.makeOperation(stored: made, title: "a", printInfo: info, showsPanel: false)
+        XCTAssertTrue((stored.view as? PrintImageView)?.raster?.bitmap == made)
         // One made for another paper is fitted whole into what stays on this one.
         for other in [SheetPaper.printableWithBorder, SheetPaper.sentWithBorder] {
             let refitted = try PrintService.makeOperation(stored: PrintRaster.Bitmap(white: other.width, other.height), title: "a",
                                                           printInfo: info, showsPanel: false)
-            XCTAssertEqual((refitted.view as? PrintImageView)?.raster?.enlargement, .postcard)
+            XCTAssertEqual((refitted.view as? PrintImageView)?.raster?.borderless, .postcard)
         }
 
         // Another paper of the printer, by its PPD name; an unknown one is refused.
@@ -201,7 +202,7 @@ final class PrintServiceTests: XCTestCase {
         XCTAssertTrue(operation.run(), "printing to a PDF file")
         let raster = try XCTUnwrap((operation.view as? PrintImageView)?.raster)
         XCTAssertEqual(raster.area, area)
-        XCTAssertNil(raster.enlargement, "nothing to make up for")
+        XCTAssertNil(raster.borderless)
         XCTAssertEqual(raster.bitmap, lines, "dot for dot")
 
         // The page of the job, rendered at 300 dpi: the same dots, in their place.
@@ -241,7 +242,7 @@ final class PrintServiceTests: XCTestCase {
         let centred = try PrintService.makeOperation(places: [url], layout: .one, fit: .fill, printInfo: info, showsPanel: false, withBorder: true)
         let made = try XCTUnwrap((centred.view as? PrintImageView)?.raster)
         XCTAssertEqual(made.area, SheetPaper.sentWithBorder)
-        XCTAssertNil(made.enlargement)
+        XCTAssertNil(made.borderless)
         let again = try PrintService.makeOperation(stored: made.bitmap, title: "a", printInfo: info, showsPanel: false, withBorder: true)
         XCTAssertEqual((again.view as? PrintImageView)?.raster?.area, SheetPaper.sentWithBorder)
         XCTAssertEqual((again.view as? PrintImageView)?.raster?.bitmap, made.bitmap)

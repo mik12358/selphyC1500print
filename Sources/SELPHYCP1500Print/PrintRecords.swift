@@ -35,7 +35,8 @@ struct PrintRecord: Codable, Identifiable, Equatable, Sendable {
     /// The printer and paper the sheet was made for (queued) or printed on.
     var printer: String
     var paper: String
-    /// The printable area of the raster, in printer dots.
+    /// Where the raster lies on the paper, in printer dots: the printable area, or past the paper on
+    /// every side on the borderless Postcard (BorderlessRaster; up to 2.0.1 the paper itself).
     var area: PrintRaster.PixelRect
     var created: Date
     var state: State
@@ -63,6 +64,12 @@ struct PrintRecord: Codable, Identifiable, Equatable, Sendable {
     var withBorder: Bool? = nil
     /// How many copies of the sheet were asked for in the print dialog (nil: one).
     var copies: Int? = nil
+
+    /// Whether the sheet goes on `area` as it was made; if not, it is fitted into it.
+    func isMade(for area: PrintRaster.PixelRect) -> Bool {
+        let borderless = [SheetPaper.borderless.area, BorderlessRaster.postcard.area]
+        return area == self.area || borderless.contains(area) && borderless.contains(self.area)
+    }
 
     /// The sheets of paper it took, for the supplies count.
     var sheetsUsed: Int { max(1, copies ?? 1) }

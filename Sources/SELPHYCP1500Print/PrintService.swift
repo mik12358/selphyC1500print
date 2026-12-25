@@ -1,6 +1,7 @@
 import AppKit
 import ApplicationServices
 import ImageIO
+import Synchronization
 
 /// How the image is placed on the sheet.
 enum PrintFit: String, CaseIterable, Identifiable, Sendable {
@@ -152,10 +153,25 @@ enum PrinterSetup {
         return false
     }
 
+    /// Whether the printer is a SELPHY: by its name, or, when it was given another one in System
+    /// Settings, by the model its queue reports.
     nonisolated static func isSELPHY(_ name: String) -> Bool {
-        let lower = name.lowercased()
+        if namesSELPHY(name) { return true }
+        guard !name.isEmpty else { return false }
+        if let known = models.withLock({ $0[name] }) { return known }
+        guard let status = PrintQueue.status(of: name) ?? nil else { return false }
+        let answer = namesSELPHY(status.makeAndModel)
+        models.withLock { $0[name] = answer }
+        return answer
+    }
+
+    nonisolated static func namesSELPHY(_ text: String) -> Bool {
+        let lower = text.lowercased()
         return lower.contains("selphy") || lower.contains("cp1500")
     }
+
+    /// What was found of the printers whose name does not tell.
+    nonisolated private static let models = Mutex<[String: Bool]>([:])
 
     /// The remembered printer if it is still set up, else the first SELPHY; nil leaves the system's choice.
     nonisolated static func printer(remembered: String, available: [String]) -> String? {
@@ -179,7 +195,7 @@ enum PrinterSetup {
     }
 
     /// Whether `paper` (a PPD name) is the Postcard, borderless or with a border.
-    nonisolated private static func isPostcard(_ paper: String) -> Bool { paper == borderlessPostcard || isBorderedPostcard(paper) }
+    nonisolated static func isPostcard(_ paper: String) -> Bool { paper == borderlessPostcard || isBorderedPostcard(paper) }
 
     /// Selects the printer and paper in `info`; what the system does not accept stays as it was.
     static func apply(_ choice: PrintChoice, withBorder: Bool = false, to info: NSPrintInfo) {
@@ -213,6 +229,8 @@ enum PrinterSetup {
 /// (PrintRaster): at 300 dpi, on whole printer dots from the top-left corner of the sheet, in the
 /// sRGB profile macOS uses for the SELPHY. The print system then has nothing left to resample or
 /// convert. No colour adjustment is made: a corrected copy holds the values the printer must get.
+/// The borderless Postcard of the SELPHY is drawn here for the print dialog and for a PDF only: what
+/// is printed is its raster, sent as it is (BorderlessJob).
 final class PrintImageView: NSView {
     /// The photos of the sheet, place by place (one, or up to the layout's count; nil: an empty place).
     let places: [CGImage?]
@@ -222,17 +240,17 @@ final class PrintImageView: NSView {
     let position: CropPosition
     /// The captions, dates and frame drawn around the photos (none by default).
     let decoration: SheetDecoration
-    /// Whether the sheet is made for the printer's enlargement of a borderless Postcard
-    /// (BorderlessEnlargement); off for a sheet sent as it is (stored, or a validation sheet).
-    let compensatesEnlargement: Bool
+    /// Whether the picture is a sheet already made (from the queue or the history), printed again.
+    let isStoredSheet: Bool
     /// Whether the sheet was asked for on the Postcard with a border: put in the middle of it (SheetPaper).
     let withBorder: Bool
     /// The photos of the sheet, without the empty places.
     var images: [CGImage] { places.compactMap { $0 } }
     var image: CGImage { images[0] }
-    /// The raster made for the current sheet, and the sheet it was made for.
+    /// The raster made for the current sheet, where it lies on the paper (a borderless one goes past
+    /// it on every side), and the sheet it was made for.
     private(set) var raster: (bitmap: PrintRaster.Bitmap, image: CGImage, area: PrintRaster.PixelRect, paper: CGSize,
-                              enlargement: BorderlessEnlargement?)?
+                              borderless: BorderlessRaster?)?
     /// The last error while making the raster (shown by the print service).
     private(set) var rasterError: Error?
     /// Whether *Scale to fit paper size* was on when printing began (turned off then: see
@@ -249,14 +267,14 @@ final class PrintImageView: NSView {
     }
 
     init(places: [CGImage?], layout: SheetLayout, fit: PrintFit, size: CGSize, position: CropPosition = .centre,
-         decoration: SheetDecoration = SheetDecoration(), compensatesEnlargement: Bool = false, withBorder: Bool = false) {
+         decoration: SheetDecoration = SheetDecoration(), isStoredSheet: Bool = false, withBorder: Bool = false) {
         precondition(places.contains { $0 != nil })
         self.places = places
         self.layout = layout
         self.fit = fit
         self.position = position
         self.decoration = decoration
-        self.compensatesEnlargement = compensatesEnlargement
+        self.isStoredSheet = isStoredSheet
         self.withBorder = withBorder
         super.init(frame: CGRect(origin: .zero, size: size))
     }
@@ -286,13 +304,15 @@ final class PrintImageView: NSView {
     func prepareRaster(paper: CGSize, imageable: CGRect, choice: PrintChoice? = nil) -> Bool {
         var area = PrintRaster.printableArea(paper: paper, imageable: imageable)
         if withBorder, let choice { area = SheetPaper.sentArea(printer: choice.printer, paper: choice.paper, printable: area) }
-        let enlargement = compensatesEnlargement
-            ? choice.flatMap { BorderlessEnlargement.on(printer: $0.printer, paper: $0.paper, area: area) } : nil
-        if let raster, raster.area == area, raster.paper == paper, raster.enlargement == enlargement { return true }
+        let borderless = choice.flatMap { BorderlessRaster.on(printer: $0.printer, paper: $0.paper, area: area) }
+        let place = borderless?.area ?? area
+        if let raster, raster.area == place, raster.paper == paper, raster.borderless == borderless { return true }
         do {
-            let bitmap = try Self.makeRaster(places: places, layout: layout, fit: fit, position: position, decoration: decoration,
-                                             area: area, enlargement: enlargement)
-            raster = (bitmap, try PrintRaster.image(from: bitmap), area, paper, enlargement)
+            let bitmap = isStoredSheet
+                ? try Self.makeRaster(stored: try PrintRaster.bitmap(from: image), area: area, borderless: borderless)
+                : try Self.makeRaster(places: places, layout: layout, fit: fit, position: position, decoration: decoration,
+                                      area: area, borderless: borderless)
+            raster = (bitmap, try PrintRaster.image(from: bitmap), place, paper, borderless)
             rasterError = nil
             return true
         } catch {
@@ -308,7 +328,7 @@ final class PrintImageView: NSView {
     /// them at full size at a time.
     nonisolated static func makeRaster(places: [CGImage?], layout: SheetLayout, fit: PrintFit, position: CropPosition,
                                        decoration: SheetDecoration, area: PrintRaster.PixelRect,
-                                       enlargement: BorderlessEnlargement? = nil) throws -> PrintRaster.Bitmap {
+                                       borderless: BorderlessRaster? = nil) throws -> PrintRaster.Bitmap {
         let lazy = places.map { place -> PrintRaster.PlaceSource? in place.map { image in { try PrintRaster.bitmap(from: image) } } }
         // One photo per sheet without a frame of its own prints as without frames (Fill and its
         // crop position apply), even when the other photos have one.
@@ -316,13 +336,25 @@ final class PrintImageView: NSView {
         if framed {
             // A frame keeps the whole photo, made smaller: no crop, so no crop position.
             return try PrintRaster.renderDecorated(lazy: lazy, layout: layout, area: area, fit: fit, decoration: decoration,
-                                                   enlargement: enlargement)
+                                                   borderless: borderless)
         }
         if layout == .one {
             guard let image = places.compactMap({ $0 }).first else { throw PrintService.PrintError.noPhotos }
-            return try PrintRaster.render(try PrintRaster.bitmap(from: image), area: area, fit: fit, position: position, enlargement: enlargement)
+            return try PrintRaster.render(try PrintRaster.bitmap(from: image), area: area, fit: fit, position: position, borderless: borderless)
         }
-        return try PrintRaster.renderSheet(lazy: lazy, layout: layout, area: area, spacing: decoration.spacing, enlargement: enlargement)
+        return try PrintRaster.renderSheet(lazy: lazy, layout: layout, area: area, spacing: decoration.spacing, borderless: borderless)
+    }
+
+    /// The raster of a sheet already made: the same dots again on the paper it was made for; made for
+    /// another paper, the whole sheet fitted into this one.
+    nonisolated static func makeRaster(stored sheet: PrintRaster.Bitmap, area: PrintRaster.PixelRect,
+                                       borderless: BorderlessRaster?) throws -> PrintRaster.Bitmap {
+        let postcard = BorderlessRaster.postcard
+        if let borderless {
+            if borderless.isRaster(sheet) { return sheet }
+            if sheet.width == area.width, sheet.height == area.height { return try borderless.enlarged(sheet) }
+        }
+        return try PrintRaster.render(postcard.isRaster(sheet) ? postcard.onPaper(sheet) : sheet, area: area, fit: .fit, borderless: borderless)
     }
 
     override func draw(_ dirtyRect: NSRect) {
@@ -371,10 +403,13 @@ final class PrintService {
         case unreadable(URL)
         case raster(URL, Error)
         case noPhotos
+        /// The print system did not take the borderless sheet.
+        case notSent(String)
 
         var errorDescription: String? {
             switch self {
             case .noPhotos: return tr("The sheet has no photo.")
+            case .notSent(let reason): return trf("The print system did not take the sheet: %@", reason)
             case .unreadable(let url): return trf("Cannot open %@ for printing.", url.lastPathComponent)
             case .raster(let url, let error): return trf("Cannot prepare %@ for printing: %@", url.lastPathComponent, error.localizedDescription)
             }
@@ -399,6 +434,10 @@ final class PrintService {
         var withBorder = false
         /// The copies asked for in the print dialog: each takes its paper and ink.
         var copies = 1
+        /// The id of its job, when it is known (BorderlessJob).
+        var job: Int? = nil
+        /// A PDF was chosen in the print dialog in place of the printer: no paper and no ink taken.
+        var isPDF = false
     }
 
     /// What goes on one sheet: photos place by place (nil: an empty place), or a sheet already
@@ -437,11 +476,14 @@ final class PrintService {
             }
         }
 
+        /// The sheets that went to the printer, not to a PDF.
+        var printed: [SentSheet] { sent.filter { !$0.isPDF } }
+
         /// A warning to add to the result when *Scale to fit paper size* was on for a sheet sent.
         var printWarning: String? {
             var warnings: [String] = []
-            if sent.contains(where: \.paperScalingWasOn) { warnings.append(PrintService.paperScalingWarning) }
-            if sent.contains(where: { !$0.withBorder && PrinterSetup.isSELPHY($0.printer) && PrinterSetup.isBorderedPostcard($0.paper) }) {
+            if printed.contains(where: \.paperScalingWasOn) { warnings.append(PrintService.paperScalingWarning) }
+            if printed.contains(where: { !$0.withBorder && PrinterSetup.isSELPHY($0.printer) && PrinterSetup.isBorderedPostcard($0.paper) }) {
                 warnings.append(PrintService.borderedPaperWarning)
             }
             return warnings.isEmpty ? nil : warnings.joined(separator: " ")
@@ -452,6 +494,9 @@ final class PrintService {
     nonisolated static var borderedPaperWarning: String {
         tr("The sheet went to the SELPHY on the Postcard with a border, so its borders and sizes are not those of the preview: print on the borderless Postcard.")
     }
+
+    /// The result when every sheet was saved as a PDF from the print dialog.
+    nonisolated static var savedAsPDF: String { tr("Saved as PDF: nothing was sent to the printer.") }
 
     nonisolated static var paperScalingWarning: String {
         tr("“Scale to fit paper size” was on in the print dialog: the app turned it off, but if the sheet came out enlarged or moved, leave it off and print on the borderless Postcard.")
@@ -519,10 +564,8 @@ final class PrintService {
 
     /// The sheet is always portrait: a landscape picture is turned by the raster, not by the
     /// print system (PrintRaster).
-    static func makeOperation(for url: URL, fit: PrintFit, printInfo: NSPrintInfo, showsPanel: Bool,
-                              compensatesEnlargement: Bool = true) throws -> NSPrintOperation {
-        try makeOperation(places: [url], layout: .one, fit: fit, printInfo: printInfo, showsPanel: showsPanel,
-                          compensatesEnlargement: compensatesEnlargement)
+    static func makeOperation(for url: URL, fit: PrintFit, printInfo: NSPrintInfo, showsPanel: Bool) throws -> NSPrintOperation {
+        try makeOperation(places: [url], layout: .one, fit: fit, printInfo: printInfo, showsPanel: showsPanel)
     }
 
     /// One sheet: one photo, or up to `layout`'s count of photos side by side.
@@ -532,18 +575,17 @@ final class PrintService {
     }
 
     /// One sheet with the photo of each place given (nil: the place stays white).
-    /// `compensatesEnlargement` and `withBorder`: see PrintImageView.
+    /// `withBorder`: see PrintImageView.
     static func makeOperation(places: [URL?], layout: SheetLayout, fit: PrintFit, printInfo: NSPrintInfo,
                               showsPanel: Bool, position: CropPosition = .centre,
-                              decoration: SheetDecoration = SheetDecoration(),
-                              compensatesEnlargement: Bool = true, withBorder: Bool = false) throws -> NSPrintOperation {
+                              decoration: SheetDecoration = SheetDecoration(), withBorder: Bool = false) throws -> NSPrintOperation {
         let images = try places.map { try $0.map(loadImage(from:)) }
         let urls = places.compactMap { $0 }
         guard let url = urls.first else { throw PrintError.noPhotos }
         let info = (printInfo.copy() as? NSPrintInfo) ?? NSPrintInfo()
         removeMargins(info)
         let view = PrintImageView(places: images, layout: layout, fit: fit, size: info.paperSize, position: position,
-                                  decoration: decoration, compensatesEnlargement: compensatesEnlargement, withBorder: withBorder)
+                                  decoration: decoration, withBorder: withBorder)
         // Made now for the proposed sheet, so that a picture that cannot be prepared stops here
         // and not on a blank sheet; made again if another paper is chosen in the panel.
         guard view.prepareRaster(for: info) else {
@@ -556,18 +598,15 @@ final class PrintService {
         return operation
     }
 
-    /// One sheet already made (a stored raster): printed as one picture, fitted whole; on the
-    /// paper it was made for it fills the printable area exactly and goes out dot for dot. A sheet
-    /// made for another paper is resampled anyway: on the borderless Postcard, so that the printer's
-    /// enlargement does not cut it.
+    /// One sheet already made (a stored raster): on the paper it was made for it goes out dot for
+    /// dot; on another one it is fitted whole (PrintImageView.makeRaster(stored:)).
     static func makeOperation(stored bitmap: PrintRaster.Bitmap, title: String, printInfo: NSPrintInfo,
                               showsPanel: Bool, withBorder: Bool = false) throws -> NSPrintOperation {
         let image = try PrintRaster.image(from: bitmap)
         let info = (printInfo.copy() as? NSPrintInfo) ?? NSPrintInfo()
         removeMargins(info)
-        let isWholePostcard = bitmap.width == PrintRaster.postcardWidth && bitmap.height == PrintRaster.postcardHeight
         let view = PrintImageView(places: [image], layout: .one, fit: .fit, size: info.paperSize,
-                                  compensatesEnlargement: !isWholePostcard, withBorder: withBorder)
+                                  isStoredSheet: true, withBorder: withBorder)
         guard view.prepareRaster(for: info) else {
             throw PrintError.raster(URL(fileURLWithPath: title), view.rasterError ?? PrintError.noPhotos)
         }
@@ -580,13 +619,16 @@ final class PrintService {
 
     /// The printable area and the printer and paper the next print would propose, for the queue.
     struct SheetTarget: Sendable {
-        var area: PrintRaster.PixelRect
+        /// The part of the paper the sheet is laid out on.
+        var printable: PrintRaster.PixelRect
         var printer: String
         var paper: String
         /// Made for the Postcard with a border.
         var withBorder = false
-        /// The printer's enlargement the sheet must make up for.
-        var enlargement: BorderlessEnlargement? { .on(printer: printer, paper: paper, area: area) }
+        /// The printer's own raster, on the borderless Postcard of the SELPHY.
+        var borderless: BorderlessRaster? { .on(printer: printer, paper: paper, area: printable) }
+        /// Where the raster lies on the paper.
+        var area: PrintRaster.PixelRect { borderless?.area ?? printable }
     }
 
     func sheetTarget(remembered: PrintChoice, withBorder: Bool = false) -> SheetTarget {
@@ -595,7 +637,7 @@ final class PrintService {
         Self.removeMargins(info)
         let choice = PrinterSetup.choice(in: info)
         let area = PrintRaster.printableArea(paper: info.paperSize, imageable: info.imageablePageBounds)
-        return SheetTarget(area: withBorder ? SheetPaper.sentArea(printer: choice.printer, paper: choice.paper, printable: area) : area,
+        return SheetTarget(printable: withBorder ? SheetPaper.sentArea(printer: choice.printer, paper: choice.paper, printable: area) : area,
                            printer: choice.printer, paper: choice.paper,
                            withBorder: PrinterSetup.keepsBorder(asked: withBorder, paper: choice.paper))
     }
@@ -611,7 +653,7 @@ final class PrintService {
             do {
                 let images = try places.map { try $0.map(PrintService.loadImage(from:)) }
                 raster = try PrintImageView.makeRaster(places: images, layout: layout, fit: fit, position: position,
-                                                       decoration: decoration, area: target.area, enlargement: target.enlargement)
+                                                       decoration: decoration, area: target.printable, borderless: target.borderless)
             } catch let error as PrintService.PrintError {
                 throw error
             } catch {
@@ -665,17 +707,16 @@ final class PrintService {
     }
 
     /// Prints the files one after the other. The panel is shown for the first sheet only (when
-    /// `showsPanel`); the printer, paper and options chosen there are reused for the others and
-    /// for the next print. `compensatesEnlargement` is off for the validation sheets, sent dot for dot;
-    /// `withBorder` proposes the Postcard with a border.
+    /// `showsPanel`), and again after a sheet saved as a PDF, for the file of the next one; the
+    /// printer, paper and options chosen there are reused for the others and for the next print. `withBorder` proposes the Postcard with a border.
     func print(files: [URL], fit: PrintFit, layout: SheetLayout = .one, remembered: PrintChoice, showsPanel: Bool = true,
-               positions: [URL: CropPosition] = [:], compensatesEnlargement: Bool = true, withBorder: Bool = false,
+               positions: [URL: CropPosition] = [:], withBorder: Bool = false,
                in window: NSWindow?) async -> Outcome {
         let sheets = stride(from: 0, to: files.count, by: layout.rawValue).map {
             files[$0..<min($0 + layout.rawValue, files.count)].map { Optional($0) }
         }
         return await print(sheets: sheets, fit: fit, layout: layout, remembered: remembered, withBorder: withBorder, showsPanel: showsPanel,
-                           positions: positions, compensatesEnlargement: compensatesEnlargement, in: window)
+                           positions: positions, in: window)
     }
 
     /// Prints the sheets given place by place (nil: an empty place); sheets with no photo are skipped.
@@ -683,11 +724,11 @@ final class PrintService {
     /// when absent). `withBorder`: on the Postcard with a border (AppSettings.printsWithBorder).
     func print(sheets: [[URL?]], fit: PrintFit, layout: SheetLayout, remembered: PrintChoice, withBorder: Bool = false, showsPanel: Bool = true,
                positions: [URL: CropPosition] = [:], decorations: [SheetDecoration] = [],
-               compensatesEnlargement: Bool = true, in window: NSWindow?) async -> Outcome {
+               in window: NSWindow?) async -> Outcome {
         let decorated = sheets.indices.map { (places: sheets[$0], decoration: $0 < decorations.count ? decorations[$0] : SheetDecoration()) }
         return await print(contents: decorated.filter { $0.places.contains { $0 != nil } }.map { SheetContent.photos($0.places, $0.decoration) },
                     fit: fit, layout: layout, remembered: remembered, withBorder: withBorder, showsPanel: showsPanel, positions: positions,
-                    compensatesEnlargement: compensatesEnlargement, in: window)
+                    in: window)
     }
 
     /// Prints sheets already made (rasters stored by PrintRecordStore), one after the other; each
@@ -697,14 +738,15 @@ final class PrintService {
                in window: NSWindow?) async -> Outcome {
         await print(contents: sheets.map { SheetContent.stored($0) },
                     fit: .fit, layout: .one, remembered: remembered, withBorder: false, showsPanel: showsPanel, positions: [:],
-                    compensatesEnlargement: false, in: window)
+                    in: window)
     }
 
     private func print(contents: [SheetContent], fit: PrintFit, layout: SheetLayout, remembered: PrintChoice, withBorder: Bool, showsPanel: Bool,
-                       positions: [URL: CropPosition], compensatesEnlargement: Bool, in window: NSWindow?) async -> Outcome {
+                       positions: [URL: CropPosition], in window: NSWindow?) async -> Outcome {
         var sent: [SentSheet] = []
         var bordered: Bool?
-        for (index, content) in contents.enumerated() {
+        var asks = showsPanel
+        for content in contents {
             // The paper is proposed at the start, and again only where the queue goes on with sheets
             // made for the other Postcard: a paper chosen in the dialog holds for the sheets after it.
             var contentHasBorder = withBorder
@@ -722,29 +764,36 @@ final class PrintService {
                     group = places.compactMap { $0 }
                     fallbackTitle = Self.jobTitle(for: group)
                     operation = try Self.makeOperation(places: places, layout: layout, fit: fit, printInfo: printInfo,
-                                                       showsPanel: showsPanel && index == 0,
+                                                       showsPanel: asks,
                                                        position: group.first.flatMap { positions[$0] } ?? .centre,
-                                                       decoration: decoration, compensatesEnlargement: compensatesEnlargement,
-                                                       withBorder: contentHasBorder)
+                                                       decoration: decoration, withBorder: contentHasBorder)
                 case .stored(let sheet):
                     group = []
                     fallbackTitle = sheet.title
                     guard let bitmap = PrintRecordStore.read(sheet.file) else { throw PrintRecordStore.StoreError.missingSheet(sheet.title) }
                     operation = try Self.makeOperation(stored: bitmap, title: sheet.title, printInfo: printInfo,
-                                                       showsPanel: showsPanel && index == 0, withBorder: contentHasBorder)
+                                                       showsPanel: asks, withBorder: contentHasBorder)
                 }
             } catch {
                 return .failed(error, sent: sent)
             }
             let start = Date()
-            let succeeded = await run(operation, in: window)
+            let result: RunResult
+            do {
+                result = try await run(operation, in: window)
+            } catch {
+                return .failed(error, sent: sent)
+            }
             let view = operation.view as? PrintImageView
             if let error = view?.rasterError {
                 return .failed(PrintError.raster(group.first ?? URL(fileURLWithPath: fallbackTitle), error), sent: sent)
             }
-            guard succeeded else { return .cancelled(sent: sent) }
+            guard result != .cancelled else { return .cancelled(sent: sent) }
             printInfo = operation.printInfo
             Self.removeMargins(printInfo)
+            let isPDF = printInfo.jobDisposition != .spool
+            Self.sendToPrinter(printInfo)
+            asks = showsPanel && isPDF
             let choice = PrinterSetup.choice(in: operation.printInfo)
             sent.append(SentSheet(file: group.first ?? URL(fileURLWithPath: fallbackTitle), files: group,
                                   title: operation.jobTitle ?? fallbackTitle,
@@ -752,9 +801,23 @@ final class PrintService {
                                   raster: view?.raster?.bitmap, area: view?.raster?.area,
                                   paperScalingWasOn: view?.paperScalingWasOn ?? false,
                                   withBorder: PrinterSetup.keepsBorder(asked: contentHasBorder, paper: choice.paper),
-                                  copies: Self.copies(in: operation.printInfo)))
+                                  copies: Self.copies(in: operation.printInfo), job: result.job, isPDF: isPDF))
         }
         return .sent(sent)
+    }
+
+    /// The next sheet goes to the printer, also after one saved as a PDF: it would silently take the place
+    /// of that file.
+    static func sendToPrinter(_ info: NSPrintInfo) {
+        info.jobDisposition = .spool
+        info.dictionary().removeObject(forKey: NSPrintInfo.AttributeKey.jobSavingURL)
+    }
+
+    /// Whether black and white was chosen in the print dialog (Color Mode, by its PPD name).
+    static func isGrayscale(_ info: NSPrintInfo) -> Bool {
+        var value: Unmanaged<CFTypeRef>?
+        guard PMPrintSettingsGetValue(OpaquePointer(info.pmPrintSettings()), "ColorModel" as CFString, &value) == noErr else { return false }
+        return (value?.takeUnretainedValue() as? String)?.lowercased() == "gray"
     }
 
     /// The copies of each sheet chosen in the print dialog.
@@ -764,7 +827,49 @@ final class PrintService {
         return max(1, Int(copies))
     }
 
-    private func run(_ operation: NSPrintOperation, in window: NSWindow?) async -> Bool {
+    /// Shows the print dialog when the operation asks for it, then sends the sheet: the borderless
+    /// Postcard of the SELPHY as its own raster (BorderlessJob), which a page of the print system cannot
+    /// carry; anything else (another paper or printer, a PDF) through the operation.
+    private func run(_ operation: NSPrintOperation, in window: NSWindow?) async throws -> RunResult {
+        if operation.showsPrintPanel {
+            guard await confirmSettings(of: operation, in: window) else { return .cancelled }
+            operation.showsPrintPanel = false
+        }
+        let info = operation.printInfo
+        if info.jobDisposition == .spool, let view = operation.view as? PrintImageView {
+            let choice = PrinterSetup.choice(in: info)
+            if PrinterSetup.isSELPHY(choice.printer), PrinterSetup.isPostcard(choice.paper) {
+                // Orientation and scaling chosen in the dialog would only move or resample the sheet.
+                Self.removeMargins(info)
+            }
+            view.setFrameSize(info.paperSize)
+            guard view.prepareRaster(for: info) else { return .cancelled }
+            if let raster = view.raster, raster.borderless != nil {
+                return .sent(job: try await BorderlessJob.send(raster.bitmap, title: operation.jobTitle ?? "", info: info))
+            }
+        }
+        return await runOperation(operation, in: window) ? .sent(job: nil) : .cancelled
+    }
+
+    private enum RunResult: Equatable {
+        case cancelled
+        /// Handed to the print system; the id of the job when it is known.
+        case sent(job: Int?)
+
+        var job: Int? { if case .sent(let job) = self { job } else { nil } }
+    }
+
+    /// The print dialog alone: what is chosen in it goes in the operation's print info. The operation
+    /// is the current one meanwhile, for the dialog's preview.
+    private func confirmSettings(of operation: NSPrintOperation, in window: NSWindow?) async -> Bool {
+        let info = operation.printInfo
+        NSPrintOperation.current = operation
+        defer { NSPrintOperation.current = nil }
+        guard let window else { return operation.printPanel.runModal(with: info) == NSApplication.ModalResponse.OK.rawValue }
+        return await operation.printPanel.beginSheet(using: info, on: window) == .printed
+    }
+
+    private func runOperation(_ operation: NSPrintOperation, in window: NSWindow?) async -> Bool {
         guard let window else { return operation.run() }
         return await withCheckedContinuation { continuation in
             let delegate = RunDelegate { success in continuation.resume(returning: success) }

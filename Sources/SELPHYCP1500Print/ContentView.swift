@@ -96,7 +96,7 @@ struct ContentView: View {
             _generatedCopies = State(initialValue: initialPhotos)
             _generatedSources = State(initialValue: initialPhotos)
             _generatedFolder = State(initialValue: first.deletingLastPathComponent())
-            _generatedSummary = State(initialValue: "Perceptual · BPC yes · PNG (lossless)")
+            _generatedSummary = State(initialValue: "Perceptual · BPC yes")
         }
     }
 
@@ -121,13 +121,12 @@ struct ContentView: View {
     struct CopySettings: Equatable {
         var intent: RenderingIntent
         var blackPointCompensation: Bool
-        var format: OutputFormat
         var profile: Data?
     }
 
     private var currentCopySettings: CopySettings {
         CopySettings(intent: settings.renderingIntent, blackPointCompensation: settings.blackPointCompensation,
-                     format: settings.outputFormat, profile: settings.profileBookmark)
+                     profile: settings.profileBookmark)
     }
 
     /// Whether the copies on hand were made with other settings than the current ones.
@@ -613,8 +612,7 @@ struct ContentView: View {
         return uids.contains { $0 != nil } ? uids : nil
     }
 
-    /// Sends the generated copies to the macOS print dialog (AirPrint is the only path for the
-    /// CP1500), keeps each sheet sent in the history, then follows them until they are printed.
+    /// Prints the generated copies after the macOS print dialog (PrintService), keeps each sheet sent in the history, then follows them until they are printed.
     private func printCopies() {
         guard !generatedCopies.isEmpty, !isPrinting, !isQueueing else { return }
         if !PrintAlerts.confirmNotice(settings: settings) { return }
@@ -651,7 +649,7 @@ struct ContentView: View {
             // Every sheet sent goes in the history, as the printer received it.
             var recorded: [PrintRecord.ID?] = []
             var historyProblem: String?
-            for sheet in outcome.sent {
+            for sheet in outcome.printed {
                 guard let records, let raster = sheet.raster, let area = sheet.area else { recorded.append(nil); continue }
                 do {
                     var made = record(title: sheet.title, files: sheet.files, printer: sheet.printer,
@@ -664,12 +662,17 @@ struct ContentView: View {
                 }
             }
             switch outcome {
-            case .sent(let sheets):
+            case .sent where outcome.printed.isEmpty:
+                statusMessage = PrintService.savedAsPDF
+                statusKind = .success
+            case .sent:
+                let sheets = outcome.printed
                 statusMessage = layout == .one
                     ? trn(sheets.count, one: "Sent 1 copy to the printer.", other: "Sent %d copies to the printer.")
                     : trn(sheets.count, one: "Sent 1 sheet to the printer.", other: "Sent %d sheets to the printer.")
                 statusKind = .success
-            case .cancelled(let sent):
+            case .cancelled:
+                let sent = outcome.printed
                 statusMessage = sent.isEmpty
                     ? tr("Printing cancelled.")
                     : trn(sent.count, one: "Printing cancelled after 1 copy.", other: "Printing cancelled after %d copies.")
@@ -686,7 +689,7 @@ struct ContentView: View {
                 if statusKind == .success { statusKind = .warning }
             }
             isPrinting = false
-            let sent = outcome.sent
+            let sent = outcome.printed
             if !sent.isEmpty { Task { await follow(sent, records: recorded, run: run) } }
         }
     }
@@ -801,7 +804,7 @@ struct ContentView: View {
 
     private func save(to folder: URL) {
         do {
-            let saved = try ExportService.save(copies: generatedCopies, to: folder)
+            let saved = try ExportService.save(copies: generatedCopies, to: folder, as: settings.outputFormat)
             savedFolder = folder
             statusMessage = trn(saved.count, one: "Saved 1 copy to %@. Originals and existing files were not modified.", other: "Saved %d copies to %@. Originals and existing files were not modified.", folder.lastPathComponent)
             statusKind = .success
@@ -1032,7 +1035,6 @@ struct ContentView: View {
             }
             let intent = settings.renderingIntent
             let bpc = settings.blackPointCompensation
-            let format = settings.outputFormat
             let copySettings = currentCopySettings
             isPreparing = true
             statusMessage = tr("Colour conversion in progress…")
@@ -1048,7 +1050,6 @@ struct ContentView: View {
                     printerProfileURL: profileURL,
                     intent: intent,
                     blackPointCompensation: bpc,
-                    outputFormat: format,
                     temporaryParent: parent,
                     progress: { done, total in batchProgress.update(completed: done, total: total) },
                     shouldCancel: { Task.isCancelled }
@@ -1073,7 +1074,7 @@ struct ContentView: View {
                     generatedWith = copySettings
                     generatedFolder = result.folder
                     savedFolder = nil
-                    generatedSummary = trf("%@ · BPC %@ · %@", intent.title, result.effectiveBlackPointCompensation ? tr("yes") : tr("no"), format.title)
+                    generatedSummary = trf("%@ · BPC %@", intent.title, result.effectiveBlackPointCompensation ? tr("yes") : tr("no"))
                     var message = trn(result.files.count, one: "Generated 1 temporary copy. It was not sent to the printer.", other: "Generated %d temporary copies. They were not sent to the printer.")
                     if !result.assumedSRGBSources.isEmpty {
                         message += trf(" No embedded profile (assumed sRGB): %@.", result.assumedSRGBSources.map(\.lastPathComponent).joined(separator: ", "))

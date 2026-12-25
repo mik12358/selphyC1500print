@@ -130,8 +130,7 @@ same Postcard.
 | Choose it for | photos as large as possible, up to the edge | a white frame around the photo |
 
 **Is a borderless photo cut?** Not by this method. To leave no white at the edges, the SELPHY prints
-an area a little larger than the paper, by about 2.8 mm at each side and 5.2 mm at the top and at the
-bottom. The app places your photo on the real paper and fills that extra strip by continuing its edges:
+an area a little larger than the paper, by about 3 mm at each side and 5 mm at the top and at the bottom. The app places your photo on the real paper and fills that extra strip by continuing its edges:
 what falls outside is the strip, not the photo. The paper can still shift by up to about 1 mm from
 one print to the next.
 
@@ -161,9 +160,8 @@ shift measured on the scanned prints. The method is in
 - **Printer and paper**: keep the **Canon SELPHY CP1500** and the **Postcard (100 × 148 mm)** that
   the app proposes, borderless or with a border as you chose in the inspector. Choose it there and
   not in the dialog: the print dialog of macOS 27 does not show the paper chosen.
-- **The preview in the dialog** shows a borderless sheet as it is sent, before the enlargement: its
-  white borders look wider than they will be on paper. The *Postcard layout* view of the app shows
-  the sheet as it comes out.
+- **The preview in the dialog** shows the sheet on the paper, as it will come out. For a borderless
+  sheet the app then takes from the dialog the printer, the paper, the copies and black and white.
 - **Paper Handling > Scale to fit paper size: off.** This is what made a sheet of four photos
   come out enlarged by 5% and off-centre in 1.2.5. The app turns it off before every print; if it
   is turned on in the dialog, the app turns it off again when printing begins and warns in the

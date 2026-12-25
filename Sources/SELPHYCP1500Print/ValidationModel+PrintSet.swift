@@ -22,7 +22,7 @@ extension ValidationModel {
         try ValidationChart.standard.writePNG(to: chartURL)
         func corrected(_ source: URL, intent: RenderingIntent) throws -> URL {
             let result = try ColorCorrectionService.prepareCopies(
-                from: [source], printerProfileURL: profileURL, intent: intent, blackPointCompensation: false, outputFormat: .png)
+                from: [source], printerProfileURL: profileURL, intent: intent, blackPointCompensation: false)
             guard let file = result.files.first else { throw ColorCorrectionService.CorrectionError.imageEncoding(source) }
             return file
         }

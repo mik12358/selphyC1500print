@@ -42,7 +42,7 @@ drawn at random and kept in the key. Both halves come out of the same ribbon pan
 paper, so only the correction differs, and they are judged side by side. 5 sheets. Total 10. The
 original half is the original converted to sRGB, as printing the original file does; the
 corrected half is the corrected copy unchanged. The sheet is the borderless Postcard in printer
-dots (1181 x 1748), so the app and macOS do not scale it (the printer enlarges it, see *Native raster*: both halves alike). The app includes a set made for this (`Packaging/TestPhotos`, sources and licences in its `CREDITS.md`):
+dots (1181 x 1748), so the app and macOS do not scale it (nor does the printer: see *Native raster*). The app includes a set made for this (`Packaging/TestPhotos`, sources and licences in its `CREDITS.md`):
 
 | Picture | What it shows on the print |
 |---|---|
@@ -76,9 +76,9 @@ The pattern's neutral ramp, wedge and shadow steps settle the open question on n
    attributes, December 2026): 300 dpi only, 8-bit sRGB raster (URF / PWG) or JPEG, Postcard
    100 x 148 mm with a border (2.5 mm sides, 3.7 mm top and bottom) or borderless; the borderless
    Postcard is **1181 x 1748** dots, the chart's size. The app sends the chart dot for dot (PrintRaster),
-   but the printer enlarges every borderless sheet by about 7% and cuts off what goes past the paper
-   (measured on 2026-12-24). The validation sheets are sent as they are, without the app's
-   compensation: the analysis finds the chart by its corner marks, so its size does not matter;
+   and since the version after 2.0.1 places it in the printer's own print area of 1248 x 1872 dots, which
+   the SELPHY does not enlarge; before, it enlarged every borderless sheet by about 7% (measured on
+   2026-12-24). The analysis finds the chart by its corner marks, so sheets of both kinds can be measured;
    from another application, do not let macOS/AirPrint rescale, and record it if it must.
 4. **Files from the app** (release 0.0.1 or later): load the chart and the photographs, output
    PNG, generate and save the corrected copies: once with Perceptual (V1) and once with

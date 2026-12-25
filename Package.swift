@@ -33,7 +33,7 @@ let package = Package(
             path: "Sources/SELPHYColorCore",
             publicHeadersPath: "include"
         ),
-        // Read-only state of the printer queue and of the user's jobs (CUPS, macOS only).
+        // The printer queue (CUPS, macOS only): its state, the user's jobs, a JPEG sent as it is.
         .target(
             name: "CPrintQueue",
             path: "Sources/CPrintQueue",

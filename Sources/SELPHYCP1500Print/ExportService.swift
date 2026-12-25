@@ -1,10 +1,13 @@
 import Foundation
+import ImageIO
+import UniformTypeIdentifiers
 
 /// Saves corrected copies to a folder chosen by the user.
 ///
 /// The generated copies live in a temporary folder that is cleaned after 24 hours. Saving copies
 /// them to a place that is never cleaned. It only ever adds files: an existing file is never
-/// overwritten or removed, and the source photos are never touched.
+/// overwritten or removed, and the source photos are never touched. The copies are PNG, which is what
+/// is printed: the format chosen by the user is only that of the files saved.
 enum ExportService {
     enum ExportError: LocalizedError {
         case notAFolder(URL)
@@ -31,9 +34,12 @@ enum ExportService {
         return candidate
     }
 
-    /// Copies `copies` into `folder` and returns the new files. If one copy fails, the copies made
+    /// Quality of the copies saved as JPEG.
+    static let jpegQuality = 0.98
+
+    /// Copies `copies` into `folder`, as JPEG if asked for, and returns the new files. If one copy fails, the copies made
     /// by this call are removed again (they are ours) and the error is thrown.
-    static func save(copies: [URL], to folder: URL) throws -> [URL] {
+    static func save(copies: [URL], to folder: URL, as format: OutputFormat = .png) throws -> [URL] {
         let hasAccess = folder.startAccessingSecurityScopedResource()
         defer {
             if hasAccess { folder.stopAccessingSecurityScopedResource() }
@@ -48,10 +54,10 @@ enum ExportService {
             let target = uniqueURL(
                 in: folder,
                 baseName: copy.deletingPathExtension().lastPathComponent,
-                pathExtension: copy.pathExtension
+                pathExtension: format == .jpeg ? format.fileExtension : copy.pathExtension
             )
             do {
-                try FileManager.default.copyItem(at: copy, to: target)
+                if format == .jpeg { try writeJPEG(of: copy, to: target) } else { try FileManager.default.copyItem(at: copy, to: target) }
                 saved.append(target)
             } catch {
                 for created in saved { try? FileManager.default.removeItem(at: created) }
@@ -59,5 +65,18 @@ enum ExportService {
             }
         }
         return saved
+    }
+
+    /// The same picture as a JPEG, with its colour tag and resolution. A file not finished does not stay.
+    private static func writeJPEG(of copy: URL, to target: URL) throws {
+        guard let source = CGImageSourceCreateWithURL(copy as CFURL, nil), CGImageSourceGetCount(source) > 0,
+              let destination = CGImageDestinationCreateWithURL(target as CFURL, UTType.jpeg.identifier as CFString, 1, nil) else {
+            throw ColorCorrectionService.CorrectionError.imageEncoding(target)
+        }
+        CGImageDestinationAddImageFromSource(destination, source, 0, [kCGImageDestinationLossyCompressionQuality: jpegQuality] as CFDictionary)
+        guard CGImageDestinationFinalize(destination) else {
+            try? FileManager.default.removeItem(at: target)
+            throw ColorCorrectionService.CorrectionError.imageEncoding(target)
+        }
     }
 }

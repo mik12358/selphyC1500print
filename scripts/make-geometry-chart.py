@@ -4,8 +4,8 @@
     python3 scripts/make-geometry-chart.py geometry-chart.png
     python3 scripts/make-geometry-chart.py --border geometry-chart-border.png
 
-1181 x 1748 dots (100 x 148 mm at 300 dpi), so an app without BorderlessEnlargement (1.4.0) sends
-it dot for dot on the borderless Postcard; with --border 1121 x 1660 dots, the printable area of
+1181 x 1748 dots (100 x 148 mm at 300 dpi), so the app prints it dot for dot on the borderless
+Postcard (2.0.0 and 2.0.1 did not: they made up for the printer's enlargement); with --border 1121 x 1660 dots, the printable area of
 the Postcard with a border, sent dot for dot on that paper. Print it as one photo per sheet, whole,
 without a frame. Needs pillow and numpy. On the print, with a ruler or on a scan of the whole sheet:
 - between the crosses: 80 mm across (three times) and 120 mm along (three times) in the file, 75

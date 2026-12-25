@@ -57,6 +57,44 @@ int selphy_queue_status(const char *name, selphy_queue_info *out) {
     return 1;
 }
 
+int selphy_queue_print_jpeg(const char *name, const void *data, size_t length, const char *title, const char *paper,
+                            int copies, int grayscale, char *problem, size_t problem_size) {
+    copy_text(problem, problem_size, "");
+    if (!name || !data || length == 0 || !paper) return -1;
+    cups_dest_t *dests = NULL;
+    int count = cupsGetDests2(CUPS_HTTP_DEFAULT, &dests);
+    cups_dest_t *dest = find_dest(dests, count, name);
+    int job = 0;
+    if (dest) {
+        char number[16];
+        snprintf(number, sizeof number, "%d", copies > 0 ? copies : 1);
+        cups_option_t *options = NULL;
+        int given = cupsAddOption("PageSize", paper, 0, &options);
+        given = cupsAddOption("MediaType", "photographic", given, &options);
+        given = cupsAddOption("copies", number, given, &options);
+        if (grayscale) given = cupsAddOption("ColorModel", "Gray", given, &options);
+        /* A JPEG past the paper covers it: with the borderless paper that is what the printer does by itself
+           ("auto"), and all it does when the queue does not pass this on. */
+        given = cupsAddOption("print-scaling", "fill", given, &options);
+        const char *shown = title && *title ? title : "SELPHY";
+        job = cupsCreateJob(CUPS_HTTP_DEFAULT, dest->name, shown, given, options);
+        if (job > 0) {
+            int sent = cupsStartDocument(CUPS_HTTP_DEFAULT, dest->name, job, shown, CUPS_FORMAT_JPEG, 1) == HTTP_STATUS_CONTINUE
+                && cupsWriteRequestData(CUPS_HTTP_DEFAULT, data, length) == HTTP_STATUS_CONTINUE;
+            /* Finished in any case: it closes the request. */
+            if (cupsFinishDocument(CUPS_HTTP_DEFAULT, dest->name) != IPP_STATUS_OK || !sent) {
+                copy_text(problem, problem_size, cupsLastErrorString());
+                cupsCancelJob2(CUPS_HTTP_DEFAULT, dest->name, job, 0);
+                job = -1;
+            }
+        }
+        cupsFreeOptions(given, options);
+    }
+    if (job <= 0 && problem_size > 0 && !problem[0]) copy_text(problem, problem_size, cupsLastErrorString());
+    cupsFreeDests(count, dests);
+    return job > 0 ? job : -1;
+}
+
 static int queue_jobs(const char *queue, selphy_job_info *out, int max, int which) {
     if (!queue || !out || max <= 0) return -1;
     cups_job_t *jobs = NULL;
