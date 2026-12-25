@@ -1,5 +1,4 @@
-import CoreGraphics
-import Foundation
+import AppKit
 import ImageIO
 import UniformTypeIdentifiers
 
@@ -69,6 +68,25 @@ struct BorderlessRaster: Equatable, Sendable {
         var raster = PrintRaster.Bitmap(white: width, height)
         raster.paste(printed, x: left - 38, y: top - 59)
         return raster
+    }
+}
+
+/// Sends a borderless sheet to the SELPHY.
+///
+/// The printer enlarges a page of the print system, and takes a JPEG of its own raster's size as it is
+/// (BorderlessRaster). The JPEG goes through the printer's queue, which hands it to an AirPrint printer
+/// byte for byte (its PPD has a pass-through for JPEG) with the paper, no margins and the copies: the
+/// same request the owner tried on paper on 2026-12-25. The queue waits for the printer, reports its
+/// problems and can be paused, as for any other job.
+@MainActor
+enum BorderlessJob {
+    /// Returns the id of the job. Of what was chosen in the print dialog it takes the printer and the copies.
+    static func send(_ raster: PrintRaster.Bitmap, title: String, info: NSPrintInfo) async throws -> Int {
+        let printer = info.printer.name, copies = PrintService.copies(in: info)
+        return try await Task.detached(priority: .userInitiated) {
+            try PrintQueue.send(jpeg: try PrintRaster.jpeg(from: raster), title: title, to: printer,
+                                paper: PrinterSetup.borderlessPostcard, copies: copies)
+        }.value
     }
 }
 

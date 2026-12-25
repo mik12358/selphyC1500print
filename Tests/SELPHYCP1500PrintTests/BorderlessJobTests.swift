@@ -1,0 +1,150 @@
+import AppKit
+import XCTest
+@testable import SELPHYCP1500Print
+
+/// What reaches the printer. The CI sets up a queue with the SELPHY's own PPD and a stand-in for the
+/// printer at its other end (scripts/fake-selphy.py), which keeps every request and document: here the
+/// borderless sheets are printed as the app prints them, through macOS's print system, and what arrives
+/// is compared with the job the owner printed and measured on paper (2026-12-25, dot for dot).
+@MainActor
+final class BorderlessJobTests: XCTestCase {
+    private var folder = URL(fileURLWithPath: "/")
+    private var printer = ""
+    private var received = URL(fileURLWithPath: "/")
+    private let borderless = BorderlessRaster.postcard
+
+    override func setUp() async throws {
+        guard let path = ProcessInfo.processInfo.environment["SELPHY_TEST_PRINTED"] else {
+            throw XCTSkip("no stand-in for the SELPHY (the CI sets it up)")
+        }
+        let name = try XCTUnwrap(NSPrinter.printerNames.first(where: PrinterSetup.isSELPHY), "the CI should have set up a SELPHY print queue")
+        printer = name
+        received = URL(fileURLWithPath: path, isDirectory: true)
+        folder = FileManager.default.temporaryDirectory.appendingPathComponent("selphy-job-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    }
+
+    override func tearDown() async throws {
+        if folder.path != "/" { try? FileManager.default.removeItem(at: folder) }
+    }
+
+    /// The job tried on paper: the attributes that say what the printer does with the picture.
+    private static let triedOnPaper: NSDictionary = [
+        "media-size": ["x-dimension": 10000, "y-dimension": 14800],
+        "media-top-margin": 0, "media-bottom-margin": 0, "media-left-margin": 0, "media-right-margin": 0,
+        "media-type": "photographic"
+    ]
+
+    /// A photo of noise, with a name of its own (the job's title).
+    private func photo(width: Int, height: Int, seed: UInt64) throws -> URL {
+        var random = SeededRandom(seed)
+        var pixels = [UInt8](repeating: 255, count: width * height * 4)
+        for i in pixels.indices where i % 4 != 3 { pixels[i] = UInt8(truncatingIfNeeded: random.next()) }
+        let url = folder.appendingPathComponent("\(UUID().uuidString).png")
+        try PrintRecordStore.write(PrintRaster.Bitmap(width: width, height: height, pixels: pixels), to: url)
+        return url
+    }
+
+    /// The request and the document the printer received for the job titled `title`.
+    private func arrived(_ title: String) async throws -> (request: [String: Any], document: Data) {
+        for _ in 0..<240 {
+            for file in (try? FileManager.default.contentsOfDirectory(at: received, includingPropertiesForKeys: nil)) ?? []
+            where file.pathExtension == "json" {
+                guard let request = try JSONSerialization.jsonObject(with: Data(contentsOf: file)) as? [String: Any],
+                      let job = request["job"] as? [String: Any], let operation = job["operation"] as? [String: Any],
+                      operation["job-name"] as? String == title else { continue }
+                return (request, try Data(contentsOf: file.deletingPathExtension().appendingPathExtension("bin")))
+            }
+            try await Task.sleep(for: .milliseconds(250))
+        }
+        throw XCTestError(.timeoutWhileWaiting)
+    }
+
+    private func assertAsTriedOnPaper(_ sheet: PrintService.SentSheet, copies: Int = 1, _ what: String,
+                                      file: StaticString = #filePath, line: UInt = #line) async throws {
+        let raster = try XCTUnwrap(sheet.raster, file: file, line: line)
+        XCTAssertTrue(borderless.isRaster(raster), what, file: file, line: line)
+        XCTAssertEqual(sheet.area, borderless.area, what, file: file, line: line)
+        XCTAssertNotNil(sheet.job, what, file: file, line: line)
+        let (request, document) = try await arrived(sheet.title)
+        // The document is the app's own JPEG, byte for byte: nothing on the way made it again.
+        XCTAssertEqual(document, try PrintRaster.jpeg(from: raster), what, file: file, line: line)
+        XCTAssertEqual(JPEGFormat(document), .triedOnPaper, what, file: file, line: line)
+        let job = try XCTUnwrap((request["job"] as? [String: Any])?["job"] as? [String: Any], file: file, line: line)
+        XCTAssertEqual(job["media-col"] as? NSDictionary, Self.triedOnPaper, what, file: file, line: line)
+        XCTAssertEqual(job["copies"] as? Int ?? 1, copies, what, file: file, line: line)
+        // Not passed on by the queue: the printer's own choice, which covers a paper without margins.
+        XCTAssertTrue(["fill", nil].contains(job["print-scaling"] as? String), what, file: file, line: line)
+        let documentAttributes = (request["document"] as? [String: Any])?["operation"] as? [String: Any]
+        XCTAssertEqual(documentAttributes?["document-format"] as? String, "image/jpeg", what, file: file, line: line)
+        diagnostic("Format check (\(what)): \(job)")
+    }
+
+    private var remembered: PrintChoice { PrintChoice(printer: printer, paper: "") }
+
+    func testEveryKindOfBorderlessSheetArrivesAsTheOneTriedOnPaper() async throws {
+        let service = PrintService()
+        let photos = try (0..<4).map { try photo(width: 600, height: 400 + 10 * $0, seed: UInt64($0)) }
+        let whole = try photo(width: PrintRaster.postcardWidth, height: PrintRaster.postcardHeight, seed: 9)
+        var sheets: [(String, PrintService.Outcome)] = []
+        sheets.append(("one photo, fitted", await service.print(files: [whole], fit: .fit, remembered: remembered, showsPanel: false, in: nil)))
+        sheets.append(("one photo, filled", await service.print(files: [photos[0]], fit: .fill, remembered: remembered, showsPanel: false, in: nil)))
+        for layout in [SheetLayout.two, .four] {
+            // The first photo gives the sheet its title: a different one each time.
+            let places = Array(photos[(layout == .two ? 1 : 0)...].prefix(layout.rawValue))
+            sheets.append(("\(layout.rawValue) photos", await service.print(files: places, fit: .fit, layout: layout, remembered: remembered,
+                                                                         showsPanel: false, in: nil)))
+        }
+        sheets.append(("a frame", await service.print(sheets: [[photos[2]]], fit: .fit, layout: .one, remembered: remembered, showsPanel: false,
+                                                     decorations: [SheetDecoration(style: .polaroid)], in: nil)))
+        for (what, outcome) in sheets {
+            guard case .sent(let sent) = outcome, let sheet = sent.first else { XCTFail("\(what): \(outcome)"); continue }
+            try await assertAsTriedOnPaper(sheet, what)
+        }
+        // On the paper, dot for dot, the photo itself.
+        let first = try XCTUnwrap(sheets[0].1.sent.first?.raster), source = try XCTUnwrap(PrintRecordStore.read(whole))
+        XCTAssertTrue(borderless.onPaper(first) == source)
+    }
+
+    /// The print queue and *Print again*, also of a sheet kept by a version up to 2.0.1.
+    func testSheetsPrintedAgainArriveTheSameWay() async throws {
+        let service = PrintService()
+        let target = service.sheetTarget(remembered: remembered)
+        XCTAssertEqual(target.area, borderless.area)
+        let photo = try photo(width: 500, height: 700, seed: 3)
+        let queued = try await PrintService.prepareSheet([photo], fit: .fill, layout: .one, position: .centre, decoration: SheetDecoration(), target: target)
+        let made = try XCTUnwrap(queued)
+        let new = folder.appendingPathComponent("new.png"), old = folder.appendingPathComponent("old.png")
+        try PrintRecordStore.write(made.raster, to: new)
+        try PrintRecordStore.write(PrintRaster.Bitmap(white: PrintRaster.postcardWidth, PrintRaster.postcardHeight), to: old)
+        let titles = [UUID().uuidString, UUID().uuidString]
+        let outcome = await service.print(stored: [.init(file: new, title: titles[0]), .init(file: old, title: titles[1])],
+                                          remembered: remembered, showsPanel: false, in: nil)
+        guard case .sent(let sent) = outcome else { return XCTFail("\(outcome)") }
+        XCTAssertEqual(sent.map(\.title), titles)
+        XCTAssertTrue(sent[0].raster == made.raster, "the same dots")
+        try await assertAsTriedOnPaper(sent[0], "from the queue")
+        try await assertAsTriedOnPaper(sent[1], "kept by an earlier version")
+        let followed = await PrintMonitor.follow(sent[0], every: .milliseconds(300)) { _ in }
+        XCTAssertEqual(followed, .completed, "followed by the id of its job")
+    }
+
+    func testTheCopiesChosenAreAskedOfThePrinter() async throws {
+        let info = PrintService.defaultPrintInfo()
+        PrinterSetup.apply(remembered, to: info)
+        XCTAssertEqual(PMSetCopies(OpaquePointer(info.pmPrintSettings()), 3, false), noErr)
+        info.updateFromPMPrintSettings()
+        let title = UUID().uuidString
+        _ = try await BorderlessJob.send(borderless.withBleed(PrintRaster.Bitmap(white: PrintRaster.postcardWidth, PrintRaster.postcardHeight)),
+                                         title: title, info: info)
+        let (request, _) = try await arrived(title)
+        XCTAssertEqual(((request["job"] as? [String: Any])?["job"] as? [String: Any])?["copies"] as? Int, 3)
+    }
+
+    /// A queue that is not there: an error with a reason, and nothing sent another way.
+    func testAMissingQueueIsAnError() {
+        XCTAssertThrowsError(try PrintQueue.send(jpeg: Data([0xFF, 0xD8]), title: "a", to: "no such printer", paper: "Postcard.Fullbleed", copies: 1)) {
+            guard case PrintService.PrintError.notSent = $0 else { return XCTFail("\($0)") }
+        }
+    }
+}

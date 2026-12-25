@@ -2,8 +2,8 @@ import CPrintQueue
 import Foundation
 
 /// The state of a printer queue and of the user's print jobs, read from the local print system
-/// (CUPS). Read-only. When the print system cannot be asked (nil results), printing still works:
-/// only the checks before and after sending are skipped.
+/// (CUPS), and the way to it for a borderless sheet (`BorderlessJob`). When the print system cannot be
+/// asked (nil results), printing still works: only the checks before and after sending are skipped.
 enum PrintQueue {
     struct Status: Equatable, Sendable {
         enum State: Equatable, Sendable { case idle, processing, stopped, unknown }
@@ -54,6 +54,18 @@ enum PrintQueue {
                       accepting: info.accepting < 0 ? nil : info.accepting == 1,
                       reasons: reasons(text(info.reasons)), makeAndModel: text(info.make_and_model),
                       markers: markers(names: text(info.marker_names), levels: text(info.marker_levels)))
+    }
+
+    /// Sends a JPEG to a printer's queue as it is, for `paper` (a PPD name); returns the id of its job.
+    static func send(jpeg: Data, title: String, to printer: String, paper: String, copies: Int) throws -> Int {
+        var problem = [CChar](repeating: 0, count: 512)
+        let job = jpeg.withUnsafeBytes {
+            selphy_queue_print_jpeg(printer, $0.baseAddress, $0.count, title, paper, Int32(clamping: copies), &problem, problem.count)
+        }
+        guard job > 0 else {
+            throw PrintService.PrintError.notSent(String(decoding: problem.prefix { $0 != 0 }.map(UInt8.init(bitPattern:)), as: UTF8.self))
+        }
+        return Int(job)
     }
 
     /// The user's jobs on a queue, newest first; nil when the print system could not be asked.

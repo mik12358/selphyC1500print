@@ -1,8 +1,10 @@
 #ifndef SELPHY_PRINT_QUEUE_H
 #define SELPHY_PRINT_QUEUE_H
 
-/* Read-only access to the local print system (CUPS) for the state of a printer queue and of the
-   user's own jobs. Nothing here prints, changes a queue or cancels a job. */
+/* Access to the local print system (CUPS): the state of a printer queue and of the user's own jobs,
+   and one JPEG sent to a queue as it is. Nothing here changes a queue or cancels another job. */
+
+#include <stddef.h>
 
 #ifdef __cplusplus
 extern "C" {
@@ -44,6 +46,12 @@ int selphy_queue_jobs(const char *queue, selphy_job_info *out, int max);
 /* The same, only the jobs not finished yet (pending, held, processing, stopped): a short list,
    for following a sheet while it prints. */
 int selphy_queue_active_jobs(const char *queue, selphy_job_info *out, int max);
+
+/* Sends a JPEG to the queue named `name` (queue name or display name) for `paper` (a PPD name): the
+   queue of an AirPrint printer hands it to the printer byte for byte. Returns the job's id, or -1
+   with the reason in `problem`. */
+int selphy_queue_print_jpeg(const char *name, const void *data, size_t length, const char *title, const char *paper,
+                            int copies, char *problem, size_t problem_size);
 
 #ifdef __cplusplus
 }

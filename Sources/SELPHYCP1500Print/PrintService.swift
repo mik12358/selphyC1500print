@@ -418,6 +418,8 @@ final class PrintService {
         var withBorder = false
         /// The copies asked for in the print dialog: each takes its paper and ink.
         var copies = 1
+        /// The id of its job, when it is known (BorderlessJob).
+        var job: Int? = nil
     }
 
     /// What goes on one sheet: photos place by place (nil: an empty place), or a sheet already
@@ -751,9 +753,9 @@ final class PrintService {
                 return .failed(error, sent: sent)
             }
             let start = Date()
-            let succeeded: Bool
+            let result: RunResult
             do {
-                succeeded = try await run(operation, in: window)
+                result = try await run(operation, in: window)
             } catch {
                 return .failed(error, sent: sent)
             }
@@ -761,7 +763,7 @@ final class PrintService {
             if let error = view?.rasterError {
                 return .failed(PrintError.raster(group.first ?? URL(fileURLWithPath: fallbackTitle), error), sent: sent)
             }
-            guard succeeded else { return .cancelled(sent: sent) }
+            guard result != .cancelled else { return .cancelled(sent: sent) }
             printInfo = operation.printInfo
             Self.removeMargins(printInfo)
             let choice = PrinterSetup.choice(in: operation.printInfo)
@@ -771,7 +773,7 @@ final class PrintService {
                                   raster: view?.raster?.bitmap, area: view?.raster?.area,
                                   paperScalingWasOn: view?.paperScalingWasOn ?? false,
                                   withBorder: PrinterSetup.keepsBorder(asked: contentHasBorder, paper: choice.paper),
-                                  copies: Self.copies(in: operation.printInfo)))
+                                  copies: Self.copies(in: operation.printInfo), job: result.job))
         }
         return .sent(sent)
     }
@@ -786,22 +788,28 @@ final class PrintService {
     /// Shows the print dialog when the operation asks for it, then sends the sheet: the borderless
     /// Postcard of the SELPHY as its own raster (BorderlessJob), which a page of the print system cannot
     /// carry; anything else (another paper or printer, a PDF) through the operation.
-    private func run(_ operation: NSPrintOperation, in window: NSWindow?) async throws -> Bool {
+    private func run(_ operation: NSPrintOperation, in window: NSWindow?) async throws -> RunResult {
         if operation.showsPrintPanel {
-            guard await confirmSettings(of: operation, in: window) else { return false }
+            guard await confirmSettings(of: operation, in: window) else { return .cancelled }
             operation.showsPrintPanel = false
         }
         let info = operation.printInfo
         if info.jobDisposition == .spool, let view = operation.view as? PrintImageView {
             view.setFrameSize(info.paperSize)
-            guard view.prepareRaster(for: info) else { return false }
+            guard view.prepareRaster(for: info) else { return .cancelled }
             if let raster = view.raster, raster.borderless != nil {
-                Self.removeMargins(info)
-                try await BorderlessJob.send(raster.bitmap, title: operation.jobTitle ?? "", info: info)
-                return true
+                return .sent(job: try await BorderlessJob.send(raster.bitmap, title: operation.jobTitle ?? "", info: info))
             }
         }
-        return await runOperation(operation, in: window)
+        return await runOperation(operation, in: window) ? .sent(job: nil) : .cancelled
+    }
+
+    private enum RunResult: Equatable {
+        case cancelled
+        /// Handed to the print system; the id of the job when it is known.
+        case sent(job: Int?)
+
+        var job: Int? { if case .sent(let job) = self { job } else { nil } }
     }
 
     /// The print dialog alone: what is chosen in it goes in the operation's print info. The operation
