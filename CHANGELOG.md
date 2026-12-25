@@ -10,7 +10,7 @@ Borderless prints are no longer scaled by the printer: every dot of the sheet is
 - **Borderless Postcard, dot for dot.** The SELPHY used to enlarge a borderless sheet by about 7% to its
   own raster, and so resampled it: fine detail lost contrast. The app now makes the sheet at the size
   of that raster, 1248 x 1872 dots, and sends it as a JPEG through the printer's queue, which neither
-  macOS nor the printer scales. A test sheet sent this way (from Terminal, with the same job) and
+  macOS nor the printer scales. A test sheet sent this way (from Terminal) and
   scanned at 600 dpi came out at 79.9 x 120.5 mm for 80 x 120, with lines one dot wide even all over.
   It holds for every borderless sheet: one, two and four photos, frames, the print queue, sheets printed
   again and the validation sheets. The Postcard with a border was dot for dot already.

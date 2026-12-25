@@ -76,7 +76,8 @@ struct BorderlessRaster: Equatable, Sendable {
 /// The printer enlarges a page of the print system, and takes a JPEG of its own raster's size as it is
 /// (BorderlessRaster). The JPEG goes through the printer's queue, which hands it to an AirPrint printer
 /// byte for byte (its PPD has a pass-through for JPEG) with the paper, no margins and the copies: the
-/// same request the owner tried on paper on 2026-12-25. The queue waits for the printer, reports its
+/// request the owner tried on paper on 2026-12-25, but for print-scaling: that one asked for "fill", which
+/// macOS does not pass on, and the printer's own choice should be the same without margins. The queue waits for the printer, reports its
 /// problems and can be paused, as for any other job.
 @MainActor
 enum BorderlessJob {
