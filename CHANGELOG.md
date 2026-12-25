@@ -3,7 +3,9 @@
 Versioning: `0.0.x` pre-releases while verification is incomplete; `1.0.0` only once the
 checklist in `Documentation/RELEASE.md` is fully ticked.
 
-## [Unreleased]
+## [2.0.3] - 2026-12-25
+
+Fixes along the whole path from the photo to the print, and shorter, clearer texts in the five languages.
 
 ### Fixed
 - **Printing problems stay on screen.** The message of a print that stopped half way, of a paper other than the
