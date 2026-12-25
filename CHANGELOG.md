@@ -3,16 +3,17 @@
 Versioning: `0.0.x` pre-releases while verification is incomplete; `1.0.0` only once the
 checklist in `Documentation/RELEASE.md` is fully ticked.
 
-## [Unreleased]
-Borderless prints are no longer scaled by the printer: every dot of the sheet is a dot on the paper.
+## [2.0.2] - 2026-12-25
+Borderless sheets leave at the exact size the printer works at: the photo is resized only once, by the app.
 
 ### Changed
-- **Borderless Postcard, dot for dot.** The SELPHY used to enlarge a borderless sheet by about 7% to its
+- **Borderless Postcard at the printer's own size.** The SELPHY used to enlarge a borderless sheet by about 7% to its
   own raster, and so resampled it: fine detail lost contrast. The app now makes the sheet at the size
-  of that raster, 1248 x 1872 dots, and sends it as a JPEG through the printer's queue, which neither
-  macOS nor the printer scales. A test sheet sent this way (from Terminal) and
-  scanned at 600 dpi came out at 79.9 x 120.5 mm for 80 x 120, with lines one dot wide even all over.
-  It holds for every borderless sheet: one, two and four photos, frames, the print queue, sheets printed
+  of that raster, 1248 x 1872 dots, and sends it as a JPEG through the printer's queue, so that
+  there is nothing left to enlarge. The printer reproduces a sheet of that size dot for dot: a test
+  sheet sent from Terminal and scanned at 600 dpi came out at 79.9 x 120.5 mm for 80 x 120, with
+  lines one dot wide even all over.
+  Every borderless sheet is made this way: one, two and four photos, frames, the print queue, sheets printed
   again and the validation sheets. The Postcard with a border was dot for dot already.
 - The photo is not cropped for it: the sheet is laid out on the paper as before, and the dots past
   the paper (about 3 mm at the sides, 5 mm above and below) continue its edges.
@@ -30,8 +31,8 @@ Borderless prints are no longer scaled by the printer: every dot of the sheet is
 - A SELPHY given another name in System Settings is recognised by its model.
 
 ### Documentation
-- README, user guide, technical documents and website: the photo is resized once, by the app, and not
-  by the printer, borderless or with a border, with the test sheets that show it. The explanations of
+- README, user guide, technical documents and website: the photo is resized once, by the app,
+  to the size the printer works at, with the scanned test sheets. The explanations of
   the enlargement made up for in 2.0 are gone.
 
 ## [2.0.1] - 2026-12-25

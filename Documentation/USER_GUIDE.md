@@ -307,12 +307,12 @@ or *Fill*, its frame). The SELPHY prints 300 dots per inch: at 300 or more the p
 the printer prints; below it is enlarged and a little softer. Under 200 pixels per inch (enlarged
 more than 1.5 times) the inspector warns and the photo's row in the list says *Low resolution*.
 
-**The photo is resized once, by the app, and never again.** The SELPHY prints at 300 dpi only, so the
+**The photo is resized once, by the app.** The SELPHY prints at 300 dpi only, so the
 app makes each copy into the dots of its place on the paper, 1181 × 1748 for a whole borderless Postcard
 and 1112 × 1646 for the one with a border, placed on whole dots. It resamples a photo only when its size
 differs, and only once (with Lanczos in linear light); a landscape picture is turned a quarter turn
-without resampling. After that neither macOS nor the printer resizes it: printed test sheets, scanned,
-show even lines down to one dot wide borderless, and two dots wide with a border.
+without resampling. The sheet leaves at the exact size the printer works at: on scanned test sheets of these
+sizes the SELPHY reproduced it dot for dot, without resizing it.
 A photo is never stretched: *Fit the whole image* (default) leaves white margins where its
 proportions differ from the paper's; *Fill the paper* covers the sheet by cropping the edges.
 A 2:3 photo, as most cameras take them, is slightly longer than the paper: borderless, *Fit the whole
