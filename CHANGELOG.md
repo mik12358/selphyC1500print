@@ -3,6 +3,24 @@
 Versioning: `0.0.x` pre-releases while verification is incomplete; `1.0.0` only once the
 checklist in `Documentation/RELEASE.md` is fully ticked.
 
+## [Unreleased]
+Borderless prints are no longer scaled by the printer: every dot of the sheet is a dot on the paper.
+
+### Changed
+- **Borderless Postcard, dot for dot.** The SELPHY used to enlarge a borderless sheet by about 7% to its
+  own raster, and so resampled it: fine detail lost contrast. The app now makes the sheet at the size
+  of that raster, 1248 x 1872 dots, and sends it as a JPEG through the printer's queue, which neither
+  macOS nor the printer scales. A test sheet sent this way (from Terminal, with the same job) and
+  scanned at 600 dpi came out at 79.9 x 120.5 mm for 80 x 120, with lines one dot wide even all over.
+  It holds for every borderless sheet: one, two and four photos, frames, the print queue, sheets printed
+  again and the validation sheets. The Postcard with a border was dot for dot already.
+- The photo is not cropped for it: the sheet is laid out on the paper as before, and the dots past
+  the paper (about 3 mm at the sides, 5 mm above and below) continue its edges.
+- The corrected sheet goes through one JPEG at the best quality, with full colour for every dot. The
+  colours of this way of sending were not measured apart.
+- Sheets kept in the queue and history by earlier versions, made for the printer to enlarge, are
+  enlarged once by the app and come out at the same place and size.
+
 ## [2.0.1] - 2026-12-25
 Fixes only: a photo removed while the copies are being made no longer prints, every copy counts for the ink and paper, and the print queue and history are safer.
 

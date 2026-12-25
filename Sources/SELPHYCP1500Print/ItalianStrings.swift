@@ -825,6 +825,7 @@ enum ItalianStrings {
         "Place %d: empty": "Posto %d: vuoto",
         "Sheet %d": "Foglio %d",
         "The sheet has no photo.": "Il foglio non ha foto.",
+        "The print system did not take the sheet: %@": "Il sistema di stampa non ha accettato il foglio: %@",
         "empty": "vuoto",
         "%@ is an HDR image (PQ or HLG): it cannot be printed as it is. Export it as a standard (SDR) image first.": "%@ è un'immagine HDR (PQ o HLG): non si può stampare così com'è. Prima esportala come immagine standard (SDR).",
         "Add photos (JPEG, JPEG XL, HEIC, AVIF, WebP, PNG, TIFF) to see them as they will print.": "Aggiungi le foto (JPEG, JPEG XL, HEIC, AVIF, WebP, PNG, TIFF) per vederle come verranno stampate.",
@@ -1052,7 +1053,7 @@ enum ItalianStrings {
         "Use the frame of all photos": "Usa la cornice di tutte le foto",
         "Right-click to use the frame of all photos.": "Clic destro per usare la cornice di tutte le foto.",
         // 1.2 Edge border minimum
-        "At least 2 mm: the SELPHY prints borderless by enlarging the image past the paper and cutting off what overflows. The app makes up for the enlargement, but the cut varies by about 1 mm from print to print: a thinner border could vanish on one side and stay on the other.": "Almeno 2 mm: la SELPHY stampa senza bordi ingrandendo l'immagine oltre il foglio e tagliando ciò che sborda. L'app compensa l'ingrandimento, ma il taglio varia di circa 1 mm da una stampa all'altra: un bordo più sottile potrebbe sparire su un lato e restare sull'altro.",
+        "At least 2 mm: the SELPHY prints borderless a little past the paper, and the paper can lie up to about 1 mm to one side from print to print: a thinner border could vanish on one side and stay on the other.": "Almeno 2 mm: la SELPHY stampa senza bordi un po' oltre il foglio, e da una stampa all'altra il foglio può spostarsi fino a circa 1 mm: un bordo più sottile potrebbe sparire su un lato e restare sull'altro.",
         // 1.2 Correction by ΔE view
         "Correction by ΔE": "Correzione per ΔE",
         "The original photo, with the predicted print with correction in place of the pixels whose ΔE00 is above the slider: lower it to see where the print departs most, worst first.": "La foto originale, con la stampa prevista con correzione al posto dei pixel il cui ΔE00 supera il valore del cursore: abbassalo per vedere dove la stampa si allontana di più, partendo dai casi peggiori.",

@@ -82,7 +82,7 @@ final class PrintQueueModel {
         var refitted = false
         for (item, sheet) in zip(items, outcome.sent) {
             store.markSent(item.id, printer: sheet.printer, paper: sheet.paper, copies: sheet.copies, at: sheet.sentAt)
-            if let area = sheet.area, area != item.area { refitted = true }
+            if let area = sheet.area, !item.isMade(for: area) { refitted = true }
             followed.append((item.id, sheet))
         }
         reportOutcome(outcome, refitted: refitted)
@@ -110,7 +110,7 @@ final class PrintQueueModel {
         }
         do {
             let copy = try store.duplicate(id, as: .sent, printer: sheet.printer, paper: sheet.paper, copies: sheet.copies, at: sheet.sentAt)
-            reportOutcome(outcome, refitted: sheet.area.map { $0 != record.area } ?? false)
+            reportOutcome(outcome, refitted: sheet.area.map { !record.isMade(for: $0) } ?? false)
             follow([(copy.id, sheet)])
         } catch {
             report(error.localizedDescription, .error)
