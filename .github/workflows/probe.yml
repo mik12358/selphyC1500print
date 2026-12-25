@@ -13,4 +13,5 @@ jobs:
       contents: read
     steps:
       - uses: actions/checkout@v7
-      - run: probe/run.sh
+      - run: probe/run.sh strings
+      - run: probe/run.sh dialog
