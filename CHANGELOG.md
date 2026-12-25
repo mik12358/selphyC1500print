@@ -3,7 +3,8 @@
 Versioning: `0.0.x` pre-releases while verification is incomplete; `1.0.0` only once the
 checklist in `Documentation/RELEASE.md` is fully ticked.
 
-## [Unreleased]
+## [2.0.1] - 2026-12-25
+Fixes only: a photo removed while the copies are being made no longer prints, every copy counts for the ink and paper, and the print queue and history are safer.
 
 ### Fixed
 - A photo removed from the list while the corrected copies were being made was still printed with
