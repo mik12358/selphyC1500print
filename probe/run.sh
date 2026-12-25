@@ -1,6 +1,6 @@
 #!/bin/bash
 cd "$(dirname "$0")/.."
-annotate() { echo "::notice title=$1::$(cut -c1-600 | head -c 3900 | sed 's/%/%25/g' | awk '{printf "%s%%0A",$0}')"; }
+annotate() { echo "::notice title=$1::$(cut -c1-600 | head -c 3800 | sed 's/%/%25/g' | awk '{printf "%s%%0A",$0}')"; }
 if [ "$1" = strings ]; then
   b=/usr/libexec/cups/backend/ipp
   strings - $b | grep -iE "scaling|media|mandatory|fidelity|fit-to|InputSlot|job-creation" | sort -u | annotate "backend strings"
@@ -17,7 +17,7 @@ SELPHY_DIALOG_PROBE="$RUNNER_TEMP/shots" perl -e 'alarm 180; exec @ARGV' swift t
 grep -E "probe|error|passed|failed" "$RUNNER_TEMP/dialog.log" | annotate "dialog"
 cat "$RUNNER_TEMP"/received/*.json | grep -E "job-name|color-mode|copies|document-format" | annotate "received"
 find "$HOME" "$TMPDIR" -name "probe-*.pdf" -mmin -5 2>/dev/null | annotate "pdf files"
-for n in gray pdf print-left pdf-left; do
+for n in gray pdf print-left gray-left pdf-left; do
   f="$RUNNER_TEMP/shots/$n.png"; [ -s "$f" ] || { echo none | annotate "shot $n none"; continue; }
   sips -Z 800 -s format jpeg -s formatOptions 35 "$f" --out "$RUNNER_TEMP/$n.jpg" > /dev/null
   base64 -b 0 < "$RUNNER_TEMP/$n.jpg" | fold -w 3800 | { i=0; while read -r l || [ -n "$l" ]; do printf '::notice title=shot %s %02d::%s\n' $n $i "$l"; i=$((i+1)); done; }
