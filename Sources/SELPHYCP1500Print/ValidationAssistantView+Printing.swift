@@ -331,7 +331,7 @@ extension ValidationAssistantView {
                 }
             }
             HStack {
-                Button(model.reprintSelection.count == 1 ? tr("Print the selected sheet again")
+                Button(model.reprintSelection.count <= 1 ? tr("Print the selected sheet again")
                                                           : trf("Print the %d selected sheets again", model.reprintSelection.count)) {
                     model.printAgain(model.reprintSelection)
                 }
