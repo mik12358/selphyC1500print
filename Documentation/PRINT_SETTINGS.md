@@ -14,19 +14,20 @@ the owner's CP1500, and checked on real prints (track P in `ROADMAP.md`, 2026-12
 - Keep the **SELPHY** and the **Postcard** the app proposes. Borderless or with a border is chosen in
   the app's inspector (*Printing > Paper on the SELPHY*), not in the dialog, which does not show it.
 - Leave **scaling off** and every **colour adjustment** off: the app already sends the sheet at the
-  printer's 300 dpi, so macOS has nothing to rescale or convert.
+  printer's own dots, so neither macOS nor the printer has anything to rescale.
 - The dialog's preview of a borderless sheet shows wider white borders than the paper will have: the
   printer enlarges the sheet.
 
 ## Borderless and with a border
 | | Borderless (default) | With a border |
 |---|---|---|
-| Sheet sent | 1181 x 1748 dots | 1112 x 1646 dots |
-| What the SELPHY does | enlarges it by 6.9% across and 7.5% along, and cuts off what goes past the paper | nothing: a dot sent is a dot printed |
-| What the app does | makes the sheet smaller by as much | puts the sheet in the middle of the paper |
+| Sheet sent | 1248 x 1872 dots, the printer's print area | 1112 x 1646 dots |
+| Resizing by the SELPHY | none: a dot sent is a dot printed | none: a dot sent is a dot printed |
+| Outside the paper | a strip of about 2.8 mm at each side and 5.2 mm above and below, filled by continuing the edges | nothing |
 | On paper | the whole Postcard, 100 x 148 mm, within about 1 mm | about 94 x 139 mm, white 3 mm at the sides, 4 mm above and below |
 
-Based on test sheets printed on the owner's CP1500 and scanned on 2026-12-24. What is left to check on
+Based on test sheets printed on the owner's CP1500 and scanned on 2026-12-24 (with a border) and
+2026-12-25 (borderless). What is left to check on
 paper is in `ROADMAP.md` (*Next*).
 
 ## In the app

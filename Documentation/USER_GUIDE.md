@@ -276,13 +276,13 @@ Choose under **Printing > Paper on the SELPHY** in the inspector. The paper in t
 same; the **Postcard layout** view, the resolution and the queue follow the choice.
 
 - **Postcard (borderless)**, the default: the photo can reach the edge of the paper. To leave no
-  white, the SELPHY enlarges the sheet by about 7% and cuts off what goes past the paper: 3 to
-  3.5 mm at each side, 4.5 to 5.5 mm at the top and at the bottom. **The app makes up for it**: it
-  prepares the sheet smaller by as much, so that after the enlargement the borders, the crop and the
-  photos come out as the Postcard layout view shows them. The paper can still shift by about 1 mm
-  from one print to the next: keep nothing important right at the edge.
-- **Postcard (with border)**: the printer enlarges nothing and prints dot for dot, without
-  resizing the photo a second time. The sheet takes about 94 × 139 mm in the middle of the paper, so
+  white, the SELPHY prints an area a little larger than the paper: about 2.8 mm more at each side,
+  5.2 mm more at the top and at the bottom. The app sends the sheet at the exact size of that area, so
+  the printer has nothing to enlarge. Your photo is placed on the real paper, as the Postcard layout
+  view shows it, and the strip outside is filled by continuing the edges: the strip is lost, not the
+  photo. The paper can still shift by up to about 1 mm from one print to the next: keep nothing
+  important right at the edge.
+- **Postcard (with border)**: the sheet takes about 94 × 139 mm in the middle of the paper, so
   photos are about 6% smaller, with a white border of about 3 mm at the sides and 4 mm above and
   below. The border chosen for two or four photos is added to it.
 
@@ -303,11 +303,12 @@ or *Fill*, its frame). The SELPHY prints 300 dots per inch: at 300 or more the p
 the printer prints; below it is enlarged and a little softer. Under 200 pixels per inch (enlarged
 more than 1.5 times) the inspector warns and the photo's row in the list says *Low resolution*.
 
-The SELPHY prints at 300 dpi only, so the app makes each copy into the dots of the sheet, 1181 × 1748
-for the borderless Postcard and 1112 × 1646 for the one with a border, placed on whole dots. The app
-resamples a photo only when its size differs, and only once (with Lanczos in linear light); a
-landscape picture is turned a quarter turn without resampling. macOS then has nothing left to scale
-or convert.
+**The photo is resized once, by the app, and never again.** The SELPHY prints at 300 dpi only, so the
+app makes each copy into the dots of its place on the paper, 1181 × 1748 for a whole borderless Postcard
+and 1112 × 1646 for the one with a border, placed on whole dots. It resamples a photo only when its size
+differs, and only once (with Lanczos in linear light); a landscape picture is turned a quarter turn
+without resampling. After that neither macOS nor the printer resizes it: printed test sheets, scanned,
+show even lines down to one dot wide borderless, and two dots wide with a border.
 A photo is never stretched: *Fit the whole image* (default) leaves white margins where its
 proportions differ from the paper's; *Fill the paper* covers the sheet by cropping the edges.
 A 2:3 photo, as most cameras take them, is slightly longer than the paper: borderless, *Fit the whole
@@ -565,9 +566,8 @@ off in Settings > General.
 
 - The colour model is the profile's own prediction; prints can differ (paper batch, ink ribbon,
   printer unit, ageing). Only the validation tells how close it gets on your printer.
-- The enlargement of borderless sheets, and the position of those with a border, were measured on test
-  sheets from one CP1500. Another printer may differ a little: if the borders come out clearly
-  uneven, say so in an [issue](https://github.com/mik12358/selphyC1500print/issues).
+- The size and the position of the prints were measured on Postcard test sheets from one CP1500.
+  Another printer may differ a little: if the borders come out clearly uneven, say so in an [issue](https://github.com/mik12358/selphyC1500print/issues).
 - The preview depends on your display's profile; an uncalibrated screen limits what it can show.
 - Copies are 8-bit files (the printer receives 8 bits); conversions run at 16 bits.
 - Very large photos take a few seconds at full resolution (full-screen view, export).

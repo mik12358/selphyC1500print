@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>SELPHY CP1500 Print: better colour from your Canon SELPHY, on the Mac</title>
-<meta name="description" content="A free Mac app that pre-corrects your photos with the Canon SELPHY CP1500's own ICC profile and prints them at the printer's native 300 dpi: colours closer to your photo, frames and captions, photos from PhotoPrism, Immich and AirDrop.">
+<meta name="description" content="A free Mac app that pre-corrects your photos with the Canon SELPHY CP1500's own ICC profile and prints them dot for dot at the printer's native 300 dpi: colours closer to your photo, no second resize, frames and captions, photos from PhotoPrism, Immich and AirDrop.">
 <meta name="google-site-verification" content="Pa33BE2Lz6oRaT2in3fjYHVmXqNmTx8PDdGaQ8pcxOA">
 <link rel="canonical" href="https://mik12358.github.io/selphyC1500print/">
 <meta property="og:type" content="website">
@@ -178,8 +178,7 @@ nav .links a:hover { color: var(--text); text-decoration: none; }
 .papers figure { margin: 0; width: calc(113 * var(--mm)); }
 .papers .stage { position: relative; height: calc(163 * var(--mm)); }
 .papers .stage > div { position: absolute; }
-.papers .spill { left: calc(3 * var(--mm)); top: calc(2 * var(--mm)); width: calc(107 * var(--mm)); height: calc(159 * var(--mm)); border: 1.5px dashed var(--accent); border-radius: 3px; background: center / cover no-repeat; }
-.papers .spill::before { content: ""; position: absolute; inset: 0; background: rgba(22, 22, 23, 0.72); }
+.papers .spill { left: calc(3.7 * var(--mm)); top: calc(2.3 * var(--mm)); width: calc(105.7 * var(--mm)); height: calc(158.5 * var(--mm)); border: 1.5px dashed var(--accent); border-radius: 3px; background: rgba(255, 255, 255, 0.06); }
 .papers .paper { left: calc(6.5 * var(--mm)); top: calc(7.5 * var(--mm)); width: calc(100 * var(--mm)); height: calc(148 * var(--mm)); background: #fff; box-shadow: 0 18px 40px rgba(0, 0, 0, 0.5); overflow: hidden; }
 .papers .paper div { position: absolute; background: center / cover no-repeat; }
 .papers .full div { inset: 0; }
@@ -355,7 +354,7 @@ footer a { color: var(--text); }
       <div class="step">
         <div class="num">3</div>
         <h3>Made for the paper</h3>
-        <p>Every sheet goes out at the printer's 300 dpi, already placed on the paper, <a href="#paper">borderless or with a border</a>. macOS has nothing left to scale or convert.</p>
+        <p>Every sheet goes out at the printer's 300 dpi, already placed on the paper, <a href="#paper">borderless or with a border</a>. Nothing resizes it again on the way.</p>
       </div>
     </div>
   </div>
@@ -376,9 +375,28 @@ footer a { color: var(--text); }
 
     <div class="feature flip">
       <div class="text">
-        <p class="eyebrow">Sharpness</p>
-        <h2>Sharp, never stretched.</h2>
-        <p>The app resizes a photo at most once and its proportions never change: whole photos with white margins, or <strong>Fill the paper</strong> and drag it to choose what stays.</p>
+        <p class="eyebrow">Full sharpness</p>
+        <h2>Resized once. Never again.</h2>
+        <p>Every resize softens a photo a little. The app fits yours to the printer's own dots, once, with a high-quality filter. After that, <strong>nothing resizes it again: not macOS, not the printer</strong>.</p>
+        <p>We checked it on paper. On test sheets printed by a CP1500 and scanned, borderless and with a border, a dot sent is a dot printed.</p>
+      </div>
+      <div class="ppi">
+        <figure>
+          <div class="pic"><img src="images/print-lines-one.png" alt="Scan of a borderless print: lines one dot wide, all even" loading="lazy"><span class="badge">1 dot · 0.085 mm</span></div>
+          <figcaption>A scanned borderless print, enlarged: the finest lines the SELPHY can print, all even.</figcaption>
+        </figure>
+        <figure>
+          <div class="pic"><img src="images/print-lines-two.png" alt="Scan of a borderless print: lines two dots wide, all even" loading="lazy"><span class="badge">2 dots · 0.17 mm</span></div>
+          <figcaption>A resized image would show bands here.</figcaption>
+        </figure>
+      </div>
+    </div>
+
+    <div class="feature">
+      <div class="text">
+        <p class="eyebrow">No surprises</p>
+        <h2>Never stretched, never blurry by surprise.</h2>
+        <p>The proportions of a photo never change: whole photos with white margins, or <strong>Fill the paper</strong> and drag it to choose what stays.</p>
         <p>Before you print, the app tells you how many pixels land on each inch of paper, and marks <strong>Low resolution</strong> the photos that would be enlarged too much.</p>
       </div>
       <div class="ppi">
@@ -393,31 +411,32 @@ footer a { color: var(--text); }
       </div>
     </div>
 
-    <div class="feature" id="paper">
+    <div class="feature flip" id="paper">
       <div class="text">
         <p class="eyebrow">Two ways to print</p>
         <h2>Borderless, or with a border.</h2>
-        <p><strong>Borderless</strong>, up to the edge. To leave no white, the SELPHY enlarges the sheet by about 7% and cuts off what goes past the paper. The app prepares the sheet smaller, to cancel the enlargement, so that borders and crop match the preview. The paper can still shift by about a millimetre.</p>
-        <p><strong>With a border</strong>, dot for dot. The printer enlarges nothing: each dot the app prepares is a dot on paper. The photo is a little smaller, about 94 × 139 mm, in a white frame.</p>
+        <p><strong>Borderless</strong>, up to the edge. The SELPHY prints an area a little larger than the paper. The app sends a sheet of exactly that size, so nothing is enlarged, and fills the extra strip by continuing the edges: the strip falls outside, not your photo. The paper can still shift by up to a millimetre.</p>
+        <p><strong>With a border</strong>, in a white frame. The photo is a little smaller, about 94 × 139 mm, in the middle of the paper.</p>
+        <p>Both print dot for dot.</p>
       </div>
       <div class="papers">
         <figure>
           <div class="stage">
-            <div class="spill" style="background-image:url(images/proof-portrait-leaves-with.jpg)"></div>
+            <div class="spill"></div>
             <div class="paper full"><div style="background-image:url(images/proof-portrait-leaves-with.jpg)"></div></div>
           </div>
-          <figcaption><strong>Borderless</strong>Dashed: what the printer enlarges past the paper and cuts off.</figcaption>
+          <figcaption><strong>Borderless</strong>Dashed: the strip outside the paper, added by the app.</figcaption>
         </figure>
         <figure>
           <div class="stage">
             <div class="paper bordered"><div style="background-image:url(images/proof-portrait-leaves-with.jpg)"></div></div>
           </div>
-          <figcaption><strong>With a border</strong>Nothing enlarged, nothing cut off.</figcaption>
+          <figcaption><strong>With a border</strong>White all around, about 3 to 4 mm.</figcaption>
         </figure>
       </div>
     </div>
 
-    <div class="feature flip">
+    <div class="feature">
       <div class="text">
         <p class="eyebrow">Layouts</p>
         <h2>One, two or four per sheet.</h2>

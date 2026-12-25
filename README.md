@@ -6,8 +6,8 @@ The SELPHY reads every photo as plain sRGB and applies its own fixed colour proc
 greens and skin tones come out different from what you see on screen. SELPHY CP1500 Print uses
 the printer's own ICC profile, measured by Farbenwerk, to pre-correct each photo for that
 processing, shows you on screen what the print will look like, and prepares each sheet at the
-printer's native 300 dpi, borderless or with a white border, so that macOS has nothing left to
-rescale or convert.
+printer's native 300 dpi, borderless or with a white border. **Your photo is resized only once, by the
+app: neither macOS nor the printer resizes it again.**
 
 [**Download the latest version**](https://github.com/mik12358/selphyC1500print/releases) ·
 [Website](https://mik12358.github.io/selphyC1500print/) ·
@@ -27,9 +27,13 @@ The app is free. If it gives you better prints, a coffee helps keep it going. �
 - **See the print before you print.** A soft proof shows the expected print without and with
   the correction, side by side or full screen, on a neutral grey; maps show where the colours still
   differ, which shadows the printer cannot reach and which colours it makes duller.
-- **Sharp, undistorted prints, and no blurry surprises.** The app makes each sheet at the printer's
-  own 300 dpi, resizing a photo at most once and never changing its proportions. Before you
-  print, the app tells you how sharp each photo will be on its place on the sheet, and marks
+- **Full sharpness: resized once, by the app, and never again.** The app fits each photo to the
+  printer's own dots with a high-quality filter, and nothing on the way to the paper resizes it a
+  second time, not even the printer. We checked it on paper: on printed and scanned test sheets,
+  borderless and with a border, fine lines come out even, dot for dot
+  ([how we checked](#one-resize-checked-on-paper)).
+- **No distortion, no blurry surprises.** The proportions of a photo never change. Before you print,
+  the app tells you how sharp each photo will be on its place on the sheet, and marks
   *Low resolution* the ones that would be enlarged too much.
 - **Photos from other apps and from the iPhone.** Send them from the Share menu of Photos, the
   Finder, Preview or Safari, open them with the app from the Finder, or let the photos you AirDrop
@@ -41,9 +45,8 @@ The app is free. If it gives you better prints, a coffee helps keep it going. �
   originals for you, with their title or description, place and date already written in the captions
   and the postmark. A green printer icon shows the photos you have already printed, new photos and
   albums show up by themselves, and nothing on the server is ever changed.
-- **Borderless, or with a white border.** Borderless, the SELPHY enlarges the sheet and cuts off
-  what goes past the paper: the app makes up for it, so that the borders and the crop come out as
-  you see them. With a border, the printer enlarges nothing and prints dot for dot.
+- **Borderless, or with a white border.** Both print dot for dot, without any resizing by the
+  printer: choose the whole paper, or a slightly smaller photo in a white frame.
 - **One, two or four photos per sheet.** Drag them to the place you want; empty places stay white,
   and the white border between them is yours to choose.
 - **Repeat each photo.** One switch, and every photo gets a sheet of its own with two or four
@@ -110,8 +113,8 @@ step by step in the [user guide](Documentation/USER_GUIDE.md).
 
 ## Printing
 
-The app prepares each sheet at 300 dpi, already placed on the paper: the print dialog only has to
-send it as it is.
+The app prepares each sheet in the printer's own dots, already placed on the paper: from there to the
+paper, nothing resizes it again.
 
 ### Borderless or with a border
 
@@ -122,15 +125,34 @@ same Postcard.
 |---|---|---|
 | Printed area | the whole paper, 100 × 148 mm | about 94 × 139 mm, in the middle |
 | White border | none, or the one you choose | about 3 mm at the sides, 4 mm above and below |
-| What the printer does | enlarges the sheet by about 7% and cuts off what goes past the paper | prints it dot for dot |
-| What the app does | makes the sheet smaller, to cancel the enlargement | puts the sheet in the middle of the paper |
-| Choose it for | photos as large as possible, up to the edge | a white frame, and no resizing by the printer |
+| What the app sends | 1248 × 1872 dots, the printer's whole print area: a little larger than the paper | 1112 × 1646 dots, in the middle of the paper |
+| Resizing by the printer | none | none |
+| Choose it for | photos as large as possible, up to the edge | a white frame around the photo |
 
-**How the compensation works.** To leave no white at the edges, the SELPHY enlarges a borderless
-sheet by about 7% and cuts off what falls outside the paper. Left alone, it takes away the white
-borders and the edges of the photo. The app prepares the sheet smaller by as much, so that after the
-enlargement everything is back in its place. It is not perfect: the paper can shift by about 1 mm
-from one print to the next.
+**Is a borderless photo cut?** Not by this method. To leave no white at the edges, the SELPHY prints
+an area a little larger than the paper, by about 2.8 mm at each side and 5.2 mm at the top and at the
+bottom. The app places your photo on the real paper and fills that extra strip by continuing its edges:
+what falls outside is the strip, not the photo. The paper can still shift by up to about 1 mm from
+one print to the next.
+
+### One resize, checked on paper
+
+Every resize softens a photo a little, and printing without borders usually hides one: a sheet of the
+size of the paper is enlarged by the printer, by about 7% on the CP1500, to go past the edges. The app
+avoids it by sending the sheet at the exact size of the printer's print area.
+
+We checked it on Postcard test sheets with lines one and two dots wide and marks at known distances,
+printed on a CP1500 and scanned:
+
+| | Borderless | With a border |
+|---|---|---|
+| Distance between the marks, across | 79.9 mm, expected 80 | within 0.2% |
+| Distance between the marks, along | 120.5 mm, expected 120 | within 0.2% |
+| Fine lines | even, without bands, down to one dot (0.085 mm) | even, without bands, down to two dots |
+
+A resized image would show bands in those lines. The position of the sheet is corrected by the
+shift measured on the scanned prints. The method is in
+[How it works](Documentation/HOW_IT_WORKS.md) (*Scaling*).
 
 ### In the print dialog and on the printer
 
@@ -160,8 +182,8 @@ the history.
 - **Checked on real prints.** Corrected and uncorrected prints were measured with a scanner: the
   correction brings the colours closer to the photo. The preview remains the profile's prediction,
   not a print proof. The evidence is in the [roadmap](Documentation/ROADMAP.md) (track P).
-- The enlargement of borderless sheets and the position of those with a border were measured on test
-  sheets, printed on one CP1500 and scanned. Another printer may differ a little.
+- The size and the position of the prints were measured on test sheets, printed on one CP1500 and
+  scanned. Another printer may differ a little.
 - For the best results, give the app the photo as it leaves your editor (16 bits, profile
   embedded), judge colours on a calibrated display, and print from the app rather than from
   the saved copies. More tips in [How it works](Documentation/HOW_IT_WORKS.md).
