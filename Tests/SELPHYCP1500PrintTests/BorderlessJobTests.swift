@@ -155,7 +155,8 @@ final class BorderlessJobTests: XCTestCase {
                                          title: title, info: info)
         let (request, document) = try await arrived(title)
         let job = (request["job"] as? [String: Any])?["job"] as? [String: Any]
-        XCTAssertEqual(job?["print-color-mode"] as? String, "monochrome", "\(job ?? [:])")
+        // macOS asks for "auto-monochrome" where the printer offers it.
+        XCTAssertTrue(["monochrome", "auto-monochrome"].contains(job?["print-color-mode"] as? String), "\(job ?? [:])")
         XCTAssertEqual(JPEGFormat(document), .triedOnPaper)
     }
 
