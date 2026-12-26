@@ -1,0 +1,75 @@
+name: Stato SELPHY
+# Builds the small Mac app in "development utilities" and runs it against a simulated printer. It is
+# not part of SELPHY CP1500 Print: this runs only when the tool itself changes.
+on:
+  push:
+    branches: [next, 'claude/**']
+    paths: ["development utilities/StatoSELPHY/**", ".github/workflows/stato-selphy.yml"]
+  workflow_dispatch:
+concurrency:
+  group: stato-selphy-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    # macOS 26 on purpose: the Xcode 27 machines are few, and the main app needs them.
+    runs-on: macos-26
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+      - name: Select the newest Xcode
+        run: |
+          newest=$(ls -d /Applications/Xcode_*.app 2>/dev/null | grep -v -i beta | sort -V | tail -1)
+          if [ -n "$newest" ]; then sudo xcode-select -s "$newest/Contents/Developer"; fi
+          sw_vers; xcodebuild -version
+      - name: Build
+        run: |
+          xcodebuild -project "development utilities/StatoSELPHY/StatoSELPHY.xcodeproj" -scheme StatoSELPHY \
+            -configuration Release MACOSX_DEPLOYMENT_TARGET=26.0 -derivedDataPath /tmp/dd build | grep -E "error|warning|BUILD" ; test ${PIPESTATUS[0]} -eq 0
+          codesign -dv --verbose=2 "/tmp/dd/Build/Products/Release/Stato SELPHY.app"
+          plutil -p "/tmp/dd/Build/Products/Release/Stato SELPHY.app/Contents/Info.plist" | grep -i "local\|minimum"
+      - name: Try it on a simulated printer
+        run: |
+          mkdir -p out
+          # A queue with the printer's name, so that the MAC line is tried too.
+          sudo lpadmin -p SELPHY_Test -E -v socket://127.0.0.1:9 || true
+          sips -s format jpeg -z 1500 2000 Packaging/TestPhotos/landscape.png --out /tmp/photo.jpg > /dev/null
+          python3 "development utilities/StatoSELPHY/simulated_printer.py" out/sheet.jpg > out/printer.txt 2>&1 & sim=$!
+          ippeveprinter -p 8631 Test > /dev/null 2>&1 & ipp=$!
+          "/tmp/dd/Build/Products/Release/Stato SELPHY.app/Contents/MacOS/Stato SELPHY" -address 127.0.0.1 -autostart YES \
+            -ippPort 8631 -testPhoto /tmp/photo.jpg & app=$!
+          sleep 12
+          screencapture -x out/window.png || true
+          for try in $(seq 30); do grep -q "ora stampa da sola" ~/Library/Logs/"Stato SELPHY"/*.log && break; sleep 1; done
+          sleep 2
+          screencapture -x out/window-sent.png || true
+          kill $app $sim $ipp || true
+          cat ~/Library/Logs/"Stato SELPHY"/*.log | tee out/simulated.log
+          cat out/printer.txt; sips -g pixelWidth -g pixelHeight out/sheet.jpg
+          failed=0
+          for expected in "CPNP.*libera, nessun errore" "CPNP.*occupata" "CPNP.*carta finita" "CPNP.*NESSUNA RISPOSTA" \
+              "MAC .*SELPHY_Test.*Alerts: none$" "IPP .*printer-state idle" "MDL:SELPHY CP1500" "MAC 02:00:00:00:00:01" \
+              "firmware 1.0.7.0" "chiudo senza inviare nulla" "0x11.*confermata" "ora stampa da sola"; do
+            grep "$expected" out/simulated.log > /dev/null || { echo "missing in the log: $expected"; failed=1; }
+          done
+          for expected in "StartSpool paper=4 optimize=2 border=2 finish=5" "picture complete 1248x1872"; do
+            grep "$expected" out/printer.txt > /dev/null || { echo "missing at the printer: $expected"; failed=1; }
+          done
+          [ "$(grep -c '^session start' out/printer.txt)" = 2 ] && [ "$(grep -c '^session end' out/printer.txt)" = 2 ] || failed=1
+          grep -E "NON RIUSCITO|Traceback|session refused" out/simulated.log out/printer.txt && failed=1
+          exit $failed
+      - name: Zip the app
+        run: |
+          mkdir -p app
+          ditto -c -k --keepParent "/tmp/dd/Build/Products/Release/Stato SELPHY.app" app/StatoSELPHY-app.zip
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Stato-SELPHY-app
+          path: app
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: Stato-SELPHY-test-output
+          path: out
+          if-no-files-found: ignore
