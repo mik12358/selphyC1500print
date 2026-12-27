@@ -156,9 +156,9 @@ struct ScanCheckView: View {
             if first {
                 caption(tr("Scan the whole print at 300 dpi, saved as TIFF or PNG with 16 bits per channel, with every automatic correction of the scanning software off. It may lie turned or a little crooked."))
             }
-            HStack {
+            VStack(alignment: .leading, spacing: Design.xs) {
                 Text(settings.scannerProfileName.isEmpty ? tr("Scanner profile: the one embedded in the scan") : trf("Scanner profile: %@", settings.scannerProfileName))
-                    .font(.callout).lineLimit(1).truncationMode(.middle)
+                    .font(.callout).fixedSize(horizontal: false, vertical: true)
                 Button(tr("Change in Settings…")) { openSettings() }.buttonStyle(.link)
             }
             Button {
@@ -282,7 +282,7 @@ private struct AreaRow: View {
                 }
                 if let change { note(trf("%@ ΔE00 from the earlier scan", change)) }
                 if area.isDark { note(tr("Very dark: the scanner hardly tells such tones apart, so it is left out of the mean.")) }
-                if let fromPhoto { note(trf("The SELPHY cannot print this colour of the photo exactly (%@ ΔE00 expected).", fromPhoto)) }
+                if let fromPhoto { note(trf("Even a perfect print differs from the photo here (%@ ΔE00 expected).", fromPhoto)) }
             }
             .font(.callout)
             Spacer(minLength: 0)

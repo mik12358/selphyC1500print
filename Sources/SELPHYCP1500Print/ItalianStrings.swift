@@ -516,7 +516,7 @@ enum ItalianStrings {
         "%@ ΔE00 from the expected colour": "%@ ΔE00 dal colore atteso",
         "%@ ΔE00 from the earlier scan": "%@ ΔE00 dalla scansione precedente",
         "Very dark: the scanner hardly tells such tones apart, so it is left out of the mean.": "Molto scura: lo scanner distingue appena questi toni, quindi non entra nella media.",
-        "The SELPHY cannot print this colour of the photo exactly (%@ ΔE00 expected).": "La SELPHY non può stampare con esattezza questo colore della foto (%@ ΔE00 attesi).",
+        "Even a perfect print differs from the photo here (%@ ΔE00 expected).": "Qui anche una stampa perfetta differisce dalla foto (%@ ΔE00 attesi).",
         "Few even areas to check with the scanner": "Poche zone uniformi da controllare con lo scanner",
         "There is no even area to measure on this sheet: it cannot be checked with the scanner.": "Su questo foglio non c'è nessuna zona uniforme da misurare: non si può controllare con lo scanner.",
         "Only 1 even area was found on this sheet: too few for a check that means something.": "Su questo foglio è stata trovata solo 1 zona uniforme: troppo poco per un controllo che dica qualcosa.",

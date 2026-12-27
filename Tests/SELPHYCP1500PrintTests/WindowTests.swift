@@ -343,14 +343,16 @@ final class WindowTests: XCTestCase {
         if let profile = try settings.readProfile(), let url = BuiltInTestPhotos.url(for: .portraitFlowers), let photo = Thumbnail.make(url: url, maxPixel: 1800) {
             var decoration = SheetDecoration()
             decoration.spacing.margin = PhotoMargin(millimetres: 8, extraBelow: 0)
-            let sheet = try PrintImageView.makeRaster(places: [photo], layout: .one, fit: .fit, position: .centre, decoration: decoration, area: area)
+            let original = try PrintImageView.makeRaster(places: [photo], layout: .one, fit: .fit, position: .centre, decoration: decoration, area: area)
+            var sheet = original
+            try FrameColours.make(printerICC: profile, intent: .perceptual, blackPointCompensation: true, purpose: .print).convert(&sheet)
             func entry(_ days: Double) -> PrintRecord {
                 PrintRecord(title: "Ritratto_Anna", photos: ["Ritratto_Anna.png"], intent: RenderingIntent.perceptual.rawValue, blackPointCompensation: true,
                             profile: "ICC-Profile165-CP1500.icc", layout: 1, fit: PrintFit.fit.rawValue, printer: "Canon SELPHY CP1500",
                             paper: PrinterSetup.borderlessPostcard, area: area, created: Date(timeIntervalSinceNow: -days * 86400), state: .sent,
                             sent: Date(timeIntervalSinceNow: -days * 86400))
             }
-            var check = try ScanCheckAnalysis.prepare(sheet, original: sheet, printerICC: profile)
+            var check = try ScanCheckAnalysis.prepare(sheet, original: original, printerICC: profile)
             var recent = entry(0.2)
             recent.scanCheck = check
             try records.add(recent, sheet: sheet)

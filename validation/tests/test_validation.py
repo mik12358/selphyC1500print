@@ -308,7 +308,7 @@ class PhotoCheckTests(unittest.TestCase):
         corrected = selphy_core.correct(PROFILE, np.asarray(photo, dtype=np.uint16) * 257).reshape(photo.height, photo.width, 3)
         sheet = np.full((height, width, 3), 255, np.uint8)
         top, left = (height - photo.height) // 2, (width - photo.width) // 2
-        sheet[top:top + photo.height, left:left + photo.width] = (corrected + 128) // 257
+        sheet[top:top + photo.height, left:left + photo.width] = (corrected.astype(np.uint32) + 128) // 257
         areas, white = selphy_core.check_areas(PROFILE, sheet)
         self.assertGreaterEqual(len(areas), 10)
         self.assertIsNotNone(white)

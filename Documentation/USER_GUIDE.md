@@ -565,7 +565,7 @@ if you have one (*Settings > Colour*), or with a scanning program that embeds a 
    the sheet in the scan by the photo itself; if it cannot, it asks you to click the four corners of the sheet.
 4. For each area you see the colour expected and the colour printed side by side, with the difference
    (ΔE00), then the mean and what it means. *Expected* is what the printer's profile predicts, not the
-   photo: where the SELPHY cannot print a colour of the photo, the area says so. Very dark areas are shown
+   photo: where the two differ, because the SELPHY cannot reach the colour or the rendering intent moves it, the area says so. Very dark areas are shown
    but left out of the mean, because a flatbed hardly tells them apart.
 
 Scan the same print again, or print the same sheet again from the history (*Print again…*) and scan that: the
@@ -577,8 +577,8 @@ What to keep in mind: the scan is of a dye-sublimation print, so the colours rea
 about 6 ΔE00 may come from the scanner or the profile as much as from the print. On a sheet with no bare paper the
 white cannot be measured and is taken from the printer's profile: a print with a white margin is measured
 better. The check never changes a photo or a print. A sheet of the history not marked before printing can be
-checked too, as long as it is still kept (*Check another sheet of the history*); without the original photo, colours
-beyond the printer are not marked. The sheets to check are kept beyond the number set in *Settings > Files*,
+checked too, as long as it is still kept (*Check another sheet of the history*); without the original photo, the app
+cannot say where even a perfect print differs from it. The sheets to check are kept beyond the number set in *Settings > Files*,
 until you choose *Forget this check*.
 
 ## 7. Settings

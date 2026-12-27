@@ -22,7 +22,7 @@ struct ScanCheck: Codable, Equatable, Sendable {
         /// Tones a flatbed hardly tells apart: shown, but left out of the mean.
         var isDark: Bool { expected[0] < ScanCheck.darkL }
         /// How far the print is expected to be from the photo, when that is more than a trace: colours
-        /// the SELPHY cannot print.
+        /// out of the SELPHY's reach, or moved by the rendering intent (*Perceptual* moves them all a little).
         var beyondThePrinter: Double? {
             original.map { LabMath.deltaE00($0, expected) }.flatMap { $0 >= ScanCheck.notPrintable ? $0 : nil }
         }
