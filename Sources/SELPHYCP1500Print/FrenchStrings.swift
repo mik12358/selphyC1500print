@@ -627,6 +627,7 @@ enum FrenchStrings {
         "Stop": "Arrêter",
         "The ink cassette is used up or missing.": "La cassette d’encre est épuisée ou absente.",
         "The job was cancelled.": "La tâche a été annulée.",
+        "The printer “%@” is no longer in System Settings > Printers & Scanners.": "L’imprimante « %@ » n’est plus dans Réglages Système > Imprimantes et scanners.",
         "The job was cancelled on the printer.": "La tâche a été annulée sur l’imprimante.",
         "The printer stopped the job.": "L’imprimante a interrompu la tâche.",
         "The printer did not confirm this print: check whether the sheet came out.": "L’imprimante n’a pas confirmé cette impression : vérifiez si la feuille est sortie.",

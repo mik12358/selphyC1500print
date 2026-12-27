@@ -627,6 +627,7 @@ enum SpanishStrings {
         "Stop": "Detener",
         "The ink cassette is used up or missing.": "El cartucho de tinta está agotado o no está.",
         "The job was cancelled.": "El trabajo se ha cancelado.",
+        "The printer “%@” is no longer in System Settings > Printers & Scanners.": "La impresora «%@» ya no está en Ajustes del Sistema > Impresoras y escáneres.",
         "The job was cancelled on the printer.": "El trabajo se ha cancelado en la impresora.",
         "The printer stopped the job.": "La impresora ha detenido el trabajo.",
         "The printer did not confirm this print: check whether the sheet came out.": "La impresora no ha confirmado esta impresión: comprueba si la hoja ha salido.",

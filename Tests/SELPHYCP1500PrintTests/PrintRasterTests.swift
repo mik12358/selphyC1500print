@@ -1,3 +1,4 @@
+import Accelerate
 import AppKit
 import ImageIO
 import UniformTypeIdentifiers
@@ -258,6 +259,51 @@ final class PrintRasterTests: XCTestCase {
             XCTAssertEqual(raster.bitmap, source, "the sheet's own size: the raster is the picture")
         }
         XCTAssertEqual(largest, 0, "\(differing) values differ: the job resamples or converts the picture")
+    }
+
+    // MARK: In parallel, the same dots
+
+    func testPartsInParallelCoverEveryStepOnce() {
+        for (count, parts) in [(0, 4), (1, 4), (7, 3), (8, 8), (1000, 7), (5, 1)] {
+            var steps = [Int](repeating: 0, count: count)
+            steps.withUnsafeMutableBufferPointer { buffer in
+                nonisolated(unsafe) let steps = buffer
+                PrintRaster.inParallel(count, parts: parts) { for index in $0 { steps[index] += 1 } }
+            }
+            XCTAssertEqual(steps, [Int](repeating: 1, count: count), "\(count) in \(parts)")
+        }
+    }
+
+    /// The resampling as it was up to 2.0.4, one value after the other.
+    private func resampledInSeries(_ bitmap: PrintRaster.Bitmap, width: Int, height: Int) throws -> PrintRaster.Bitmap {
+        var out = [UInt8](repeating: 255, count: width * height * 4)
+        for channel in 0..<3 {
+            var plane = (0..<bitmap.width * bitmap.height).map { PrintRaster.toLinear[Int(bitmap.pixels[$0 * 4 + channel])] }
+            var scaled = [Float](repeating: 0, count: width * height)
+            let status = plane.withUnsafeMutableBytes { from in
+                scaled.withUnsafeMutableBytes { to in
+                    var source = vImage_Buffer(data: from.baseAddress, height: vImagePixelCount(bitmap.height),
+                                               width: vImagePixelCount(bitmap.width), rowBytes: bitmap.width * 4)
+                    var target = vImage_Buffer(data: to.baseAddress, height: vImagePixelCount(height),
+                                               width: vImagePixelCount(width), rowBytes: width * 4)
+                    return vImageScale_PlanarF(&source, &target, nil, vImage_Flags(kvImageHighQualityResampling))
+                }
+            }
+            XCTAssertEqual(status, kvImageNoError)
+            for index in scaled.indices { out[index * 4 + channel] = PrintRaster.toSRGB8(scaled[index]) }
+        }
+        return PrintRaster.Bitmap(width: width, height: height, pixels: out)
+    }
+
+    func testResamplingInParallelGivesTheSameDots() throws {
+        for (width, height, targetWidth, targetHeight) in [(901, 607, 1181, 796), (1500, 1100, 543, 398), (3, 2, 40, 27), (640, 1, 100, 1)] {
+            let source = noise(width: width, height: height, seed: UInt64(width))
+            let what = "\(width)x\(height) -> \(targetWidth)x\(targetHeight)"
+            XCTAssertTrue(try PrintRaster.resampled(source, width: targetWidth, height: targetHeight)
+                == resampledInSeries(source, width: targetWidth, height: targetHeight), what)
+            XCTAssertTrue(try PrintRaster.resampled(source, turningFirst: true, width: targetHeight, height: targetWidth)
+                == resampledInSeries(PrintRaster.turned(source), width: targetHeight, height: targetWidth), what + ", turned")
+        }
     }
 
     // MARK: Turned while resampled (1.2)

@@ -189,12 +189,17 @@ enum PrintMonitor {
                 let now = ContinuousClock.now
                 guard let witness else { return presence.evidence.ending(printer: nil, at: now) }
                 presence.stop()
-                if presence.evidence.hasAnswered, await !witness.answers() {
+                var ending = await witness.finished(title, takenEndings[queue, default: []])
+                // Another sheet with the same title may have taken it meanwhile.
+                while let found = ending, takenEndings[queue, default: []].contains(found.job) {
+                    ending = await witness.finished(title, takenEndings[queue, default: []])
+                }
+                if let ending {
+                    takenEndings[queue, default: []].insert(ending.job)
+                } else if presence.evidence.hasAnswered, await !witness.answers() {
                     // The question was repeated for some seconds: it has just gone.
                     while !presence.evidence.isSilent { presence.evidence.note(answered: false) }
                 }
-                let ending = presence.evidence.isSilent ? nil : await witness.finished(title, takenEndings[queue, default: []])
-                if let ending { takenEndings[queue, default: []].insert(ending.job) }
                 return presence.evidence.ending(printer: ending?.ending, at: now)
             case .cancelled:
                 return .failed(tr("The job was cancelled."))

@@ -258,6 +258,50 @@ final class PrintServiceTests: XCTestCase {
         XCTAssertFalse(PrintService.isGrayscale(next))
     }
 
+    /// A page range and several pages per sheet, left by the dialog or a preset, do not reach the sheet.
+    func testASheetIsAlwaysOneWholePage() throws {
+        let info = PrintService.defaultPrintInfo()
+        let settings = OpaquePointer(info.pmPrintSettings())
+        for key in PrintService.pageLayoutKeys {
+            XCTAssertEqual(PMPrintSettingsSetValue(settings, key as CFString, 2 as CFNumber, false), noErr)
+        }
+        info.updateFromPMPrintSettings()
+        let options = info.dictionary()
+        options[NSPrintInfo.AttributeKey.allPages] = false
+        options[NSPrintInfo.AttributeKey.firstPage] = 2
+        options[NSPrintInfo.AttributeKey.lastPage] = 3
+        PrintService.forgetOptions(info)
+        let next = try XCTUnwrap(info.copy() as? NSPrintInfo)
+        for key in PrintService.pageLayoutKeys {
+            var value: Unmanaged<CFTypeRef>?
+            let status = PMPrintSettingsGetValue(OpaquePointer(next.pmPrintSettings()), key as CFString, &value)
+            XCTAssertTrue(status != noErr || value == nil, key)
+        }
+        XCTAssertEqual(next.dictionary()[NSPrintInfo.AttributeKey.allPages] as? Bool, true)
+        XCTAssertEqual(next.dictionary()[NSPrintInfo.AttributeKey.firstPage] as? Int, 1)
+        let operation = try PrintService.makeOperation(stored: PrintRaster.Bitmap(white: 20, 30), title: "a", printInfo: next, showsPanel: false)
+        XCTAssertFalse(operation.printPanel.options.contains(.showsPageRange))
+    }
+
+    /// A raster made ahead is used only on the paper it was made for.
+    func testARasterMadeAheadForAnotherPaperIsMadeAgain() throws {
+        let info = PrintService.defaultPrintInfo()
+        info.paperSize = CGSize(width: 283.46, height: 419.53)
+        let sheet = PrintRaster.Bitmap(white: 1181, 1748)
+        let plain = try PrintService.makeOperation(stored: sheet, title: "a", printInfo: info, showsPanel: false)
+        let made = try XCTUnwrap((plain.view as? PrintImageView)?.raster)
+        var marked = made.bitmap
+        marked.pixels[0] = 7
+        let image = try PrintRaster.image(from: marked)
+        func raster(paper: CGSize) throws -> PrintRaster.Bitmap? {
+            let ready = PrintImageView.ReadyRaster(bitmap: marked, image: image, area: made.area, paper: paper, borderless: made.borderless)
+            let operation = try PrintService.makeOperation(stored: sheet, title: "a", printInfo: info, showsPanel: false, ready: ready)
+            return (operation.view as? PrintImageView)?.raster?.bitmap
+        }
+        XCTAssertTrue(try raster(paper: made.paper) == marked, "taken as it is")
+        XCTAssertTrue(try raster(paper: CGSize(width: 200, height: 300)) == made.bitmap, "made for the paper of the print")
+    }
+
     /// The copies chosen in the dialog are checked against the ink and paper left.
     func testTheCopiesOfTheDialogAreCheckedAgainstTheSupplies() async {
         var supplies = Supplies()

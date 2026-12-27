@@ -67,6 +67,8 @@ enum PrintQueue {
                                     grayscale ? 1 : 0, &problem, problem.count)
         }
         guard job > 0 else {
+            // The print system has no error to give for a queue removed since it was chosen.
+            if case .some(.none) = status(of: printer) { throw PrintService.PrintError.noQueue(printer) }
             throw PrintService.PrintError.notSent(String(decoding: problem.prefix { $0 != 0 }.map(UInt8.init(bitPattern:)), as: UTF8.self))
         }
         return Int(job)

@@ -708,7 +708,7 @@ struct ContentView: View {
             let run = printRun
             if let problem = await PrintAlerts.problems(printer: printer, sheets: sheets.count, supplies: records?.supplies),
                !PrintAlerts.confirmPrinting(despite: problem) {
-                statusMessage = tr("Printing cancelled.")
+                show(.init(text: tr("Printing cancelled."), kind: .info))
                 isPrinting = false
                 return
             }
@@ -741,20 +741,21 @@ struct ContentView: View {
                 }
                 showDefaultStatus()
             }
-            let outcome = await printService.print(sheets: sheets, fit: fit, layout: layout, remembered: settings.printChoice, withBorder: withBorder,
-                                                   positions: positions, decorations: sheetDecorations,
-                                                   recheck: PrintAlerts.recheck(asked: printer, sheets: sheets.count, records: records),
-                                                   in: NSApp.keyWindow)
-            if let last = outcome.sent.last { settings.printChoice = PrintChoice(printer: last.printer, paper: last.paper) }
-            // Every sheet sent goes in the history, as the printer received it.
-            var recorded: [PrintRecord.ID?] = []
-            var historyProblem: String?
-            var checkProblem: String?, checkNote: String?
-            for (index, (template, sheet)) in zip(made, outcome.sent).enumerated() where !sheet.isPDF {
-                guard let records, let raster = sheet.raster, let area = sheet.area else { recorded.append(nil); continue }
+            // Every sheet sent goes in the history, as the printer received it, before the next one is made: an app closed half
+            // way knows what it has printed.
+            let log = SentLog()
+            let keep: PrintService.OnSent = { index, sheet in
+                guard !sheet.isPDF else { return }
+                var kept: PrintRecord.ID?
+                defer {
+                    var light = sheet
+                    light.raster = nil
+                    log.sheets.append((kept, light))
+                }
+                guard let records, let raster = sheet.raster, let area = sheet.area else { return }
                 var scanned: ScanCheck?
                 if checks, sheet.isGrayscale {
-                    checkNote = PrintAlerts.noColoursToCheck
+                    log.checkNote = PrintAlerts.noColoursToCheck
                 } else if checks {
                     do {
                         let position = sheets[index].compactMap { $0 }.first.flatMap { positions[$0] } ?? .centre
@@ -763,11 +764,11 @@ struct ContentView: View {
                         scanned = check.areas.isEmpty ? nil : check
                         settings.checksWithScanner = false
                     } catch {
-                        checkProblem = error.localizedDescription
+                        log.checkProblem = error.localizedDescription
                     }
                 }
                 do {
-                    var entry = template
+                    var entry = made[index]
                     entry.title = sheet.title
                     entry.printer = sheet.printer
                     entry.paper = sheet.paper
@@ -778,20 +779,24 @@ struct ContentView: View {
                     entry.copies = sheet.copies > 1 ? sheet.copies : nil
                     entry.scanCheck = scanned
                     entry.job = sheet.job
-                    recorded.append(try await records.add(entry, writing: raster).id)
+                    kept = try await records.add(entry, writing: raster).id
                 } catch {
-                    recorded.append(nil)
-                    historyProblem = error.localizedDescription
+                    log.historyProblem = error.localizedDescription
                 }
             }
+            let outcome = await printService.print(sheets: sheets, fit: fit, layout: layout, remembered: settings.printChoice, withBorder: withBorder,
+                                                   positions: positions, decorations: sheetDecorations,
+                                                   recheck: PrintAlerts.recheck(asked: printer, sheets: sheets.count, records: records),
+                                                   onSent: keep, in: NSApp.keyWindow)
+            if let last = outcome.sent.last { settings.printChoice = PrintChoice(printer: last.printer, paper: last.paper) }
             let messages = PrintReport(outcome, warnings: [
-                outcome.scalingWarning, outcome.paperWarning, historyProblem.map { trf("Not kept in the history: %@", $0) },
-                checkProblem.map { trf("The areas to check with the scanner were not chosen: %@", $0) }, checkNote,
+                outcome.scalingWarning, outcome.paperWarning, log.historyProblem.map { trf("Not kept in the history: %@", $0) },
+                log.checkProblem.map { trf("The areas to check with the scanner were not chosen: %@", $0) }, log.checkNote,
             ])
             show(messages.sent)
             isPrinting = false
-            let sent = outcome.printed
-            if !sent.isEmpty { Task { await follow(sent, records: recorded, run: run, reporting: messages) } }
+            let sent = log.sheets
+            if !sent.isEmpty { Task { await follow(sent.map(\.sheet), records: sent.map(\.id), run: run, reporting: messages) } }
         }
     }
 

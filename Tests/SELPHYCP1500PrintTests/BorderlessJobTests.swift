@@ -173,6 +173,58 @@ final class BorderlessJobTests: XCTestCase {
         // Its answer comes before the job is looked at.
         let result = await PrintMonitor.follow(lost, every: .milliseconds(300), asking: .seconds(60), witness: witness) { _ in }
         XCTAssertEqual(result, .unconfirmed)
+        // Only the last question lost, but the printer says the sheet is printed: its word counts.
+        let other = await PrintService().print(stored: [.init(file: sheet, title: "one lost \(id)")], remembered: remembered, showsPanel: false, in: nil)
+        let whole = try XCTUnwrap(other.printed.first)
+        let once = OneAnswer()
+        let sure = PrinterWitness(answers: { once.next() }, finished: { _, _ in PrinterWitness.Finished(job: 1_000_000, ending: .printed) })
+        let printed = await PrintMonitor.follow(whole, every: .milliseconds(300), asking: .seconds(60), witness: sure) { _ in }
+        XCTAssertEqual(printed, .completed)
+    }
+
+    /// Two sheets with the same title left printing, the second cancelled on the printer: each gets its own ending.
+    func testSheetsWithTheSameTitleKeepTheirOwnEndingAtTheNextLaunch() async throws {
+        let sheet = folder.appendingPathComponent("sheet.png")
+        try PrintRecordStore.write(PrintRaster.Bitmap(white: PrintRaster.postcardWidth, PrintRaster.postcardHeight), to: sheet)
+        let title = "first only \(UUID().uuidString)"
+        let outcome = await PrintService().print(stored: [.init(file: sheet, title: title), .init(file: sheet, title: title)],
+                                                 remembered: remembered, showsPanel: false, in: nil)
+        XCTAssertEqual(outcome.printed.count, 2)
+        let store = PrintRecordStore(folder: folder.appendingPathComponent("records", isDirectory: true))
+        var ids: [PrintRecord.ID] = []
+        for sent in outcome.printed {
+            let record = PrintRecord(title: title, photos: [], intent: "perceptual", blackPointCompensation: true, profile: "", layout: 1, fit: "fit",
+                                     printer: sent.printer, paper: sent.paper, area: borderless.area, created: sent.sentAt, state: .sent,
+                                     sent: sent.sentAt, job: nil)
+            ids.append(try store.add(record, sheet: PrintRaster.Bitmap(white: 10, 10)).id)
+        }
+        for task in PrintQueueModel(store: store).resumeFollowing(every: .milliseconds(300)) { await task.value }
+        XCTAssertEqual(ids.map { store.record($0)?.state }, [.printed, .failed])
+    }
+
+    /// Whoever is told of each sheet gets its dots, before the next one is made; the outcome does not keep them all.
+    func testASheetIsToldWithItsDotsBeforeTheNextOne() async throws {
+        let photos = try (0..<2).map { try photo(width: 500, height: 700, seed: UInt64(40 + $0)) }
+        let service = PrintService()
+        let target = service.sheetTarget(remembered: remembered)
+        var expected: [PrintRaster.Bitmap] = []
+        for photo in photos {
+            let made = try await PrintService.prepareSheet([photo], fit: .fill, layout: .one, position: .centre, decoration: SheetDecoration(), target: target)
+            expected.append(try XCTUnwrap(made).raster)
+        }
+        var told: [PrintRaster.Bitmap?] = []
+        var overlapping = false, isBusy = false
+        let outcome = await service.print(sheets: photos.map { [$0] }, fit: .fill, layout: .one, remembered: remembered, showsPanel: false,
+                                          onSent: { index, sheet in
+                                              overlapping = overlapping || isBusy || index != told.count
+                                              isBusy = true
+                                              told.append(sheet.raster)
+                                              try? await Task.sleep(for: .milliseconds(50))
+                                              isBusy = false
+                                          }, in: nil)
+        XCTAssertFalse(overlapping)
+        XCTAssertTrue(told.compactMap { $0 } == expected, "the same dots as made on their own")
+        XCTAssertEqual(outcome.printed.map { $0.raster == nil }, [true, true])
     }
 
     /// The app closed while a sheet prints: at the next launch its end is found, by the number of its job or by its title.
@@ -232,7 +284,7 @@ final class BorderlessJobTests: XCTestCase {
     /// A queue that is not there: an error with a reason, and nothing sent another way.
     func testAMissingQueueIsAnError() {
         XCTAssertThrowsError(try PrintQueue.send(jpeg: Data([0xFF, 0xD8]), title: "a", to: "no such printer", paper: "Postcard.Fullbleed", copies: 1)) {
-            guard case PrintService.PrintError.notSent = $0 else { return XCTFail("\($0)") }
+            guard case PrintService.PrintError.noQueue("no such printer") = $0 else { return XCTFail("\($0)") }
         }
     }
 }

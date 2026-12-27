@@ -8,7 +8,8 @@ firmware 1.0.7.0), prints nothing, and keeps what it receives in a folder, one p
     python3 scripts/fake-selphy.py <folder> [port]
 
 A job whose title starts with "cancelled" or "stopped" ends as if it had been cancelled, or stopped, on the
-printer; one that starts with "forgotten" is missing from the printer's list of jobs, as after it was
+printer; of those with the same title starting with "first only", all but the first are cancelled; one that starts
+with "forgotten" is missing from the printer's list of jobs, as after it was
 switched off.
 
 then set up a queue with the SELPHY's PPD (Tests/Fixtures) on ipp://127.0.0.1:<port>/ipp/print.
@@ -188,7 +189,8 @@ class Printer(http.server.BaseHTTPRequestHandler):
 
     def job(self, number):
         title = self.title(number)
-        state, reason = (7, "job-canceled-by-user") if title.startswith("cancelled") else \
+        again = title.startswith("first only") and any(self.title(earlier) == title for earlier in Printer.jobs if earlier < number)
+        state, reason = (7, "job-canceled-by-user") if title.startswith("cancelled") or again else \
             (8, "aborted-by-system") if title.startswith("stopped") else (9, "job-completed-successfully")
         uri = f"ipp://{self.headers.get('Host', 'localhost')}/ipp/print/{number}"
         return b"\x02" + b"".join([

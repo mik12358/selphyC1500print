@@ -207,15 +207,23 @@ enum PrintRaster {
         return Bitmap(width: h, height: w, pixels: out)
     }
 
-    private static let toLinear: [Float] = (0..<256).map { value in
+    static let toLinear: [Float] = (0..<256).map { value in
         let c = Float(value) / 255
         return c <= 0.04045 ? c / 12.92 : powf((c + 0.055) / 1.055, 2.4)
     }
 
-    private static func toSRGB8(_ linear: Float) -> UInt8 {
+    static func toSRGB8(_ linear: Float) -> UInt8 {
         let c = min(max(linear, 0), 1)
         let encoded = c <= 0.0031308 ? c * 12.92 : 1.055 * powf(c, 1 / 2.4) - 0.055
         return UInt8((encoded * 255).rounded())
+    }
+
+    /// Runs `work` on parts of `0..<count` at the same time, one per processor. For loops whose steps do not depend on each
+    /// other: the result is the same, to the bit, however the count is divided.
+    static func inParallel(_ count: Int, parts requested: Int? = nil, _ work: @Sendable (Range<Int>) -> Void) {
+        let parts = max(1, min(requested ?? ProcessInfo.processInfo.activeProcessorCount, count))
+        guard parts > 1 else { return work(0..<count) }
+        DispatchQueue.concurrentPerform(iterations: parts) { part in work(count * part / parts..<count * (part + 1) / parts) }
     }
 
     /// Resamples to `width` x `height` with Lanczos (vImage high-quality resampling) in linear
@@ -239,15 +247,19 @@ enum PrintRaster {
         for channel in 0..<3 {
             bitmap.pixels.withUnsafeBufferPointer { src in
                 table.withUnsafeBufferPointer { lut in
-                    plane.withUnsafeMutableBufferPointer { dst in
+                    plane.withUnsafeMutableBufferPointer { target in
+                        // Each part writes only its own values, and the buffers outlive the parts.
+                        nonisolated(unsafe) let src = src, lut = lut, dst = target
                         if turn {
-                            // As `turned`: (x, y) goes to (y, w - 1 - x) on the turned picture, h wide.
+                            // As `turned`: (x, y) goes to (y, w - 1 - x) on the turned picture, h wide; a row of it is a column here.
                             let w = bitmap.width, h = bitmap.height
-                            for y in 0..<h {
-                                for x in 0..<w { dst[(w - 1 - x) * h + y] = lut[Int(src[(y * w + x) * 4 + channel])] }
+                            inParallel(w) { columns in
+                                for y in 0..<h {
+                                    for x in columns { dst[(w - 1 - x) * h + y] = lut[Int(src[(y * w + x) * 4 + channel])] }
+                                }
                             }
                         } else {
-                            for index in 0..<sourceCount { dst[index] = lut[Int(src[index * 4 + channel])] }
+                            inParallel(sourceCount) { for index in $0 { dst[index] = lut[Int(src[index * 4 + channel])] } }
                         }
                     }
                 }
@@ -263,8 +275,9 @@ enum PrintRaster {
             }
             guard status == kvImageNoError else { throw ColorCorrectionService.CorrectionError.bitmapContext }
             scaled.withUnsafeBufferPointer { src in
-                out.withUnsafeMutableBufferPointer { dst in
-                    for index in 0..<targetCount { dst[index * 4 + channel] = toSRGB8(src[index]) }
+                out.withUnsafeMutableBufferPointer { target in
+                    nonisolated(unsafe) let src = src, dst = target
+                    inParallel(targetCount) { for index in $0 { dst[index * 4 + channel] = toSRGB8(src[index]) } }
                 }
             }
         }

@@ -627,6 +627,7 @@ enum GermanStrings {
         "Stop": "Anhalten",
         "The ink cassette is used up or missing.": "Die Tintenkassette ist verbraucht oder fehlt.",
         "The job was cancelled.": "Der Auftrag wurde abgebrochen.",
+        "The printer “%@” is no longer in System Settings > Printers & Scanners.": "Der Drucker „%@“ steht nicht mehr unter „Systemeinstellungen“ > „Drucker & Scanner“.",
         "The job was cancelled on the printer.": "Der Auftrag wurde am Drucker abgebrochen.",
         "The printer stopped the job.": "Der Drucker hat den Auftrag angehalten.",
         "The printer did not confirm this print: check whether the sheet came out.": "Der Drucker hat diesen Druck nicht bestätigt: Prüfe, ob das Blatt herausgekommen ist.",

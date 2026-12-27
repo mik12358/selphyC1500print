@@ -627,6 +627,7 @@ enum ItalianStrings {
         "Stop": "Interrompi",
         "The ink cassette is used up or missing.": "La cartuccia di inchiostro è esaurita o manca.",
         "The job was cancelled.": "Il lavoro è stato annullato.",
+        "The printer “%@” is no longer in System Settings > Printers & Scanners.": "La stampante “%@” non è più in Impostazioni di Sistema > Stampanti e scanner.",
         "The job was cancelled on the printer.": "Il lavoro è stato annullato sulla stampante.",
         "The printer stopped the job.": "La stampante ha interrotto il lavoro.",
         "The printer did not confirm this print: check whether the sheet came out.": "La stampante non ha confermato questa stampa: controlla se il foglio è uscito.",

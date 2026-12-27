@@ -78,6 +78,15 @@ enum PrintAlerts {
     }
 }
 
+/// What became of the sheets of one print, filled in as they are sent.
+@MainActor
+final class SentLog {
+    /// The sheets that went to the printer, each with its line in the history (nil: it could not be kept).
+    var sheets: [(id: PrintRecord.ID?, sheet: PrintService.SentSheet)] = []
+    var refitted = false, uncheckable = false
+    var historyProblem: String?, checkProblem: String?, checkNote: String?
+}
+
 /// The print queue window's work: printing the queued sheets and printing sheets of the history
 /// again, following them until they are out, and what the printer reports about its supplies.
 @MainActor
@@ -122,25 +131,26 @@ final class PrintQueueModel {
         }
         guard await confirm(sheets: items.count, settings: settings) else { return }
         clearStatus()
-        var followed: [(PrintRecord.ID, PrintService.SentSheet)] = []
-        var refitted = false, uncheckable = false
+        let log = SentLog()
         // Each sheet leaves the queue as soon as it is handed over: an app closed before the last one would
         // otherwise propose them all again.
-        func sent(_ index: Int, _ sheet: PrintService.SentSheet) {
+        let store = self.store
+        let sent: PrintService.OnSent = { index, sheet in
             // Saved as a PDF it was not printed: it stays in the queue.
             guard !sheet.isPDF else { return }
             let item = items[index]
             store.markSent(item.id, printer: sheet.printer, paper: sheet.paper, copies: sheet.copies, job: sheet.job, at: sheet.sentAt)
             let isRefitted = sheet.area.map { !item.isMade(for: $0) } ?? false
-            if isRefitted { refitted = true }
-            if sheet.isGrayscale, item.scanCheck != nil { uncheckable = true }
+            if isRefitted { log.refitted = true }
+            if sheet.isGrayscale, item.scanCheck != nil { log.uncheckable = true }
             store.adaptScanCheck(of: item.id, refitted: isRefitted, isGrayscale: sheet.isGrayscale)
-            followed.append((item.id, sheet))
+            log.sheets.append((item.id, sheet))
         }
         let recheck = PrintAlerts.recheck(asked: printService.proposedPrinter(remembered: settings.printChoice), sheets: items.count, records: store)
         let outcome = await printService.print(stored: sheets, remembered: settings.printChoice, recheck: recheck, onSent: sent, in: window)
         if let last = outcome.sent.last { settings.printChoice = PrintChoice(printer: last.printer, paper: last.paper) }
-        follow(followed, reporting: reportOutcome(outcome, refitted: refitted, uncheckable: uncheckable))
+        follow(log.sheets.compactMap { entry in entry.id.map { ($0, entry.sheet) } },
+               reporting: reportOutcome(outcome, refitted: log.refitted, uncheckable: log.uncheckable))
     }
 
     /// Prints a sheet of the history again, exactly as it was made; it goes in the history as a new line.
@@ -216,16 +226,19 @@ final class PrintQueueModel {
         // The jobs known are kept for their sheets, before the others look for theirs by title.
         for case let job? in left.map(\.job) { PrintMonitor.reserve(job) }
         let store = self.store
-        return left.compactMap { record -> Task<Void, Never>? in
-            guard let sent = record.sent, now.timeIntervalSince(sent) < Self.longestWait else {
-                store.markEnded(record.id, .unknown)
-                return nil
-            }
-            let sheet = PrintService.SentSheet(file: URL(fileURLWithPath: record.title), title: record.title, printer: record.printer, paper: record.paper,
-                                               sentAt: sent, copies: record.sheetsUsed, job: record.job)
+        func isRecent(_ record: PrintRecord) -> Bool { now.timeIntervalSince(record.sent ?? .distantPast) < Self.longestWait }
+        for record in left where !isRecent(record) { store.markEnded(record.id, .unknown) }
+        // Sheets with the same title one after the other, the newest first: the printer tells its jobs apart only by title, and
+        // names the newest.
+        return Dictionary(grouping: left.filter(isRecent), by: \.title).values.map { group in
+            let records = group.sorted { $0.date > $1.date }
             return Task {
-                let result = await PrintMonitor.follow(sheet, every: interval, found: { store.setJob($0, for: record.id) }) { _ in }
-                store.markEnded(record.id, result)
+                for record in records {
+                    let sheet = PrintService.SentSheet(file: URL(fileURLWithPath: record.title), title: record.title, printer: record.printer,
+                                                       paper: record.paper, sentAt: record.date, copies: record.sheetsUsed, job: record.job)
+                    let result = await PrintMonitor.follow(sheet, every: interval, found: { store.setJob($0, for: record.id) }) { _ in }
+                    store.markEnded(record.id, result)
+                }
             }
         }
     }

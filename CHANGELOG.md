@@ -59,6 +59,18 @@ checklist in `Documentation/RELEASE.md` is fully ticked.
 - Each sheet leaves the print queue as soon as it is sent, so an app closed half way does not print it twice.
 - *Print again* no longer loses the line in the history when other prints are made while its dialog is open.
 - The message about a printer without the SELPHY's papers now says to reopen the app after adding the printer again.
+- A print of several sheets from the main window goes in the history **sheet by sheet**, not all at the end: an app
+  closed half way knows what it has printed, and the ink and paper count stays right.
+- Two sheets with the same title still printing when the app was closed no longer swap how they ended.
+- A single question lost on the Wi-Fi at the end of a sheet no longer makes it *not confirmed* when the printer says it
+  is printed.
+- A **page range** or **several pages per sheet**, left in the print dialog or in a preset, no longer reaches the
+  sheets: a sheet is always one whole page, and the dialog no longer offers the range.
+- A printer removed from System Settings while the app is open is now named in the message.
+
+### Faster, with the same dots
+- The sheets of a print are made while the windows stay responsive, and the resampling uses all the processors. The
+  automatic tests compare the dots with those made as before. A long print no longer keeps every sheet in memory.
 
 The colour correction is unchanged.
 
