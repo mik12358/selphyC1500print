@@ -408,14 +408,16 @@ final class InterfaceTests: XCTestCase {
 
     /// The main window closed while another one stays open, and opened again from the Window menu: the list
     /// is there, and the work kept on disk was not replaced by the empty list of the new window.
-    func testTheMainWindowOpenedAgainHasItsList() async throws {
+    func testTheMainWindowOpenedAgainHasItsList() throws {
         let settings = try interfaceSettings(profile: false)
         let photos = try interfacePhotos(2)
         let folder = photos[0].deletingLastPathComponent()
         let file = folder.appendingPathComponent("Work in progress.json")
         let work = WorkInProgress(settings: settings, file: file, receivedFolder: folder.appendingPathComponent("Received"),
                                   downloadFolder: folder.appendingPathComponent("Originals"))
-        _ = await work.restore()
+        let first = HostedView(ContentView(work: work).environment(settings).environment(PhotoSelection()))
+        XCTAssertTrue(first.waitUntil { work.isRestored })
+        first.close()
         work.note(WorkSnapshot(photos: photos.map { WorkSnapshot.Photo(url: $0) }, selected: photos[1]))
         work.writeNow()
         XCTAssertTrue(FileManager.default.fileExists(atPath: file.path))
