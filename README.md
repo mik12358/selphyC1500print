@@ -46,6 +46,8 @@ The app is free. If it gives you better prints, a coffee helps keep it going. â˜
   albums show up by themselves, and nothing on the server is ever changed.
 - **Borderless, or with a white border.** Both are made in the printer's own
   dots: choose the whole paper, or a slightly smaller photo in a white frame.
+- **A white margin, as wide as you like.** For one photo per sheet, equal all around or taller at the
+  bottom like an exhibition print: the photo stays whole, only smaller.
 - **One, two or four photos per sheet.** Drag them to the place you want; empty places stay white,
   and the white border between them is yours to choose.
 - **Repeat each photo.** One switch, and every photo gets a sheet of its own with two or four
@@ -65,7 +67,8 @@ The app is free. If it gives you better prints, a coffee helps keep it going. â˜
   holidays included.
 - **Check it on your own printer.** The *Print validation assistant* prints a test chart and photos
   in a blind order, measures the prints from scanner scans and tells you which settings give the
-  most faithful prints.
+  most faithful prints. *Check a Print with the Scanner* measures one of your own photos, mainly to
+  see whether prints change over time.
 
 ![Full-screen comparison of a portrait: without correction on the left, with correction on the right](Documentation/images/full-screen-compare.png)
 

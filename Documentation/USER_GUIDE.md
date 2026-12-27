@@ -325,6 +325,16 @@ on the sheet (the dimmed part is cut off); **Centre** puts the crop back in the 
 crop moves: the photo keeps its size and proportions. The position is kept for each photo until
 it is removed from the list, and the print uses it.
 
+**White margin around the photo**, the third choice of *Image placement*, prints one photo per sheet
+as for an exhibition: whole, on white paper. Two values appear under it in the inspector: **Margin** (2 to
+30 mm, 10 at first) and **More below the photo** (0 to 20 mm, 0 at first), for a margin taller at the
+bottom, as mounts have it. The margin is measured from the edge of the paper, also on the Postcard with
+a border, where the white the printer leaves is part of it. The photo keeps its proportions, so the
+margin is the least white there is: with 10 mm a 2:3 photo comes out at 80 × 120 mm, with 10 mm at the
+sides and 14 above and below. The inspector says what comes out for the photo on screen. A landscape photo
+has its taller margin below it as you look at it, not at the short side of the sheet. The
+margin goes with *No frame* only, and the paper can still shift by about 1 mm in the printer.
+
 **Photos per sheet** (inspector): 1, 2 or 4. With two or four, the photos of the list go on the
 sheets in order (a last sheet with fewer photos leaves its other places white). The **Postcard
 layout** view (shown by itself once the corrected copies are generated) then shows every sheet as it will print; drag a photo onto another place to swap
@@ -381,7 +391,9 @@ the preview shows them as they are expected to print; the frame pictures and the
 four photos show the frame's own colours.
 
 Before printing, the app looks at the printer's queue: a paused queue, no paper, an empty ink
-cassette or a printer that cannot be reached are reported, and you can still print anyway. After
+cassette or a printer that cannot be reached are reported, and you can still print anyway. While it prints,
+a printer that does not answer yet is *Connecting to the printer…*: over Wi-Fi that lasts a few seconds and
+is nothing to worry about; only after half a minute does the app say that it cannot be reached. After
 sending, the status line follows each sheet until it has come out, or says why it stopped; it counts sheets
 of paper, so three copies chosen in the print dialog are three sheets. A new
 print does not stop the app from following the earlier one: the history still records how each of
@@ -533,6 +545,41 @@ route checked on the owner's scanner (Canon 8800F, VueScan 9.8): VueScan with Sc
 made with ArgyllCMS from such a scan (`colprof -as`) and chosen in the assistant (ColorChecker
 check 2.8 ΔE00). A profile applied inside VueScan works only if VueScan made it (Profile scanner).
 Let prints rest 24 hours before scanning.
+The prints are made by dye sublimation and the scanner profile on a target with other colorants, so the
+colours read on them may not be exact: comparing one sheet with another is more reliable than the figures of
+a single one.
+
+### Check a print with the scanner (Advanced menu)
+
+For one of your own photos instead of a test chart, and mainly to **see whether your prints change over
+time**, for example after a new ink cassette. It is optional and needs a flatbed scanner, with its profile
+if you have one (*Settings > Colour*), or with a scanning program that embeds a profile in the scan.
+
+1. Before printing (or adding to the queue), turn on **I will check it with the scanner** in the inspector,
+   under Printing. The app chooses up to 16 even squares of 5 mm on the sheet, as different as possible in
+   colour and place, and keeps them with the sheet in the history. If the photo has few of them (much detail,
+   few plain surfaces) it says so, and you can print anyway or cancel. It turns itself off after that print.
+2. Let the print rest **at least 24 hours**, then scan it whole with the settings above. It may lie turned
+   or a little crooked.
+3. Open **Advanced > Check a Print with the Scanner**, choose the print and then the scan. The app finds
+   the sheet in the scan by the photo itself; if it cannot, it asks you to click the four corners of the sheet.
+4. For each area you see the colour expected and the colour printed side by side, with the difference
+   (ΔE00), then the mean and what it means. *Expected* is what the printer's profile predicts, not the
+   photo: where the SELPHY cannot print a colour of the photo, the area says so. Very dark areas are shown
+   but left out of the mean, because a flatbed hardly tells them apart.
+
+Scan the same print again, or print the same sheet again from the history (*Print again…*) and scan that: the
+new scan is **compared with the earlier ones** of that sheet, area by area. With the same scanner and
+settings most of the scanner's error cancels out, so this says more than the difference from the expected
+colours. The app reports a change from 1.5 ΔE00 on average, or 3 in one area.
+
+What to keep in mind: the scan is of a dye-sublimation print, so the colours read may not be exact; up to
+about 6 ΔE00 may come from the scanner or the profile as much as from the print. On a sheet with no bare paper the
+white cannot be measured and is taken from the printer's profile: a print with a white margin is measured
+better. The check never changes a photo or a print. A sheet of the history not marked before printing can be
+checked too, as long as it is still kept (*Check another sheet of the history*); without the original photo, colours
+beyond the printer are not marked. The sheets to check are kept beyond the number set in *Settings > Files*,
+until you choose *Forget this check*.
 
 ## 7. Settings
 
@@ -540,7 +587,8 @@ Five tabs:
 
 - **Colour**: the printer profile (the included Farbenwerk one, or another you choose), rendering
   intent and black point compensation (BPC is always on for Perceptual and Saturation with a v4
-  profile, as the ICC specification requires), and the scanner profile of the validation assistant.
+  profile, as the ICC specification requires), and the scanner profile of the validation assistant
+  and of *Check a Print with the Scanner*.
 - **Files**: the folder for the temporary copies (the system one by default; a chosen folder gets
   a subfolder "SELPHY CP1500 Print temporary", and only the app's own sessions older than 24 hours
   are ever removed from it), the folder of the print queue and history and how many printed sheets
@@ -602,4 +650,6 @@ off in Settings > General.
 | "The print system did not take the sheet" | nothing was printed: check in System Settings > Printers & Scanners that the printer is there and not paused, then print again |
 | prints look washed out or too contrasty | check Image Optimize on the printer (it turns itself back on) |
 | scanner check far above 5 ΔE00 | read the findings under the result: profile applied twice / not at all, a profile that misses its own patches, wrong chart edition, an automatic scan correction on |
+| *Connecting to the printer…* for more than a few seconds | wake the printer; after half a minute the app says that it cannot be reached |
+| Check a Print with the Scanner: the sheet is not recognised | check that it is the right print, whole and in focus, at 150 dpi or more; then click its four corners as asked |
 | "ColorChecker again" differs from the scanner check | a setting of the scanning software changed: compare it with the help in the scanner check before scanning the prints |

@@ -3,6 +3,26 @@
 Versioning: `0.0.x` pre-releases while verification is incomplete; `1.0.0` only once the
 checklist in `Documentation/RELEASE.md` is fully ticked.
 
+## [Unreleased]
+
+### Added
+- **White margin around the photo**, for one photo per sheet (*Image placement*): 2 to 30 mm from the edge of
+  the paper, equal all around or taller below the photo (up to 20 mm more). The photo stays whole, with its
+  proportions; the inspector says its size and the white on each side. Kept with the sheet in the history.
+- **Check a Print with the Scanner** (*Advanced* menu, optional): turn on *I will check it with the scanner* before
+  printing, and the app chooses even areas on the photo; a day later it finds the sheet in your scan, compares
+  the colours printed with those expected and, above all, with earlier scans of the same sheet. The app and the
+  guide say that scans of dye-sublimation prints may not be exact in colour. Photos and prints are never changed.
+  Tested on simulated scans, not yet on a real one.
+
+### Changed
+- While a sheet prints, a printer that does not answer yet is *Connecting to the printer…* instead of "The printer
+  cannot be reached", in the main window, the print queue and the validation assistant. The warning comes
+  only after half a minute. Paper, ink and covers are still reported at once.
+- *Image placement* above the Postcard layout view is a menu, as in the inspector.
+
+The colour correction is unchanged.
+
 ## [2.0.3] - 2026-12-25
 
 Fixes along the whole path from the photo to the print, and shorter, clearer texts in the five languages.
