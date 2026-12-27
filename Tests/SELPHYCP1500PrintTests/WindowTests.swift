@@ -209,6 +209,19 @@ final class WindowTests: XCTestCase {
         try main("05-photos-dark", theme: .dark)
         try main("06-sidebar-hidden-grey", theme: .neutralGrey, sidebar: false)
         settings.theme = .neutralGrey
+        // The settings of the printer's own menu, under the paper: Image Optimize on, off, no answer.
+        let printerStates: [(String, AppLanguage, PrinterSettingsReader.State)] = [
+            ("on", .english, .read(.init(imageOptimize: true, finish: .satin), printer: "Canon SELPHY CP1500")),
+            ("off", .italian, .read(.init(imageOptimize: false, finish: .glossy), printer: "Canon SELPHY CP1500")),
+            ("no-answer", .german, .unavailable(.noAnswer)),
+        ]
+        for (name, language, state) in printerStates {
+            settings.language = language
+            let reader = PrinterSettingsReader(settings: settings, printers: { ["Canon SELPHY CP1500"] }, ask: { _ in state })
+            try snapshot(MainInspector(analysis: PreviewAnalysis(), openSettings: {}).themed(.neutralGrey).environment(settings).environment(reader),
+                         size: CGSize(width: 280, height: 660), name: "06e-printer-settings-\(name)", dark: true, wait: 1, to: out)
+        }
+        settings.language = .english
         UserDefaults.standard.set(true, forKey: "sidebarVisible")
         try snapshot(ContentView(initialPhotos: files, copiesReady: true).environment(settings).environment(selection), size: size,
                      name: "06b-copies-ready-grey", dark: true, wait: 5, to: out)
@@ -622,6 +635,12 @@ final class WindowTests: XCTestCase {
             try snapshot(SheetPromptView(prompt: prompt, print: {}, stop: {}).themed(.neutralGrey).environment(settings)
                             .background(ThemePalette.neutralGrey.windowBackground),
                          size: CGSize(width: 380, height: 560), name: "19-sheet-prompt-\(on ? "on" : "off")", dark: true, wait: 1, to: out)
+            // The same with the printer read: set as needed, then still as for the sheet before.
+            let reader = PrinterSettingsReader(settings: settings, printers: { ["Canon SELPHY CP1500"] },
+                                               ask: { .read(.init(imageOptimize: false, finish: .glossy), printer: $0) })
+            try snapshot(SheetPromptView(prompt: prompt, print: {}, stop: {}).themed(.neutralGrey).environment(settings).environment(reader)
+                            .background(ThemePalette.neutralGrey.windowBackground),
+                         size: CGSize(width: 380, height: 600), name: "19b-sheet-prompt-read-\(on ? "on" : "off")", dark: true, wait: 1, to: out)
         }
         try? FileManager.default.removeItem(at: store)
 

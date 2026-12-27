@@ -5,11 +5,13 @@ import Observation
 @MainActor
 enum PrintAlerts {
     /// The notice about the printer's settings (until the user silences it); false: do not print.
-    static func confirmNotice(settings: AppSettings) -> Bool {
+    /// It speaks of Image Optimize only when `reader` finds it on, or cannot tell.
+    static func confirmNotice(settings: AppSettings, printer: String, reader: PrinterSettingsReader?) async -> Bool {
         if settings.hidePrintNotice { return true }
+        let imageOptimize = await reader?.imageOptimize(on: printer)
         let alert = NSAlert()
         alert.messageText = tr("Before printing")
-        alert.informativeText = tr("On the printer, switch Image Optimize off (Setup > Print settings): it would change the corrected colours, and it turns back on when the printer switches off. In the print dialog keep the printer and paper proposed, and leave scaling and colour adjustments off.")
+        alert.informativeText = noticeText(imageOptimize: imageOptimize)
         alert.addButton(withTitle: tr("Continue"))
         alert.addButton(withTitle: tr("Cancel"))
         alert.showsSuppressionButton = true
@@ -17,6 +19,16 @@ enum PrintAlerts {
         let proceed = alert.runModal() == .alertFirstButtonReturn
         if proceed, alert.suppressionButton?.state == .on { settings.hidePrintNotice = true }
         return proceed
+    }
+
+    /// `imageOptimize`: whether it is on, as read from the printer; nil when it could not be read.
+    static func noticeText(imageOptimize: Bool?) -> String {
+        let dialog = tr("In the print dialog keep the printer and paper proposed, and leave scaling and colour adjustments off.")
+        return switch imageOptimize {
+        case nil: tr("On the printer, switch Image Optimize off (Setup > Print settings): it would change the corrected colours, and it turns back on when the printer switches off. In the print dialog keep the printer and paper proposed, and leave scaling and colour adjustments off.")
+        case true?: tr("Image Optimize is on: it changes the corrected colours. Switch it off on the printer before you continue (Setup > Print settings); it turns back on when the printer switches off.") + " " + dialog
+        case false?: dialog
+        }
     }
 
     /// Asks whether to print although the printer, or the supplies count, reports a problem.
@@ -54,6 +66,8 @@ enum PrintAlerts {
 final class PrintQueueModel {
     let store: PrintRecordStore
     let printService = PrintService()
+    /// What the printer's own menu is set to, for the notice before printing (absent in the tests).
+    @ObservationIgnored var printerSettings: PrinterSettingsReader?
     private(set) var isPrinting = false
     var status: String?
     var statusKind: MessageKind = .info
@@ -187,8 +201,8 @@ final class PrintQueueModel {
     // MARK: Messages
 
     private func confirm(sheets: Int, settings: AppSettings) async -> Bool {
-        guard PrintAlerts.confirmNotice(settings: settings) else { return false }
         let printer = printService.proposedPrinter(remembered: settings.printChoice)
+        guard await PrintAlerts.confirmNotice(settings: settings, printer: printer, reader: printerSettings) else { return false }
         if let problem = await PrintAlerts.problems(printer: printer, sheets: sheets, supplies: store.supplies),
            !PrintAlerts.confirmPrinting(despite: problem) {
             report(tr("Printing cancelled."), .info)

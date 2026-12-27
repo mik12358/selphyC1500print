@@ -1,9 +1,12 @@
 #include "print_queue.h"
 
 #include <cups/cups.h>
+#include <dns_sd.h>
+#include <poll.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 
 /* The CUPS client API is marked deprecated on macOS in favour of the print panel, which has no
    way to read the state of a queue or a job; it still is how the system itself does it. */
@@ -48,6 +51,8 @@ int selphy_queue_status(const char *name, selphy_queue_info *out) {
                   cupsGetOption("printer-state-reasons", dest->num_options, dest->options));
         copy_text(out->make_and_model, sizeof out->make_and_model,
                   cupsGetOption("printer-make-and-model", dest->num_options, dest->options));
+        copy_text(out->device_uri, sizeof out->device_uri,
+                  cupsGetOption("device-uri", dest->num_options, dest->options));
         copy_text(out->marker_names, sizeof out->marker_names,
                   cupsGetOption("marker-names", dest->num_options, dest->options));
         copy_text(out->marker_levels, sizeof out->marker_levels,
@@ -121,4 +126,48 @@ int selphy_queue_jobs(const char *queue, selphy_job_info *out, int max) {
 
 int selphy_queue_active_jobs(const char *queue, selphy_job_info *out, int max) {
     return queue_jobs(queue, out, max, CUPS_WHICHJOBS_ACTIVE);
+}
+
+typedef struct {
+    char *host;
+    size_t size;
+    int answer;
+} resolved_service;
+
+static void DNSSD_API service_resolved(DNSServiceRef ref, DNSServiceFlags flags, uint32_t interface, DNSServiceErrorType error,
+                                       const char *full_name, const char *host, uint16_t port, uint16_t text_length,
+                                       const unsigned char *text, void *context) {
+    (void)ref; (void)flags; (void)interface; (void)full_name; (void)port; (void)text_length; (void)text;
+    resolved_service *result = context;
+    if (error == kDNSServiceErr_NoError && host) {
+        copy_text(result->host, result->size, host);
+        result->answer = 1;
+    } else {
+        result->answer = -1;
+    }
+}
+
+static long long now_ms(void) {
+    struct timespec now;
+    clock_gettime(CLOCK_MONOTONIC, &now);
+    return (long long)now.tv_sec * 1000 + now.tv_nsec / 1000000;
+}
+
+int selphy_resolve_service(const char *name, const char *type, const char *domain, int timeout_ms,
+                           char *host, size_t host_size) {
+    if (!name || !type || !host || host_size == 0) return -1;
+    copy_text(host, host_size, "");
+    resolved_service result = { host, host_size, 0 };
+    DNSServiceRef ref = NULL;
+    if (DNSServiceResolve(&ref, 0, kDNSServiceInterfaceIndexAny, name, type, domain, service_resolved, &result)
+        != kDNSServiceErr_NoError) return -1;
+    long long end = now_ms() + timeout_ms;
+    while (result.answer == 0) {
+        long long left = end - now_ms();
+        if (left <= 0) break;
+        struct pollfd ready = { DNSServiceRefSockFD(ref), POLLIN, 0 };
+        if (poll(&ready, 1, (int)left) > 0 && DNSServiceProcessResult(ref) != kDNSServiceErr_NoError) result.answer = -1;
+    }
+    DNSServiceRefDeallocate(ref);
+    return result.answer;
 }

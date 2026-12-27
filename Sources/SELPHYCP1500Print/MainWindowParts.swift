@@ -15,6 +15,8 @@ final class PreviewAnalysis {
 struct MainInspector: View {
     @Environment(AppSettings.self) private var settings
     @Environment(\.palette) private var palette
+    /// Absent where the window is shown on its own, in the tests.
+    @Environment(PrinterSettingsReader.self) private var printerSettings: PrinterSettingsReader?
     let analysis: PreviewAnalysis
     let openSettings: () -> Void
     /// The photo on screen's pixels per inch on the sheet, when known (PrintResolution).
@@ -61,6 +63,9 @@ struct MainInspector: View {
                     caption(settings.printsWithBorder
                             ? tr("Prints on about 94 × 139 mm in the middle of the paper: the white border is about 3 mm at the sides and 4 mm above and below.")
                             : tr("Prints up to the edge of the paper (100 × 148 mm)."))
+                    if let printerSettings {
+                        PrinterSettingsBox(reader: printerSettings)
+                    }
                     field(tr("Photos per sheet")) {
                         Picker(tr("Photos per sheet"), selection: Bindable(settings).photosPerSheet) {
                             ForEach(SheetLayout.allCases) { layout in

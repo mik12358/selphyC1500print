@@ -37,6 +37,7 @@ struct SELPHYCP1500PrintApp: App {
     @State private var updates: UpdateChecker
     @State private var servers: PhotoServers
     @State private var work: WorkInProgress
+    @State private var printerSettings: PrinterSettingsReader
 
     init() {
         let settings = AppSettings()
@@ -65,7 +66,11 @@ struct SELPHYCP1500PrintApp: App {
         // The validation sheets use ink and paper too.
         validation.sheetPrinted = { copies in records.updateSupplies { $0.consume(copies) } }
         _validation = State(initialValue: validation)
-        _printQueue = State(initialValue: PrintQueueModel(store: records))
+        let printerSettings = PrinterSettingsReader(settings: settings)
+        _printerSettings = State(initialValue: printerSettings)
+        let printQueue = PrintQueueModel(store: records)
+        printQueue.printerSettings = printerSettings
+        _printQueue = State(initialValue: printQueue)
         _scanCheck = State(initialValue: ScanCheckModel(store: records))
         _updates = State(initialValue: UpdateChecker(settings: settings))
         let servers = PhotoServers(settings: settings)
@@ -89,6 +94,7 @@ struct SELPHYCP1500PrintApp: App {
                 .environment(selection)
                 .environment(printQueue.store)
                 .environment(servers)
+                .environment(printerSettings)
                 .onAppear { AppTheme.apply(settings.theme) }
                 .onChange(of: settings.theme) { AppTheme.apply(settings.theme) }
                 .modifier(AutomaticUpdateCheck(updates: updates))
@@ -120,6 +126,7 @@ struct SELPHYCP1500PrintApp: App {
             // A saved session reopens where it was left, whatever the order of the steps.
             ValidationAssistantView(model: validation, initialStep: validation.resumeStep(profileChosen: settings.hasProfile))
                 .environment(settings)
+                .environment(printerSettings)
         }
         .defaultSize(width: 1040, height: 760)
         .windowResizability(.contentMinSize)

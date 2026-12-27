@@ -350,6 +350,8 @@ extension ValidationAssistantView {
 /// Before each sheet: the Image Optimize setting the printer needs for it, large enough to be
 /// checked against the printer's screen at a glance. A wrong setting costs a sheet.
 struct SheetPromptView: View {
+    /// Absent where the prompt is shown on its own, in the tests.
+    @Environment(PrinterSettingsReader.self) private var printerSettings: PrinterSettingsReader?
     let prompt: SheetPrompt
     let print: () -> Void
     let stop: () -> Void
@@ -395,6 +397,9 @@ struct SheetPromptView: View {
                 Text(tr("Setup > Print settings > Image Optimize"))
                     .font(.callout)
                     .foregroundStyle(.secondary)
+                if let printerSettings {
+                    SheetSettingCheck(reader: printerSettings, needed: prompt.imageOptimizeOn)
+                }
                 if prompt.changes {
                     Label(tr("It changes from the previous sheet."), systemImage: "exclamationmark.triangle.fill")
                         .foregroundStyle(.orange)

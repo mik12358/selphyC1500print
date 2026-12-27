@@ -13,6 +13,8 @@ enum PrintQueue {
         /// IPP printer-state-reasons, without "none".
         var reasons: [String]
         var makeAndModel: String
+        /// Where the queue sends its jobs (see `PrinterAddress`).
+        var deviceURI = ""
         /// The supplies the queue reports (marker-names, marker-levels), if any.
         var markers: [Marker] = []
 
@@ -53,6 +55,7 @@ enum PrintQueue {
         return Status(queue: text(info.queue), state: state,
                       accepting: info.accepting < 0 ? nil : info.accepting == 1,
                       reasons: reasons(text(info.reasons)), makeAndModel: text(info.make_and_model),
+                      deviceURI: text(info.device_uri),
                       markers: markers(names: text(info.marker_names), levels: text(info.marker_levels)))
     }
 

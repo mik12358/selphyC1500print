@@ -52,7 +52,9 @@
             <key>internal</key><dict><key>NSIncludesSubdomains</key><true/><key>NSExceptionAllowsInsecureHTTPLoads</key><true/></dict>
         </dict>
     </dict>
-    <key>NSLocalNetworkUsageDescription</key><string>To show the albums of your PhotoPrism or Immich server and download the photos you choose to print. / Per mostrare gli album del tuo server PhotoPrism o Immich e scaricare le foto che scegli di stampare.</string>
+    <key>NSLocalNetworkUsageDescription</key><string>To read the settings of your SELPHY (Image Optimize, Print Finish) and, if you use PhotoPrism or Immich, to show your albums and download the photos you choose to print. / Per leggere le impostazioni della tua SELPHY (Image Optimize, finitura) e, se usi PhotoPrism o Immich, per mostrare gli album e scaricare le foto che scegli di stampare.</string>
+    <!-- How macOS names an AirPrint printer: looked up to find the SELPHY's address. -->
+    <key>NSBonjourServices</key><array><string>_ipp._tcp</string><string>_ipps._tcp</string></array>
     <key>NSHumanReadableCopyright</key><string>© 2026 Michele Spinolo. LittleCMS © 2023 Marti Maria Saguer, MIT License.</string>
 </dict>
 </plist>

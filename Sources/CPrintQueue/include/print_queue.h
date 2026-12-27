@@ -20,6 +20,8 @@ typedef struct {
     char queue[256];
     char reasons[1024];
     char make_and_model[256];
+    /* Where the queue sends its jobs (device-uri): an address, or the printer's Bonjour name. */
+    char device_uri[1024];
     /* marker-names and marker-levels (comma-separated), as the queue reports its supplies; empty
        when it reports none. Levels are percentages; -1, -2 and -3 are IPP's "no level",
        "unknown" and "some left". */
@@ -52,6 +54,12 @@ int selphy_queue_active_jobs(const char *queue, selphy_job_info *out, int max);
    with the reason in `problem`. */
 int selphy_queue_print_jpeg(const char *name, const void *data, size_t length, const char *title, const char *paper,
                             int copies, int grayscale, char *problem, size_t problem_size);
+
+/* Looks up on the local network the computer or printer behind a Bonjour service (`name` as people
+   read it, `type` such as "_ipp._tcp"), waiting at most `timeout_ms`. Returns 1 with its host name in
+   `host`, 0 when nobody answered in time, -1 when the lookup failed. */
+int selphy_resolve_service(const char *name, const char *type, const char *domain, int timeout_ms,
+                           char *host, size_t host_size);
 
 #ifdef __cplusplus
 }

@@ -1,0 +1,56 @@
+name: Sandbox probe (temporary)
+on:
+  push:
+    branches: ['claude/project-thread-7aelnd']
+    paths: ['.github/workflows/tmp-sandbox-probe.yml']
+jobs:
+  probe:
+    runs-on: macos-26
+    timeout-minutes: 10
+    permissions: { contents: read }
+    steps:
+      - uses: actions/checkout@v7
+      - run: |
+          set -x
+          newest=$(ls -d /Applications/Xcode_*.app | grep -v -i beta | sort -V | tail -1); sudo xcode-select -s "$newest/Contents/Developer"
+          d=$RUNNER_TEMP/p; mkdir -p "$d/m" "$d/Probe.app/Contents/MacOS"
+          cp Sources/CPrintQueue/include/print_queue.h "$d/m/"
+          echo 'module CPrintQueue { header "print_queue.h" export * }' > "$d/m/module.modulemap"
+          clang -Wall -Wextra -c Sources/CPrintQueue/print_queue.c -I "$d/m" -o "$d/q.o"
+          cat > "$d/main.swift" <<'S'
+          import CPrintQueue
+          import Foundation
+          print("home", NSHomeDirectory())
+          for name in CommandLine.arguments.dropFirst() {
+              var info = selphy_queue_info()
+              let r = selphy_queue_status(name, &info)
+              let uri = withUnsafeBytes(of: info.device_uri) { String(decoding: $0.prefix { $0 != 0 }, as: UTF8.self) }
+              let a = PrinterAddress(deviceURI: uri)
+              let h = a?.resolvedHost()
+              print("RESULT", name, r, info.found, uri, String(describing: a), String(describing: h), String(describing: h.map { CPNP.menuSettings(of: $0) }))
+          }
+          S
+          xcrun swiftc -swift-version 6 -I "$d/m" "$d/main.swift" Sources/SELPHYCP1500Print/CPNP.swift Sources/SELPHYCP1500Print/PrinterAddress.swift "$d/q.o" -lcups -o "$d/Probe.app/Contents/MacOS/Probe"
+          cat > "$d/Probe.app/Contents/Info.plist" <<'S'
+          <?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict><key>CFBundleIdentifier</key><string>test.probe.sandbox</string><key>CFBundleExecutable</key><string>Probe</string><key>CFBundlePackageType</key><string>APPL</string><key>NSLocalNetworkUsageDescription</key><string>x</string><key>NSBonjourServices</key><array><string>_ipp._tcp</string><string>_ipps._tcp</string></array></dict></plist>
+          S
+          codesign --force --options runtime --timestamp=none --entitlements Packaging/SELPHYCP1500Print.entitlements -s - "$d/Probe.app"
+          cat > "$d/printer.py" <<'S'
+          import socket
+          u = socket.socket(socket.AF_INET, socket.SOCK_DGRAM); u.bind(("0.0.0.0", 8609)); n = 0
+          while True:
+              q, who = u.recvfrom(999); n += 1
+              print("question", n, who, q.hex(), flush=True)
+              if n % 2: continue
+              s = bytearray(512); s[43] = 4; s[44] = 2
+              u.sendto(b"CPNP\x81\x20\0\0" + q[8:10] + bytes(6) + bytes(s), who)
+          S
+          python3 "$d/printer.py" > "$d/printer.txt" 2>&1 &
+          dns-sd -R "Canon SELPHY CP1500" _ipp._tcp local 631 > /dev/null 2>&1 &
+          sudo lpadmin -p SELPHY_IP -E -v ipp://127.0.0.1:631/ipp/print -P Tests/Fixtures/Canon_SELPHY_CP1500.ppd
+          sudo lpadmin -p SELPHY_Bonjour -E -v 'dnssd://Canon%20SELPHY%20CP1500._ipp._tcp.local./?uuid=0' -P Tests/Fixtures/Canon_SELPHY_CP1500.ppd
+          sudo lpadmin -p SELPHY_Gone -E -v 'dnssd://Nobody._ipp._tcp.local./?uuid=0' -P Tests/Fixtures/Canon_SELPHY_CP1500.ppd
+          sleep 2
+          "$d/Probe.app/Contents/MacOS/Probe" SELPHY_IP SELPHY_Bonjour SELPHY_Gone || true
+          cat "$d/printer.txt"
+          log show --last 2m --predicate 'eventMessage CONTAINS "Probe" AND eventMessage CONTAINS "deny"' --style compact | head -20

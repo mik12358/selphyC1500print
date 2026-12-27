@@ -29,6 +29,8 @@ struct ContentView: View {
     @Environment(PrintRecordStore.self) private var records: PrintRecordStore?
     /// The PhotoPrism and Immich libraries (absent where the window is shown on its own, in the tests).
     @Environment(PhotoServers.self) private var servers: PhotoServers?
+    /// What the printer's own menu is set to (absent where the window is shown on its own, in the tests).
+    @Environment(PrinterSettingsReader.self) private var printerSettings: PrinterSettingsReader?
     /// The work in progress kept between launches (absent where the window is shown on its own).
     private let work: WorkInProgress?
     @AppStorage("sidebarVisible") private var sidebarVisible = true
@@ -663,10 +665,8 @@ struct ContentView: View {
     /// Prints the generated copies after the macOS print dialog (PrintService), keeps each sheet sent in the history, then follows them until they are printed.
     private func printCopies() {
         guard !generatedCopies.isEmpty, !isPrinting, !isQueueing else { return }
-        if !PrintAlerts.confirmNotice(settings: settings) { return }
+        // From here on, also while the questions are asked: a second print cannot start.
         isPrinting = true
-        printRun += 1
-        let run = printRun
         let fit = settings.printFit
         let layout = settings.photosPerSheet
         let sheets = copySheets.filter { $0.contains { $0 != nil } }
@@ -680,6 +680,12 @@ struct ContentView: View {
         }
         Task {
             let printer = printService.proposedPrinter(remembered: settings.printChoice)
+            guard await PrintAlerts.confirmNotice(settings: settings, printer: printer, reader: printerSettings) else {
+                isPrinting = false
+                return
+            }
+            printRun += 1
+            let run = printRun
             if let problem = await PrintAlerts.problems(printer: printer, sheets: sheets.count, supplies: records?.supplies),
                !PrintAlerts.confirmPrinting(despite: problem) {
                 statusMessage = tr("Printing cancelled.")
