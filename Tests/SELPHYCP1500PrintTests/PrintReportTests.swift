@@ -32,6 +32,31 @@ final class PrintReportTests: XCTestCase {
         XCTAssertEqual(report.finished(notPrinted: [], unfollowed: 0).text, "4 sheets printed.")
     }
 
+    /// Over Wi-Fi the printer often does not answer for a few seconds: a problem only when it lasts.
+    func testAPrinterThatDoesNotAnswerYetIsBeingReached() {
+        var watch = PrintMonitor.ConnectionWatch()
+        let start = ContinuousClock.now
+        let unreachable = PrintMonitor.Progress.printing(PrintQueue.explanation(of: ["offline-report"]))
+        XCTAssertEqual(watch.progress(for: [], at: start), .printing(nil))
+        XCTAssertEqual(watch.progress(for: ["connecting-to-device"], at: start + .seconds(5)), .connecting)
+        XCTAssertEqual(watch.progress(for: ["offline-report", "timed-out-warning"], at: start + .seconds(34)), .connecting)
+        XCTAssertEqual(watch.progress(for: ["offline-report"], at: start + .seconds(35)), unreachable, "half a minute: a problem")
+        XCTAssertEqual(watch.progress(for: [], at: start + .seconds(37)), .printing(nil))
+        XCTAssertEqual(watch.progress(for: ["connecting-to-device"], at: start + .seconds(39)), .connecting, "counted from the start again")
+        // What the user must do is said at once, alone.
+        XCTAssertEqual(watch.progress(for: ["offline", "media-empty-error"], at: start + .seconds(41)),
+                       .printing(PrintQueue.explanation(of: ["media-empty"])))
+    }
+
+    func testTheMessagesWhileThePrinterIsReached() {
+        let report = PrintReport(.sent([sheet("a", copies: 3), sheet("b")]), warnings: ["Another paper."])
+        XCTAssertEqual(report.following(1, .connecting),
+                       .init(text: "Connecting to the printer… (sheet 4 of 4) Another paper.", kind: .progress))
+        XCTAssertEqual(report.connecting(0).text, "Connecting to the printer… (sheets 1–3 of 4) Another paper.")
+        XCTAssertEqual(report.following(0, .printing("No paper.")), report.printing(0, explanation: "No paper."))
+        XCTAssertNil(report.following(0, .completed))
+    }
+
     /// A print that stopped half way, a warning: still said when the sheets sent are out.
     func testWhatMattersStaysToTheEnd() {
         let failed = PrintReport(.failed(Stop(), sent: [sheet("a")]))

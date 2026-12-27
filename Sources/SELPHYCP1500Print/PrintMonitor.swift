@@ -4,6 +4,8 @@ import Foundation
 /// and of the printer (PrintQueue). The SELPHY takes about a minute per Postcard.
 enum PrintMonitor {
     enum Progress: Equatable, Sendable {
+        /// The printer does not answer yet: nothing to worry about, unless it lasts (ConnectionWatch).
+        case connecting
         /// Waiting for or being printed; the explanation of anything the user must do.
         case printing(String?)
         case completed
@@ -24,7 +26,28 @@ enum PrintMonitor {
         if status.isPaused || status.state == .stopped {
             return PrintQueue.explanation(of: status.reasons + ["paused"])
         }
-        return PrintQueue.explanation(of: status.reasons)
+        // A connection being made for another job is no problem to report.
+        return PrintQueue.explanation(of: status.reasons.filter { !PrintQueue.isConnecting($0) })
+    }
+
+    /// Tells a printer that is being reached from one that cannot be: the reasons are the same, only
+    /// their duration differs. Anything else the user must do (paper, ink) is said at once.
+    struct ConnectionWatch {
+        /// How long the printer may not answer before it is called a problem.
+        static let patience: Duration = .seconds(30)
+        private var unreachableSince: ContinuousClock.Instant?
+
+        mutating func progress(for reasons: [String], at now: ContinuousClock.Instant) -> Progress {
+            guard reasons.contains(where: PrintQueue.isUnreachable) else {
+                unreachableSince = nil
+                return .printing(PrintQueue.explanation(of: reasons))
+            }
+            let since = unreachableSince ?? now
+            unreachableSince = since
+            if since.duration(to: now) >= Self.patience { return .printing(PrintQueue.explanation(of: reasons)) }
+            let other = PrintQueue.explanation(of: reasons.filter { !PrintQueue.isUnreachable($0) })
+            return other.map { .printing($0) } ?? .connecting
+        }
     }
 
     /// The jobs already followed for a sheet, by queue, so that two sheets with the same title
@@ -40,6 +63,7 @@ enum PrintMonitor {
         let status = await Task.detached { PrintQueue.status(of: printer) }.value
         guard let found = status, let queue = found?.queue else { return .unknown }
         var last: Progress?
+        var connection = ConnectionWatch()
         var missing = 0
         // The job, once found, is followed by its id and taken: no other sheet follows it.
         // That of a borderless sheet is known from the start.
@@ -82,7 +106,7 @@ enum PrintMonitor {
                 let printerStatus = await Task.detached { PrintQueue.status(of: queue) }.value
                 var reasons = printerStatus??.reasons ?? []
                 if job.state == .stopped || printerStatus??.isPaused == true { reasons.append("paused") }
-                let progress = Progress.printing(PrintQueue.explanation(of: reasons))
+                let progress = connection.progress(for: reasons, at: .now)
                 if progress != last { update(progress); last = progress }
             }
             try? await Task.sleep(for: interval)

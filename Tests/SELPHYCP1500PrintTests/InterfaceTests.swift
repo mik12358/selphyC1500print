@@ -489,19 +489,23 @@ final class InterfaceTests: XCTestCase {
             window.pump(0.3)
             let nodes = window.nodes()
             let staticText = NSAccessibility.Role.staticText.rawValue
-            func segmentedControls(in view: NSView) -> [NSSegmentedControl] {
-                ((view as? NSSegmentedControl).map { [$0] } ?? []) + view.subviews.flatMap(segmentedControls)
-            }
-            let control = try XCTUnwrap(segmentedControls(in: window.host).first { control in
-                (0..<control.segmentCount).contains { control.label(forSegment: $0) == PrintFit.fill.title }
-            }, window.dump())
-            let segments = window.window.convertToScreen(control.convert(control.bounds, to: nil))
             let text = try XCTUnwrap(window.frame(of: try XCTUnwrap(nodes.first { $0.role == staticText && $0.matches(caption) })))
-            // A squeezed segmented control still draws all of its segments, past its frame.
-            XCTAssertGreaterThanOrEqual(control.frame.width + 1, control.intrinsicContentSize.width, "\(language): not squeezed")
-            XCTAssertLessThanOrEqual(segments.minX + control.intrinsicContentSize.width, text.minX + 1,
-                                     "\(language): the caption starts after the drawn segments")
+            // The menu of the preview's bar: the inspector, further right, has the same one.
+            let menus = window.popUpMenus().filter { $0.value == PhotoPlacement.fit.title }.compactMap(window.frame(of:))
+            let menu = try XCTUnwrap(menus.min { $0.minX < $1.minX }, window.dump())
+            XCTAssertLessThanOrEqual(menu.maxX, text.minX + 1, "\(language): the caption starts after the menu")
         }
+        settings.language = .english
+
+        // The margin: chosen in one menu, its width asked for in the inspector.
+        window.choose(PhotoPlacement.margin.title)
+        XCTAssertEqual(settings.photoPlacement, .margin)
+        XCTAssertTrue(window.waitUntil { window.shows(tr("The whole photo with a white margin: its width is in the panel on the right.")) }, window.dump())
+        XCTAssertTrue(window.shows(tr("Measured from the edge of the paper. The photo stays whole, so where its shape differs from the paper's two sides are wider.")),
+                      window.dump())
+        window.choose(PhotoPlacement.fill.title)
+        XCTAssertEqual(settings.printFit, .fill)
+        XCTAssertFalse(settings.hasPhotoMargin)
     }
 
     func testTheLanguageChangesTheOpenWindowsAtOnce() throws {

@@ -171,8 +171,12 @@ extension ValidationModel {
             first = false
             printStatus = trf("Printing %@…", item.code)
             let result = await PrintMonitor.follow(sheet) { progress in
-                guard case .printing(let explanation) = progress else { return }
-                printStatus = explanation.map { trf("Printing %@…", item.code) + " " + $0 } ?? trf("Printing %@…", item.code)
+                switch progress {
+                case .connecting: printStatus = trf("Connecting to the printer… (%@)", item.code)
+                case .printing(let explanation):
+                    printStatus = explanation.map { trf("Printing %@…", item.code) + " " + $0 } ?? trf("Printing %@…", item.code)
+                case .completed, .failed, .unknown: break
+                }
             }
             switch result {
             case .completed:
@@ -189,7 +193,7 @@ extension ValidationModel {
             case .failed(let reason):
                 errorMessage = trf("%@ was not printed: %@ Print it again.", item.code, reason)
                 return
-            case .printing, .unknown:
+            case .connecting, .printing, .unknown:
                 if Task.isCancelled { return }
                 // The job cannot be followed: the user says whether the sheet came out.
                 guard askWhetherPrinted(item.code) else { return }

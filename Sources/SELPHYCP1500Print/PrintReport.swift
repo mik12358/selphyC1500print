@@ -45,6 +45,23 @@ struct PrintReport: Equatable {
         if case .failed = outcome { sent = note ?? line } else { sent = Self.adding(note, to: line) }
     }
 
+    /// What to say about sheet `index` while it is followed; nil for what is no news of a print going on.
+    func following(_ index: Int, _ progress: PrintMonitor.Progress) -> Message? {
+        switch progress {
+        case .connecting: connecting(index)
+        case .printing(let explanation): printing(index, explanation: explanation)
+        case .completed, .failed, .unknown: nil
+        }
+    }
+
+    /// While the printer does not answer yet for sheet `index`.
+    func connecting(_ index: Int) -> Message {
+        let (first, last) = numbers(index)
+        let line = first == last ? trf("Connecting to the printer… (sheet %d of %d)", first, total)
+            : trf("Connecting to the printer… (sheets %d–%d of %d)", first, last, total)
+        return Message(text: Self.joined(line, note?.text ?? ""), kind: .progress)
+    }
+
     /// While sheet `index` prints, with what the printer needs, if anything.
     func printing(_ index: Int, explanation: String?) -> Message {
         let (first, last) = numbers(index)

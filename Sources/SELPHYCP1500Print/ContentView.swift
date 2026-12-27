@@ -201,7 +201,7 @@ struct ContentView: View {
                 if inspectorVisible && !showsWelcome && library == nil {
                     Divider()
                     MainInspector(analysis: analysis, openSettings: showSettings,
-                                  resolution: currentPhoto.flatMap(resolution(of:)),
+                                  resolution: currentPhoto.flatMap(resolution(of:)), photoSize: currentPhoto.flatMap { photoSizes[$0] },
                                   hasFrame: PhotoFrames.shared.style(for: currentPhoto, default: settings.sheetStyle) != .plain)
                         .frame(width: Design.inspectorWidth.ideal)
                         .transition(.move(edge: .trailing))
@@ -621,7 +621,9 @@ struct ContentView: View {
                     printer: printer, paper: paper, area: area, created: sent ?? Date(), state: state, sent: sent,
                     frame: settings.sheetStyle.rawValue, gapBetween: settings.sheetGapBetween, gapEdge: settings.sheetGapEdge,
                     frames: ownFrames(of: files, from: copies), photoPrism: serverUIDs(of: files, from: copies, in: .photoPrism),
-                    immich: serverUIDs(of: files, from: copies, in: .immich), withBorder: withBorder ? true : nil)
+                    immich: serverUIDs(of: files, from: copies, in: .immich), withBorder: withBorder ? true : nil,
+                    margin: settings.hasPhotoMargin ? settings.photoMargin : nil,
+                    marginBelow: settings.hasPhotoMargin ? settings.photoMarginBelow : nil)
     }
 
     /// The server's photo of each photo of a sheet, when some came from it (nil otherwise).
@@ -763,8 +765,8 @@ struct ContentView: View {
         for (index, sheet) in sheets.enumerated() {
             let id = index < ids.count ? ids[index] : nil
             let result = await PrintMonitor.follow(sheet) { progress in
-                guard case .printing(let explanation) = progress, printRun == run else { return }
-                show(messages.printing(index, explanation: explanation))
+                guard printRun == run, let message = messages.following(index, progress) else { return }
+                show(message)
             }
             switch result {
             case .completed:
@@ -772,7 +774,7 @@ struct ContentView: View {
             case .failed(let reason):
                 if let id { records?.markFinished(id, printed: false, problem: reason) }
                 notPrinted.append(messages.notPrinted(index, reason: reason))
-            case .printing, .unknown:
+            case .connecting, .printing, .unknown:
                 // Cannot be followed: the status line goes back to "sent"; the next sheets are still followed.
                 unfollowed += 1
             }

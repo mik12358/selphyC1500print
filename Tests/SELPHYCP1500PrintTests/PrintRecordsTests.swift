@@ -275,6 +275,12 @@ final class PrintRecordsTests: XCTestCase {
         sheet.layout = 1
         sheet.fit = PrintFit.fill.rawValue
         XCTAssertTrue(sheet.settingsSummary.hasSuffix(PrintFit.fill.title))
+        sheet.fit = PrintFit.fit.rawValue
+        sheet.margin = 10
+        sheet.marginBelow = 0
+        XCTAssertTrue(sheet.settingsSummary.hasSuffix("white margin 10.0 mm"), sheet.settingsSummary)
+        sheet.marginBelow = 4.5
+        XCTAssertTrue(sheet.settingsSummary.hasSuffix("white margin 10.0 mm, 4.5 mm more below"), sheet.settingsSummary)
         Localizer.shared.language = .italian
         XCTAssertTrue(sheet.settingsSummary.hasPrefix("Percettivo · BPC sì"), sheet.settingsSummary)
     }

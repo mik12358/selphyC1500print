@@ -65,6 +65,9 @@ struct PrintRecord: Codable, Identifiable, Equatable, Sendable {
     var withBorder: Bool? = nil
     /// How many copies of the sheet were asked for in the print dialog (nil: one).
     var copies: Int? = nil
+    /// One photo per sheet with a white margin: its width and what was added below the photo, in millimetres.
+    var margin: Double? = nil
+    var marginBelow: Double? = nil
 
     /// Whether the sheet goes on `area` as it was made; if not, it is fitted into it.
     func isMade(for area: PrintRaster.PixelRect) -> Bool {
@@ -100,9 +103,13 @@ struct PrintRecord: Codable, Identifiable, Equatable, Sendable {
         if layout == 1, fit == PrintFit.fill.rawValue, frameStyles.isEmpty {
             parts.append(PrintFit.fill.title)
         }
+        let locale = Localizer.shared.language.locale
+        func mm(_ value: Double) -> String { value.formatted(.number.precision(.fractionLength(1)).locale(locale)) }
+        if layout == 1, let margin, frameStyles.isEmpty {
+            let below = marginBelow ?? 0
+            parts.append(below > 0 ? trf("white margin %@ mm, %@ mm more below", mm(margin), mm(below)) : trf("white margin %@ mm", mm(margin)))
+        }
         if layout > 1, let gapBetween, let gapEdge {
-            let locale = Localizer.shared.language.locale
-            func mm(_ value: Double) -> String { value.formatted(.number.precision(.fractionLength(1)).locale(locale)) }
             parts.append(trf("border %@ / %@ mm", mm(gapBetween), mm(gapEdge)))
         }
         parts.append(contentsOf: frameStyles.map(\.title))

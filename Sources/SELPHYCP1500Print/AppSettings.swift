@@ -88,6 +88,30 @@ final class AppSettings {
         didSet { defaults.set(printFit.rawValue, forKey: Keys.printFit) }
     }
 
+    /// One photo per sheet with a white margin around it (PhotoMargin); the photo is then always whole.
+    private(set) var hasPhotoMargin: Bool {
+        didSet { defaults.set(hasPhotoMargin, forKey: Keys.hasPhotoMargin) }
+    }
+
+    /// The margin around the photo and what is added below it, in millimetres.
+    var photoMargin: Double {
+        didSet { defaults.set(photoMargin, forKey: Keys.photoMargin) }
+    }
+
+    var photoMarginBelow: Double {
+        didSet { defaults.set(photoMarginBelow, forKey: Keys.photoMarginBelow) }
+    }
+
+    /// The choice of *Image placement*, of which the margin is one.
+    var photoPlacement: PhotoPlacement {
+        get { hasPhotoMargin ? .margin : printFit == .fill ? .fill : .fit }
+        set {
+            if hasPhotoMargin != (newValue == .margin) { hasPhotoMargin = newValue == .margin }
+            let fit: PrintFit = newValue == .fill ? .fill : .fit
+            if printFit != fit { printFit = fit }
+        }
+    }
+
     /// The notice shown before printing (Image Optimize...) can be silenced by the user.
     var hidePrintNotice: Bool {
         didSet { defaults.set(hidePrintNotice, forKey: Keys.hidePrintNotice) }
@@ -207,9 +231,11 @@ final class AppSettings {
         didSet { defaults.set(sheetGapEdge, forKey: Keys.sheetGapEdge) }
     }
 
-    /// The same in printer dots, kept within their ranges.
+    /// The same in printer dots, kept within their ranges, with the margin of one photo per sheet.
     var sheetSpacing: PrintRaster.Spacing {
-        PrintRaster.Spacing(betweenMillimetres: sheetGapBetween, edgeMillimetres: sheetGapEdge)
+        var spacing = PrintRaster.Spacing(betweenMillimetres: sheetGapBetween, edgeMillimetres: sheetGapEdge)
+        if hasPhotoMargin { spacing.margin = PhotoMargin(millimetres: photoMargin, extraBelow: photoMarginBelow) }
+        return spacing
     }
 
     var calendarYear: Int {
@@ -332,6 +358,9 @@ final class AppSettings {
         static let blackPointCompensation = "blackPointCompensation"
         static let outputFormat = "outputFormat"
         static let printFit = "printFit"
+        static let hasPhotoMargin = "hasPhotoMargin"
+        static let photoMargin = "photoMargin"
+        static let photoMarginBelow = "photoMarginBelow"
         static let hidePrintNotice = "hidePrintNotice"
         static let previewNeutralSurround = "previewNeutralSurround"
         static let photosPerSheet = "photosPerSheet"
@@ -419,12 +448,15 @@ final class AppSettings {
         self.calendarMonth = (1...12).contains(month) ? month : (today.month ?? 1)
         let year = defaults.integer(forKey: Keys.calendarYear)
         self.calendarYear = year > 1900 ? year : (today.year ?? 2027)
-        func millimetres(_ key: String, _ range: ClosedRange<Double>) -> Double {
-            guard let value = defaults.object(forKey: key) as? Double else { return 2 }
+        func millimetres(_ key: String, _ range: ClosedRange<Double>, standard: Double = 2) -> Double {
+            guard let value = defaults.object(forKey: key) as? Double else { return standard }
             return min(max(value, range.lowerBound), range.upperBound)
         }
         self.sheetGapBetween = millimetres(Keys.sheetGapBetween, PrintRaster.Spacing.betweenRange)
         self.sheetGapEdge = millimetres(Keys.sheetGapEdge, PrintRaster.Spacing.edgeRange)
+        self.hasPhotoMargin = defaults.bool(forKey: Keys.hasPhotoMargin)
+        self.photoMargin = millimetres(Keys.photoMargin, PhotoMargin.widthRange, standard: PhotoMargin.standardWidth)
+        self.photoMarginBelow = millimetres(Keys.photoMarginBelow, PhotoMargin.extraRange, standard: 0)
         self.scannerProfileBookmark = defaults.data(forKey: Keys.scannerProfileBookmark)
         self.scannerProfileName = defaults.string(forKey: Keys.scannerProfileName) ?? ""
         self.checkForUpdates = defaults.object(forKey: Keys.checkForUpdates) as? Bool ?? true

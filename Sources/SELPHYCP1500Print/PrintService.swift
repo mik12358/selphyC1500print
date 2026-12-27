@@ -340,7 +340,8 @@ final class PrintImageView: NSView {
         }
         if layout == .one {
             guard let image = places.compactMap({ $0 }).first else { throw PrintService.PrintError.noPhotos }
-            return try PrintRaster.render(try PrintRaster.bitmap(from: image), area: area, fit: fit, position: position, borderless: borderless)
+            return try PrintRaster.render(try PrintRaster.bitmap(from: image), area: area, fit: fit, position: position,
+                                          margin: decoration.spacing.margin, borderless: borderless)
         }
         return try PrintRaster.renderSheet(lazy: lazy, layout: layout, area: area, spacing: decoration.spacing, borderless: borderless)
     }

@@ -140,17 +140,31 @@ enum PrintQueue {
         text.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty && $0 != "none" }
     }
 
+    /// Whether a reason says that the printer does not answer. Over Wi-Fi these show up for a few
+    /// seconds in most prints, while the print system connects or the SELPHY wakes up.
+    static func isUnreachable(_ reason: String) -> Bool {
+        isConnecting(reason) || ["offline", "timed-out", "shutdown"].contains(base(of: reason))
+    }
+
+    /// Whether a reason says that the print system is making the connection right now.
+    static func isConnecting(_ reason: String) -> Bool { base(of: reason) == "connecting-to-device" }
+
+    /// A reason without the severity IPP adds to it ("media-empty-error").
+    private static func base(of reason: String) -> String {
+        for suffix in ["-error", "-warning", "-report"] where reason.hasSuffix(suffix) { return String(reason.dropLast(suffix.count)) }
+        return reason
+    }
+
     /// A sentence for the reasons a user can act on; nil when none of them matters.
     static func explanation(of reasons: [String]) -> String? {
         var sentences: [String] = []
         func add(_ sentence: String) { if !sentences.contains(sentence) { sentences.append(sentence) } }
         for reason in reasons {
-            // IPP adds a severity to a reason ("media-empty-error"); "offline-report" is a reason of its own.
-            var base = reason
-            for suffix in ["-error", "-warning", "-report"] where base.hasSuffix(suffix) && base != "offline-report" {
-                base.removeLast(suffix.count)
+            if isUnreachable(reason) {
+                add(tr("The printer cannot be reached: check that it is on, awake and on the same network as the Mac."))
+                continue
             }
-            switch base {
+            switch base(of: reason) {
             case "paused":
                 add(tr("The printer's queue is paused: open it in System Settings > Printers & Scanners and resume it."))
             case "media-empty", "media-needed":
@@ -163,8 +177,6 @@ enum PrintQueue {
                 add(tr("The paper or ink cassette in the printer does not match the paper size chosen."))
             case "door-open", "cover-open", "interlock-open":
                 add(tr("A cover of the printer is open."))
-            case "offline", "offline-report", "connecting-to-device", "timed-out", "shutdown":
-                add(tr("The printer cannot be reached: check that it is on, awake and on the same network as the Mac."))
             default:
                 continue
             }

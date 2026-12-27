@@ -127,7 +127,7 @@ extension PrintRaster {
                                 decoration: SheetDecoration, borderless: BorderlessRaster? = nil) throws -> Bitmap {
         if decoration.isPlain {
             if layout == .one, let first = sources.first, let make = first {
-                return try render(make(), area: area, fit: fit, borderless: borderless)
+                return try render(make(), area: area, fit: fit, margin: decoration.spacing.margin, borderless: borderless)
             }
             return try renderSheet(lazy: sources, layout: layout, area: area, spacing: decoration.spacing, borderless: borderless)
         }

@@ -231,6 +231,17 @@ final class WindowTests: XCTestCase {
                             .background(ThemePalette.middleGrey),
                          size: CGSize(width: 520, height: 640), name: "06e-sheet-\(layout.rawValue)-photos", dark: true, wait: 1, to: out)
         }
+        // One photo with a white margin, taller below: on the sheet (landscape and portrait) and in the inspector.
+        var spacing = PrintRaster.Spacing.standard
+        spacing.margin = PhotoMargin(millimetres: 10, extraBelow: 8)
+        for (name, picture) in [("landscape", layoutImage), ("portrait", try PrintRaster.image(from: PrintRaster.turned(try PrintRaster.bitmap(from: layoutImage))))] {
+            try snapshot(PostcardLayoutView(image: picture, fit: .fit, spacing: spacing).environment(settings).background(ThemePalette.middleGrey),
+                         size: CGSize(width: 640, height: 560), name: "06g-margin-\(name)", dark: true, wait: 1, to: out)
+        }
+        settings.photoPlacement = .margin
+        settings.photoMarginBelow = 8
+        try main("06h-margin-grey", theme: .neutralGrey)
+        settings.photoPlacement = .fit
         settings.language = .italian
         try main("07-photos-it-grey", theme: .neutralGrey)
         try snapshot(SettingsView().environment(settings), size: CGSize(width: 540, height: 680), name: "08-settings-it-grey", dark: true, wait: 1, to: out)

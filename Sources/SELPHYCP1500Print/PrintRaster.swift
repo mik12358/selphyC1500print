@@ -121,6 +121,21 @@ enum PrintRaster {
         width != height && area.width != area.height && (width > height) != (area.width > area.height)
     }
 
+    /// Where one photo goes in the printable area, and whether it is turned to lie like it: centred, or
+    /// with `.fill` where `position` (on the photo's own axes) puts the crop; with a margin, whole and
+    /// centred in what the margin leaves.
+    static func placement(width: Int, height: Int, area: PixelRect, fit: PrintFit, position: CropPosition = .centre,
+                          margin: PhotoMargin? = nil) -> (turned: Bool, rect: PixelRect) {
+        let turn = needsTurn(width: width, height: height, area: area)
+        let window = margin?.window(in: area, turned: turn) ?? PixelRect(x: 0, y: 0, width: area.width, height: area.height)
+        let size = placedSize(width: turn ? height : width, height: turn ? width : height, area: window, fit: margin == nil ? fit : .fit)
+        let p = fit == .fill && margin == nil ? (turn ? position.turned : position) : .centre
+        // A negative offset (fill) crops the overflow.
+        return (turn, PixelRect(x: window.x + CropPosition.offset(area: window.width, placed: size.width, fraction: p.x),
+                                y: window.y + CropPosition.offset(area: window.height, placed: size.height, fraction: p.y),
+                                width: size.width, height: size.height))
+    }
+
     // MARK: Pixels
 
     /// The picture as 8-bit sRGB values. A picture already holding sRGB values is read without any
@@ -257,20 +272,13 @@ enum PrintRaster {
     }
 
     /// The printable area filled with the picture: turned if it lies the other way, resampled to
-    /// the placed size only if that differs from its own, on whole dots; white elsewhere. Centred,
-    /// or with `.fill` where `position` (on the photo's own axes) puts the crop.
+    /// the placed size only if that differs from its own, on whole dots; white elsewhere.
     ///
     /// With `borderless`, the printer's own raster of a borderless sheet: the same on the paper, its
     /// edges continued past it (BorderlessRaster).
     static func render(_ source: Bitmap, area: PixelRect, fit: PrintFit, position: CropPosition = .centre,
-                       borderless: BorderlessRaster? = nil) throws -> Bitmap {
-        let turn = needsTurn(width: source.width, height: source.height, area: area)
-        let size = placedSize(width: turn ? source.height : source.width, height: turn ? source.width : source.height, area: area, fit: fit)
-        let p = fit == .fill ? (turn ? position.turned : position) : .centre
-        // A negative offset (fill) crops the overflow.
-        let onPaper = PixelRect(x: CropPosition.offset(area: area.width, placed: size.width, fraction: p.x),
-                                y: CropPosition.offset(area: area.height, placed: size.height, fraction: p.y),
-                                width: size.width, height: size.height)
+                       margin: PhotoMargin? = nil, borderless: BorderlessRaster? = nil) throws -> Bitmap {
+        let (turn, onPaper) = placement(width: source.width, height: source.height, area: area, fit: fit, position: position, margin: margin)
         let rect = borderless?.placed(onPaper) ?? onPaper
         // Turned while it is resampled: no full-size turned copy of a large photo.
         let placed = try resampled(source, turningFirst: turn, width: rect.width, height: rect.height)
@@ -291,10 +299,12 @@ enum PrintRaster {
     static let sheetGap = 24
 
     /// The white border of a sheet of several photos, in dots: between the photos and at the
-    /// edge of the sheet (owner's choice, 2026-12-09: two values; 2 mm each by default).
+    /// edge of the sheet (owner's choice, 2026-12-09: two values; 2 mm each by default). With one
+    /// photo per sheet and no frame, the margin around it, if one was chosen.
     struct Spacing: Equatable, Sendable {
         var between: Int = sheetGap
         var edge: Int = sheetGap
+        var margin: PhotoMargin? = nil
 
         static let standard = Spacing()
         /// Between the photos: 0 to 10 mm; at the edge: 2 to 10 mm (a borderless print loses a

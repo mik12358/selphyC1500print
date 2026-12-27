@@ -19,6 +19,8 @@ struct MainInspector: View {
     let openSettings: () -> Void
     /// The photo on screen's pixels per inch on the sheet, when known (PrintResolution).
     var resolution: Double? = nil
+    /// The size in pixels of the photo on screen, when known.
+    var photoSize: CGSize? = nil
     /// Whether the photo on screen prints with a frame: it is then always printed whole.
     var hasFrame = false
 
@@ -68,15 +70,15 @@ struct MainInspector: View {
                     }
                     if settings.photosPerSheet == .one {
                         field(tr("Image placement")) {
-                            Picker(tr("Image placement"), selection: Bindable(settings).printFit) {
-                                ForEach(PrintFit.allCases) { fit in
-                                    Text(fit.title).tag(fit)
-                                }
+                            Picker(tr("Image placement"), selection: Bindable(settings).photoPlacement) {
+                                ForEach(PhotoPlacement.allCases) { Text($0.title).tag($0) }
                             }
                             .disabled(hasFrame)
                         }
                         if hasFrame {
                             caption(tr("With a frame the whole photo is always printed, made smaller."))
+                        } else if settings.hasPhotoMargin {
+                            marginControls
                         }
                     } else {
                         field(tr("Copies")) {
@@ -123,6 +125,23 @@ struct MainInspector: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .background(palette.paintsBackgrounds ? palette.windowBackground : Color.clear)
+    }
+
+    /// The white margin around the only photo of a sheet, and what comes out for the photo on screen.
+    @ViewBuilder private var marginControls: some View {
+        field(tr("Margin")) {
+            millimetreStepper(Bindable(settings).photoMargin, range: PhotoMargin.widthRange, label: tr("White margin around the photo"))
+        }
+        field(tr("More below the photo")) {
+            millimetreStepper(Bindable(settings).photoMarginBelow, range: PhotoMargin.extraRange,
+                              label: tr("White added to the margin below the photo"))
+        }
+        caption(tr("Measured from the edge of the paper. The photo stays whole, so where its shape differs from the paper's two sides are wider."))
+        if let photoSize, let margin = settings.sheetSpacing.margin {
+            let made = margin.result(photo: photoSize, on: settings.sheetPaper.area)
+            caption(trf("This photo: %@ × %@ mm. White: %@ mm at the sides, %@ mm above, %@ mm below.",
+                        millimetres(made.width), millimetres(made.height), millimetres(made.sides), millimetres(made.above), millimetres(made.below)))
+        }
     }
 
     /// Why the border at the edge of a sheet of several photos starts at 2 mm.
@@ -173,9 +192,13 @@ struct MainInspector: View {
             .fixedSize(horizontal: false, vertical: true)
     }
 
+    private func millimetres(_ value: Double) -> String {
+        value.formatted(.number.precision(.fractionLength(1)).locale(settings.language.locale))
+    }
+
     /// A width in millimetres, by half millimetres.
     private func millimetreStepper(_ value: Binding<Double>, range: ClosedRange<Double>, label: String) -> some View {
-        let shown = value.wrappedValue.formatted(.number.precision(.fractionLength(1)).locale(settings.language.locale))
+        let shown = millimetres(value.wrappedValue)
         return HStack(spacing: Design.s) {
             Text(trf("%@ mm", shown))
                 .monospacedDigit()

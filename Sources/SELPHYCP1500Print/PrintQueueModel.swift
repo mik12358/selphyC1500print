@@ -155,8 +155,8 @@ final class PrintQueueModel {
             var unfollowed = 0
             for (index, (id, sheet)) in sheets.enumerated() {
                 let result = await PrintMonitor.follow(sheet) { progress in
-                    guard case .printing(let explanation) = progress, self?.followRun == run else { return }
-                    self?.report(messages.printing(index, explanation: explanation))
+                    guard self?.followRun == run, let message = messages.following(index, progress) else { return }
+                    self?.report(message)
                 }
                 switch result {
                 case .completed:
@@ -164,7 +164,7 @@ final class PrintQueueModel {
                 case .failed(let reason):
                     store.markFinished(id, printed: false, problem: reason)
                     notPrinted.append(messages.notPrinted(index, reason: reason))
-                case .printing, .unknown:
+                case .connecting, .printing, .unknown:
                     // Cannot be followed: the history says "sent". The next sheets are still followed.
                     unfollowed += 1
                 }
