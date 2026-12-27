@@ -164,7 +164,51 @@ final class ScanCheckTests: XCTestCase {
         XCTAssertNotNil(ScanCheckModel.suitability(0))
     }
 
+    /// The photo's colour is read where the expected one is: in the inner 60% of the area.
+    func testThePhotoIsReadInTheMiddleOfAnArea() {
+        var sheet = PrintRaster.Bitmap(white: 80, 80)
+        for y in 22..<58 { for x in 22..<58 { for c in 0..<3 { sheet.pixels[(y * 80 + x) * 4 + c] = 100 } } }
+        XCTAssertEqual(ScanCheckAnalysis.mean(of: sheet, in: .init(x: 10, y: 10, size: 59, expected: [50, 0, 0])), [25700, 25700, 25700])
+    }
+
     // MARK: Kept with the sheet
+
+    func testASheetThatDidNotPrintIsNotProposed() throws {
+        let store = makeStore(), white = PrintRaster.Bitmap(white: 30, 44)
+        let area = PrintRaster.PixelRect(x: 0, y: 0, width: 30, height: 44)
+        var printed = record("printed", area: area, sent: Date(timeIntervalSinceNow: -3600)), failed = record("failed", area: area)
+        printed.scanCheck = smallCheck()
+        failed.scanCheck = smallCheck()
+        try store.add(printed, sheet: white)
+        try store.add(failed, sheet: white)
+        let model = ScanCheckModel(store: store)
+        XCTAssertEqual(model.current?.id, failed.id)
+        store.markFinished(failed.id, printed: false, problem: "ink")
+        XCTAssertEqual(model.sheets.map(\.id), [printed.id])
+        store.addScanMeasurement(measurement([[60, 10, 10], [80, 0, 0], [15, 0, 0]]), to: failed.id)
+        XCTAssertEqual(model.sheets.count, 2, "measured: it did come out")
+    }
+
+    func testAnotherPaperAndBlackAndWhiteChangeWhatCanBeMeasured() throws {
+        let store = makeStore(), sent = SheetPaper.sentWithBorder, sheet = PrintRaster.Bitmap(white: 30, 44)
+        func add(whiteAt x: Int, _ y: Int, area: PrintRaster.PixelRect) throws -> PrintRecord.ID {
+            var entry = record("sheet", area: area)
+            entry.scanCheck = smallCheck()
+            entry.scanCheck?.white = .init(x: x, y: y, size: 30, expected: [100, 0, 0])
+            return try store.add(entry, sheet: sheet).id
+        }
+        let around = try add(whiteAt: 500, 20, area: sent), inside = try add(whiteAt: 500, 60, area: sent)
+        let borderless = try add(whiteAt: 500, 20, area: BorderlessRaster.postcard.area)
+        store.adaptScanCheck(of: around, refitted: false, isGrayscale: false)
+        XCTAssertNotNil(store.record(around)?.scanCheck?.white, "on its own paper nothing changes")
+        for id in [around, inside, borderless] { store.adaptScanCheck(of: id, refitted: true, isGrayscale: false) }
+        XCTAssertNil(store.record(around)?.scanCheck?.white, "the border the printer left is not on the other paper")
+        XCTAssertNotNil(store.record(inside)?.scanCheck?.white)
+        XCTAssertNotNil(store.record(borderless)?.scanCheck?.white)
+        store.adaptScanCheck(of: inside, refitted: false, isGrayscale: true)
+        XCTAssertNil(store.record(inside)?.scanCheck)
+        XCTAssertNotNil(store.record(inside))
+    }
 
     func testTheSheetToCheckIsKeptAndAReprintIsComparedWithIt() throws {
         let store = makeStore(keptSheets: 1)

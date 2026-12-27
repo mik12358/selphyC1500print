@@ -67,6 +67,16 @@ struct ScanCheck: Codable, Equatable, Sendable {
     /// Under `few` areas the check says little; under `least` it is not worth doing.
     static let least = 5, few = 10
 
+    /// For a sheet made for `area` and fitted into another paper: the white the printer had left around it is
+    /// not on that paper, so bare paper found there is no longer measured (the profile's white is used).
+    mutating func forgetWhite(outside area: PrintRaster.PixelRect) {
+        guard let white else { return }
+        let border = SheetPaper.border(around: area)
+        let isInside = white.x >= border.x && white.y >= border.y
+            && white.x + white.size <= border.x + area.width && white.y + white.size <= border.y + area.height
+        if !isInside { self.white = nil }
+    }
+
     /// The same areas with the same expected colours: measurements that can be compared.
     func isComparable(with other: ScanCheck) -> Bool {
         areas.map(\.rect) == other.areas.map(\.rect) && areas.map(\.expected) == other.areas.map(\.expected)
@@ -213,14 +223,16 @@ enum ScanCheckAnalysis {
         return ScanCheck(areas: areas, white: white.size > 0 ? area(white) : nil, paperWhite: paperWhite(of: printerICC))
     }
 
-    private static func mean(of sheet: PrintRaster.Bitmap, in area: ScanCheck.Area) -> [UInt16] {
+    /// The mean of the inner 60% of an area, the part the expected colour is that of (selphy_check_choose_areas).
+    static func mean(of sheet: PrintRaster.Bitmap, in area: ScanCheck.Area) -> [UInt16] {
         var sums = [0, 0, 0]
-        for y in area.y..<area.y + area.size {
-            for x in area.x..<area.x + area.size {
+        let side = Int(Double(area.size) * 0.6 + 0.5), left = area.x + (area.size - side) / 2, top = area.y + (area.size - side) / 2
+        for y in top..<top + side {
+            for x in left..<left + side {
                 for c in 0..<3 { sums[c] += Int(sheet.pixels[(y * sheet.width + x) * 4 + c]) }
             }
         }
-        return sums.map { UInt16(($0 * 257 + area.size * area.size / 2) / (area.size * area.size)) }
+        return sums.map { UInt16(($0 * 257 + side * side / 2) / (side * side)) }
     }
 
     /// The media white of a printer profile (its `wtpt` tag), in L*a*b* D50; pure white without one.

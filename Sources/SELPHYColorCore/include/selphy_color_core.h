@@ -238,7 +238,8 @@ selphy_status selphy_check_choose_areas(
    be NULL): the corners of the sheet marked by hand in the scan (top-left, top-right, bottom-right,
    bottom-left, scan pixels); the search then starts and stays there.
    out_h: from sheet pixels to scan pixels, for selphy_chart_sample. out_match: how much of the scan's
-   light and dark the sheet explains there, 0...1 (a correlation); the caller decides below which value
+   light and dark the sheet explains there, 0...1 (a correlation), on the whole sheet and on what is printed
+   alone (white margins match those of any other photo), whichever is lower; the caller decides below which value
    the scan is not this sheet (see SELPHY_CHECK_MATCH). */
 #define SELPHY_CHECK_MATCH 0.9
 selphy_status selphy_check_align(

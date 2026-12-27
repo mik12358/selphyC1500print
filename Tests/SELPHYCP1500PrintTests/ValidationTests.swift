@@ -338,6 +338,28 @@ final class ValidationTests: XCTestCase {
         XCTAssertEqual(centres[139], CGPoint(x: 130, y: 90))
     }
 
+    /// A result kept by 2.0.4 or earlier: the SG's patches along the rows against values down the columns.
+    func testAnOldResultOfAnSGIsPutInOrder() throws {
+        let reference = try XCTUnwrap(ReferenceSet.builtIn(id: "sg-before-2014")), model = ColourTargetModel.sg140
+        let labs = reference.patches.map(\.lab)
+        func result(_ measured: [[Double]], clipped: [Int]) -> ScannerCheckResult {
+            let de = zip(measured, labs).map { LabMath.deltaE00($0, $1) }
+            return ScannerCheckResult(referenceID: reference.id, referenceTitle: reference.title, corners: [], measuredLab: measured, referenceLab: labs,
+                                      de00: de, summary: DeltaStats(de), profileUsed: "p", alternativeProfile: "e", alternativeMean: 30, clippedPatches: clipped)
+        }
+        var alongRows = labs
+        for index in labs.indices { let place = model.place(of: index); alongRows[place.row * model.columns + place.column] = labs[index] }
+        var session = ValidationSessionData()
+        session.scannerCheck = result(alongRows, clipped: [1])       // second along the top row: B1
+        session.againCheck = result(labs, clipped: [10])
+        let read = try JSONDecoder().decode(ValidationSessionData.self, from: JSONEncoder().encode(session))
+        XCTAssertEqual(read.scannerCheck?.measuredLab, labs)
+        XCTAssertEqual(read.scannerCheck?.clippedPatches, [10])
+        XCTAssertNil(read.scannerCheck?.alternativeMean)
+        XCTAssertEqual(read.againCheck, session.againCheck, "already in order: left as it is")
+        XCTAssertEqual(try XCTUnwrap(read.recheckComparison).difference.mean, 0, accuracy: 0.001)
+    }
+
     // MARK: Report
 
     private func result(_ label: String, mean: Double, p95: Double, neutral: Double = 2, uniformity: Double = 0.4, de: Double) -> ChartScanResult {

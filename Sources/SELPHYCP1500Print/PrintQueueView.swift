@@ -34,7 +34,7 @@ struct PrintQueueView: View {
         .confirmationDialog(tr("Clear the history?"), isPresented: $confirmingClear) {
             Button(tr("Clear the history"), role: .destructive) { store.clearHistory() }
         } message: {
-            Text(tr("The printed sheets kept for printing again are deleted. The queue, the originals and the saved copies are not touched."))
+            Text(tr("The printed sheets kept for printing again are deleted, and the checks with the scanner with all their measurements. The queue, the originals and the saved copies are not touched."))
         }
     }
 

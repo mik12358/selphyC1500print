@@ -612,7 +612,7 @@ white cannot be measured and is taken from the printer's profile: a print with a
 better. The check never changes a photo or a print. A sheet of the history not marked before printing can be
 checked too, as long as it is still kept (*Check another sheet of the history*); without the original photo, the app
 cannot say where even a perfect print differs from it. The sheets to check are kept beyond the number set in *Settings > Files*,
-until you choose *Forget this check*.
+until you choose *Forget this check…*, which asks first: all its measurements are deleted.
 
 ## 7. Settings
 

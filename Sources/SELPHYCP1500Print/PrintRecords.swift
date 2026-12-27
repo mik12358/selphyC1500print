@@ -554,6 +554,14 @@ final class PrintRecordStore {
         save()
     }
 
+    /// After a sheet with areas to measure was printed: in black and white there are no colours to compare, and on
+    /// another paper than its own (`refitted`) the white around it is gone.
+    func adaptScanCheck(of id: PrintRecord.ID, refitted: Bool, isGrayscale: Bool) {
+        guard let record = record(id), var check = record.scanCheck, refitted || isGrayscale else { return }
+        check.forgetWhite(outside: record.area)
+        setScanCheck(isGrayscale ? nil : check, for: id)
+    }
+
     func addScanMeasurement(_ measurement: ScanCheck.Measurement, to id: PrintRecord.ID) {
         guard let index = records.firstIndex(where: { $0.id == id }) else { return }
         records[index].scanCheck?.measurements.append(measurement)
@@ -635,15 +643,15 @@ final class PrintRecordStore {
     // MARK: Keeping
 
     /// Lets go of the oldest printed sheets' rasters beyond `keptSheets`, and of the oldest
-    /// records beyond `keptRecords`. Queued sheets are always kept, and so are the rasters of those to
-    /// check with the scanner, which a scan is looked for with, weeks later too.
+    /// records beyond `keptRecords`. Queued sheets are always kept, and so are those to check with the scanner,
+    /// with their rasters: a scan is looked for with them, weeks later too.
     private func prune() {
         let done = history
         for record in done.filter({ $0.scanCheck == nil }).dropFirst(max(1, keptSheets)) where record.hasSheet {
             if let url = sheetURL(record.id) { try? FileManager.default.removeItem(at: url) }
             if let index = records.firstIndex(where: { $0.id == record.id }) { records[index].hasSheet = false }
         }
-        let dropped = Set(done.dropFirst(keptRecords).map(\.id))
+        let dropped = Set(done.filter { $0.scanCheck == nil }.dropFirst(keptRecords).map(\.id))
         if !dropped.isEmpty {
             for id in dropped { if let url = sheetURL(id) { try? FileManager.default.removeItem(at: url) } }
             records.removeAll { dropped.contains($0.id) }

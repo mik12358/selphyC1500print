@@ -31,6 +31,9 @@ enum PrintAlerts {
         }
     }
 
+    /// Said of a sheet to check with the scanner that was printed in black and white.
+    static var noColoursToCheck: String { tr("Printed in black and white: there are no colours to check with the scanner.") }
+
     /// Asks whether to print although the printer, or the supplies count, reports a problem.
     static func confirmPrinting(despite problem: String) -> Bool {
         let alert = NSAlert()
@@ -105,14 +108,17 @@ final class PrintQueueModel {
         let outcome = await printService.print(stored: sheets, remembered: settings.printChoice, in: window)
         if let last = outcome.sent.last { settings.printChoice = PrintChoice(printer: last.printer, paper: last.paper) }
         var followed: [(PrintRecord.ID, PrintService.SentSheet)] = []
-        var refitted = false
+        var refitted = false, uncheckable = false
         // A sheet saved as a PDF was not printed: it stays in the queue.
         for (item, sheet) in zip(items, outcome.sent) where !sheet.isPDF {
             store.markSent(item.id, printer: sheet.printer, paper: sheet.paper, copies: sheet.copies, at: sheet.sentAt)
-            if let area = sheet.area, !item.isMade(for: area) { refitted = true }
+            let isRefitted = sheet.area.map { !item.isMade(for: $0) } ?? false
+            if isRefitted { refitted = true }
+            if sheet.isGrayscale, item.scanCheck != nil { uncheckable = true }
+            store.adaptScanCheck(of: item.id, refitted: isRefitted, isGrayscale: sheet.isGrayscale)
             followed.append((item.id, sheet))
         }
-        follow(followed, reporting: reportOutcome(outcome, refitted: refitted))
+        follow(followed, reporting: reportOutcome(outcome, refitted: refitted, uncheckable: uncheckable))
     }
 
     /// Prints a sheet of the history again, exactly as it was made; it goes in the history as a new line.
@@ -137,7 +143,9 @@ final class PrintQueueModel {
         }
         do {
             let copy = try store.duplicate(id, as: .sent, printer: sheet.printer, paper: sheet.paper, copies: sheet.copies, at: sheet.sentAt)
-            follow([(copy.id, sheet)], reporting: reportOutcome(outcome, refitted: sheet.area.map { !record.isMade(for: $0) } ?? false))
+            let refitted = sheet.area.map { !record.isMade(for: $0) } ?? false
+            store.adaptScanCheck(of: copy.id, refitted: refitted, isGrayscale: sheet.isGrayscale)
+            follow([(copy.id, sheet)], reporting: reportOutcome(outcome, refitted: refitted, uncheckable: sheet.isGrayscale && record.scanCheck != nil))
         } catch {
             report(error.localizedDescription, .error)
         }
@@ -202,7 +210,12 @@ final class PrintQueueModel {
 
     private func confirm(sheets: Int, settings: AppSettings) async -> Bool {
         let printer = printService.proposedPrinter(remembered: settings.printChoice)
-        guard await PrintAlerts.confirmNotice(settings: settings, printer: printer, reader: printerSettings) else { return false }
+        // A printer that does not answer is waited for: not in silence, nor under the message of an earlier print.
+        if !settings.hidePrintNotice { report(tr("Reading the printer's setting…"), .progress) }
+        guard await PrintAlerts.confirmNotice(settings: settings, printer: printer, reader: printerSettings) else {
+            report(tr("Printing cancelled."), .info)
+            return false
+        }
         if let problem = await PrintAlerts.problems(printer: printer, sheets: sheets, supplies: store.supplies),
            !PrintAlerts.confirmPrinting(despite: problem) {
             report(tr("Printing cancelled."), .info)
@@ -214,10 +227,11 @@ final class PrintQueueModel {
     /// Says how the sheets went to the printer; what it returns speaks for them until the last is out.
     /// A sheet fitted into another paper than its own says so, whichever paper it was made for.
     @discardableResult
-    private func reportOutcome(_ outcome: PrintService.Outcome, refitted: Bool) -> PrintReport {
+    private func reportOutcome(_ outcome: PrintService.Outcome, refitted: Bool, uncheckable: Bool = false) -> PrintReport {
         let messages = PrintReport(outcome, warnings: [
             refitted ? tr("The paper chosen is not the one the sheet was made for: the whole sheet was fitted into it.") : nil,
             outcome.scalingWarning,
+            uncheckable ? PrintAlerts.noColoursToCheck : nil,
         ])
         report(messages.sent)
         return messages

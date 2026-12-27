@@ -29,8 +29,11 @@ final class ScanCheckModel {
 
     init(store: PrintRecordStore) { self.store = store }
 
-    /// The sheets with areas to measure, newest first.
-    var sheets: [PrintRecord] { store.history.filter { $0.scanCheck != nil } }
+    /// The sheets with areas to measure, newest first. One that did not print is left out, unless it was
+    /// measured all the same (it did come out).
+    var sheets: [PrintRecord] {
+        store.history.filter { record in record.scanCheck.map { record.state != .failed || !$0.measurements.isEmpty } ?? false }
+    }
     /// The other sheets still kept, which can be checked too.
     var others: [PrintRecord] { store.history.filter { $0.scanCheck == nil && $0.hasSheet && $0.state != .failed } }
     var current: PrintRecord? { sheets.first { $0.id == chosen } ?? sheets.first }

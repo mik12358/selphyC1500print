@@ -13,6 +13,8 @@ struct ScanCheckView: View {
     /// Prints the ColorChecker; nil where the window is shown on its own (tests).
     var queue: PrintQueueModel?
     @State private var choosesChecker = false
+    /// The sheet whose check is about to be forgotten.
+    @State private var forgetting: PrintRecord?
     /// The area under the pointer in the list, marked on the sheet.
     @State private var pointed: Int?
     @State private var corners: [[Double]] = []
@@ -46,6 +48,12 @@ struct ScanCheckView: View {
         .themed(settings.theme)
         .sheet(isPresented: $choosesChecker) {
             if let queue { CheckerPrintView(model: model, queue: queue).environment(settings) }
+        }
+        .confirmationDialog(tr("Forget this check?"), isPresented: Binding(get: { forgetting != nil }, set: { if !$0 { forgetting = nil } }),
+                            presenting: forgetting) { record in
+            Button(tr("Forget this check"), role: .destructive) { model.forget(record) }
+        } message: { _ in
+            Text(tr("The areas and all their measurements are deleted. The sheet stays listed in the history, but an old one may no longer be kept for printing again."))
         }
         .onChange(of: model.current?.id) { corners = []; comparedWith = nil }
     }
@@ -112,8 +120,7 @@ struct ScanCheckView: View {
             anotherSheet
             checkerButton
             Spacer()
-            Button(tr("Forget this check")) { model.forget(record) }
-                .help(tr("Removes the areas and their measurements; the sheet stays in the history."))
+            Button(tr("Forget this check…")) { forgetting = record }
         }
         .disabled(model.isWorking)
         .padding(.horizontal, Design.l)
