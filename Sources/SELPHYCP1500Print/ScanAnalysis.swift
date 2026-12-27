@@ -484,6 +484,15 @@ enum ScannerCheck {
         }
     }
 
+    /// The middle value; the mean of the two middle ones, truncated, for an even count.
+    static func median(_ values: inout [UInt16]) -> UInt16 {
+        guard !values.isEmpty else { return 0 }
+        values.sort()
+        let upper = values.count / 2
+        if values.count % 2 == 1 { return values[upper] }
+        return UInt16((UInt32(values[upper - 1]) + UInt32(values[upper])) / 2)
+    }
+
     /// Median of the square window around each centre (radius 22% of the patch pitch).
     static func samples(_ scan: ScanImage, corners: [CGPoint], model: ColourTargetModel) throws -> [UInt16] {
         let centres = patchCentres(corners: corners, model: model)
@@ -495,10 +504,10 @@ enum ScannerCheck {
             let y0 = Int(centre.y) - radius, y1 = Int(centre.y) + radius + 1
             guard x0 >= 0, y0 >= 0, x1 <= scan.width, y1 <= scan.height else { throw ScanAnalysisError.patchOutside }
             for channel in 0..<3 {
-                var values: [Double] = []
+                var values: [UInt16] = []
                 values.reserveCapacity((x1 - x0) * (y1 - y0))
-                for y in y0..<y1 { for x in x0..<x1 { values.append(Double(scan.rgb16[(y * scan.width + x) * 3 + channel])) } }
-                out.append(UInt16(DeltaStats.percentile(values, 50)))
+                for y in y0..<y1 { for x in x0..<x1 { values.append(scan.rgb16[(y * scan.width + x) * 3 + channel]) } }
+                out.append(median(&values))
             }
         }
         return out

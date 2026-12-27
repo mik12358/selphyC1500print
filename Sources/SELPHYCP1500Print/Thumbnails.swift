@@ -136,10 +136,13 @@ struct ThumbnailView: View {
             let pixels = Int(side * 3)
             let target = url
             failed = false
-            image = await Task.detached(priority: .utility) {
+            let made = await Task.detached(priority: .utility) {
                 ThumbnailCache.shared.thumbnail(url: target, maxPixel: pixels)
             }.value
-            failed = image == nil
+            // A slower thumbnail of the photo shown here before must not take the place of this one.
+            guard !Task.isCancelled else { return }
+            image = made
+            failed = made == nil
         }
         .accessibilityHidden(true)
     }

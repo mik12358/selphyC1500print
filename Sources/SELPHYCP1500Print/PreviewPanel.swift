@@ -523,9 +523,11 @@ struct PreviewPanel: View {
             options.simulatePaperWhite = settings.simulatePaperWhite
             options.previewBlackPointCompensation = settings.previewMonitorBlack
             let session = session
-            let result = try await Task.detached(priority: .userInitiated) {
-                try session.makePreview(sourceURL: photo, printerICC: printerICC, display: display, options: options)
-            }.value
+            // Going quickly through the list, the previews of the photos left behind stop at their next stage.
+            let result = try await Background.run(priority: .userInitiated) { stop in
+                Result { try session.makePreview(sourceURL: photo, printerICC: printerICC, display: display, options: options,
+                                                 isCancelled: { stop.isRaised }) }
+            }.get()
             if Task.isCancelled { return }
             preview = result
             analysis?.preview = result

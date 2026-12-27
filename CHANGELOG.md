@@ -33,8 +33,21 @@ checklist in `Documentation/RELEASE.md` is fully ticked.
   cannot be reached", in the main window, the print queue and the validation assistant. The warning comes
   only after half a minute. Paper, ink and covers are still reported at once.
 - *Image placement* above the Postcard layout view is a menu, as in the inspector.
+- Lighter previews: the predictions only the gamut slice of the Statistics window shows are no longer made for
+  every photo, and going quickly through the list stops the previews of the photos left behind. The images
+  and the numbers are the same as before.
 
 ### Fixed
+- The main window closed while another one stays open can be opened again (**Window > Main Window**, ⌘0), with its list.
+- Reference values for the ColorChecker: a CGATS file with a row shorter than the others made the app quit; files saved
+  by a spreadsheet are read; "nan" is refused; an SG listed along the rows (A1, B1…) is put in its order.
+- **AirDrop**: a photo deleted from the folder and received again joins the list again.
+- A thumbnail, or a scan of the ColorChecker, that takes longer to read no longer appears in the place of the one chosen after it.
+- *Check a Print with the Scanner*: a sheet printed while a scan waits for its corners no longer takes its place.
+- Emptying the list also forgets the places on the sheets, so a new list starts in its own order.
+- Saving many copies no longer blocks the window.
+- The date on a photo taken in the hour skipped by daylight saving time is read, and the typewriter date uses the
+  usual calendar and digits whatever the Mac is set to.
 - A print stopped because the **paper cassette is missing** now says so.
 - The scanner check of the validation assistant compared the patches of a **ColorChecker SG** with the reference
   values in the wrong order, so the result was far too bad. The Classic was not affected. A result kept in a

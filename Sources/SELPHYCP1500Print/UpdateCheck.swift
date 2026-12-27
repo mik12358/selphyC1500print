@@ -251,11 +251,13 @@ struct GitHubNetwork: UpdateNetwork {
 /// One download to a temporary file, with its progress (URLSession's download task).
 private final class FileDownload: NSObject, URLSessionDownloadDelegate, @unchecked Sendable {
     private let progress: @Sendable (Double) -> Void
-    /// Guards the three below (the session calls from its own queue).
+    /// Guards the five below (the session calls from its own queue).
     private let lock = NSLock()
     private var continuation: CheckedContinuation<URL, Error>?
     private var file: URL?
     private var failure: Error?
+    private var task: URLSessionDownloadTask?
+    private var isCancelled = false
 
     init(progress: @escaping @Sendable (Double) -> Void) {
         self.progress = progress
@@ -266,11 +268,21 @@ private final class FileDownload: NSObject, URLSessionDownloadDelegate, @uncheck
         defer { session.finishTasksAndInvalidate() }
         return try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { continuation in
-                lock.withLock { self.continuation = continuation }
-                session.downloadTask(with: request).resume()
+                // Cancelled before it began: a download that was never started has nothing to stop.
+                let started = lock.withLock { () -> URLSessionDownloadTask? in
+                    guard !isCancelled else { return nil }
+                    self.continuation = continuation
+                    task = session.downloadTask(with: request)
+                    return task
+                }
+                if let started { started.resume() } else { continuation.resume(throwing: CancellationError()) }
             }
         } onCancel: {
-            session.invalidateAndCancel()
+            let running = lock.withLock { () -> URLSessionDownloadTask? in
+                isCancelled = true
+                return task
+            }
+            running?.cancel()
         }
     }
 

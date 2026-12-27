@@ -581,4 +581,66 @@ final class CGATSTokenTests: XCTestCase {
         XCTAssertEqual(ReferenceImport.cgatsTokens("  A1   96.5  "), ["A1", "96.5"])
         XCTAssertEqual(ReferenceImport.cgatsTokens("\"\" 1"), ["", "1"])
     }
+
+    // MARK: Reference values as other programs write them
+
+    private var sg: [ReferencePatch] { ReferenceSet.builtIn(id: "sg-before-2014")!.patches }
+
+    func testARowThatEndsBeforeItsNameIsNumbered() throws {
+        var text = "BEGIN_DATA_FORMAT\nLAB_L LAB_A LAB_B SAMPLE_NAME\nEND_DATA_FORMAT\nBEGIN_DATA\n"
+        text += (0..<24).map { $0 == 3 ? "50 1 2" : "50 1 2 patch\($0)" }.joined(separator: "\n") + "\nEND_DATA\n"
+        let patches = try ReferenceImport.parse(text, name: "short.txt").patches
+        XCTAssertEqual(patches[2].name, "patch2")
+        XCTAssertEqual(patches[3].name, "4")
+        XCTAssertEqual(patches[3].lab, [50, 1, 2])
+    }
+
+    func testOnlyRealNumbersAreColours() {
+        for bad in ["nan", "inf", "-infinity"] {
+            XCTAssertThrowsError(try ReferenceImport.parse("L,a,b\n50,\(bad),3\n", name: "bad.csv")) {
+                XCTAssertEqual($0 as? ReferenceImport.ImportError, .badValue(2), bad)
+            }
+        }
+    }
+
+    func testFilesFromSpreadsheetsAreRead() throws {
+        let csv = "L;a;b;name\n" + (0..<24).map { "50,5;1;2;café \($0)" }.joined(separator: "\n")
+        let files = [Data(csv.utf8), Data([0xEF, 0xBB, 0xBF]) + Data(csv.utf8), try XCTUnwrap(csv.data(using: .utf16)),
+                     try XCTUnwrap(csv.data(using: .windowsCP1252))]
+        for file in files {
+            let patches = try ReferenceImport.parse(ReferenceImport.text(from: file), name: "excel.csv").patches
+            XCTAssertEqual(patches.count, 24)
+            XCTAssertEqual(patches.first, ReferencePatch(name: "café 0", l: 50.5, a: 1, b: 2))
+        }
+    }
+
+    /// Values listed along the rows (A1, B1, C1…) go to their places when every patch is named by its place.
+    func testAnSGListedAlongTheRowsIsPutInOrder() throws {
+        func text(_ patches: [ReferencePatch]) -> String {
+            "name,L,a,b\n" + patches.map { "\($0.name),\($0.l),\($0.a),\($0.b)" }.joined(separator: "\n")
+        }
+        let model = ColourTargetModel.sg140
+        let rows = (0..<model.rows).flatMap { row in (0..<model.columns).map { sg[$0 * model.rows + row] } }
+        XCTAssertEqual(rows[1].name, "B1")
+        XCTAssertEqual(try ReferenceImport.parse(text(rows), name: "rows.csv").patches, sg)
+        XCTAssertEqual(try ReferenceImport.parse(text(sg), name: "columns.csv").patches, sg)
+        let padded = rows.map { ReferencePatch(name: "\($0.name.first!)" + ($0.name.count == 2 ? "0" : "") + $0.name.dropFirst(), l: $0.l, a: $0.a, b: $0.b) }
+        XCTAssertEqual(try ReferenceImport.parse(text(padded), name: "padded.csv").patches.map(\.lab), sg.map(\.lab))
+        // Without such names the order of the file is the order of the patches, as the app says.
+        let numbered = rows.enumerated().map { ReferencePatch(name: "\($0.offset + 1)", l: $0.element.l, a: $0.element.a, b: $0.element.b) }
+        XCTAssertEqual(try ReferenceImport.parse(text(numbered), name: "numbers.csv").patches, numbered)
+    }
+
+    // MARK: Faster, with the same numbers
+
+    func testTheMedianOfAPatchIsTheOneOfThePercentile() {
+        var generator = SystemRandomNumberGenerator()
+        for count in [1, 2, 3, 4, 25, 26, 441] {
+            for _ in 0..<20 {
+                var values = (0..<count).map { _ in UInt16.random(in: 0...UInt16.max, using: &generator) }
+                let expected = UInt16(DeltaStats.percentile(values.map(Double.init), 50))
+                XCTAssertEqual(ScannerCheck.median(&values), expected)
+            }
+        }
+    }
 }

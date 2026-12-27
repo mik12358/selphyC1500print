@@ -70,6 +70,8 @@ struct ContentView: View {
     @State private var generatedSummary = ""
     @State private var showingSaveFolderPicker = false
     @State private var savedFolder: URL?
+    /// Copies are being written to the folder chosen.
+    @State private var isSaving = false
     @State private var isPreparing = false
     @State private var progress = ConversionProgress()
     @State private var conversionWork: Task<ColorCorrectionService.Result, Error>?
@@ -274,7 +276,7 @@ struct ContentView: View {
         MainWindowActions(
             addPhotos: { showingPhotoPicker = true },
             generate: generateUnavailableReason == nil && !isPreparing && !isQueueing ? { prepareCopies() } : nil,
-            save: generatedCopies.isEmpty || copiesOutdated ? nil : { saveCopies() },
+            save: generatedCopies.isEmpty || copiesOutdated || isSaving ? nil : { saveCopies() },
             print: generatedCopies.isEmpty || isPrinting || isQueueing || copiesOutdated ? nil : { printCopies() },
             addToQueue: generatedCopies.isEmpty || isPrinting || isQueueing || copiesOutdated || records == nil ? nil : { addToQueue() }
         )
@@ -342,7 +344,7 @@ struct ContentView: View {
         Button { saveCopies() } label: {
             Label(tr("Save"), systemImage: "square.and.arrow.down")
         }
-        .disabled(generatedCopies.isEmpty || copiesOutdated)
+        .disabled(generatedCopies.isEmpty || copiesOutdated || isSaving)
         .help(settings.saveFolderBookmark != nil
               ? trf("Save the copies to %@ (Command-S).", settings.saveFolderDisplayName)
               : tr("Save the copies to a folder (Command-S). Existing files are never overwritten or deleted."))
@@ -469,7 +471,7 @@ struct ContentView: View {
                     Button(settings.saveFolderBookmark != nil ? tr("Save to another folder…") : tr("Save to a folder…")) {
                         showingSaveFolderPicker = true
                     }
-                    .disabled(copiesOutdated)
+                    .disabled(copiesOutdated || isSaving)
                     if settings.saveFolderBookmark != nil {
                         Button(trf("Forget %@", settings.saveFolderDisplayName)) { settings.clearSaveFolder() }
                     }
@@ -484,9 +486,8 @@ struct ContentView: View {
         switch result {
         case .success(let urls):
             guard let folder = urls.first else { return }
-            save(to: folder)
             // Remember the folder only once it has been used successfully.
-            if savedFolder == folder { try? settings.chooseSaveFolder(at: folder) }
+            save(to: folder) { try? settings.chooseSaveFolder(at: folder) }
         case .failure(let error):
             statusMessage = trf("Folder selection failed: %@", error.localizedDescription)
             statusKind = .error
@@ -910,15 +911,29 @@ struct ContentView: View {
         }
     }
 
-    private func save(to folder: URL) {
-        do {
-            let saved = try ExportService.save(copies: generatedCopies, to: folder, as: settings.outputFormat)
-            savedFolder = folder
-            statusMessage = trn(saved.count, one: "Saved 1 copy to %@. Originals and existing files were not modified.", other: "Saved %d copies to %@. Originals and existing files were not modified.", folder.lastPathComponent)
-            statusKind = .success
-        } catch {
-            statusMessage = trf("Saving failed: %@", error.localizedDescription)
-            statusKind = .error
+    /// Writes the copies on hand to `folder`, off the main thread (many copies, or a slow disk, take
+    /// a while); `onSaved` is called once all of them are there.
+    private func save(to folder: URL, onSaved: @escaping () -> Void = {}) {
+        guard !isSaving, !generatedCopies.isEmpty else { return }
+        isSaving = true
+        let copies = generatedCopies, format = settings.outputFormat
+        // What a print or a conversion says meanwhile is newer than this.
+        let progress = tr("Saving the copies…")
+        statusMessage = progress
+        statusKind = .progress
+        Task {
+            defer { isSaving = false }
+            do {
+                let saved = try await Task.detached(priority: .userInitiated) { try ExportService.save(copies: copies, to: folder, as: format) }.value
+                if generatedCopies == copies { savedFolder = folder }
+                onSaved()
+                guard statusOverride == progress else { return }
+                statusMessage = trn(saved.count, one: "Saved 1 copy to %@. Originals and existing files were not modified.", other: "Saved %d copies to %@. Originals and existing files were not modified.", folder.lastPathComponent)
+                statusKind = .success
+            } catch {
+                statusMessage = trf("Saving failed: %@", error.localizedDescription)
+                statusKind = .error
+            }
         }
     }
 
@@ -962,8 +977,9 @@ struct ContentView: View {
     /// Brings back the list of the last session, before the photos added meanwhile (opened with
     /// the app, or dropped while a slow disk was answering).
     private func reopenWork() async {
-        guard let work, !work.isRestored else { return }
-        let restored = await work.restore()
+        guard let work, !workRestored else { return }
+        // The window closed and opened again: the list it had.
+        let restored = work.isRestored ? WorkInProgress.Restored(snapshot: work.current) : await work.restore()
         let already = Set(selectedPhotos)
         let photos = restored.snapshot.photos.filter { !already.contains($0.url) }
         for photo in photos {
@@ -1063,6 +1079,8 @@ struct ContentView: View {
         showDefaultStatus()
         selectedPhotos.removeAll()
         cropPositions.removeAll()
+        // A new list starts with its photos in their order, not in the places left by the old one.
+        sheetArrangement = SheetArrangement()
         access.releaseAll()
         previewPhoto = nil
         resetGeneratedCopies()

@@ -220,4 +220,67 @@ final class PerformanceTests: XCTestCase {
         XCTAssertTrue(script.contains("Credits.rtf"))
         XCTAssertTrue(script.contains("LittleCMS-LICENSE.txt"))
     }
+
+    // MARK: Less work, the same results
+
+    /// The preview leaves out the colours without the correction, which only the gamut slice shows:
+    /// everything else is what the complete analysis gives, bit for bit.
+    func testThePreviewGivesTheSameNumbersWithoutTheUncorrectedColours() throws {
+        let profile = try printerProfile()
+        let url = try makePhoto(width: PreviewService.analysisDimension, height: 300)
+        defer { try? FileManager.default.removeItem(at: url) }
+        for intent in RenderingIntent.allCases {
+            let full = try PreviewSession().quickAnalysis(sourceURL: url, printerICC: profile, intent: intent, blackPointCompensation: false)
+            XCTAssertEqual(full.maps.uncorrectedLab.count, full.maps.count * 3)
+            let light = try PreviewSession().quickAnalyses(sourceURL: url, printerICC: profile, intents: [intent], blackPointCompensation: false)[0]
+            var options = PreviewService.Options(intent: intent, blackPointCompensation: false)
+            options.maxDimension = PreviewService.analysisDimension
+            let preview = try PreviewSession().makePreview(sourceURL: url, printerICC: profile, display: nil, options: options)
+            for (maps, stats) in [(light.maps, light.stats), (preview.maps, preview.stats)] {
+                XCTAssertEqual(stats, full.stats, "\(intent)")
+                XCTAssertEqual(maps.deltaE, full.maps.deltaE, "\(intent)")
+                XCTAssertEqual(maps.intendedLab, full.maps.intendedLab, "\(intent)")
+                XCTAssertEqual(maps.predictedLab, full.maps.predictedLab, "\(intent)")
+                XCTAssertTrue(maps.uncorrectedLab.isEmpty)
+            }
+        }
+    }
+
+    /// Stopped between two stages, a preview costs nothing more, and the next one is the same as ever.
+    func testAPreviewNoLongerWantedStopsAndLeavesTheNextOneRight() throws {
+        let profile = try printerProfile()
+        let url = try makePhoto()
+        defer { try? FileManager.default.removeItem(at: url) }
+        let options = PreviewService.Options(intent: .perceptual, blackPointCompensation: false)
+        let expected = try PreviewSession().makePreview(sourceURL: url, printerICC: profile, display: nil, options: options)
+        let session = PreviewSession()
+        for stages in [0, 1, 2, 3, 2] {
+            var checks = 0
+            XCTAssertThrowsError(try session.makePreview(sourceURL: url, printerICC: profile, display: nil, options: options,
+                                                         isCancelled: { checks += 1; return checks > stages })) {
+                XCTAssertTrue($0 is CancellationError, "\($0)")
+            }
+            XCTAssertEqual(session.counters.renders, 0)
+        }
+        XCTAssertEqual(session.counters.corrections, 1, "the finished stage was kept")
+        let made = try session.makePreview(sourceURL: url, printerICC: profile, display: nil, options: options)
+        XCTAssertEqual(session.counters.corrections, 1)
+        XCTAssertEqual(made.maps.deltaE, expected.maps.deltaE)
+        for (a, b) in [(made.corrected, expected.corrected), (made.uncorrected, expected.uncorrected), (made.original, expected.original)] {
+            XCTAssertEqual(try XCTUnwrap(a.dataProvider?.data) as Data, try XCTUnwrap(b.dataProvider?.data) as Data)
+        }
+    }
+
+    func testResultsThatArriveInAnyOrderEndInTheirPlaces() {
+        for _ in 0..<20 {
+            var places = OrderedPlaces()
+            var arrived: [Int] = []
+            for number in (0..<40).shuffled() {
+                arrived.insert(number, at: places.place(for: number))
+                XCTAssertEqual(arrived, arrived.sorted())
+            }
+            XCTAssertEqual(arrived, Array(0..<40))
+        }
+        XCTAssertEqual(LightnessZone.allCases.map(\.index), Array(LightnessZone.allCases.indices))
+    }
 }

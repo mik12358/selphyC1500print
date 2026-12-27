@@ -8,6 +8,8 @@ import UniformTypeIdentifiers
 @Observable
 final class StatisticsModel {
     private(set) var rows: [PhotoAnalysisRow] = []
+    /// The statistics of the rows, by photo (for the list, which looks each photo up).
+    private(set) var statistics: [URL: DeviationStatistics] = [:]
     private(set) var intentResults: [IntentResult] = []
     private(set) var done = 0
     private(set) var total = 0
@@ -52,17 +54,18 @@ final class StatisticsModel {
         isWorking = true
         defer { if run == rowsRun { isWorking = false } }
         rows = []
+        statistics = [:]
         done = 0
         total = photos.count
         let store = store
-        var byURL: [URL: PhotoAnalysisRow] = [:]
-        await withTaskGroup(of: (URL, PhotoAnalysisRow).self) { group in
+        var results = OrderedPlaces()
+        await withTaskGroup(of: (Int, PhotoAnalysisRow).self) { group in
             var next = 0
             while next < min(Self.parallelism, photos.count) {
-                let url = photos[next]
+                let index = next, url = photos[next]
                 next += 1
                 group.addTask(priority: .utility) {
-                    Self.row(url: url, store: store, printerICC: printerICC, profileDigest: profileDigest,
+                    Self.row(index, url: url, store: store, printerICC: printerICC, profileDigest: profileDigest,
                              intent: intent, blackPointCompensation: blackPointCompensation)
                 }
             }
@@ -71,14 +74,14 @@ final class StatisticsModel {
                     group.cancelAll()
                     return
                 }
-                byURL[result.0] = result.1
-                rows = photos.compactMap { byURL[$0] }
+                rows.insert(result.1, at: results.place(for: result.0))
+                statistics[photos[result.0]] = result.1.statistics
                 done += 1
                 if next < photos.count {
-                    let url = photos[next]
+                    let index = next, url = photos[next]
                     next += 1
                     group.addTask(priority: .utility) {
-                        Self.row(url: url, store: store, printerICC: printerICC, profileDigest: profileDigest,
+                        Self.row(index, url: url, store: store, printerICC: printerICC, profileDigest: profileDigest,
                                  intent: intent, blackPointCompensation: blackPointCompensation)
                     }
                 }
@@ -87,12 +90,12 @@ final class StatisticsModel {
     }
 
     nonisolated private static func row(
-        url: URL, store: AnalysisStore, printerICC: Data, profileDigest: Data, intent: RenderingIntent,
+        _ index: Int, url: URL, store: AnalysisStore, printerICC: Data, profileDigest: Data, intent: RenderingIntent,
         blackPointCompensation: Bool
-    ) -> (URL, PhotoAnalysisRow) {
+    ) -> (Int, PhotoAnalysisRow) {
         let entry = store.entries(url: url, printerICC: printerICC, profileDigest: profileDigest,
                                   intents: [intent], blackPointCompensation: blackPointCompensation)[0]
-        return (url, entry.row)
+        return (index, entry.row)
     }
 
     /// The ΔE distribution of `photo` along `axis`, for the rendering intent in use.
@@ -359,7 +362,7 @@ struct StatisticsView: View {
     }
 
     private func photoRow(_ url: URL, scale: Double) -> some View {
-        let statistics = model.rows.first { $0.url == url }?.statistics
+        let statistics = model.statistics[url]
         let isSelected = url == selected
         return Button {
             selection.selected = url
@@ -907,9 +910,12 @@ struct StatisticsPhotoView: View {
         }
         .task(id: photo) {
             guard let photo else { image = nil; return }
-            image = await Task.detached(priority: .userInitiated) {
+            let made = await Task.detached(priority: .userInitiated) {
                 ThumbnailCache.shared.thumbnail(url: photo, maxPixel: 1200)
             }.value
+            // The photo chosen before this one may be ready later.
+            guard !Task.isCancelled else { return }
+            image = made
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(tr("The original photo: what you explore in the plots is shown on it."))

@@ -301,8 +301,9 @@ selphy_status selphy_chart_sample(
                 selphy_point p = { x + w * (0.5 + (s - 0.5) * inner), py };
                 selphy_point q = selphy_homography_apply(h, p);
                 double qx = nearbyint(q.x), qy = nearbyint(q.y);
-                if (qx < 0) qx = 0;
-                if (qy < 0) qy = 0;
+                /* Written so that a NaN (a degenerate homography) becomes 0 too. */
+                if (!(qx >= 0)) qx = 0;
+                if (!(qy >= 0)) qy = 0;
                 if (qx > (double)(width - 1)) qx = (double)(width - 1);
                 if (qy > (double)(height - 1)) qy = (double)(height - 1);
                 const uint16_t *px = rgb16 + ((size_t)qy * width + (size_t)qx) * 3;

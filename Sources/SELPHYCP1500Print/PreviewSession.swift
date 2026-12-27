@@ -200,8 +200,12 @@ final class PreviewSession: Sendable {
         sourceURL: URL,
         printerICC: Data,
         display: PreviewService.Display?,
-        options: PreviewService.Options
+        options: PreviewService.Options,
+        isCancelled: () -> Bool = { false }
     ) throws -> PreviewService.Preview {
+        // A preview no longer wanted stops between two stages; those finished stay in the caches.
+        func checkWanted() throws { if isCancelled() { throw CancellationError() } }
+        try checkWanted()
         let hasAccess = sourceURL.startAccessingSecurityScopedResource()
         defer {
             if hasAccess { sourceURL.stopAccessingSecurityScopedResource() }
@@ -227,7 +231,7 @@ final class PreviewSession: Sendable {
             correction = cached
         } else {
             correction = try timed("correction") {
-                try computeCorrection(sourceURL: sourceURL, printerICC: printerICC, options: options)
+                try computeCorrection(sourceURL: sourceURL, printerICC: printerICC, options: options, checkWanted: checkWanted)
             }
             locked {
                 $0.counters.corrections += 1
@@ -235,6 +239,7 @@ final class PreviewSession: Sendable {
             }
         }
 
+        try checkWanted()
         let transform: TransformStage
         if let cached = locked({ $0.transforms.value(for: transformKey) }) {
             transform = cached
@@ -249,6 +254,7 @@ final class PreviewSession: Sendable {
         }
 
         let renderKey = RenderKey(correction: correctionKey, transform: transformKey)
+        try checkWanted()
         let render: RenderStage
         if let cached = locked({ $0.renders.value(for: renderKey) }) {
             render = cached
@@ -290,13 +296,14 @@ final class PreviewSession: Sendable {
         sourceURL: URL, printerICC: Data, intent: RenderingIntent, blackPointCompensation: Bool
     ) throws -> QuickAnalysis {
         try quickAnalyses(sourceURL: sourceURL, printerICC: printerICC, intents: [intent],
-                          blackPointCompensation: blackPointCompensation)[0]
+                          blackPointCompensation: blackPointCompensation, includeUncorrected: true)[0]
     }
 
     /// The same for several rendering intents, decoding the photo only once. Results are in the
-    /// order of `intents`.
+    /// order of `intents`. Without `includeUncorrected` the maps leave out `uncorrectedLab`.
     func quickAnalyses(
-        sourceURL: URL, printerICC: Data, intents: [RenderingIntent], blackPointCompensation: Bool
+        sourceURL: URL, printerICC: Data, intents: [RenderingIntent], blackPointCompensation: Bool,
+        includeUncorrected: Bool = false
     ) throws -> [QuickAnalysis] {
         let hasAccess = sourceURL.startAccessingSecurityScopedResource()
         defer {
@@ -305,7 +312,7 @@ final class PreviewSession: Sendable {
         let decoded = try decode(sourceURL: sourceURL, maxDimension: PreviewService.analysisDimension)
         return try intents.map { intent in
             let corrected = try correct(decoded, printerICC: printerICC, intent: intent,
-                                        blackPointCompensation: blackPointCompensation)
+                                        blackPointCompensation: blackPointCompensation, includeUncorrected: includeUncorrected)
             return QuickAnalysis(
                 stats: corrected.analysis.stats, maps: corrected.analysis.maps,
                 effectiveBlackPointCompensation: corrected.effectiveBlackPointCompensation
@@ -482,7 +489,8 @@ final class PreviewSession: Sendable {
     }
 
     private func correct(
-        _ decoded: DecodedSource, printerICC: Data, intent: RenderingIntent, blackPointCompensation: Bool
+        _ decoded: DecodedSource, printerICC: Data, intent: RenderingIntent, blackPointCompensation: Bool,
+        includeUncorrected: Bool = false, checkWanted: () throws -> Void = {}
     ) throws -> CorrectedSource {
         // Corrected device values: the same code path as the export, on a reduced copy.
         let loaded = decoded.loaded
@@ -498,11 +506,13 @@ final class PreviewSession: Sendable {
                 transform: correctionTransform, orientation: loaded.orientation
             )
         }
+        try checkWanted()
         let analysis = try timed("analysis") {
             try PreviewService.analyse(
                 printerICC: printerICC, srgbRGBX: decoded.sRGBDevice, deviceRGBX: correctedDevice,
                 width: decoded.width, height: decoded.height,
-                correctedBlack: PreviewService.correctedBlack(transform: correctionTransform)
+                correctedBlack: PreviewService.correctedBlack(transform: correctionTransform),
+                includeUncorrected: includeUncorrected
             )
         }
         return CorrectedSource(
@@ -511,10 +521,12 @@ final class PreviewSession: Sendable {
         )
     }
 
-    private func computeCorrection(sourceURL: URL, printerICC: Data, options: PreviewService.Options) throws -> CorrectionStage {
+    private func computeCorrection(sourceURL: URL, printerICC: Data, options: PreviewService.Options,
+                                   checkWanted: () throws -> Void) throws -> CorrectionStage {
         let decoded = try decode(sourceURL: sourceURL, maxDimension: options.maxDimension)
+        try checkWanted()
         let corrected = try correct(decoded, printerICC: printerICC, intent: options.intent,
-                                    blackPointCompensation: options.blackPointCompensation)
+                                    blackPointCompensation: options.blackPointCompensation, checkWanted: checkWanted)
         let analysis = corrected.analysis
         return CorrectionStage(
             width: decoded.width, height: decoded.height,

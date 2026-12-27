@@ -863,6 +863,20 @@ static void test_check_align_wide_margin(void) {
     free(sheets[1]);
 }
 
+/* A homography that sends points nowhere (0/0) must not read outside the scan. */
+static void test_chart_sample_degenerate(void) {
+    enum { W = 8, H = 6 };
+    uint16_t scan[W * H * 3], out[3] = { 1, 1, 1 };
+    for (int i = 0; i < W * H * 3; i++) scan[i] = (uint16_t)(1000 + i);
+    const double rect[4] = { 0, 0, 4, 4 };
+    const double nowhere[9] = { 0 };
+    CHECK(selphy_chart_sample(scan, W, H, nowhere, rect, 1, 0.6, 5, out) == SELPHY_OK, "degenerate homography");
+    for (int c = 0; c < 3; c++) CHECK(out[c] == scan[c], "degenerate: channel %d is %u", c, out[c]);
+    const double identity[9] = { 1, 0, 0, 0, 1, 0, 0, 0, 1 };
+    CHECK(selphy_chart_sample(scan, W, H, identity, rect, 1, 0, 1, out) == SELPHY_OK, "identity");
+    for (int c = 0; c < 3; c++) CHECK(out[c] == scan[(2 * W + 2) * 3 + c], "identity: channel %d is %u", c, out[c]);
+}
+
 int main(int argc, char **argv) {
     if (argc < 2) {
         fprintf(stderr, "usage: %s <printer-profile.icc>\n", argv[0]);
@@ -897,6 +911,7 @@ int main(int argc, char **argv) {
     test_check_areas(prn, prn_n);
     test_check_area_colours(prn, prn_n);
     test_printer_from_lab(prn, prn_n);
+    test_chart_sample_degenerate();
     test_check_align();
     test_check_align_wide_margin();
 

@@ -275,6 +275,7 @@ final class ScanCheckTests: XCTestCase {
         XCTAssertNotNil(model.unaligned)
         XCTAssertEqual(model.message?.kind, .warning)
         XCTAssertEqual(model.current?.scanCheck?.measurements.count, 1)
+        XCTAssertEqual(model.chosen, current.id, "it stays on screen while its corners are marked, whatever is printed meanwhile")
         XCTAssertFalse(model.isWorking)
 
         // Marked by hand, that print is still another one, and the corners can be marked again.
