@@ -243,7 +243,8 @@ extension ValidationAssistantView {
                 HStack {
                     if model.printingSheets {
                         ProgressView().controlSize(.small)
-                        Text(model.printStatus ?? tr("Waiting for the print dialog…"))
+                        Text((model.printStatus ?? tr("Waiting for the print dialog…"))
+                             + (model.stopsAfterSheet ? " " + tr("Printing stops after this sheet; press Stop again not to wait for it.") : ""))
                             .fixedSize(horizontal: false, vertical: true)
                         Spacer()
                         Button(tr("Stop")) { model.stopPrintingSheets() }

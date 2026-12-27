@@ -50,7 +50,7 @@ struct PrintReport: Equatable {
         switch progress {
         case .connecting: connecting(index)
         case .printing(let explanation): printing(index, explanation: explanation)
-        case .completed, .failed, .unknown: nil
+        case .completed, .failed, .unconfirmed, .unknown: nil
         }
     }
 
@@ -78,10 +78,18 @@ struct PrintReport: Equatable {
     }
 
     /// Once every sheet was followed: `notPrinted` holds the lines of those that did not print,
-    /// `unfollowed` how many could not be followed (what is known is then only that they were sent).
-    func finished(notPrinted: [String], unfollowed: Int) -> Message {
+    /// `unfollowed` how many could not be followed (what is known is then only that they were sent),
+    /// `unconfirmed` the entries the printer did not confirm: the user has to look.
+    func finished(notPrinted: [String], unfollowed: Int, unconfirmed: [Int] = []) -> Message {
+        let doubtful = unconfirmed.reduce(0) { $0 + copies[$1] }
+        let doubt = doubtful == 0 ? "" : trn(doubtful, one: "The printer did not confirm 1 sheet: check whether it came out.",
+                                             other: "The printer did not confirm %d sheets: check whether they came out.")
         if !notPrinted.isEmpty {
-            return Message(text: Self.joined(notPrinted.joined(separator: " "), note?.text ?? ""), kind: .error)
+            return Message(text: Self.joined(Self.joined(notPrinted.joined(separator: " "), doubt), note?.text ?? ""), kind: .error)
+        }
+        if doubtful > 0 {
+            let line = trn(total, one: "Sent 1 sheet to the printer.", other: "Sent %d sheets to the printer.")
+            return Self.adding(note, to: Message(text: Self.joined(line, doubt), kind: .warning))
         }
         if unfollowed > 0 { return sent }
         return Self.adding(note, to: Message(text: trn(total, one: "1 sheet printed.", other: "%d sheets printed."), kind: .success))

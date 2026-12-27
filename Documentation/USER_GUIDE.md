@@ -312,10 +312,10 @@ another way. **Save as PDF** sends nothing to the printer: the sheet is not coun
 several sheets the dialog comes back for each of them, one file at a time.
 
 Choose the paper in the inspector, not in the print dialog, which in macOS 27 does not show the paper
-chosen. If a sheet still goes to the SELPHY on the other Postcard than the one in the inspector, the app
+chosen. The app proposes the Postcard of the inspector at every print. If a sheet still goes to the SELPHY on another paper, the app
 says so until printing ends: its borders and sizes are not those of the preview. Set the same paper in both and print it again.
-A paper the SELPHY does not have, such as an A4 left from another printer, is never used on it: the app
-goes back to the Postcard of the inspector.
+A paper the SELPHY does not have, such as an A4 or a 4 × 6 in left from another printer, is never used on it: the app
+goes back to the Postcard of the inspector. Copies and black and white hold for one print: the next starts from one copy in colour.
 
 Sheets kept in the queue or the history by earlier versions were made for the printer to enlarge: the
 app now enlarges them, once, and they come out at the same place and size as before. For the full
@@ -409,13 +409,16 @@ the preview shows them as they are expected to print; the frame pictures and the
 four photos show the frame's own colours.
 
 Before printing, the app looks at the printer's queue: a paused queue, no paper, an empty ink
-cassette or a printer that cannot be reached are reported, and you can still print anyway. While it prints,
+cassette or a printer that cannot be reached are reported, and you can still print anyway. If you ask for more
+copies in the dialog than the ink or paper left, it asks again. While it prints,
 a printer that does not answer yet is *Connecting to the printer…*: over Wi-Fi that lasts a few seconds and
 is nothing to worry about; only after half a minute does the app say that it cannot be reached. After
 sending, the status line follows each sheet until it has come out, or says why it stopped; it counts sheets
 of paper, so three copies chosen in the print dialog are three sheets. A new
 print does not stop the app from following the earlier one: the history still records how each of
-its sheets ended. If the state of the queue cannot be read, printing works as before, without
+its sheets ended, also when the app was closed before the end. macOS calls a job completed even when it was cancelled on the printer or the printer was switched off, so
+over the network the app also asks the SELPHY. When the printer does not confirm a sheet, the app says to check whether it came
+out: the sheet stays *Sent* in the history. If the state of the queue cannot be read, printing works as before, without
 these checks.
 
 ### Print queue, history, ink and paper
@@ -443,7 +446,7 @@ print and what you want to print later.
 - **Ink and paper left.** Tell the app when you load a **new ink cassette** (36 prints for
   KP-36IP and KP-108IN, 54 for RP-54 and RP-108, 18 for the Card-size label sets) and how many
   sheets you put in the **paper cassette** (up to 18). The app then counts one print and one sheet
-  for every sheet it sends (for each copy, when you ask for several in the print dialog), gives them back when the print system reports that a sheet did not
+  for every sheet it sends (for each copy, when you ask for several in the print dialog), gives them back when a sheet did not
   print, and warns before printing more sheets than are left. Sheets printed from other apps or
   from the printer itself are not counted: correct the count with the small arrows. Validation
   sheets printed by the assistant are counted too.
@@ -685,7 +688,8 @@ off in Settings > General.
 | "The print system did not take the sheet" | nothing was printed: check in System Settings > Printers & Scanners that the printer is there and not paused, then print again |
 | *On the printer* says "Not available" | wake the printer and check that it is on the same Wi-Fi network; allow the app in System Settings > Privacy & Security > Local Network. Over USB these settings cannot be read |
 | the print shows only a corner of the photo, much enlarged | update to version 2.0.4 or later: earlier ones could keep the paper of another printer, such as A4 |
-| "… is not set up with the SELPHY's papers" | nothing was printed: in System Settings > Printers & Scanners remove the printer and add it again, choosing AirPrint under *Use* |
+| "… is not set up with the SELPHY's papers" | nothing was printed: in System Settings > Printers & Scanners remove the printer and add it again, choosing AirPrint under *Use*; then quit the app and open it again |
+| "The printer did not confirm…" | the printer needed something, or stopped answering, before the end: look whether the sheet came out, and use *Print again…* in the history if it did not |
 | prints look washed out or too contrasty | check Image Optimize on the printer (it turns itself back on) |
 | scanner check far above 5 ΔE00 | read the findings under the result: profile applied twice / not at all, a profile that misses its own patches, wrong chart edition, an automatic scan correction on |
 | *Connecting to the printer…* for more than a few seconds | wake the printer; after half a minute the app says that it cannot be reached |

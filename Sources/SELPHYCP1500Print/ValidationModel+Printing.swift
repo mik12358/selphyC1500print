@@ -29,6 +29,12 @@ extension ValidationModel {
     /// one would be proposed again for every sheet.
     var sessionHasBorder: Bool { PrinterSetup.isBorderedPostcard(PrinterSetup.canonicalPaper(sessionPaper)) }
 
+    /// The same for a Card or L paper: the Postcard would be proposed in its place.
+    var sessionOtherPaper: String? {
+        let paper = PrinterSetup.canonicalPaper(sessionPaper)
+        return PrinterSetup.isSELPHYPaper(paper) && !PrinterSetup.isPostcard(paper) ? paper : nil
+    }
+
     /// The known papers of the printed sheets, each with its sheets in code order.
     var papersUsed: [(paper: String, codes: [String])] {
         var byPaper: [String: [String]] = [:]
@@ -85,7 +91,14 @@ extension ValidationModel {
         printTask = Task { await printSheets() }
     }
 
+    /// Between two sheets it stops at once. While one prints, that sheet still comes out: it is followed, so that it is
+    /// not taken for one to print again. Pressed once more: the user says whether it came out.
     func stopPrintingSheets() {
+        if let followTask {
+            if stopsAfterSheet { followTask.cancel() }
+            stopsAfterSheet = true
+            return
+        }
         printTask?.cancel()
         answerSheetPrompt(print: false)
     }
@@ -128,6 +141,8 @@ extension ValidationModel {
             printingSheets = false
             printStatus = nil
             printTask = nil
+            followTask = nil
+            stopsAfterSheet = false
         }
         guard data.exportedAt != nil, let parent = Bookmarks.resolve(data.exportFolderBookmark), let path = data.exportFolderName else {
             errorMessage = tr("Export the files to print first (step Files to print).")
@@ -139,7 +154,7 @@ extension ValidationModel {
         var first = true
         // The sheet printed just before in this run: its code goes on its back.
         var justPrinted: String?
-        while !Task.isCancelled, let item = nextSheetToPrint {
+        while !Task.isCancelled, !stopsAfterSheet, let item = nextSheetToPrint {
             guard let file = Self.sheetFile(code: item.code, in: folder) else {
                 errorMessage = trf("%@ is not in the exported folder %@: export the files again.", item.code, folder.lastPathComponent)
                 return
@@ -158,7 +173,7 @@ extension ValidationModel {
             }
             // The sheets are made at the size of the Postcard: "fit" prints them dot for dot.
             let outcome = await printService.print(files: [file], fit: .fit, remembered: remembered, showsPanel: first,
-                                                   withBorder: sessionHasBorder, in: NSApp.keyWindow)
+                                                   withBorder: sessionHasBorder, keeping: sessionOtherPaper, in: NSApp.keyWindow)
             if let last = outcome.sent.last { settings.printChoice = PrintChoice(printer: last.printer, paper: last.paper) }
             guard case .sent = outcome, let sheet = outcome.printed.first else {
                 if case .failed(let error, _) = outcome {
@@ -170,14 +185,20 @@ extension ValidationModel {
             }
             first = false
             printStatus = trf("Printing %@…", item.code)
-            let result = await PrintMonitor.follow(sheet) { progress in
-                switch progress {
-                case .connecting: printStatus = trf("Connecting to the printer… (%@)", item.code)
-                case .printing(let explanation):
-                    printStatus = explanation.map { trf("Printing %@…", item.code) + " " + $0 } ?? trf("Printing %@…", item.code)
-                case .completed, .failed, .unknown: break
+            // On its own: stopping the assistant does not stop following the sheet already sent.
+            let following = Task {
+                await PrintMonitor.follow(sheet) { progress in
+                    switch progress {
+                    case .connecting: printStatus = trf("Connecting to the printer… (%@)", item.code)
+                    case .printing(let explanation):
+                        printStatus = explanation.map { trf("Printing %@…", item.code) + " " + $0 } ?? trf("Printing %@…", item.code)
+                    case .completed, .failed, .unconfirmed, .unknown: break
+                    }
                 }
             }
+            followTask = following
+            let result = await following.value
+            followTask = nil
             switch result {
             case .completed:
                 markPrinted(item.code, sheet: sheet)
@@ -193,8 +214,7 @@ extension ValidationModel {
             case .failed(let reason):
                 errorMessage = trf("%@ was not printed: %@ Print it again.", item.code, reason)
                 return
-            case .connecting, .printing, .unknown:
-                if Task.isCancelled { return }
+            case .connecting, .printing, .unconfirmed, .unknown:
                 // The job cannot be followed: the user says whether the sheet came out.
                 guard askWhetherPrinted(item.code) else { return }
                 markPrinted(item.code, sheet: sheet)

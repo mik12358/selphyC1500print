@@ -161,6 +161,7 @@ enum PrintQueue {
     /// A sentence for the reasons a user can act on; nil when none of them matters.
     static func explanation(of reasons: [String]) -> String? {
         var sentences: [String] = []
+        var hasUnknownError = false
         func add(_ sentence: String) { if !sentences.contains(sentence) { sentences.append(sentence) } }
         for reason in reasons {
             if isUnreachable(reason) {
@@ -183,9 +184,11 @@ enum PrintQueue {
             case "door-open", "cover-open", "interlock-open":
                 add(tr("A cover of the printer is open."))
             default:
-                continue
+                // Not one known here, but it stops the printer ("other-error"). Those of the print system itself are no use to the user.
+                if reason.hasSuffix("-error"), !reason.hasPrefix("cups-"), !reason.hasPrefix("com.apple.") { hasUnknownError = true }
             }
         }
+        if hasUnknownError, sentences.isEmpty { add(tr("The printer reports a problem: look at its screen.")) }
         return sentences.isEmpty ? nil : sentences.joined(separator: " ")
     }
 

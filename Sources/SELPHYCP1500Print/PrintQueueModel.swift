@@ -60,6 +60,22 @@ enum PrintAlerts {
         let parts = [reported, supplies?.shortage(for: sheets)].compactMap { $0 }
         return parts.isEmpty ? nil : parts.joined(separator: " ")
     }
+
+    /// The same after the print dialog, only for what it changed: another printer than `asked`, more copies.
+    static func problemsOfTheDialog(asked: String, printer: String, sheets: Int, copies: Int, supplies: Supplies?) async -> String? {
+        let reported = printer == asked ? nil : await PrintMonitor.problemBeforePrinting(printer)
+        let parts = [reported, copies > 1 ? supplies?.shortage(for: sheets * copies) : nil].compactMap { $0 }
+        return parts.isEmpty ? nil : parts.joined(separator: " ")
+    }
+
+    /// The question about it, for PrintService.
+    static func recheck(asked: String, sheets: Int, records: PrintRecordStore?) -> PrintService.Recheck {
+        { printer, copies in
+            guard let problem = await problemsOfTheDialog(asked: asked, printer: printer, sheets: sheets, copies: copies,
+                                                          supplies: records?.supplies) else { return true }
+            return confirmPrinting(despite: problem)
+        }
+    }
 }
 
 /// The print queue window's work: printing the queued sheets and printing sheets of the history
@@ -78,6 +94,7 @@ final class PrintQueueModel {
     private(set) var printerSupplies: PrinterSupplies?
     /// The newest batch followed: the one that writes in the status line.
     @ObservationIgnored private var followRun = 0
+    @ObservationIgnored private var hasResumed = false
 
     struct PrinterSupplies: Equatable {
         var printer: String
@@ -105,19 +122,24 @@ final class PrintQueueModel {
         }
         guard await confirm(sheets: items.count, settings: settings) else { return }
         clearStatus()
-        let outcome = await printService.print(stored: sheets, remembered: settings.printChoice, in: window)
-        if let last = outcome.sent.last { settings.printChoice = PrintChoice(printer: last.printer, paper: last.paper) }
         var followed: [(PrintRecord.ID, PrintService.SentSheet)] = []
         var refitted = false, uncheckable = false
-        // A sheet saved as a PDF was not printed: it stays in the queue.
-        for (item, sheet) in zip(items, outcome.sent) where !sheet.isPDF {
-            store.markSent(item.id, printer: sheet.printer, paper: sheet.paper, copies: sheet.copies, at: sheet.sentAt)
+        // Each sheet leaves the queue as soon as it is handed over: an app closed before the last one would
+        // otherwise propose them all again.
+        func sent(_ index: Int, _ sheet: PrintService.SentSheet) {
+            // Saved as a PDF it was not printed: it stays in the queue.
+            guard !sheet.isPDF else { return }
+            let item = items[index]
+            store.markSent(item.id, printer: sheet.printer, paper: sheet.paper, copies: sheet.copies, job: sheet.job, at: sheet.sentAt)
             let isRefitted = sheet.area.map { !item.isMade(for: $0) } ?? false
             if isRefitted { refitted = true }
             if sheet.isGrayscale, item.scanCheck != nil { uncheckable = true }
             store.adaptScanCheck(of: item.id, refitted: isRefitted, isGrayscale: sheet.isGrayscale)
             followed.append((item.id, sheet))
         }
+        let recheck = PrintAlerts.recheck(asked: printService.proposedPrinter(remembered: settings.printChoice), sheets: items.count, records: store)
+        let outcome = await printService.print(stored: sheets, remembered: settings.printChoice, recheck: recheck, onSent: sent, in: window)
+        if let last = outcome.sent.last { settings.printChoice = PrintChoice(printer: last.printer, paper: last.paper) }
         follow(followed, reporting: reportOutcome(outcome, refitted: refitted, uncheckable: uncheckable))
     }
 
@@ -125,7 +147,11 @@ final class PrintQueueModel {
     func printAgain(_ id: PrintRecord.ID, settings: AppSettings, in window: NSWindow?) async {
         guard let record = store.record(id), !isPrinting else { return }
         isPrinting = true
-        defer { isPrinting = false }
+        store.hold(id)
+        defer {
+            store.release(id)
+            isPrinting = false
+        }
         let file: URL
         do {
             file = try store.storedSheet(id)
@@ -135,14 +161,17 @@ final class PrintQueueModel {
         }
         guard await confirm(sheets: 1, settings: settings) else { return }
         clearStatus()
-        let outcome = await printService.print(stored: [.init(file: file, title: record.title, withBorder: record.withBorder ?? false)], remembered: settings.printChoice, in: window)
+        let outcome = await printService.print(stored: [.init(file: file, title: record.title, withBorder: record.withBorder ?? false)],
+                                               remembered: settings.printChoice,
+                                               recheck: PrintAlerts.recheck(asked: printService.proposedPrinter(remembered: settings.printChoice), sheets: 1, records: store),
+                                               in: window)
         if let last = outcome.sent.last { settings.printChoice = PrintChoice(printer: last.printer, paper: last.paper) }
         guard let sheet = outcome.printed.first else {
             reportOutcome(outcome, refitted: false)
             return
         }
         do {
-            let copy = try store.duplicate(id, as: .sent, printer: sheet.printer, paper: sheet.paper, copies: sheet.copies, at: sheet.sentAt)
+            let copy = try store.duplicate(id, as: .sent, printer: sheet.printer, paper: sheet.paper, copies: sheet.copies, job: sheet.job, at: sheet.sentAt)
             let refitted = sheet.area.map { !record.isMade(for: $0) } ?? false
             store.adaptScanCheck(of: copy.id, refitted: refitted, isGrayscale: sheet.isGrayscale)
             follow([(copy.id, sheet)], reporting: reportOutcome(outcome, refitted: refitted, uncheckable: sheet.isGrayscale && record.scanCheck != nil))
@@ -174,6 +203,33 @@ final class PrintQueueModel {
 
     // MARK: Following
 
+    /// How long after it was sent a sheet of an earlier session is still looked for.
+    private static let longestWait: TimeInterval = 7 * 24 * 60 * 60
+
+    /// At launch: the sheets that were still printing when the app was closed are followed to their end, without
+    /// a word in the status line, and what they used is counted right.
+    @discardableResult
+    func resumeFollowing(now: Date = Date(), every interval: Duration = .seconds(2)) -> [Task<Void, Never>] {
+        guard !hasResumed else { return [] }
+        hasResumed = true
+        let left = store.records.filter(\.isOnTheWay)
+        // The jobs known are kept for their sheets, before the others look for theirs by title.
+        for case let job? in left.map(\.job) { PrintMonitor.reserve(job) }
+        let store = self.store
+        return left.compactMap { record -> Task<Void, Never>? in
+            guard let sent = record.sent, now.timeIntervalSince(sent) < Self.longestWait else {
+                store.markEnded(record.id, .unknown)
+                return nil
+            }
+            let sheet = PrintService.SentSheet(file: URL(fileURLWithPath: record.title), title: record.title, printer: record.printer, paper: record.paper,
+                                               sentAt: sent, copies: record.sheetsUsed, job: record.job)
+            return Task {
+                let result = await PrintMonitor.follow(sheet, every: interval, found: { store.setJob($0, for: record.id) }) { _ in }
+                store.markEnded(record.id, result)
+            }
+        }
+    }
+
     /// Follows the sheets until each is printed or cannot be followed, recording how each ended.
     /// A new print does not stop following the sheets of an earlier one: each batch is followed to
     /// its end, and only the newest one speaks in the status line.
@@ -185,16 +241,19 @@ final class PrintQueueModel {
         Task { [weak self] in
             var notPrinted: [String] = []
             var unfollowed = 0
+            var unconfirmed: [Int] = []
             for (index, (id, sheet)) in sheets.enumerated() {
-                let result = await PrintMonitor.follow(sheet) { progress in
+                let result = await PrintMonitor.follow(sheet, found: { store.setJob($0, for: id) }) { progress in
                     guard self?.followRun == run, let message = messages.following(index, progress) else { return }
                     self?.report(message)
                 }
+                store.markEnded(id, result)
                 switch result {
                 case .completed:
-                    store.markFinished(id, printed: true)
+                    break
+                case .unconfirmed:
+                    unconfirmed.append(index)
                 case .failed(let reason):
-                    store.markFinished(id, printed: false, problem: reason)
                     notPrinted.append(messages.notPrinted(index, reason: reason))
                 case .connecting, .printing, .unknown:
                     // Cannot be followed: the history says "sent". The next sheets are still followed.
@@ -202,7 +261,7 @@ final class PrintQueueModel {
                 }
             }
             guard let self, self.followRun == run else { return }
-            self.report(messages.finished(notPrinted: notPrinted, unfollowed: unfollowed))
+            self.report(messages.finished(notPrinted: notPrinted, unfollowed: unfollowed, unconfirmed: unconfirmed))
         }
     }
 

@@ -743,6 +743,7 @@ struct ContentView: View {
             }
             let outcome = await printService.print(sheets: sheets, fit: fit, layout: layout, remembered: settings.printChoice, withBorder: withBorder,
                                                    positions: positions, decorations: sheetDecorations,
+                                                   recheck: PrintAlerts.recheck(asked: printer, sheets: sheets.count, records: records),
                                                    in: NSApp.keyWindow)
             if let last = outcome.sent.last { settings.printChoice = PrintChoice(printer: last.printer, paper: last.paper) }
             // Every sheet sent goes in the history, as the printer received it.
@@ -776,6 +777,7 @@ struct ContentView: View {
                     entry.sent = sheet.sentAt
                     entry.copies = sheet.copies > 1 ? sheet.copies : nil
                     entry.scanCheck = scanned
+                    entry.job = sheet.job
                     recorded.append(try await records.add(entry, writing: raster).id)
                 } catch {
                     recorded.append(nil)
@@ -868,17 +870,20 @@ struct ContentView: View {
                         reporting messages: PrintReport) async {
         var notPrinted: [String] = []
         var unfollowed = 0
+        var unconfirmed: [Int] = []
         for (index, sheet) in sheets.enumerated() {
             let id = index < ids.count ? ids[index] : nil
-            let result = await PrintMonitor.follow(sheet) { progress in
+            let result = await PrintMonitor.follow(sheet, found: { job in if let id { records?.setJob(job, for: id) } }) { progress in
                 guard printRun == run, let message = messages.following(index, progress) else { return }
                 show(message)
             }
+            if let id { records?.markEnded(id, result) }
             switch result {
             case .completed:
-                if let id { records?.markFinished(id, printed: true) }
+                break
+            case .unconfirmed:
+                unconfirmed.append(index)
             case .failed(let reason):
-                if let id { records?.markFinished(id, printed: false, problem: reason) }
                 notPrinted.append(messages.notPrinted(index, reason: reason))
             case .connecting, .printing, .unknown:
                 // Cannot be followed: the status line goes back to "sent"; the next sheets are still followed.
@@ -886,7 +891,7 @@ struct ContentView: View {
             }
         }
         guard printRun == run else { return }
-        show(messages.finished(notPrinted: notPrinted, unfollowed: unfollowed))
+        show(messages.finished(notPrinted: notPrinted, unfollowed: unfollowed, unconfirmed: unconfirmed))
     }
 
     private func saveToRememberedFolder() {

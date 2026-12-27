@@ -32,15 +32,19 @@ enum PrinterAddress: Equatable, Sendable {
     }
 
     /// The name or number to send to; nil over USB or when the printer is not on the network. Blocks.
-    func resolvedHost(timeout: Duration = .seconds(2)) -> String? {
+    func resolvedHost(timeout: Duration = .seconds(2)) -> String? { resolved(timeout: timeout)?.host }
+
+    /// The same, with the port its Bonjour service names (nil for a host: it is in the queue's address).
+    func resolved(timeout: Duration = .seconds(2)) -> (host: String, port: Int?)? {
         switch self {
         case .usb: return nil
-        case .host(let host): return host
+        case .host(let host): return (host, nil)
         case .service(let name, let type, let domain):
             var host = [CChar](repeating: 0, count: 1024)
+            var port: Int32 = 0
             let milliseconds = Int32(timeout / .milliseconds(1))
-            guard selphy_resolve_service(name, type, domain, milliseconds, &host, host.count) == 1 else { return nil }
-            return String(decoding: host.prefix { $0 != 0 }.map(UInt8.init(bitPattern:)), as: UTF8.self)
+            guard selphy_resolve_service(name, type, domain, milliseconds, &host, host.count, &port) == 1 else { return nil }
+            return (String(decoding: host.prefix { $0 != 0 }.map(UInt8.init(bitPattern:)), as: UTF8.self), port > 0 ? Int(port) : nil)
         }
     }
 }

@@ -96,6 +96,7 @@ struct SELPHYCP1500PrintApp: App {
                 .environment(servers)
                 .environment(printerSettings)
                 .onAppear { AppTheme.apply(settings.theme) }
+                .task { printQueue.resumeFollowing() }
                 .onChange(of: settings.theme) { AppTheme.apply(settings.theme) }
                 .modifier(AutomaticUpdateCheck(updates: updates))
         }

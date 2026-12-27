@@ -39,6 +39,26 @@ checklist in `Documentation/RELEASE.md` is fully ticked.
 - The scanner check of the validation assistant compared the patches of a **ColorChecker SG** with the reference
   values in the wrong order, so the result was far too bad. The Classic was not affected. A result kept in a
   session already begun is put right by itself.
+- **A sheet that did not come out was called "printed"**: macOS reports as completed also a job cancelled on the
+  printer, or lost when it was switched off half way. On a SELPHY reached over the network the app now asks the
+  printer too. A sheet cancelled or stopped there is *Not printed*; when the printer needed something or stopped answering and does not confirm the
+  sheet, the app says to check whether it came out. A printer switched off while it prints is reported.
+  Tried with a simulated printer, not yet on a real one.
+- **Papers of about the same size left from another printer**, such as 4 × 6 in or 10 × 15 cm, passed for a paper of the SELPHY.
+  The Postcard now takes their place.
+- A **Card or L paper** chosen once stayed for the next prints without a word. The app now proposes the Postcard at every print,
+  and warns when a sheet goes out on another paper.
+- **Copies and black and white** chosen in the print dialog came back in the next print. They now hold for one print.
+- The **ink and paper count** gave back more than it had taken when sheets sent beyond what was left did not
+  print, and forgot the sheets still to come out when a new cassette was loaded.
+- The warning about too little ink or paper takes in the copies chosen in the print dialog.
+- Sheets still printing when the app was closed stayed *Sent* for ever: they are followed again at the next launch.
+- *Stop* in the validation assistant while a sheet prints: that sheet is now followed to its end, and no longer printed
+  a second time.
+- A problem of the printer that the app does not know is now reported ("look at its screen").
+- Each sheet leaves the print queue as soon as it is sent, so an app closed half way does not print it twice.
+- *Print again* no longer loses the line in the history when other prints are made while its dialog is open.
+- The message about a printer without the SELPHY's papers now says to reopen the app after adding the printer again.
 
 The colour correction is unchanged.
 

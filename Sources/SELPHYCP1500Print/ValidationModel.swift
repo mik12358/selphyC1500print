@@ -28,6 +28,9 @@ final class ValidationModel {
     /// The printed sheets selected to be printed again (Print session step).
     var reprintSelection: Set<String> = []
     var printStatus: String?
+    /// *Stop* was pressed while a sheet prints: that sheet is followed to its end, and is the last.
+    var stopsAfterSheet = false
+    @ObservationIgnored var followTask: Task<PrintMonitor.Progress, Never>?
     @ObservationIgnored var printTask: Task<Void, Never>?
     /// The sheet about to be printed, shown with the Image Optimize setting it needs (a sheet of
     /// the assistant's window); answered by `answerSheetPrompt`.

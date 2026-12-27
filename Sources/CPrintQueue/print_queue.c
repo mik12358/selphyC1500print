@@ -1,5 +1,6 @@
 #include "print_queue.h"
 
+#include <arpa/inet.h>
 #include <cups/cups.h>
 #include <dns_sd.h>
 #include <poll.h>
@@ -128,19 +129,68 @@ int selphy_queue_active_jobs(const char *queue, selphy_job_info *out, int max) {
     return queue_jobs(queue, out, max, CUPS_WHICHJOBS_ACTIVE);
 }
 
+int selphy_printer_finished_job(const char *host, int port, int encrypted, const char *resource, const char *title,
+                                const int *excluded, int excluded_count, int timeout_ms, int *job, int *state) {
+    if (!host || !resource || !title || !job || !state) return -1;
+    *job = 0;
+    *state = 0;
+    http_t *http = httpConnect2(host, port, NULL, AF_UNSPEC, encrypted ? HTTP_ENCRYPTION_ALWAYS : HTTP_ENCRYPTION_IF_REQUESTED,
+                                1, timeout_ms, NULL);
+    if (!http) return -1;
+    httpSetTimeout(http, timeout_ms / 1000.0, NULL, NULL);
+    char uri[1024];
+    httpAssembleURI(HTTP_URI_CODING_ALL, uri, sizeof uri, encrypted ? "ipps" : "ipp", NULL, host, port, resource);
+    static const char * const wanted[] = { "job-id", "job-name", "job-state" };
+    ipp_t *request = ippNewRequest(IPP_OP_GET_JOBS);
+    ippAddString(request, IPP_TAG_OPERATION, IPP_TAG_URI, "printer-uri", NULL, uri);
+    ippAddString(request, IPP_TAG_OPERATION, IPP_TAG_NAME, "requesting-user-name", NULL, cupsUser());
+    ippAddString(request, IPP_TAG_OPERATION, IPP_TAG_KEYWORD, "which-jobs", NULL, "completed");
+    ippAddStrings(request, IPP_TAG_OPERATION, IPP_TAG_KEYWORD, "requested-attributes", 3, NULL, wanted);
+    ipp_t *answer = cupsDoRequest(http, request, resource);
+    int found = answer ? 0 : -1;
+    int id = 0, value = 0, same = 0;
+    /* One group of attributes per job, with a separator (no name) between them. */
+    for (ipp_attribute_t *item = answer ? ippFirstAttribute(answer) : NULL;; item = ippNextAttribute(answer)) {
+        const char *name = item ? ippGetName(item) : NULL;
+        if (!name || ippGetGroupTag(item) != IPP_TAG_JOB) {
+            int taken = 0;
+            for (int i = 0; i < excluded_count; i++) if (excluded[i] == id) taken = 1;
+            if (same && !taken && value >= IPP_JSTATE_CANCELED && id > *job) {
+                *job = id;
+                *state = value;
+                found = 1;
+            }
+            id = value = same = 0;
+            if (!item) break;
+            continue;
+        }
+        if (strcmp(name, "job-id") == 0) id = ippGetInteger(item, 0);
+        else if (strcmp(name, "job-state") == 0) value = ippGetInteger(item, 0);
+        else if (strcmp(name, "job-name") == 0) {
+            const char *text = ippGetString(item, 0, NULL);
+            same = text && strcmp(text, title) == 0;
+        }
+    }
+    ippDelete(answer);
+    httpClose(http);
+    return found;
+}
+
 typedef struct {
     char *host;
     size_t size;
+    int port;
     int answer;
 } resolved_service;
 
 static void DNSSD_API service_resolved(DNSServiceRef ref, DNSServiceFlags flags, uint32_t interface, DNSServiceErrorType error,
                                        const char *full_name, const char *host, uint16_t port, uint16_t text_length,
                                        const unsigned char *text, void *context) {
-    (void)ref; (void)flags; (void)interface; (void)full_name; (void)port; (void)text_length; (void)text;
+    (void)ref; (void)flags; (void)interface; (void)full_name; (void)text_length; (void)text;
     resolved_service *result = context;
     if (error == kDNSServiceErr_NoError && host) {
         copy_text(result->host, result->size, host);
+        result->port = ntohs(port);
         result->answer = 1;
     } else {
         result->answer = -1;
@@ -154,10 +204,10 @@ static long long now_ms(void) {
 }
 
 int selphy_resolve_service(const char *name, const char *type, const char *domain, int timeout_ms,
-                           char *host, size_t host_size) {
+                           char *host, size_t host_size, int *port) {
     if (!name || !type || !host || host_size == 0) return -1;
     copy_text(host, host_size, "");
-    resolved_service result = { host, host_size, 0 };
+    resolved_service result = { host, host_size, 0, 0 };
     DNSServiceRef ref = NULL;
     if (DNSServiceResolve(&ref, 0, kDNSServiceInterfaceIndexAny, name, type, domain, service_resolved, &result)
         != kDNSServiceErr_NoError) return -1;
@@ -169,5 +219,6 @@ int selphy_resolve_service(const char *name, const char *type, const char *domai
         if (poll(&ready, 1, (int)left) > 0 && DNSServiceProcessResult(ref) != kDNSServiceErr_NoError) result.answer = -1;
     }
     DNSServiceRefDeallocate(ref);
+    if (port) *port = result.port;
     return result.answer;
 }

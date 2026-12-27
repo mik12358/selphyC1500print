@@ -79,6 +79,62 @@ final class PrintReportTests: XCTestCase {
         XCTAssertEqual(report.finished(notPrinted: [], unfollowed: 1), report.sent)
     }
 
+    /// The print system calls it done, the printer does not say so.
+    func testASheetThePrinterDidNotConfirmIsToBeLookedAt() {
+        let report = PrintReport(.sent([sheet("a", copies: 2), sheet("b")]))
+        XCTAssertEqual(report.finished(notPrinted: [], unfollowed: 0, unconfirmed: [1]),
+                       .init(text: "Sent 3 sheets to the printer. The printer did not confirm 1 sheet: check whether it came out.", kind: .warning))
+        XCTAssertEqual(report.finished(notPrinted: ["Not printed."], unfollowed: 0, unconfirmed: [0]),
+                       .init(text: "Not printed. The printer did not confirm 2 sheets: check whether they came out.", kind: .error))
+    }
+
+    /// When "completed" is believed.
+    func testWhatThePrinterSaysCountsMoreThanThePrintSystem() {
+        let now = ContinuousClock.now
+        var evidence = PrintMonitor.Evidence()
+        XCTAssertEqual(evidence.ending(printer: nil, at: now), .completed, "nothing against it")
+        XCTAssertEqual(evidence.ending(printer: .cancelled, at: now), .failed(tr("The job was cancelled on the printer.")))
+        XCTAssertEqual(evidence.ending(printer: .stopped, at: now), .failed(tr("The printer stopped the job.")))
+        // A printer that never answers (USB, no permission) is not silent; one question lost means nothing.
+        for _ in 0..<5 { evidence.note(answered: false) }
+        XCTAssertFalse(evidence.isSilent)
+        evidence.note(answered: true)
+        evidence.note(answered: false)
+        XCTAssertFalse(evidence.isSilent)
+        XCTAssertEqual(evidence.ending(printer: nil, at: now), .completed)
+        // Off and on again half way.
+        evidence.note(answered: false)
+        XCTAssertTrue(evidence.isSilent)
+        evidence.note(answered: true)
+        XCTAssertFalse(evidence.isSilent)
+        XCTAssertEqual(evidence.ending(printer: nil, at: now), .unconfirmed)
+        XCTAssertEqual(evidence.ending(printer: .printed, at: now), .unconfirmed)
+
+        // Done a moment after the paper ran out: cancelled, not printed. Much later the paper was put back.
+        var needy = PrintMonitor.Evidence()
+        needy.note(reasons: ["offline-report", "paused"], at: now)
+        XCTAssertEqual(needy.ending(printer: nil, at: now), .completed, "no need of the printer's")
+        needy.note(reasons: ["media-empty-error"], at: now)
+        XCTAssertEqual(needy.ending(printer: nil, at: now + .seconds(4)), .unconfirmed)
+        XCTAssertEqual(needy.ending(printer: .printed, at: now + .seconds(4)), .completed)
+        XCTAssertEqual(needy.ending(printer: nil, at: now + .seconds(50)), .completed)
+    }
+
+    func testWhereThePrinterIsAsked() {
+        typealias Endpoint = PrinterWitness.Endpoint
+        let one = Endpoint(deviceURI: "ipp://127.0.0.1:8632/ipp/print")
+        XCTAssertEqual(one?.host, "127.0.0.1")
+        XCTAssertEqual(one?.port, 8632)
+        XCTAssertEqual(one?.path, "/ipp/print")
+        XCTAssertEqual(one?.isEncrypted, false)
+        XCTAssertEqual(Endpoint(deviceURI: "ipps://selphy.local/ipp/print")?.port, 631)
+        XCTAssertEqual(Endpoint(deviceURI: "ipps://selphy.local/ipp/print")?.isEncrypted, true)
+        XCTAssertNil(Endpoint(deviceURI: "socket://127.0.0.1:9"))
+        XCTAssertNil(Endpoint(deviceURI: "usb://Canon/SELPHY"))
+        XCTAssertNil(PrinterWitness(deviceURI: "usb://Canon/SELPHY"))
+        XCTAssertNotNil(PrinterWitness(deviceURI: "ipp://127.0.0.1:8632/ipp/print"))
+    }
+
     // MARK: The list of the main window
 
     func testRemovingThePhotoOnScreenShowsItsNeighbour() {

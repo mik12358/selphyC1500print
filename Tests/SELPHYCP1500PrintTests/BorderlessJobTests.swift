@@ -1,4 +1,5 @@
 import AppKit
+import Synchronization
 import XCTest
 @testable import SELPHYCP1500Print
 
@@ -58,6 +59,12 @@ final class BorderlessJobTests: XCTestCase {
             try await Task.sleep(for: .milliseconds(250))
         }
         throw XCTestError(.timeoutWhileWaiting)
+    }
+
+    /// A printer that answers once, then never again.
+    private final class OneAnswer: Sendable {
+        private let answers = Mutex(true)
+        func next() -> Bool { answers.withLock { value in defer { value = false }; return value } }
     }
 
     private func assertAsTriedOnPaper(_ sheet: PrintService.SentSheet, copies: Int = 1, _ what: String,
@@ -138,6 +145,58 @@ final class BorderlessJobTests: XCTestCase {
         try await assertAsTriedOnPaper(sent[1], "kept by an earlier version")
         let followed = await PrintMonitor.follow(sent[0], every: .milliseconds(300)) { _ in }
         XCTAssertEqual(followed, .completed, "followed by the id of its job")
+    }
+
+    /// macOS calls "completed" also what was cancelled or stopped on the printer: the printer is asked.
+    func testASheetCancelledOnThePrinterIsNotCalledPrinted() async throws {
+        let sheet = folder.appendingPathComponent("sheet.png")
+        try PrintRecordStore.write(PrintRaster.Bitmap(white: PrintRaster.postcardWidth, PrintRaster.postcardHeight), to: sheet)
+        let id = UUID().uuidString
+        let endings: [(String, PrintMonitor.Progress)] = [
+            ("printed \(id)", .completed), ("cancelled \(id)", .failed(tr("The job was cancelled on the printer."))),
+            ("stopped \(id)", .failed(tr("The printer stopped the job."))), ("forgotten \(id)", .completed),
+        ]
+        var told: [Int] = []
+        let outcome = await PrintService().print(stored: endings.map { .init(file: sheet, title: $0.0) }, remembered: remembered, showsPanel: false,
+                                                 onSent: { index, _ in told.append(index) }, in: nil)
+        guard case .sent(let sent) = outcome else { return XCTFail("\(outcome)") }
+        XCTAssertEqual(told, [0, 1, 2, 3], "each sheet as soon as it is handed over")
+        for (sheet, (title, ending)) in zip(sent, endings) {
+            let followed = await PrintMonitor.follow(sheet, every: .milliseconds(300)) { _ in }
+            XCTAssertEqual(followed, ending, title)
+        }
+        // One that stops answering before the end: nobody can say.
+        let last = await PrintService().print(stored: [.init(file: sheet, title: "forgotten again \(id)")], remembered: remembered, showsPanel: false, in: nil)
+        let lost = try XCTUnwrap(last.printed.first)
+        let answers = OneAnswer()
+        let witness = PrinterWitness(answers: { answers.next() }, finished: { _, _ in nil })
+        // Its answer comes before the job is looked at.
+        let result = await PrintMonitor.follow(lost, every: .milliseconds(300), asking: .seconds(60), witness: witness) { _ in }
+        XCTAssertEqual(result, .unconfirmed)
+    }
+
+    /// The app closed while a sheet prints: at the next launch its end is found, by the number of its job or by its title.
+    func testASheetLeftPrintingIsFollowedAtTheNextLaunch() async throws {
+        let sheet = folder.appendingPathComponent("sheet.png"), white = PrintRaster.Bitmap(white: PrintRaster.postcardWidth, PrintRaster.postcardHeight)
+        try PrintRecordStore.write(white, to: sheet)
+        let titles = ["printed", "cancelled", "printed without number"].map { "\($0) \(UUID().uuidString)" }
+        let outcome = await PrintService().print(stored: titles.map { .init(file: sheet, title: $0) }, remembered: remembered, showsPanel: false, in: nil)
+        let records = folder.appendingPathComponent("records", isDirectory: true)
+        let store = PrintRecordStore(folder: records)
+        store.loadPaper(sheets: 10)
+        for (index, sent) in outcome.printed.enumerated() {
+            try store.add(PrintRecord(title: sent.title, photos: [], intent: "perceptual", blackPointCompensation: true, profile: "", layout: 1, fit: "fit",
+                                      printer: sent.printer, paper: sent.paper, area: borderless.area, created: sent.sentAt, state: .sent,
+                                      sent: sent.sentAt, job: index == 2 ? nil : sent.job), sheet: PrintRaster.Bitmap(white: 10, 10))
+        }
+        XCTAssertEqual(store.supplies.paperLeft, 7)
+        let reopened = PrintRecordStore(folder: records)
+        let model = PrintQueueModel(store: reopened)
+        for task in model.resumeFollowing(every: .milliseconds(300)) { await task.value }
+        XCTAssertEqual(titles.map { title in reopened.records.first { $0.title == title }?.state }, [.printed, .failed, .printed])
+        XCTAssertNotNil(reopened.records.last?.job, "found, and kept")
+        XCTAssertEqual(reopened.supplies.paperLeft, 8)
+        XCTAssertTrue(model.resumeFollowing().isEmpty, "once")
     }
 
     func testTheCopiesChosenAreAskedOfThePrinter() async throws {

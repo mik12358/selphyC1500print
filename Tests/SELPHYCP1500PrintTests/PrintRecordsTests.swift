@@ -68,6 +68,89 @@ final class PrintRecordsTests: XCTestCase {
         XCTAssertEqual(supplies.resetDate, Date(timeIntervalSince1970: 0))
     }
 
+    /// Sheets sent beyond what was left are not given back when they do not print.
+    func testNoMoreIsGivenBackThanWasTaken() throws {
+        var supplies = Supplies()
+        supplies.loadInk(prints: 36)
+        supplies.correctInk(to: 3)
+        supplies.loadPaper(sheets: 3)
+        for _ in 0..<10 { supplies.consume() }
+        for _ in 0..<7 { supplies.giveBack() }
+        XCTAssertEqual(supplies.inkLeft, 0, "3 left, 10 sent, 7 not printed")
+        XCTAssertEqual(supplies.paperLeft, 0)
+        supplies.giveBack()
+        XCTAssertEqual(supplies.inkLeft, 1)
+        let kept = try JSONDecoder().decode(Supplies.self, from: JSONEncoder().encode(supplies))
+        XCTAssertEqual(kept, supplies)
+        // A count kept by an earlier version.
+        let old = try JSONDecoder().decode(Supplies.self, from: Data(#"{"inkLeft": 5, "inkCapacity": 36, "printedSinceReset": 2}"#.utf8))
+        XCTAssertEqual(old.inkLeft, 5)
+        XCTAssertNil(old.inkOwed)
+    }
+
+    /// A cassette filled while sheets are still to come out is used by them too.
+    func testANewCassetteServesTheSheetsStillToComeOut() throws {
+        let store = PrintRecordStore(folder: folder)
+        store.loadPaper(sheets: 18)
+        var sheets: [PrintRecord] = []
+        for number in 0..<3 {
+            let queued = try store.add(record("q\(number)", state: .queued), sheet: noisyBitmap())
+            store.markSent(queued.id, printer: "Canon SELPHY CP1500", paper: "Postcard", copies: 10)
+            sheets.append(queued)
+        }
+        XCTAssertEqual(store.supplies.paperLeft, 0)
+        store.markEnded(sheets[0].id, .completed)
+        store.markEnded(sheets[1].id, .unconfirmed)
+        store.loadPaper(sheets: 18)
+        store.loadInk(prints: 54)
+        XCTAssertEqual(store.supplies.paperLeft, 8, "10 of the 18 are for the last sheet's copies")
+        XCTAssertEqual(store.supplies.inkLeft, 44)
+        store.markEnded(sheets[2].id, .failed("jam"))
+        XCTAssertEqual(store.supplies.paperLeft, 18)
+        XCTAssertEqual(store.supplies.inkLeft, 54)
+    }
+
+    func testASheetNotConfirmedStaysSentWithTheReason() throws {
+        let store = PrintRecordStore(folder: folder)
+        let first = try store.add(record("a", state: .sent, sent: Date()), sheet: noisyBitmap())
+        let second = try store.add(record("b", state: .sent, sent: Date()), sheet: noisyBitmap())
+        XCTAssertTrue(store.record(first.id)?.isOnTheWay ?? false)
+        store.setJob(42, for: first.id)
+        store.markEnded(first.id, .unconfirmed)
+        store.markEnded(second.id, .unknown)
+        let reopened = PrintRecordStore(folder: folder)
+        for id in [first.id, second.id] {
+            XCTAssertEqual(reopened.record(id)?.state, .sent)
+            XCTAssertFalse(reopened.record(id)?.isOnTheWay ?? true)
+        }
+        XCTAssertEqual(reopened.record(first.id)?.job, 42)
+        XCTAssertNotNil(reopened.record(first.id)?.problem)
+        XCTAssertNil(reopened.record(second.id)?.problem)
+    }
+
+    /// Too old to be looked for: no longer counted as on its way.
+    func testASheetOfLongAgoIsNotFollowedAgain() throws {
+        let store = PrintRecordStore(folder: folder)
+        let old = try store.add(record("a", state: .sent, sent: Date(timeIntervalSinceNow: -8 * 24 * 3600)), sheet: noisyBitmap())
+        let model = PrintQueueModel(store: store)
+        XCTAssertTrue(model.resumeFollowing().isEmpty)
+        XCTAssertFalse(store.record(old.id)?.isOnTheWay ?? true)
+        XCTAssertEqual(store.record(old.id)?.state, .sent)
+    }
+
+    /// A sheet being printed again is not let go of by the prints made meanwhile.
+    func testASheetBeingPrintedAgainIsKept() throws {
+        let store = PrintRecordStore(folder: folder, keptSheets: 1)
+        let old = try store.add(record("old", state: .printed, sent: Date(timeIntervalSince1970: 1000)), sheet: noisyBitmap())
+        store.hold(old.id)
+        try store.add(record("new", state: .printed, sent: Date(timeIntervalSince1970: 2000)), sheet: noisyBitmap())
+        XCTAssertTrue(store.record(old.id)?.hasSheet ?? false)
+        XCTAssertNoThrow(try store.duplicate(old.id, as: .sent, job: 7, at: Date(timeIntervalSince1970: 3000)))
+        XCTAssertEqual(store.history.first?.job, 7)
+        store.release(old.id)
+        XCTAssertFalse(store.record(old.id)?.hasSheet ?? true)
+    }
+
     /// Black point compensation is always applied by Perceptual and Saturation with the built-in
     /// profile (ICC v4): a record of an earlier version, which kept the setting, says so too.
     func testTheHistorySaysTheBlackPointCompensationApplied() {

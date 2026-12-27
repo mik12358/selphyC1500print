@@ -57,9 +57,16 @@ int selphy_queue_print_jpeg(const char *name, const void *data, size_t length, c
 
 /* Looks up on the local network the computer or printer behind a Bonjour service (`name` as people
    read it, `type` such as "_ipp._tcp"), waiting at most `timeout_ms`. Returns 1 with its host name in
-   `host`, 0 when nobody answered in time, -1 when the lookup failed. */
+   `host` and its port in `port` (unless NULL), 0 when nobody answered in time, -1 when the lookup failed. */
 int selphy_resolve_service(const char *name, const char *type, const char *domain, int timeout_ms,
-                           char *host, size_t host_size);
+                           char *host, size_t host_size, int *port);
+
+/* Asks the printer itself, over IPP, how a job it was given ended: the newest finished one named `title`,
+   except those in `excluded`. The queue's own word is not enough: it calls "completed" also a job cancelled on
+   the printer, or lost when it was switched off. Returns 1 with the printer's `job` id and `state` (7 canceled,
+   8 aborted, 9 completed), 0 when it lists none, -1 when it does not answer. Prints and changes nothing. */
+int selphy_printer_finished_job(const char *host, int port, int encrypted, const char *resource, const char *title,
+                                const int *excluded, int excluded_count, int timeout_ms, int *job, int *state);
 
 #ifdef __cplusplus
 }

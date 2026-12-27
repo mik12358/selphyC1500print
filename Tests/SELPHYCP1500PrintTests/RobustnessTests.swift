@@ -26,6 +26,23 @@ final class SessionStorageTests: XCTestCase {
         try FileManager.default.contentsOfDirectory(atPath: folder.path).sorted()
     }
 
+    /// *Stop* while a sheet prints: the sheet is still followed; pressed again, it is not waited for.
+    func testStoppingTheAssistantWaitsForTheSheetBeingPrinted() async throws {
+        let model = ValidationModel(settings: try settings(), storeURL: nil)
+        let following = Task { () -> PrintMonitor.Progress in
+            while !Task.isCancelled { try? await Task.sleep(for: .milliseconds(20)) }
+            return .unknown
+        }
+        model.followTask = following
+        model.stopPrintingSheets()
+        XCTAssertTrue(model.stopsAfterSheet)
+        XCTAssertFalse(following.isCancelled)
+        model.stopPrintingSheets()
+        XCTAssertTrue(following.isCancelled)
+        let result = await following.value
+        XCTAssertEqual(result, .unknown)
+    }
+
     func testAnUnreadableSessionIsKeptAsideAndReported() throws {
         let folder = try folder()
         let store = folder.appendingPathComponent("validation-session.json")

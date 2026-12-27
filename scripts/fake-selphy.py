@@ -7,6 +7,10 @@ firmware 1.0.7.0), prints nothing, and keeps what it receives in a folder, one p
 
     python3 scripts/fake-selphy.py <folder> [port]
 
+A job whose title starts with "cancelled" or "stopped" ends as if it had been cancelled, or stopped, on the
+printer; one that starts with "forgotten" is missing from the printer's list of jobs, as after it was
+switched off.
+
 then set up a queue with the SELPHY's PPD (Tests/Fixtures) on ipp://127.0.0.1:<port>/ipp/print.
 """
 import http.server
@@ -178,11 +182,19 @@ class Printer(http.server.BaseHTTPRequestHandler):
         self.rfile.readline()
         return data
 
+    @staticmethod
+    def title(number):
+        return Printer.jobs.get(number, {}).get("operation", {}).get("job-name", "")
+
     def job(self, number):
+        title = self.title(number)
+        state, reason = (7, "job-canceled-by-user") if title.startswith("cancelled") else \
+            (8, "aborted-by-system") if title.startswith("stopped") else (9, "job-completed-successfully")
         uri = f"ipp://{self.headers.get('Host', 'localhost')}/ipp/print/{number}"
         return b"\x02" + b"".join([
             attribute(INTEGER, "job-id", number), attribute(URI, "job-uri", uri),
-            attribute(ENUM, "job-state", 9), attribute(KEYWORD, "job-state-reasons", "job-completed-successfully"),
+            attribute(NAME, "job-name", title),
+            attribute(ENUM, "job-state", state), attribute(KEYWORD, "job-state-reasons", reason),
             attribute(INTEGER, "job-impressions-completed", 1), attribute(INTEGER, "job-media-sheets-completed", 1)])
 
     def do_POST(self):
@@ -198,6 +210,9 @@ class Printer(http.server.BaseHTTPRequestHandler):
             elif operation in (6, 8, 9):  # Send-Document, Cancel-Job, Get-Job-Attributes
                 number = groups["operation"].get("job-id", len(Printer.jobs))
                 answer = self.job(number)
+            elif operation == 10:       # Get-Jobs
+                answer = b"".join(self.job(number) for number in sorted(Printer.jobs, reverse=True)
+                                  if not self.title(number).startswith("forgotten"))
             elif operation == 11:       # Get-Printer-Attributes
                 answer = b"\x04" + printer_attributes(f"ipp://{self.headers.get('Host', 'localhost')}/ipp/print")
             if operation in (2, 6) and len(data) > start:
