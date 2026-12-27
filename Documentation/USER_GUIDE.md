@@ -281,10 +281,12 @@ same; the **Postcard layout** view, the resolution and the queue follow the choi
   the printer has nothing to enlarge. Your photo is placed on the real paper, as the Postcard layout
   view shows it, and the strip outside is filled by continuing the edges: the strip is lost, not the
   photo. The paper can still shift by up to about 1 mm from one print to the next: keep nothing
-  important right at the edge.
+  important right at the edge. Verified on a scanned print made from the app: the sheet is not resized
+  and comes out in the middle of the paper.
 - **Postcard (with border)**: the sheet takes about 94 × 139 mm in the middle of the paper, so
   photos are about 6% smaller, with a white border of about 3 mm at the sides and 4 mm above and
-  below. The border chosen for two or four photos is added to it.
+  below. The border chosen for two or four photos is added to it. Checked on a print: the sheet comes out
+  in the middle of the paper.
 
 **The preview in the macOS print dialog** shows the sheet on the paper, as it will come out. When you
 press *Print*, the app sends the borderless sheet itself through the printer's queue. Of what the
@@ -312,7 +314,8 @@ app makes each copy into the dots of its place on the paper, 1181 × 1748 for a 
 and 1112 × 1646 for the one with a border, placed on whole dots. It resamples a photo only when its size
 differs, and only once (with Lanczos in linear light); a landscape picture is turned a quarter turn
 without resampling. The sheet leaves at the exact size the printer works at: on scanned test sheets of these
-sizes the SELPHY reproduced it dot for dot, without resizing it.
+sizes the SELPHY reproduced it dot for dot, without resizing it. A borderless print made from the app,
+scanned and measured, confirms it.
 A photo is never stretched: *Fit the whole image* (default) leaves white margins where its
 proportions differ from the paper's; *Fill the paper* covers the sheet by cropping the edges.
 A 2:3 photo, as most cameras take them, is slightly longer than the paper: borderless, *Fit the whole
@@ -571,7 +574,7 @@ off in Settings > General.
 
 - The colour model is the profile's own prediction; prints can differ (paper batch, ink ribbon,
   printer unit, ageing). Only the validation tells how close it gets on your printer.
-- The size and the position of the prints were measured on Postcard test sheets from one CP1500.
+- The size and the position of the prints were verified on the Postcard, borderless and with a border, on one CP1500.
   Another printer may differ a little: if the borders come out clearly uneven, say so in an [issue](https://github.com/mik12358/selphyC1500print/issues).
 - The preview depends on your display's profile; an uncalibrated screen limits what it can show.
 - Copies are 8-bit files (the printer receives 8 bits); conversions run at 16 bits.

@@ -29,8 +29,8 @@ The app is free. If it gives you better prints, a coffee helps keep it going. â˜
   differ, which shadows the printer cannot reach and which colours it makes duller.
 - **Full sharpness: resized once, by the app.** The app fits each photo to the printer's own dots with a
   high-quality filter, and sends the sheet at the exact size the printer works at, so that there is
-  nothing left to enlarge. Checked on a scanned print: the SELPHY reproduces a sheet of that size dot for
-  dot, without resizing it ([how we checked](#one-resize-checked-on-paper)).
+  nothing left to enlarge. Verified on scanned prints: the SELPHY reproduces a sheet of that size dot for
+  dot, and a print made from the app is not resized and comes out in the middle of the paper ([how we checked](#one-resize-checked-on-paper)).
 - **No distortion, no blurry surprises.** The proportions of a photo never change. Before you print,
   the app tells you how sharp each photo will be on its place on the sheet, and marks
   *Low resolution* the ones that would be enlarged too much.
@@ -147,8 +147,16 @@ dots wide and marks at known distances, printed on a CP1500 and scanned:
 | Distance between the marks, along | 120.5 mm, expected 120 | within 0.2% |
 | Fine lines | even, without bands, down to one dot (0.085 mm) | even, without bands, down to two dots |
 
-A resized image would show bands in those lines: the printer reproduced both sheets dot for dot. The position of the sheet is corrected by the
-shift measured on the scanned prints. The method is in
+A resized image would show bands in those lines: the printer reproduced both sheets dot for dot.
+
+**Verified on prints made from the app, too.**
+
+- **Borderless**: a sheet of four photos, scanned and measured. The photos have the size the app gave them,
+  within 0.5%, and the sheet is in the middle of the paper to 0.1 mm. The app corrects
+  the position by the shift measured on earlier prints; the paper itself can still move by up to about 1 mm.
+- **With a border**: checked on a print, the sheet comes out in the middle of the paper.
+
+The method is in
 [How it works](Documentation/HOW_IT_WORKS.md) (*Scaling*).
 
 ### In the print dialog and on the printer
@@ -178,8 +186,8 @@ the history.
 - **Checked on real prints.** Corrected and uncorrected prints were measured with a scanner: the
   correction brings the colours closer to the photo. The preview remains the profile's prediction,
   not a print proof. The evidence is in the [roadmap](Documentation/ROADMAP.md) (track P).
-- The size and the position of the prints were measured on test sheets, printed on one CP1500 and
-  scanned. Another printer may differ a little.
+- The size and the position of the prints were verified on paper, borderless and with a border, on one
+  CP1500. Another printer may differ a little.
 - For the best results, give the app the photo as it leaves your editor (16 bits, profile
   embedded), judge colours on a calibrated display, and print from the app rather than from
   the saved copies. More tips in [How it works](Documentation/HOW_IT_WORKS.md).
