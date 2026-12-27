@@ -6,7 +6,7 @@ import XCTest
 /// (scripts/probe). It asserts nothing: it writes what happens.
 @MainActor
 final class ProbeTests: XCTestCase {
-    private let selphy = "Canon_SELPHY_CP1500"
+    private let selphy = "SELPHY_Bonjour"
     private var folder = URL(fileURLWithPath: "/")
     private var environment: [String: String] { ProcessInfo.processInfo.environment }
 
@@ -155,7 +155,14 @@ final class ProbeTests: XCTestCase {
         try await Task.sleep(for: .seconds(3))
         say("added again, same app session: \(describe(await service.print(files: [try photo()], fit: .fit, remembered: choice, showsPanel: false, in: nil)))")
         say("added again, app opened again: \(describe(await PrintService().print(files: [try photo()], fit: .fit, remembered: choice, showsPanel: false, in: nil)))")
-        _ = shell("sudo lpadmin -x \(name)")
+    }
+
+    /// In another process: the app really opened again.
+    func test11AppOpenedAgain() async throws {
+        let choice = PrintChoice(printer: "SELPHY_Again", paper: "")
+        say("added again, a new process: \(describe(await PrintService().print(files: [try photo()], fit: .fit, remembered: choice, showsPanel: false, in: nil)))")
+        say("its paper list: " + shell("lpoptions -p SELPHY_Again -l | grep -i pagesize | cut -c1-150"))
+        _ = shell("sudo lpadmin -x SELPHY_Again")
     }
 
     private func trace(_ what: String, _ sheet: PrintService.SentSheet, seconds: Int, then: @escaping @MainActor (Int) -> Void) async {
@@ -166,7 +173,7 @@ final class ProbeTests: XCTestCase {
             var last = ""
             while !Task.isCancelled, t() < seconds {
                 then(t())
-                let status = await Task.detached { PrintQueue.status(of: "Canon_SELPHY_CP1500") }.value ?? nil
+                let status = await Task.detached { PrintQueue.status(of: "SELPHY_Bonjour") }.value ?? nil
                 let job = sheet.job.flatMap { id in PrintQueue.jobs(on: self.selphy)?.first { $0.id == id } }
                 let now = "queue \(status.map { "\($0.state)" } ?? "?") \(status?.reasons ?? []) job \(job.map { "\($0.state)" } ?? "?")"
                 if now != last { self.say("\(what) +\(t())s \(now)"); last = now }
@@ -180,8 +187,8 @@ final class ProbeTests: XCTestCase {
         _ = await watcher.value
         if let job = sheet.job { _ = shell("cancel \(selphy)-\(job)") }
         control("{}")
-        _ = shell("sudo cupsenable \(selphy)")
-        try? await Task.sleep(for: .seconds(3))
+        _ = shell("sudo cupsenable \(selphy); for i in $(seq 20); do nc -z 127.0.0.1 8632 && break; sleep 0.5; done")
+        try? await Task.sleep(for: .seconds(4))
     }
 
     private func send() async throws -> PrintService.SentSheet {
@@ -209,13 +216,13 @@ final class ProbeTests: XCTestCase {
     func test09OffFromTheStart() async throws {
         control(#"{"quit":1}"#)
         try await Task.sleep(for: .seconds(1))
-        await trace("off from the start", try await send(), seconds: 50) { _ in }
+        await trace("off from the start", try await send(), seconds: 75) { _ in }
         say("before the next print: \(await PrintMonitor.problemBeforePrinting(selphy) ?? "no problem")")
     }
 
     func test10NoPaper() async throws {
         control(#"{"jstate":6,"pstate":5,"reasons":["media-empty-error"]}"#)
-        await trace("no paper, then loaded", try await send(), seconds: 40) { if $0 == 10 { self.control(self.printing) }; if $0 == 18 { self.control("{}") } }
+        await trace("no paper, then loaded", try await send(), seconds: 40) { if $0 == 14 { self.control(self.printing) }; if $0 == 22 { self.control("{}") } }
         control(#"{"jstate":6,"pstate":5,"reasons":["other-error"]}"#)
         await trace("an unnamed error", try await send(), seconds: 15) { _ in }
     }
