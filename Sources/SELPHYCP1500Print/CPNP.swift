@@ -50,21 +50,24 @@ enum CPNP {
     /// questions fall and answers the next one a second or two later (measured), so the question is
     /// repeated `attempts` times, each waiting `wait` seconds. Blocks: not for the main thread.
     static func menuSettings(of host: String, port: UInt16 = port, attempts: Int = 4, wait: TimeInterval = 1) -> MenuSettings? {
-        guard var address = resolve(host, port: port) else { return nil }
+        guard let address = resolve(host, port: port) else { return nil }
         let descriptor = socket(AF_INET, SOCK_DGRAM, 0)
         guard descriptor >= 0 else { return nil }
         defer { close(descriptor) }
+        // Connected to the printer: the sandbox lets the app receive only from where it has sent to.
+        let connected = withUnsafePointer(to: address) {
+            $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
+                connect(descriptor, $0, socklen_t(MemoryLayout<sockaddr_in>.size))
+            }
+        }
+        guard connected == 0 else { return nil }
         let id = (UInt8.random(in: 0...255), UInt8.random(in: 1...255))
         let request = statusRequest(id: id)
         var buffer = [UInt8](repeating: 0, count: 2048)
         for _ in 0..<attempts {
             // A question that cannot be sent (no network, permission refused or still being asked) is
             // one without an answer: the next attempt comes after the same wait.
-            _ = withUnsafePointer(to: &address) {
-                $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
-                    sendto(descriptor, request, request.count, 0, $0, socklen_t(MemoryLayout<sockaddr_in>.size))
-                }
-            }
+            _ = send(descriptor, request, request.count, 0)
             let end = ContinuousClock.now + .seconds(wait)
             while true {
                 let left = (end - ContinuousClock.now) / Duration.milliseconds(1)
@@ -72,7 +75,11 @@ enum CPNP {
                 var ready = pollfd(fd: descriptor, events: Int16(POLLIN), revents: 0)
                 guard poll(&ready, 1, Int32(left.rounded(.up))) > 0 else { continue }
                 let count = recv(descriptor, &buffer, buffer.count, 0)
-                guard count > 0 else { continue }
+                guard count > 0 else {
+                    // Refused: what is left of this attempt is waited for, not spent asking over and over.
+                    Thread.sleep(forTimeInterval: max(0, left / 1000))
+                    break
+                }
                 // The id stays the same: a late answer to an earlier attempt is as good.
                 if let status = status(in: Array(buffer[..<count]), id: id) { return MenuSettings(status: status) }
             }

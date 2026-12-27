@@ -13,7 +13,7 @@ jobs:
       - run: |
           set -x
           newest=$(ls -d /Applications/Xcode_*.app | grep -v -i beta | sort -V | tail -1); sudo xcode-select -s "$newest/Contents/Developer"
-          d=$RUNNER_TEMP/p; mkdir -p "$d/m" "$d/Probe.app/Contents/MacOS"
+          d=/Applications/p; mkdir -p "$d/m" "$d/Probe.app/Contents/MacOS"
           cp Sources/CPrintQueue/include/print_queue.h "$d/m/"
           echo 'module CPrintQueue { header "print_queue.h" export * }' > "$d/m/module.modulemap"
           clang -Wall -Wextra -c Sources/CPrintQueue/print_queue.c -I "$d/m" -o "$d/q.o"
@@ -26,6 +26,8 @@ jobs:
               let r = selphy_queue_status(name, &info)
               let uri = withUnsafeBytes(of: info.device_uri) { String(decoding: $0.prefix { $0 != 0 }, as: UTF8.self) }
               let a = PrinterAddress(deviceURI: uri)
+              var err = [CChar](repeating: 0, count: 256)
+              if case .service(let n, let t, let dom)? = a { print("RESULT code", selphy_resolve_service(n, t, dom, 2000, &err, err.count)) }
               let h = a?.resolvedHost()
               print("RESULT", name, r, info.found, uri, String(describing: a), String(describing: h), String(describing: h.map { CPNP.menuSettings(of: $0) }))
           }
@@ -51,6 +53,10 @@ jobs:
           sudo lpadmin -p SELPHY_Bonjour -E -v 'dnssd://Canon%20SELPHY%20CP1500._ipp._tcp.local./?uuid=0' -P Tests/Fixtures/Canon_SELPHY_CP1500.ppd
           sudo lpadmin -p SELPHY_Gone -E -v 'dnssd://Nobody._ipp._tcp.local./?uuid=0' -P Tests/Fixtures/Canon_SELPHY_CP1500.ppd
           sleep 2
-          "$d/Probe.app/Contents/MacOS/Probe" SELPHY_IP SELPHY_Bonjour SELPHY_Gone || true
+          cp "$d/Probe.app/Contents/MacOS/Probe" "$d/plain"; codesign --force -s - "$d/plain"
+          echo PLAIN; "$d/plain" SELPHY_Bonjour || true
+          echo SANDBOX; "$d/Probe.app/Contents/MacOS/Probe" SELPHY_IP SELPHY_Bonjour SELPHY_Gone || true
+          echo OPENED; open -W --stdout "$d/opened.txt" "$d/Probe.app" --args SELPHY_Bonjour || true; cat "$d/opened.txt"
+          (dns-sd -L "Canon SELPHY CP1500" _ipp._tcp local & sleep 2; kill $!) || true
           cat "$d/printer.txt"
           log show --last 2m --predicate 'eventMessage CONTAINS "Probe" AND eventMessage CONTAINS "deny"' --style compact | head -20
