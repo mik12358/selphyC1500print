@@ -86,6 +86,7 @@ extension ValidationAssistantView {
                 }
                 .padding(.vertical, 4)
             }
+            note(tr("The prints are made by dye sublimation, and the scanner profile on a target with other colorants: the colours read on the prints may not be exact. Comparing one sheet with another is more reliable than the figures of a single one."))
             colorCheckerPanel(.first)
         }
         .task(id: model.data.colorCheckerScanBookmark) {

@@ -29,6 +29,16 @@ enum PrintAlerts {
         return alert.runModal() == .alertFirstButtonReturn
     }
 
+    /// Asks whether to go on with sheets that have few even areas to measure with the scanner.
+    static func confirmScanCheck(despite problem: String) -> Bool {
+        let alert = NSAlert()
+        alert.messageText = tr("Few even areas to check with the scanner")
+        alert.informativeText = problem
+        alert.addButton(withTitle: tr("Continue"))
+        alert.addButton(withTitle: tr("Cancel"))
+        return alert.runModal() == .alertFirstButtonReturn
+    }
+
     /// What the printer reports and what the supplies count says about printing `sheets` sheets.
     static func problems(printer: String, sheets: Int, supplies: Supplies?) async -> String? {
         let reported = await PrintMonitor.problemBeforePrinting(printer)

@@ -112,6 +112,10 @@ final class AppSettings {
         }
     }
 
+    /// The next sheets printed or queued get areas to measure with the scanner (ScanCheck). Asked for each
+    /// time: not remembered.
+    var checksWithScanner = false
+
     /// The notice shown before printing (Image Optimize...) can be silenced by the user.
     var hidePrintNotice: Bool {
         didSet { defaults.set(hidePrintNotice, forKey: Keys.hidePrintNotice) }

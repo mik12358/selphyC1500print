@@ -1,0 +1,235 @@
+import CoreGraphics
+import ImageIO
+import XCTest
+@testable import SELPHYCP1500Print
+
+/// A printed photo checked with the scanner. The "scan" is the sheet itself, turned and laid on a larger
+/// glass, read with the printer's profile as if it were the scanner's: what is measured must then be what
+/// the profile predicted.
+@MainActor
+final class ScanCheckTests: XCTestCase {
+    private func printerProfile() throws -> Data { try Data(contentsOf: profileURL()) }
+
+    private func profileURL() throws -> URL {
+        guard let path = ProcessInfo.processInfo.environment["SELPHY_TEST_PRINTER_PROFILE"], FileManager.default.fileExists(atPath: path) else {
+            throw XCTSkip("Set SELPHY_TEST_PRINTER_PROFILE to run the scanner check with the printer profile.")
+        }
+        return URL(fileURLWithPath: path)
+    }
+
+    private func picture(_ role: PhotoRole) throws -> CGImage {
+        let url = try XCTUnwrap(BuiltInTestPhotos.url(for: role))
+        return try XCTUnwrap(Thumbnail.make(url: url, maxPixel: 1800))
+    }
+
+    /// One photo with a white margin on the borderless Postcard, as the printer receives it.
+    private func raster(_ role: PhotoRole, borderless: Bool = true) throws -> PrintRaster.Bitmap {
+        var decoration = SheetDecoration()
+        decoration.spacing.margin = PhotoMargin(millimetres: 10, extraBelow: 0)
+        return try PrintImageView.makeRaster(places: [try picture(role)], layout: .one, fit: .fit, position: .centre, decoration: decoration,
+                                             area: SheetPaper.borderless.area, borderless: borderless ? .postcard : nil)
+    }
+
+    /// The sheet on the glass, turned a quarter turn, on a grey lid.
+    private func glass(_ sheet: PrintRaster.Bitmap, x: Int = 130, y: Int = 210) -> PrintRaster.Bitmap {
+        var scan = PrintRaster.Bitmap(width: 2100, height: 1500, pixels: [UInt8](repeating: 225, count: 2100 * 1500 * 4))
+        scan.paste(PrintRaster.turned(sheet), x: x, y: y)
+        return scan
+    }
+
+    private func scan(_ bitmap: PrintRaster.Bitmap) -> ScanImage {
+        var rgb = [UInt16](repeating: 0, count: bitmap.width * bitmap.height * 3)
+        for i in 0..<bitmap.width * bitmap.height { for c in 0..<3 { rgb[i * 3 + c] = UInt16(bitmap.pixels[i * 4 + c]) * 257 } }
+        return ScanImage(width: bitmap.width, height: bitmap.height, rgb16: rgb, embeddedICC: nil, profileName: nil)
+    }
+
+    private func record(_ title: String, area: PrintRaster.PixelRect, sent: Date = Date()) -> PrintRecord {
+        PrintRecord(title: title, photos: ["\(title).jpg"], intent: RenderingIntent.perceptual.rawValue, blackPointCompensation: true, profile: "",
+                    layout: 1, fit: PrintFit.fit.rawValue, printer: "Canon SELPHY CP1500", paper: PrinterSetup.borderlessPostcard, area: area,
+                    created: sent, state: .sent, sent: sent)
+    }
+
+    private func makeStore(keptSheets: Int = 15) -> PrintRecordStore {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("selphy-scancheck-\(UUID().uuidString)", isDirectory: true)
+        addTeardownBlock { try? FileManager.default.removeItem(at: folder) }
+        return PrintRecordStore(folder: folder, keptSheets: keptSheets)
+    }
+
+    /// Three areas, the last one very dark.
+    private func smallCheck() -> ScanCheck {
+        ScanCheck(areas: [.init(x: 100, y: 100, size: 59, expected: [60, 10, 10]), .init(x: 300, y: 100, size: 59, expected: [80, 0, 0]),
+                          .init(x: 100, y: 400, size: 59, expected: [15, 0, 0])], white: nil, paperWhite: [94, 0, -4])
+    }
+
+    private func measurement(_ printed: [[Double]], at date: Date = Date()) -> ScanCheck.Measurement {
+        .init(date: date, scan: "scan.tif", profile: "scan.icc", printed: printed, whiteMeasured: true, resolution: 300)
+    }
+
+    // MARK: Areas and scan
+
+    func testThePrintIsFoundInTheScanAndMeasured() throws {
+        let profile = try printerProfile()
+        let sent = try raster(.portraitLeaves)
+        let sheet = ScanCheckAnalysis.onPaper(sent, area: BorderlessRaster.postcard.area)
+        XCTAssertEqual([sheet.width, sheet.height], [1181, 1748], "the paper, without the bleed")
+        let check = try ScanCheckAnalysis.prepare(sheet, original: sheet, printerICC: profile)
+        XCTAssertGreaterThanOrEqual(check.areas.count, ScanCheck.few)
+        XCTAssertNotNil(check.white, "the margin is bare paper")
+        XCTAssertTrue(check.areas.allSatisfy { $0.original != nil })
+        XCTAssertLessThanOrEqual(check.areas.filter(\.isDark).count, 2)
+        for area in check.areas {
+            XCTAssertTrue(area.x >= ScanCheck.edge && area.y >= ScanCheck.edge && area.x + area.size <= 1181 - ScanCheck.edge
+                          && area.y + area.size <= 1748 - ScanCheck.edge, "away from the edges of the paper")
+        }
+
+        let image = scan(glass(sheet))
+        let alignment = try ScanCheckAnalysis.align(sheet, in: image)
+        XCTAssertGreaterThan(alignment.match, 0.98)
+        let measured = try ScanCheckAnalysis.measure(check, in: image, at: alignment, scannerICC: profile, profileName: "p", scanName: "s", byHand: false)
+        XCTAssertTrue(measured.whiteMeasured)
+        XCTAssertEqual(measured.resolution, 300, accuracy: 2)
+        let differences = check.differences(measured)
+        XCTAssertLessThan(check.mean(differences), 1.5, "\(differences)")
+        XCTAssertEqual(ScanVerdict(mean: check.mean(differences)), .close)
+    }
+
+    func testAnotherPrintIsRefusedAndTheCornersCanBeMarked() throws {
+        let profile = try printerProfile()
+        let area = SheetPaper.borderless.area
+        let sheet = ScanCheckAnalysis.onPaper(try raster(.landscape, borderless: false), area: area)
+        let other = ScanCheckAnalysis.onPaper(try raster(.market, borderless: false), area: area)
+        let image = scan(glass(sheet))
+        XCTAssertThrowsError(try ScanCheckAnalysis.align(other, in: image)) { XCTAssertEqual($0 as? ScanCheckAnalysis.Problem, .notFound) }
+        // The sheet lies turned: its top left corner is at the bottom left of the glass.
+        let left = 130.0, top = 210.0, right = 130.0 + 1748, bottom = 210.0 + 1181
+        let corners = [CGPoint(x: left + 6, y: bottom - 4), CGPoint(x: left + 3, y: top + 5), CGPoint(x: right - 5, y: top), CGPoint(x: right, y: bottom - 7)]
+        let marked = try ScanCheckAnalysis.align(sheet, in: image, corners: corners)
+        XCTAssertGreaterThan(marked.match, 0.98)
+        XCTAssertThrowsError(try ScanCheckAnalysis.align(other, in: image, corners: corners)) {
+            XCTAssertEqual($0 as? ScanCheckAnalysis.Problem, .notFoundByHand)
+        }
+        XCTAssertThrowsError(try ScanCheckAnalysis.align(sheet, in: image, corners: corners.reversed())) {
+            XCTAssertEqual($0 as? ScanCheckAnalysis.Problem, .notFoundByHand, "in the wrong order")
+        }
+        // Without a scanner profile, chosen or embedded, there is nothing to read the colours with.
+        let check = try ScanCheckAnalysis.prepare(sheet, printerICC: profile)
+        XCTAssertNil(check.areas.first?.original)
+        XCTAssertThrowsError(try ScanCheckAnalysis.measure(check, in: image, at: marked, scannerICC: nil, profileName: "", scanName: "s", byHand: true))
+    }
+
+    func testTheSheetIsLaidOnItsPaper() {
+        let sent = SheetPaper.sentWithBorder
+        let raster = PrintRaster.Bitmap(width: sent.width, height: sent.height, pixels: [UInt8](repeating: 10, count: sent.width * sent.height * 4))
+        let paper = ScanCheckAnalysis.onPaper(raster, area: sent)
+        XCTAssertEqual([paper.width, paper.height], [1180, 1748])
+        XCTAssertEqual(paper.pixels[(51 * paper.width + 34) * 4], 10)
+        XCTAssertEqual(paper.pixels[(51 * paper.width + 33) * 4], 255)
+        XCTAssertEqual(paper.pixels[(50 * paper.width + 34) * 4], 255)
+    }
+
+    func testThePaperWhiteOfThePrinterProfile() throws {
+        let expected = LabMath.xyzToLab([0.8462, 0.8727, 0.7507])
+        let white = ScanCheckAnalysis.paperWhite(of: try printerProfile())
+        for (a, b) in zip(white, expected) { XCTAssertEqual(a, b, accuracy: 0.05) }
+        XCTAssertEqual(ScanCheckAnalysis.paperWhite(of: Data([1, 2, 3])), [100, 0, 0])
+    }
+
+    // MARK: What the figures say
+
+    func testDarkTonesStayOutOfTheMeanAndSmallChangesAreNotReported() {
+        let check = smallCheck()
+        let first = measurement([[60, 10, 10], [80, 0, 0], [30, 0, 0]])
+        XCTAssertGreaterThan(check.differences(first)[2], 5)
+        XCTAssertEqual(check.mean(check.differences(first)), 0, accuracy: 0.001)
+        XCTAssertTrue(check.areas[2].isDark)
+
+        XCTAssertFalse(check.change(from: first, to: measurement([[60.5, 10, 10], [80, 0.5, 0], [15, 0, 0]])).isNoticeable)
+        let changed = check.change(from: first, to: measurement([[66, 10, 10], [80, 0, 0], [30, 0, 0]]))
+        XCTAssertTrue(changed.isNoticeable)
+        XCTAssertEqual(changed.largest, changed.differences[0])
+
+        var area = check.areas[0]
+        XCTAssertNil(area.beyondThePrinter)
+        area.original = [60, 11, 10]
+        XCTAssertNil(area.beyondThePrinter)
+        area.original = [60, 60, 10]
+        XCTAssertGreaterThan(try XCTUnwrap(area.beyondThePrinter), 10)
+
+        XCTAssertEqual(ScanVerdict(mean: 2.9), .close)
+        XCTAssertEqual(ScanVerdict(mean: 5), .withinTheScanner)
+        XCTAssertEqual(ScanVerdict(mean: 6), .far)
+        XCTAssertNil(ScanCheckModel.suitability(12))
+        XCTAssertNotNil(ScanCheckModel.suitability(9))
+        XCTAssertNotNil(ScanCheckModel.suitability(0))
+    }
+
+    // MARK: Kept with the sheet
+
+    func testTheSheetToCheckIsKeptAndAReprintIsComparedWithIt() throws {
+        let store = makeStore(keptSheets: 1)
+        let area = PrintRaster.PixelRect(x: 0, y: 0, width: 30, height: 44), white = PrintRaster.Bitmap(white: 30, 44)
+        var entry = record("checked", area: area, sent: Date(timeIntervalSinceNow: -90 * 86400))
+        entry.scanCheck = smallCheck()
+        try store.add(entry, sheet: white)
+        for index in 0..<3 { try store.add(record("other-\(index)", area: area), sheet: white) }
+        XCTAssertEqual(store.record(entry.id)?.hasSheet, true, "kept until the check is forgotten")
+        XCTAssertEqual(store.history.filter(\.hasSheet).count, 2)
+
+        let old = measurement([[60, 10, 10], [80, 0, 0], [15, 0, 0]], at: Date(timeIntervalSinceNow: -80 * 86400))
+        store.addScanMeasurement(old, to: entry.id)
+        let reprint = try store.duplicate(entry.id, as: .sent)
+        XCTAssertEqual(reprint.scanCheck?.measurements, [], "another print: measured on its own")
+        let new = measurement([[62, 10, 10], [80, 0, 0], [15, 0, 0]])
+        store.addScanMeasurement(new, to: reprint.id)
+
+        let model = ScanCheckModel(store: store)
+        XCTAssertEqual(model.sheets.map(\.id), [reprint.id, entry.id])
+        XCTAssertEqual(model.current?.id, reprint.id)
+        let current = try XCTUnwrap(model.current)
+        XCTAssertEqual(model.measurements(of: current), [new])
+        XCTAssertEqual(model.earlier(than: new, of: current).map(\.id), [old.id])
+        XCTAssertEqual(model.earlier(than: old, of: current).count, 0)
+
+        let folder = try XCTUnwrap(store.folder)
+        XCTAssertEqual(PrintRecordStore(folder: folder, keptSheets: 1).record(entry.id)?.scanCheck?.areas, smallCheck().areas, "read again")
+        model.forget(try XCTUnwrap(store.record(entry.id)))
+        XCTAssertNil(store.record(entry.id)?.scanCheck)
+        XCTAssertEqual(store.record(entry.id)?.hasSheet, false, "an old sheet like the others again")
+    }
+
+    /// The whole way in the window's model: a sheet of the history, its areas, a scan file, the result.
+    func testASheetOfTheHistoryIsMeasuredFromAScanFile() async throws {
+        let suite = "selphy-scancheck-\(UUID().uuidString)"
+        let settings = AppSettings(defaults: try XCTUnwrap(UserDefaults(suiteName: suite)))
+        addTeardownBlock { UserDefaults().removePersistentDomain(forName: suite) }
+        let profile = try profileURL()
+        try settings.chooseProfile(at: profile)
+        settings.rememberScannerProfile(bookmark: try Bookmarks.make(profile), name: "scan.icc")
+        let store = makeStore()
+        let sent = try raster(.landscape)
+        let entry = try store.add(record("landscape", area: BorderlessRaster.postcard.area), sheet: sent)
+        let model = ScanCheckModel(store: store)
+        XCTAssertNil(model.current)
+        XCTAssertEqual(model.others.map(\.id), [entry.id])
+        await model.add(entry, settings: settings)
+        let current = try XCTUnwrap(model.current, model.message?.text ?? "")
+
+        let folder = try XCTUnwrap(store.folder)
+        let file = folder.appendingPathComponent("scan.png")
+        try PrintRecordStore.write(glass(BorderlessRaster.postcard.onPaper(sent)), to: file)
+        await model.measure(current, scan: file, settings: settings)
+        let measured = try XCTUnwrap(model.current?.scanCheck?.measurements.first, model.message?.text ?? "")
+        XCTAssertEqual(measured.scan, "scan.png")
+        XCTAssertEqual(measured.profile, "scan.icc")
+        XCTAssertEqual(model.message?.kind, .success)
+        XCTAssertLessThan(try XCTUnwrap(current.scanCheck).mean(try XCTUnwrap(current.scanCheck).differences(measured)), 1.5)
+
+        // Another print in the scanner: the corners are asked for.
+        try PrintRecordStore.write(glass(BorderlessRaster.postcard.onPaper(try raster(.market))), to: file)
+        await model.measure(current, scan: file, settings: settings)
+        XCTAssertNotNil(model.unaligned)
+        XCTAssertEqual(model.message?.kind, .warning)
+        XCTAssertEqual(model.current?.scanCheck?.measurements.count, 1)
+        XCTAssertFalse(model.isWorking)
+    }
+}

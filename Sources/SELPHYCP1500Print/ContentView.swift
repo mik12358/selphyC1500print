@@ -633,6 +633,33 @@ struct ContentView: View {
         return uids.contains { $0 != nil } ? uids : nil
     }
 
+    /// The areas to measure with the scanner on a sheet of the copies on hand, from its raster.
+    private func scanCheck(of places: [URL?], raster: PrintRaster.Bitmap, area: PrintRaster.PixelRect, from copies: CopiesOnHand,
+                           fit: PrintFit, layout: SheetLayout, position: CropPosition, decoration: SheetDecoration) async throws -> ScanCheck {
+        guard let profile = try settings.readProfile() else { throw ScanCheckAnalysis.Problem.noPrinterProfile }
+        let originals = places.map { $0.flatMap(copies.original(of:)) }
+        return try await Task.detached(priority: .userInitiated) {
+            try ScanCheckAnalysis.prepare(raster: raster, area: area, originals: originals, layout: layout, fit: fit, position: position,
+                                          decoration: decoration, printerICC: profile)
+        }.value
+    }
+
+    /// Before printing or queueing sheets to be checked with the scanner: says when one of them has few
+    /// even areas, and asks whether to go on.
+    private func confirmScanCheck(_ sheets: [[URL?]], from copies: CopiesOnHand, fit: PrintFit, layout: SheetLayout,
+                                  positions: [URL: CropPosition], decorations: [SheetDecoration], target: PrintService.SheetTarget) async throws -> Bool {
+        var fewest = ScanCheck.most
+        for (index, places) in sheets.enumerated() {
+            let position = places.compactMap { $0 }.first.flatMap { positions[$0] } ?? .centre
+            guard let sheet = try await PrintService.prepareSheet(places, fit: fit, layout: layout, position: position,
+                                                                  decoration: decorations[index], target: target) else { continue }
+            let check = try await scanCheck(of: places, raster: sheet.raster, area: sheet.area, from: copies, fit: fit, layout: layout,
+                                            position: position, decoration: decorations[index])
+            fewest = min(fewest, check.areas.count)
+        }
+        return ScanCheckModel.suitability(fewest).map(PrintAlerts.confirmScanCheck(despite:)) ?? true
+    }
+
     /// Prints the generated copies after the macOS print dialog (PrintService), keeps each sheet sent in the history, then follows them until they are printed.
     private func printCopies() {
         guard !generatedCopies.isEmpty, !isPrinting, !isQueueing else { return }
@@ -669,6 +696,25 @@ struct ContentView: View {
                 isPrinting = false
                 return
             }
+            let checks = settings.checksWithScanner && records != nil
+            if checks {
+                statusMessage = tr("Choosing the areas to check with the scanner…")
+                statusKind = .progress
+                do {
+                    let target = printService.sheetTarget(remembered: settings.printChoice, withBorder: withBorder)
+                    guard try await confirmScanCheck(sheets, from: copies, fit: fit, layout: layout, positions: positions,
+                                                     decorations: sheetDecorations, target: target) else {
+                        show(.init(text: tr("Printing cancelled."), kind: .info))
+                        isPrinting = false
+                        return
+                    }
+                } catch {
+                    show(.init(text: trf("Printing failed: %@", error.localizedDescription), kind: .error))
+                    isPrinting = false
+                    return
+                }
+                showDefaultStatus()
+            }
             let outcome = await printService.print(sheets: sheets, fit: fit, layout: layout, remembered: settings.printChoice, withBorder: withBorder,
                                                    positions: positions, decorations: sheetDecorations,
                                                    in: NSApp.keyWindow)
@@ -676,8 +722,21 @@ struct ContentView: View {
             // Every sheet sent goes in the history, as the printer received it.
             var recorded: [PrintRecord.ID?] = []
             var historyProblem: String?
-            for (template, sheet) in zip(made, outcome.sent) where !sheet.isPDF {
+            var checkProblem: String?
+            for (index, (template, sheet)) in zip(made, outcome.sent).enumerated() where !sheet.isPDF {
                 guard let records, let raster = sheet.raster, let area = sheet.area else { recorded.append(nil); continue }
+                var scanned: ScanCheck?
+                if checks {
+                    do {
+                        let position = sheets[index].compactMap { $0 }.first.flatMap { positions[$0] } ?? .centre
+                        let check = try await scanCheck(of: sheets[index], raster: raster, area: area, from: copies, fit: fit, layout: layout,
+                                                        position: position, decoration: sheetDecorations[index])
+                        scanned = check.areas.isEmpty ? nil : check
+                        settings.checksWithScanner = false
+                    } catch {
+                        checkProblem = error.localizedDescription
+                    }
+                }
                 do {
                     var entry = template
                     entry.title = sheet.title
@@ -688,6 +747,7 @@ struct ContentView: View {
                     entry.created = sheet.sentAt
                     entry.sent = sheet.sentAt
                     entry.copies = sheet.copies > 1 ? sheet.copies : nil
+                    entry.scanCheck = scanned
                     recorded.append(try await records.add(entry, writing: raster).id)
                 } catch {
                     recorded.append(nil)
@@ -696,6 +756,7 @@ struct ContentView: View {
             }
             let messages = PrintReport(outcome, warnings: [
                 outcome.scalingWarning, outcome.paperWarning, historyProblem.map { trf("Not kept in the history: %@", $0) },
+                checkProblem.map { trf("The areas to check with the scanner were not chosen: %@", $0) },
             ])
             show(messages.sent)
             isPrinting = false
@@ -728,6 +789,17 @@ struct ContentView: View {
             var added = 0
             do {
                 let sheetDecorations = try decorations(for: sheets, from: copies)
+                let checks = settings.checksWithScanner
+                if checks {
+                    statusMessage = tr("Choosing the areas to check with the scanner…")
+                    statusKind = .progress
+                    guard try await confirmScanCheck(sheets, from: copies, fit: fit, layout: layout, positions: positions,
+                                                     decorations: sheetDecorations, target: target) else {
+                        showDefaultStatus()
+                        isQueueing = false
+                        return
+                    }
+                }
                 for (index, places) in sheets.enumerated() {
                     statusMessage = trf("Adding sheet %d of %d to the print queue…", index + 1, sheets.count)
                     statusKind = .progress
@@ -737,9 +809,15 @@ struct ContentView: View {
                     else { continue }
                     var entry = made[index]
                     entry.title = sheet.title
+                    if checks {
+                        let check = try await scanCheck(of: places, raster: sheet.raster, area: sheet.area, from: copies, fit: fit, layout: layout,
+                                                        position: position, decoration: sheetDecorations[index])
+                        entry.scanCheck = check.areas.isEmpty ? nil : check
+                    }
                     try await records.add(entry, writing: sheet.raster)
                     added += 1
                 }
+                if checks { settings.checksWithScanner = false }
                 statusMessage = trn(added, one: "Added 1 sheet to the print queue (Window > Print Queue and History).",
                                     other: "Added %d sheets to the print queue (Window > Print Queue and History).")
                 statusKind = .success

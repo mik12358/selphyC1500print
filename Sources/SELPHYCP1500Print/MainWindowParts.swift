@@ -102,6 +102,10 @@ struct MainInspector: View {
                     if let resolution {
                         resolutionNote(resolution)
                     }
+                    Toggle(tr("I will check it with the scanner"), isOn: Bindable(settings).checksWithScanner)
+                    if settings.checksWithScanner {
+                        caption(tr("For the next print or sheet added to the queue: the app picks even areas on it and keeps them. At least 24 hours after printing, scan it and open Advanced > Check a Print with the Scanner."))
+                    }
                 }
                 section(tr("Preview")) {
                     Toggle(tr("Neutral grey behind the photo"), isOn: Bindable(settings).previewNeutralSurround)

@@ -33,6 +33,7 @@ struct SELPHYCP1500PrintApp: App {
     @State private var selection = PhotoSelection()
     @State private var validation: ValidationModel
     @State private var printQueue: PrintQueueModel
+    @State private var scanCheck: ScanCheckModel
     @State private var updates: UpdateChecker
     @State private var servers: PhotoServers
     @State private var work: WorkInProgress
@@ -65,6 +66,7 @@ struct SELPHYCP1500PrintApp: App {
         validation.sheetPrinted = { copies in records.updateSupplies { $0.consume(copies) } }
         _validation = State(initialValue: validation)
         _printQueue = State(initialValue: PrintQueueModel(store: records))
+        _scanCheck = State(initialValue: ScanCheckModel(store: records))
         _updates = State(initialValue: UpdateChecker(settings: settings))
         let servers = PhotoServers(settings: settings)
         // The list of the last session (Shift held: an empty one), read before the app's own
@@ -122,6 +124,13 @@ struct SELPHYCP1500PrintApp: App {
         .defaultSize(width: 1040, height: 760)
         .windowResizability(.contentMinSize)
         .commands { AdvancedCommands() }
+        // Advanced > Check a Print with the Scanner: a photo printed, scanned and measured.
+        Window(tr("Check a Print with the Scanner"), id: ScanCheckView.windowID) {
+            ScanCheckView(model: scanCheck)
+                .environment(settings)
+        }
+        .defaultSize(width: 1000, height: 720)
+        .windowResizability(.contentMinSize)
         // Window > Print Queue and History: sheets waiting, sheets printed, ink and paper left.
         Window(tr("Print Queue and History"), id: PrintQueueView.windowID) {
             PrintQueueView(model: printQueue)
@@ -226,6 +235,7 @@ struct AdvancedCommands: Commands {
     var body: some Commands {
         CommandMenu(tr("Advanced")) {
             Button(tr("Print validation assistant…")) { openWindow(id: ValidationAssistantView.windowID) }
+            Button(tr("Check a Print with the Scanner…")) { openWindow(id: ScanCheckView.windowID) }
         }
     }
 }

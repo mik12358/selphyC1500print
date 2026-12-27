@@ -68,6 +68,9 @@ struct PrintRecord: Codable, Identifiable, Equatable, Sendable {
     /// One photo per sheet with a white margin: its width and what was added below the photo, in millimetres.
     var margin: Double? = nil
     var marginBelow: Double? = nil
+    /// The areas to measure on a scan of the print, and what was measured, when it is to be checked with
+    /// the scanner; its sheet is then always kept.
+    var scanCheck: ScanCheck? = nil
 
     /// Whether the sheet goes on `area` as it was made; if not, it is fitted into it.
     func isMade(for area: PrintRaster.PixelRect) -> Bool {
@@ -493,6 +496,8 @@ final class PrintRecordStore {
         copy.finished = nil
         copy.problem = nil
         copy.copies = copies > 1 ? copies : nil
+        // The same areas on another print: measured on its own, and compared with this one.
+        copy.scanCheck?.measurements = []
         if let printer { copy.printer = printer }
         if let paper { copy.paper = paper }
         guard let target = sheetURL(copy.id) else { throw StoreError.noFolder }
@@ -535,6 +540,22 @@ final class PrintRecordStore {
         records[index].finished = date
         records[index].problem = printed ? nil : problem
         if !printed { supplies.giveBack(records[index].sheetsUsed) }
+        save()
+    }
+
+    // MARK: The check with the scanner
+
+    /// Gives a sheet its areas to measure, or (nil) takes them away with their measurements.
+    func setScanCheck(_ check: ScanCheck?, for id: PrintRecord.ID) {
+        guard let index = records.firstIndex(where: { $0.id == id }) else { return }
+        records[index].scanCheck = check
+        prune()
+        save()
+    }
+
+    func addScanMeasurement(_ measurement: ScanCheck.Measurement, to id: PrintRecord.ID) {
+        guard let index = records.firstIndex(where: { $0.id == id }) else { return }
+        records[index].scanCheck?.measurements.append(measurement)
         save()
     }
 
@@ -613,10 +634,11 @@ final class PrintRecordStore {
     // MARK: Keeping
 
     /// Lets go of the oldest printed sheets' rasters beyond `keptSheets`, and of the oldest
-    /// records beyond `keptRecords`. Queued sheets are always kept.
+    /// records beyond `keptRecords`. Queued sheets are always kept, and so are the rasters of those to
+    /// check with the scanner, which a scan is looked for with, weeks later too.
     private func prune() {
         let done = history
-        for record in done.dropFirst(max(1, keptSheets)) where record.hasSheet {
+        for record in done.filter({ $0.scanCheck == nil }).dropFirst(max(1, keptSheets)) where record.hasSheet {
             if let url = sheetURL(record.id) { try? FileManager.default.removeItem(at: url) }
             if let index = records.firstIndex(where: { $0.id == record.id }) { records[index].hasSheet = false }
         }

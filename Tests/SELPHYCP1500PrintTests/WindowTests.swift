@@ -240,7 +240,9 @@ final class WindowTests: XCTestCase {
         }
         settings.photoPlacement = .margin
         settings.photoMarginBelow = 8
+        settings.checksWithScanner = true
         try main("06h-margin-grey", theme: .neutralGrey)
+        settings.checksWithScanner = false
         settings.photoPlacement = .fit
         settings.language = .italian
         try main("07-photos-it-grey", theme: .neutralGrey)
@@ -334,6 +336,44 @@ final class WindowTests: XCTestCase {
         try snapshot(PrintQueueView(model: queueModel).environment(settings), size: CGSize(width: 760, height: 720),
                      name: "11d-print-queue-it-grey", dark: true, wait: 2, to: out)
         settings.language = .english
+
+        // The check of a print with the scanner: nothing yet, the areas chosen, measured and compared with an earlier print.
+        try snapshot(ScanCheckView(model: ScanCheckModel(store: records)).environment(settings), size: CGSize(width: 1000, height: 640),
+                     name: "11e-scan-check-empty", dark: true, wait: 1, to: out)
+        if let profile = try settings.readProfile(), let url = BuiltInTestPhotos.url(for: .portraitFlowers), let photo = Thumbnail.make(url: url, maxPixel: 1800) {
+            var decoration = SheetDecoration()
+            decoration.spacing.margin = PhotoMargin(millimetres: 8, extraBelow: 0)
+            let sheet = try PrintImageView.makeRaster(places: [photo], layout: .one, fit: .fit, position: .centre, decoration: decoration, area: area)
+            func entry(_ days: Double) -> PrintRecord {
+                PrintRecord(title: "Ritratto_Anna", photos: ["Ritratto_Anna.png"], intent: RenderingIntent.perceptual.rawValue, blackPointCompensation: true,
+                            profile: "ICC-Profile165-CP1500.icc", layout: 1, fit: PrintFit.fit.rawValue, printer: "Canon SELPHY CP1500",
+                            paper: PrinterSetup.borderlessPostcard, area: area, created: Date(timeIntervalSinceNow: -days * 86400), state: .sent,
+                            sent: Date(timeIntervalSinceNow: -days * 86400))
+            }
+            var check = try ScanCheckAnalysis.prepare(sheet, original: sheet, printerICC: profile)
+            var recent = entry(0.2)
+            recent.scanCheck = check
+            try records.add(recent, sheet: sheet)
+            let scanCheck = ScanCheckModel(store: records)
+            try snapshot(ScanCheckView(model: scanCheck).environment(settings), size: CGSize(width: 1000, height: 720),
+                         name: "11f-scan-check-areas", dark: true, wait: 3, to: out)
+            func scanned(_ days: Double, _ shift: Double) -> ScanCheck.Measurement {
+                .init(date: Date(timeIntervalSinceNow: -days * 86400), scan: "scan.tif", profile: "scanner.icc",
+                      printed: check.areas.enumerated().map { [$1.expected[0] - shift, $1.expected[1] + Double($0 % 3), $1.expected[2] + shift] },
+                      whiteMeasured: true, resolution: 300)
+            }
+            check.measurements = [scanned(60, 1)]
+            var old = entry(62)
+            old.scanCheck = check
+            try records.add(old, sheet: sheet)
+            records.addScanMeasurement(scanned(0, 4), to: recent.id)
+            for language in [AppLanguage.english, .italian, .german] {
+                settings.language = language
+                try snapshot(ScanCheckView(model: scanCheck).environment(settings), size: CGSize(width: 1000, height: 720),
+                             name: "11g-scan-check-measured-\(language.rawValue)", dark: true, wait: 3, to: out)
+            }
+            settings.language = .english
+        }
 
         // Full-screen view (darktable middle grey), with the indications and thumbnails, then side by side.
         let full = FullScreenModel(photos: files, current: files[0], settings: settings, selection: nil)
