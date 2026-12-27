@@ -181,7 +181,7 @@ final class ValidationModel {
         let access = url.startAccessingSecurityScopedResource()
         defer { if access { url.stopAccessingSecurityScopedResource() } }
         do {
-            let text = try String(contentsOf: url, encoding: .utf8)
+            let text = ReferenceImport.text(from: try Data(contentsOf: url))
             let set = try ReferenceImport.parse(text, name: url.lastPathComponent)
             data.importedReference = set
             data.referenceID = set.id

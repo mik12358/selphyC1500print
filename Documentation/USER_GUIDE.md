@@ -205,6 +205,8 @@ the paper* and the places on the sheets. The corrected copies are not kept: gene
 - A photo moved or renamed on the same disk is found again. One that was deleted, is in the Trash
   or is on a disk not connected is left out of the list, and the status line says how many.
 - To start with an empty list, press **Clear**, or hold **Shift** while opening the app.
+- If you close the main window while another one stays open, **Window > Main Window** (⌘0) opens it again
+  with its list.
 - To turn it off: *Settings > General > Reopen the photos of the last session*.
 
 ## 3. Full-screen view
@@ -482,7 +484,8 @@ and the assistant says so.
 
 2. **Reference chart** — the edition of your physical ColorChecker: Classic made before November
    2014 (default), from November 2014, the 2005 and 1976 data, the BabelColor average, ColorChecker
-   SG before / from November 2014, or your own values (CSV or CGATS).
+   SG before / from November 2014, or your own values (CSV or CGATS; those of an SG named A1 to N10 can be
+   in any order).
 3. **Scanner check** — scan the ColorChecker, click its four corner patches. The error of the
    scanner chain sets how small a difference between prints can be trusted. The assistant also
    says what the patches tell about the settings (a cast in the greys, white and black too light

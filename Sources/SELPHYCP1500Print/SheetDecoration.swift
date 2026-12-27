@@ -1090,6 +1090,8 @@ struct SheetPainter {
     func numericDate(_ date: Date?) -> String {
         guard let date else { return "" }
         let f = DateFormatter()
+        // The digits and the year of the calendar everyone reads on a photo, whatever the Mac is set to.
+        f.locale = Locale(identifier: "en_US_POSIX")
         f.dateFormat = "dd.MM.yyyy"
         return f.string(from: date)
     }

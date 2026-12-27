@@ -406,6 +406,32 @@ final class InterfaceTests: XCTestCase {
         XCTAssertEqual(shared.selected, photos[0])
     }
 
+    /// The main window closed while another one stays open, and opened again from the Window menu: the list
+    /// is there, and the work kept on disk was not replaced by the empty list of the new window.
+    func testTheMainWindowOpenedAgainHasItsList() throws {
+        let settings = try interfaceSettings(profile: false)
+        let photos = try interfacePhotos(2)
+        let folder = photos[0].deletingLastPathComponent()
+        let file = folder.appendingPathComponent("Work in progress.json")
+        let work = WorkInProgress(settings: settings, file: file, receivedFolder: folder.appendingPathComponent("Received"),
+                                  downloadFolder: folder.appendingPathComponent("Originals"))
+        let first = HostedView(ContentView(work: work).environment(settings).environment(PhotoSelection()))
+        XCTAssertTrue(first.waitUntil { work.isRestored })
+        first.close()
+        work.note(WorkSnapshot(photos: photos.map { WorkSnapshot.Photo(url: $0) }, selected: photos[1]))
+        work.writeNow()
+        XCTAssertTrue(FileManager.default.fileExists(atPath: file.path))
+        for _ in 0..<2 {
+            let selection = PhotoSelection()
+            let window = HostedView(ContentView(work: work).environment(settings).environment(selection))
+            XCTAssertTrue(window.waitUntil { selection.photos == photos && selection.selected == photos[1] }, "\(selection.photos)")
+            window.close()
+            XCTAssertEqual(work.current.photos.map(\.url), photos)
+        }
+        work.writeNow()
+        XCTAssertTrue(FileManager.default.fileExists(atPath: file.path))
+    }
+
     func testGeneratingTheCopiesShowsThemAndThePrintActionsAndClearingRemovesThem() throws {
         let settings = try interfaceSettings(profile: true)
         let selection = PhotoSelection()

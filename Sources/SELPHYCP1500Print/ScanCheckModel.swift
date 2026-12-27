@@ -159,6 +159,9 @@ final class ScanCheckModel {
 
     func measure(_ record: PrintRecord, scan url: URL, settings: AppSettings) async {
         guard !isWorking else { return }
+        // This sheet stays on screen, also if another is printed while the scan waits for its corners:
+        // they would be read on the wrong one.
+        chosen = record.id
         forgetScan()
         isWorking = true
         message = .init(text: tr("Looking for the sheet in the scan…"), kind: .progress)

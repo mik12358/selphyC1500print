@@ -38,6 +38,10 @@ struct SELPHYCP1500PrintApp: App {
     @State private var servers: PhotoServers
     @State private var work: WorkInProgress
     @State private var printerSettings: PrinterSettingsReader
+    /// Whether the main window is there: it can be closed while another one stays open.
+    @State private var hasMainWindow = true
+
+    static let mainWindowID = "main"
 
     init() {
         let settings = AppSettings()
@@ -88,14 +92,18 @@ struct SELPHYCP1500PrintApp: App {
     }
 
     var body: some Scene {
-        WindowGroup {
+        WindowGroup(id: Self.mainWindowID) {
             ContentView(work: work)
                 .environment(settings)
                 .environment(selection)
                 .environment(printQueue.store)
                 .environment(servers)
                 .environment(printerSettings)
-                .onAppear { AppTheme.apply(settings.theme) }
+                .onAppear {
+                    AppTheme.apply(settings.theme)
+                    hasMainWindow = true
+                }
+                .onDisappear { hasMainWindow = false }
                 .task { printQueue.resumeFollowing() }
                 .onChange(of: settings.theme) { AppTheme.apply(settings.theme) }
                 .modifier(AutomaticUpdateCheck(updates: updates))
@@ -105,6 +113,7 @@ struct SELPHYCP1500PrintApp: App {
             UpdateCommands(updates: updates)
             FileCommands()
             HelpCommands()
+            MainWindowCommands(isOpen: hasMainWindow)
             PrintQueueCommands()
             CommandGroup(after: .toolbar) {
                 Button(tr("Full-screen view")) {
@@ -202,6 +211,21 @@ struct FileCommands: Commands {
             Button(tr("Add to Print Queue")) { actions?.addToQueue?() }
                 .keyboardShortcut("p", modifiers: [.command, .option])
                 .disabled(actions?.addToQueue == nil)
+        }
+    }
+}
+
+/// Window > Main Window: the way back to it when it was closed while another window stayed open
+/// (the app has one main window, so there is no New Window).
+struct MainWindowCommands: Commands {
+    let isOpen: Bool
+    @Environment(\.openWindow) private var openWindow
+
+    var body: some Commands {
+        CommandGroup(before: .windowList) {
+            Button(tr("Main Window")) { openWindow(id: SELPHYCP1500PrintApp.mainWindowID) }
+                .keyboardShortcut("0")
+                .disabled(isOpen)
         }
     }
 }

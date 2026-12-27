@@ -14,10 +14,35 @@ enum LightnessZone: String, CaseIterable, Identifiable, Sendable {
         }
     }
 
+    /// Its place in `allCases`, without looking for it (asked once per pixel).
+    var index: Int {
+        switch self {
+        case .shadows: 0
+        case .midtones: 1
+        case .highlights: 2
+        }
+    }
+
     static func zone(forL lightness: Float) -> LightnessZone {
         if lightness < 30 { return .shadows }
         if lightness < 70 { return .midtones }
         return .highlights
+    }
+}
+
+/// Where results that arrive in any order go in a list kept in the order of their numbers.
+struct OrderedPlaces {
+    private var numbers: [Int] = []
+
+    /// The place of the result `number` among those that arrived so far.
+    mutating func place(for number: Int) -> Int {
+        var low = 0, high = numbers.count
+        while low < high {
+            let middle = (low + high) / 2
+            if numbers[middle] < number { low = middle + 1 } else { high = middle }
+        }
+        numbers.insert(number, at: low)
+        return low
     }
 }
 
@@ -92,7 +117,7 @@ struct DeviationStatistics: Equatable, Sendable {
             guard d.isFinite, d >= 0 else { continue }
             all.append(d)
             let zone = LightnessZone.zone(forL: maps.intendedLab[3 * i])
-            perZone[LightnessZone.allCases.firstIndex(of: zone)!].append(d)
+            perZone[zone.index].append(d)
             counts[Swift.min(bins - 1, Int(d / binWidth))] += 1
             for (j, threshold) in thresholds.enumerated() where d > threshold { above[j] += 1 }
         }

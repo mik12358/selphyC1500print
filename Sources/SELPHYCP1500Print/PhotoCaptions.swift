@@ -111,11 +111,21 @@ enum PhotoMetadata {
     }
 
     /// "2024:04:14 10:32:05", the Exif form (the time is the camera's local time).
-    nonisolated static func parse(_ text: String) -> Date? {
+    nonisolated static func parse(_ text: String, in zone: TimeZone = .current) -> Date? {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.timeZone = TimeZone.current
+        formatter.timeZone = zone
         formatter.dateFormat = "yyyy:MM:dd HH:mm:ss"
-        return formatter.date(from: text.trimmingCharacters(in: .whitespaces))
+        let text = text.trimmingCharacters(in: .whitespaces)
+        if let date = formatter.date(from: text) { return date }
+        // An hour that does not exist here, because the clocks went forward (the camera was not set, or
+        // was abroad): still a good date, taken as the same time after the change.
+        formatter.timeZone = TimeZone(secondsFromGMT: 0)
+        guard let date = formatter.date(from: text) else { return nil }
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 0)!
+        let parts = calendar.dateComponents([.year, .month, .day, .hour, .minute, .second], from: date)
+        calendar.timeZone = zone
+        return calendar.date(from: parts)
     }
 }

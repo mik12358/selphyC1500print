@@ -91,8 +91,11 @@ extension ValidationAssistantView {
             colorCheckerPanel(.first)
         }
         .task(id: model.data.colorCheckerScanBookmark) {
-            colorCheckerScan = await model.loadColorCheckerScan(slot: .first)
-            colorCheckerThumbnail = colorCheckerScan?.thumbnail(maxDimension: 1400)
+            let (scan, thumbnail) = await loadedScan(.first)
+            // A scan chosen before this one may be read later: the corners would go on the wrong picture.
+            guard !Task.isCancelled else { return }
+            colorCheckerScan = scan
+            colorCheckerThumbnail = thumbnail
         }
         .task(id: model.data.scannerProfileBookmark) { await model.inspectScannerProfile() }
     }
@@ -267,9 +270,18 @@ extension ValidationAssistantView {
             if let comparison = model.data.recheckComparison { recheckResult(comparison) }
         }
         .task(id: model.data.againScanBookmark) {
-            againScan = await model.loadColorCheckerScan(slot: .again)
-            againThumbnail = againScan?.thumbnail(maxDimension: 1400)
+            let (scan, thumbnail) = await loadedScan(.again)
+            guard !Task.isCancelled else { return }
+            againScan = scan
+            againThumbnail = thumbnail
         }
+    }
+
+    /// The scan of a ColorChecker and its reduced copy for the screen, both made off the main thread.
+    private func loadedScan(_ slot: ColorCheckerSlot) async -> (ScanImage?, CGImage?) {
+        guard let scan = await model.loadColorCheckerScan(slot: slot) else { return (nil, nil) }
+        let thumbnail = await Task.detached(priority: .userInitiated) { scan.thumbnail(maxDimension: 1400) }.value
+        return (scan, thumbnail)
     }
 
     @ViewBuilder
