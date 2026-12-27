@@ -118,7 +118,8 @@ switched off and on, and the colours would have to be checked again on a chart, 
    then one missed answer must never become "cannot be reached".
 4. On the owner's Mac: that the printer's address is found from the Mac's print queue (`device-uri`), that over USB
    the settings are "not available" and printing works as today, and the same with the local network permission refused.
-   Tried so far only with a simulated printer.
+   Tried so far only with a simulated printer, by its number and by its Bonjour name, inside the app's sandbox (macOS 15).
+   The sandbox takes answers only from the port asked (8609): that the real printer answers from there is still to be seen.
 5. Whether being asked every ten seconds keeps the printer from switching itself off (Auto power off).
 
 ## Sources
