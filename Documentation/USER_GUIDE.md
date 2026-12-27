@@ -270,6 +270,22 @@ printer, switch **Image Optimize** off (Setup > Print settings): it is on by def
 on when the printer switches off**, so consider setting Auto power off to Off. Measured on the
 owner's printer, it does act on the photos the app sends, and makes their colours slightly worse.
 
+### On the printer: Image Optimize and Print Finish
+
+Under *Paper on the SELPHY*, the inspector shows two settings of the printer's own menu:
+
+- **Image Optimize**: *Off* is right. *On* is shown in orange, because it changes the corrected colours.
+- **Print Finish**: Glossy, Semi-gloss or Satin. It is not verified yet whether the finish chosen there
+  also applies to prints from the Mac.
+
+The app only reads them; change them on the printer (Setup > Print settings). They are read again every
+ten seconds, and when you come back to the app. The first time, macOS asks whether the app may find
+devices on the local network: allow it. **Not available** means that the printer is off, asleep or
+connected by USB, or that the permission was refused; printing works all the same.
+
+When the setting can be read, the notice before printing speaks of Image Optimize only if it is on. If
+you turned that notice off, only the inspector tells you.
+
 ### Borderless or with a border
 
 Choose under **Printing > Paper on the SELPHY** in the inspector. The paper in the cassette is the
@@ -487,7 +503,8 @@ and the assistant says so.
    blind codes (P01, P02, …) in random order, plus the print order and a sealed key.
 5. **Print session** — **Print the sheets…** prints them from the assistant one at a time, P01
    first, each prepared exactly as the Print button of the main window prints a photo. Before each
-   sheet a prompt says how to set Image Optimize on the printer (and when it changes); before the
+   sheet a prompt says how to set Image Optimize on the printer (and when it changes) and, when the
+   printer can be read over Wi-Fi, whether it is already set like that; before the
    first one it also asks to set Auto power off to Off and to use one paper and ink pack; after
    each one it tells you to write its code, and nothing else, on its back. It goes on only once
    the sheet has come out; an interrupted session continues from the first sheet not printed.
@@ -664,6 +681,7 @@ off in Settings > General.
 | photos missing from the list when the app opens | they were moved to another disk, deleted, or are on a disk not connected: connect it and add them again |
 | borderless: a white border is thinner on one side, or the edge of the photo is cut a little | up to about 1 mm is the paper shifting in the printer; if it is more, check *Scale to fit paper size* in the dialog, and that the sheet was not made with version 1.4 or earlier |
 | "The print system did not take the sheet" | nothing was printed: check in System Settings > Printers & Scanners that the printer is there and not paused, then print again |
+| *On the printer* says "Not available" | wake the printer and check that it is on the same Wi-Fi network; allow the app in System Settings > Privacy & Security > Local Network. Over USB these settings cannot be read |
 | prints look washed out or too contrasty | check Image Optimize on the printer (it turns itself back on) |
 | scanner check far above 5 ΔE00 | read the findings under the result: profile applied twice / not at all, a profile that misses its own patches, wrong chart edition, an automatic scan correction on |
 | *Connecting to the printer…* for more than a few seconds | wake the printer; after half a minute the app says that it cannot be reached |

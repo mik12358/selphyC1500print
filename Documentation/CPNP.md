@@ -1,8 +1,8 @@
 # What CPNP could give the app
 
-**Nothing here is in the app.** SELPHY CP1500 Print talks to the printer only through AirPrint (IPP). This page
-records what Canon's own network protocol could add, so that the work in the [ROADMAP](ROADMAP.md) ("Next")
-can be decided on facts.
+**In the app so far**: *Image Optimize* and *Print Finish* read from the printer's status (built 2026-12-27, not
+released: `CPNP.swift`, `PrinterSettingsReader.swift`). Everything else goes through AirPrint (IPP). This page records
+what Canon's own network protocol could add, so that the work in the [ROADMAP](ROADMAP.md) ("Next") can be decided on facts.
 
 CPNP is the protocol of Canon's phone app. Canon does not document it: what is known was worked out by other
 projects (see *Sources*). It works only over the network, not over USB. The tool *Stato SELPHY* in
@@ -116,8 +116,10 @@ switched off and on, and the colours would have to be checked again on a chart, 
 2. Taking out the ink cassette, and the other error values, on the real printer.
 3. Why some questions get no answer (3 in about 20 seconds in one trial, none in two minutes in another, 7 in three minutes in the last). Until
    then one missed answer must never become "cannot be reached".
-4. How the app finds the printer's address from the Mac's print queue, and that over USB everything works as today.
-5. The local network permission: its text now speaks only of photo servers. If it is refused, the app must behave as today.
+4. On the owner's Mac: that the printer's address is found from the Mac's print queue (`device-uri`), that over USB
+   the settings are "not available" and printing works as today, and the same with the local network permission refused.
+   Tried so far only with a simulated printer.
+5. Whether being asked every ten seconds keeps the printer from switching itself off (Auto power off).
 
 ## Sources
 

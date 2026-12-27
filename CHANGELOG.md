@@ -6,6 +6,11 @@ checklist in `Documentation/RELEASE.md` is fully ticked.
 ## [Unreleased]
 
 ### Added
+- **On the printer**, in the inspector under *Paper on the SELPHY*: whether **Image Optimize** is on in the
+  printer's own menu, with where to switch it off, and which **Print Finish** is set. Read over Wi-Fi, never
+  changed by the app; "Not available" when the printer does not answer or is on USB, and printing works as
+  before. macOS asks once for access to the local network. Not verified yet: whether the finish also applies to
+  prints from the Mac.
 - **White margin around the photo**, for one photo per sheet (*Image placement*): 2 to 30 mm from the edge of
   the paper, equal all around or taller below the photo (up to 20 mm more). The photo stays whole, with its
   proportions; the inspector says its size and the white on each side. Kept with the sheet in the history.
@@ -22,6 +27,8 @@ checklist in `Documentation/RELEASE.md` is fully ticked.
   app asks for a scan and written in the PDF.
 
 ### Changed
+- The notice before printing speaks of *Image Optimize* only when it is on, or when it cannot be read; the prompts
+  of the validation assistant say whether the printer is set as the sheet needs.
 - While a sheet prints, a printer that does not answer yet is *Connecting to the printer…* instead of "The printer
   cannot be reached", in the main window, the print queue and the validation assistant. The warning comes
   only after half a minute. Paper, ink and covers are still reported at once.

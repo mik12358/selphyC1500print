@@ -165,7 +165,8 @@ The method is in
 ### In the print dialog and on the printer
 
 - **On the printer**: switch **Image Optimize** off (Setup > Print settings). It returns to on
-  when the printer switches off, so consider setting Auto power off to Off.
+  when the printer switches off, so consider setting Auto power off to Off. Over Wi-Fi the inspector
+  shows whether it is on.
 - **Printer and paper**: keep the **Canon SELPHY CP1500** and the **Postcard (100 × 148 mm)** that
   the app proposes, borderless or with a border as you chose in the inspector. Choose it there and
   not in the dialog: the print dialog of macOS 27 does not show the paper chosen.
@@ -200,6 +201,7 @@ the history.
 - Nothing about you or your photos is sent over the network. Once a day the app asks GitHub
   whether a new version is out (you can turn it off in Settings > General); if there is one it
   shows what changed and downloads the new zip when you ask. Nothing is installed by itself.
+  On your local network the app asks the SELPHY for its own settings (*Image Optimize*, *Print Finish*).
   If you connect a PhotoPrism or Immich server (in Settings), the app also talks to that server,
   on your local network, and only reads from it; its password or key stays in the macOS Keychain.
 - To start with an empty list instead of the last one, hold Shift while opening the app, or turn off
