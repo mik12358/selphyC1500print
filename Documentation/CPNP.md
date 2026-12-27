@@ -64,7 +64,7 @@ is closed is not seen.
 
 ## What only printing over CPNP would give
 
-These need the whole job to go through CPNP instead of AirPrint. **Not proposed.**
+These need the whole job to go through CPNP instead of AirPrint. **On hold** (owner, 2026-12-27; see the ROADMAP).
 
 - Finish chosen for each job: glossy, semi-gloss, satin. Reported.
 - *Image Optimize* chosen for each job, so it could be forced off. Reported.
