@@ -1,0 +1,42 @@
+name: TEMPORARY print probe
+# Print edge cases tried on a Mac with a stand-in for the SELPHY; only on this branch.
+on:
+  push:
+    branches: [claude/project-thread-ltgb3g]
+concurrency:
+  group: tmp-print-probe
+  cancel-in-progress: true
+jobs:
+  probe:
+    runs-on: xcode-27
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    env:
+      PROBE_CONTROL: ${{ github.workspace }}/.probe-control.json
+      PROBE_GOT: ${{ github.workspace }}/.probe-got
+      PROBE_OUT: ${{ github.workspace }}/.probe-out.txt
+      PROBE_PPD: ${{ github.workspace }}/Tests/Fixtures/Canon_SELPHY_CP1500.ppd
+    steps:
+      - uses: actions/checkout@v7
+      - name: Queues
+        run: |
+          echo '{}' > "$PROBE_CONTROL"
+          nohup bash -c 'while true; do python3 scripts/probe/printer.py "$PROBE_GOT" 8632 "$PROBE_CONTROL"; sleep 0.5; done' > /dev/null 2>&1 &
+          sudo lpadmin -p Canon_SELPHY_CP1500 -E -v ipp://127.0.0.1:8632/ipp/print -P "$PROBE_PPD"
+          sudo lpadmin -p Office_Generic -E -v socket://127.0.0.1:9 \
+            -P /System/Library/Frameworks/ApplicationServices.framework/Frameworks/PrintCore.framework/Resources/Generic.ppd
+      - name: Build
+        run: |
+          newest=$(ls -d /Applications/Xcode_*.app 2>/dev/null | grep -v -i beta | sort -V | tail -1)
+          if [ -n "$newest" ]; then sudo xcode-select -s "$newest/Contents/Developer"; fi
+          swift build --build-tests 2>&1 | tail -40; test ${PIPESTATUS[0]} -eq 0
+      - name: Probe
+        run: swift test --skip-build --filter ProbeTests 2>&1 | tail -150
+      - name: What it found
+        if: always()
+        run: |
+          split -l 12 "$PROBE_OUT" "$RUNNER_TEMP/part-"
+          for part in "$RUNNER_TEMP"/part-*; do
+            echo "::notice title=probe $(basename "$part")::$(cut -c1-420 "$part" | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')"
+          done
