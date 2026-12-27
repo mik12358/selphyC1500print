@@ -10,6 +10,7 @@ import unittest
 from pathlib import Path
 
 import numpy as np
+from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "validation"))
@@ -294,6 +295,51 @@ class ReportTests(unittest.TestCase):
         g1 = [ok for name, ok, _ in gates if name.startswith("G1 ")]
         self.assertEqual(g1, [False])
         self.assertIn("FAIL", text)
+
+
+class PhotoCheckTests(unittest.TestCase):
+    """A printed photo checked with the scanner, on a simulated scan of one of the app's test photos."""
+
+    def test_measures_the_predicted_colours_wherever_the_print_lies(self):
+        width, height, margin = 1181, 1748, 118
+        with Image.open(ROOT / "Packaging" / "TestPhotos" / "portrait-leaves.png") as image:
+            photo = image.convert("RGB")
+        photo.thumbnail((width - 2 * margin, height - 2 * margin))
+        corrected = selphy_core.correct(PROFILE, np.asarray(photo, dtype=np.uint16) * 257).reshape(photo.height, photo.width, 3)
+        sheet = np.full((height, width, 3), 255, np.uint8)
+        top, left = (height - photo.height) // 2, (width - photo.width) // 2
+        sheet[top:top + photo.height, left:left + photo.width] = (corrected + 128) // 257
+        areas, white = selphy_core.check_areas(PROFILE, sheet)
+        self.assertGreaterEqual(len(areas), 10)
+        self.assertIsNotNone(white)
+
+        # The print seen by an ideal scanner (linear XYZ / 2) with a paper that is not D50 white, lying
+        # crooked and turned on the glass at 200 dpi.
+        paper = np.array([0.8462, 0.8727, 0.7507]) / selphy_core.D50
+        xyz = selphy_core.lab_to_xyz(selphy_core.printer_predict_lab(PROFILE, sheet.astype(np.uint16) * 257)) * paper
+        xyz = xyz.reshape(height, width, 3) / 2
+        angle, scale = np.deg2rad(92.4), 200 / 300
+        turn = scale * np.array([[np.cos(angle), -np.sin(angle)], [np.sin(angle), np.cos(angle)]])
+        shift = np.array([640.0, 520.0]) - turn @ np.array([width / 2, height / 2])
+        ys, xs = np.mgrid[0:1100, 0:1300]
+        back = np.linalg.inv(turn) @ (np.stack([xs.ravel(), ys.ravel()]) - shift[:, None])
+        u, v = np.rint(back).astype(int)
+        inside = (u >= 0) & (v >= 0) & (u < width) & (v < height)
+        scan = np.full((1100 * 1300, 3), 0.45)
+        scan[inside] = xyz[v[inside], u[inside]]
+        scan = (scan * 65535).round().astype(np.uint16).reshape(1100, 1300, 3)
+
+        matrix, match = selphy_core.check_align(sheet, scan)
+        self.assertGreater(match, 0.95)
+        for x, y in ((margin, margin), (width - margin, height - margin)):
+            self.assertLess(np.hypot(*((matrix @ [x, y, 1])[:2] - turn @ [x, y] - shift)), 1.5)
+
+        rects = [[a["x"], a["y"], a["size"], a["size"]] for a in areas + [white]]
+        measured = selphy_core.xyz_to_lab(selphy_core.core_sample(scan, matrix, rects).astype(float) / 65535 * 2)
+        relative = selphy_core.normalise_to_paper_white(measured[:-1], measured[-1])
+        error = selphy_core.delta_e2000(relative, [a["lab"] for a in areas])
+        self.assertLess(float(error.mean()), 1.0, error)
+        self.assertLess(float(error.max()), 3.0, error)
 
 
 class RunPlanTests(unittest.TestCase):

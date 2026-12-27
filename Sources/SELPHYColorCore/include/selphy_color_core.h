@@ -198,6 +198,45 @@ selphy_status selphy_chart_sample(
     const double h_chart_to_scan[9], const double *rects, size_t rect_count,
     double inner, unsigned grid, uint16_t *out_rgb16);
 
+/* ---- A printed sheet checked with the scanner --------------------------------------------
+   The user's own photos instead of the test chart: even areas are chosen on the sheet sent to the
+   printer, the scan is lined up with that sheet on the picture itself (there are no corner marks),
+   and the areas are read with selphy_chart_sample. */
+
+typedef struct {
+    int x, y, size;      /* a square of the sheet, in its pixels */
+    double lab[3];       /* the predicted print of its mean colour (as selphy_printer_predict_lab) */
+    double spread;       /* standard deviation inside it, largest of the three channels, 0...255 */
+} selphy_check_area;
+
+#define SELPHY_CHECK_MAX_AREAS 32
+
+/* Chooses up to max_areas even squares of `size` pixels, at least `edge` pixels from the borders of
+   the sheet, not overlapping, as different as possible from each other in colour and place. Bare
+   paper (all channels 253 or more) is left out, and at most two areas are darker than L* 25.
+   out_areas has room for max_areas (at most SELPHY_CHECK_MAX_AREAS); out_count may come out 0: a
+   photo with no even area is no error. sheet_rgb8: packed R,G,B as sent to the printer.
+   out_white: the square of bare paper of white_size pixels furthest from the borders (at least
+   white_edge from them); its size is 0 when there is none. */
+selphy_status selphy_check_choose_areas(
+    const uint8_t *printer_icc, size_t printer_icc_size,
+    const uint8_t *sheet_rgb8, size_t width, size_t height,
+    int size, int edge, int max_areas, int white_size, int white_edge,
+    selphy_check_area *out_areas, int *out_count, selphy_check_area *out_white);
+
+/* Finds the printed sheet in a scan: any of the four orientations, tilted by a few degrees, anywhere
+   in the scan and at any resolution, as long as it takes up at least about a third of it. initial (may
+   be NULL): the corners of the sheet marked by hand in the scan (top-left, top-right, bottom-right,
+   bottom-left, scan pixels); the search then starts and stays there.
+   out_h: from sheet pixels to scan pixels, for selphy_chart_sample. out_match: how much of the scan's
+   light and dark the sheet explains there, 0...1 (a correlation); the caller decides below which value
+   the scan is not this sheet (see SELPHY_CHECK_MATCH). */
+#define SELPHY_CHECK_MATCH 0.9
+selphy_status selphy_check_align(
+    const uint8_t *sheet_rgb8, size_t width, size_t height,
+    const uint16_t *scan_rgb16, size_t scan_width, size_t scan_height,
+    const selphy_point *initial, double out_h[9], double *out_match);
+
 const char *selphy_status_message(selphy_status status);
 
 /* Encoded version of the linked LittleCMS (e.g. 2200 for 2.20). */
