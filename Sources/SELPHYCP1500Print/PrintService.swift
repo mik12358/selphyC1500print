@@ -184,18 +184,45 @@ enum PrinterSetup {
     /// was the last one used: the sheets are made for borderless printing, and the print dialog of
     /// macOS 27 does not show the paper chosen, so a Postcard with a border remembered from an
     /// earlier print went unnoticed (owner's report, 2026-12-13). It can still be chosen in the dialog.
+    /// Nor is a paper the SELPHY does not have, such as an A4 left from another printer: it stayed for
+    /// every print after it (issue #3).
     /// `withBorder` (AppSettings.printsWithBorder): the Postcard with a border in place of the borderless one.
     nonisolated static func paper(for printer: String, remembered: PrintChoice, withBorder: Bool = false) -> String? {
         let postcard = withBorder ? borderedPostcard : borderlessPostcard
         if printer == remembered.printer, !remembered.paper.isEmpty {
             let paper = canonicalPaper(remembered.paper)
-            return isSELPHY(printer) && isPostcard(paper) ? postcard : paper
+            return isSELPHY(printer) && (isPostcard(paper) || !isSELPHYPaper(paper)) ? postcard : paper
         }
         return isSELPHY(printer) ? postcard : nil
     }
 
     /// Whether `paper` (a PPD name) is the Postcard, borderless or with a border.
     nonisolated static func isPostcard(_ paper: String) -> Bool { paper == borderlessPostcard || isBorderedPostcard(paper) }
+
+    /// Whether the SELPHY has `paper` (a PPD name): Postcard, Card and L, borderless or with a border.
+    nonisolated static func isSELPHYPaper(_ paper: String) -> Bool {
+        let suffix = ".Fullbleed"
+        let size = paper.hasSuffix(suffix) ? String(paper.dropLast(suffix.count)) : paper
+        return ["Postcard", "54x86mm", "89x119mm"].contains(size)
+    }
+
+    /// Whether a page of this size (in points) goes on a sheet of the SELPHY: up to the largest its
+    /// AirPrint description takes, 289 x 434 points, a little more than the Postcard.
+    nonisolated static func fitsSELPHY(_ size: CGSize) -> Bool {
+        min(size.width, size.height) <= 290 && max(size.width, size.height) <= 435
+    }
+
+    /// Looks at the paper again just before a sheet is made, after the print dialog: a page larger
+    /// than the SELPHY's papers (the A4 of a printer used before, the paper of a generic driver) would
+    /// be printed at its full size, only its bottom-left corner on the Postcard (issue #3). The
+    /// Postcard set in the app takes its place. Returns false when the queue does not have it: the
+    /// sheet must not be printed. `isSELPHY`: whether the printer of `info` is one (asked when nil).
+    static func keepToItsPapers(_ info: NSPrintInfo, withBorder: Bool, isSELPHY known: Bool? = nil) -> Bool {
+        guard known ?? isSELPHY(info.printer.name), !fitsSELPHY(info.paperSize) else { return true }
+        select(paper: withBorder ? borderedPostcard : borderlessPostcard, in: info)
+        PrintService.removeMargins(info)
+        return fitsSELPHY(info.paperSize)
+    }
 
     /// Selects the printer and paper in `info`; what the system does not accept stays as it was.
     static func apply(_ choice: PrintChoice, withBorder: Bool = false, to info: NSPrintInfo) {
@@ -208,13 +235,13 @@ enum PrinterSetup {
         PrintService.removeMargins(info)
     }
 
-    /// On a SELPHY, the Postcard left from the previous print becomes the one to propose: borderless,
+    /// On a SELPHY, the Postcard (or a paper it does not have) left from the previous print becomes the one to propose: borderless,
     /// or with a border when that is asked for (see `paper(for:remembered:withBorder:)`); used at the
     /// start of each print, never between the sheets of one print made for the same paper.
     static func proposePostcard(withBorder: Bool = false, in info: NSPrintInfo) {
         let wanted = withBorder ? borderedPostcard : borderlessPostcard
         guard isSELPHY(info.printer.name), let paper = info.paperName.map({ canonicalPaper($0.rawValue) }),
-              isPostcard(paper), paper != wanted else { return }
+              isPostcard(paper) || !isSELPHYPaper(paper), paper != wanted else { return }
         select(paper: wanted, in: info)
         PrintService.removeMargins(info)
     }
@@ -405,10 +432,14 @@ final class PrintService {
         case noPhotos
         /// The print system did not take the borderless sheet.
         case notSent(String)
+        /// The queue of the SELPHY (its name) does not have the Postcard.
+        case noPostcard(String)
 
         var errorDescription: String? {
             switch self {
             case .noPhotos: return tr("The sheet has no photo.")
+            case .noPostcard(let printer):
+                return trf("“%@” is not set up with the SELPHY's papers: the sheet would come out enlarged and cut off, so it was not printed. In System Settings > Printers & Scanners remove the printer, then add it again choosing AirPrint under “Use”.", printer)
             case .notSent(let reason): return trf("The print system did not take the sheet: %@", reason)
             case .unreadable(let url): return trf("Cannot open %@ for printing.", url.lastPathComponent)
             case .raster(let url, let error): return trf("Cannot prepare %@ for printing: %@", url.lastPathComponent, error.localizedDescription)
@@ -640,6 +671,12 @@ final class PrintService {
         let info = (printInfo.copy() as? NSPrintInfo) ?? NSPrintInfo()
         Self.removeMargins(info)
         let choice = PrinterSetup.choice(in: info)
+        if PrinterSetup.isSELPHY(choice.printer), !PrinterSetup.fitsSELPHY(info.paperSize) {
+            // The queue does not have the Postcard: the sheet is made for it all the same, and is
+            // right once the printer is (printing it now is refused, see PrinterSetup.keepToItsPapers).
+            return SheetTarget(printable: withBorder ? SheetPaper.sentWithBorder : SheetPaper.borderless.area, printer: choice.printer,
+                               paper: withBorder ? PrinterSetup.borderedPostcard : PrinterSetup.borderlessPostcard, withBorder: withBorder)
+        }
         let area = PrintRaster.printableArea(paper: info.paperSize, imageable: info.imageablePageBounds)
         return SheetTarget(printable: withBorder ? SheetPaper.sentArea(printer: choice.printer, paper: choice.paper, printable: area) : area,
                            printer: choice.printer, paper: choice.paper,
@@ -841,6 +878,9 @@ final class PrintService {
         }
         let info = operation.printInfo
         if info.jobDisposition == .spool, let view = operation.view as? PrintImageView {
+            guard PrinterSetup.keepToItsPapers(info, withBorder: view.withBorder) else {
+                throw PrintError.noPostcard(info.printer.name)
+            }
             let choice = PrinterSetup.choice(in: info)
             if PrinterSetup.isSELPHY(choice.printer), PrinterSetup.isPostcard(choice.paper) {
                 // Orientation and scaling chosen in the dialog would only move or resample the sheet.

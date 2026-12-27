@@ -780,6 +780,7 @@ enum GermanStrings {
         "Place %d: empty": "Platz %d: leer",
         "Sheet %d": "Blatt %d",
         "The sheet has no photo.": "Das Blatt enthält kein Foto.",
+        "“%@” is not set up with the SELPHY's papers: the sheet would come out enlarged and cut off, so it was not printed. In System Settings > Printers & Scanners remove the printer, then add it again choosing AirPrint under “Use”.": "„%@“ ist nicht mit den Papierformaten des SELPHY eingerichtet: Das Blatt käme vergrößert und abgeschnitten heraus und wurde deshalb nicht gedruckt. Entferne den Drucker unter „Systemeinstellungen“ > „Drucker & Scanner“ und füge ihn wieder hinzu; wähle dabei unter „Verwenden“ AirPrint.",
         "The print system did not take the sheet: %@": "Das Drucksystem hat das Blatt nicht angenommen: %@",
         "empty": "leer",
         "%@ is an HDR image (PQ or HLG): it cannot be printed as it is. Export it as a standard (SDR) image first.": "%@ ist ein HDR-Bild (PQ oder HLG): Es kann so nicht gedruckt werden. Exportiere es zuerst als Standardbild (SDR).",

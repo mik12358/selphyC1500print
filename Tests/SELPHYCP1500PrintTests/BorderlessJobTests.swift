@@ -107,6 +107,16 @@ final class BorderlessJobTests: XCTestCase {
         XCTAssertTrue(borderless.onPaper(first) == source)
     }
 
+    /// With an A4 remembered for the SELPHY (issue #3) the sheet still goes out for the borderless Postcard.
+    func testALargePaperRememberedDoesNotReachThePrinter() async throws {
+        let photo = try photo(width: 600, height: 800, seed: 21)
+        let outcome = await PrintService().print(files: [photo], fit: .fill, remembered: PrintChoice(printer: printer, paper: "iso-a4"),
+                                                 showsPanel: false, in: nil)
+        guard case .sent(let sent) = outcome, let sheet = sent.first else { return XCTFail("\(outcome)") }
+        XCTAssertEqual(sheet.paper, PrinterSetup.borderlessPostcard)
+        try await assertAsTriedOnPaper(sheet, "A4 remembered")
+    }
+
     /// The print queue and *Print again*, also of a sheet kept by a version up to 2.0.1.
     func testSheetsPrintedAgainArriveTheSameWay() async throws {
         let service = PrintService()
