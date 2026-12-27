@@ -448,6 +448,29 @@ struct ScannerCheckResult: Codable, Equatable, Sendable {
     }
 }
 
+extension ScannerCheckResult {
+    /// Up to 2.0.4 the patches of an SG were read along the rows, while the reference values go down the
+    /// columns: the colours measured were right, in the wrong places. Such a result, kept in a session, is put in
+    /// order, so that a scan made today can be compared with it. Told by the figures: in the right order an SG
+    /// is many times closer to its reference.
+    var inReferenceOrder: ScannerCheckResult {
+        let model = ColourTargetModel.sg140
+        guard measuredLab.count == model.patchCount, referenceLab.count == model.patchCount else { return self }
+        func old(_ index: Int) -> Int { let place = model.place(of: index); return place.row * model.columns + place.column }
+        var result = self
+        result.measuredLab = measuredLab.indices.map { measuredLab[old($0)] }
+        let differences = zip(result.measuredLab, referenceLab).map { LabMath.deltaE00($0, $1) }
+        result.summary = DeltaStats(differences)
+        guard result.summary.mean < summary.mean / 2 else { return self }
+        result.de00 = differences.map(DeltaStats.round3)
+        result.clippedPatches = clippedPatches.map { clipped in measuredLab.indices.filter { clipped.contains(old($0)) } }
+        // The other profile's figure cannot be put right without the scan.
+        result.alternativeProfile = nil
+        result.alternativeMean = nil
+        return result
+    }
+}
+
 enum ScannerCheck {
     /// Patch centres from the four corner patches (tl, tr, bl, br), in the order of the reference values.
     static func patchCentres(corners: [CGPoint], model: ColourTargetModel) -> [CGPoint] {

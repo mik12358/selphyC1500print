@@ -167,6 +167,16 @@ final class PrintRecordsTests: XCTestCase {
         XCTAssertEqual(store.queue.count, 1, "clearing the history leaves the queue")
     }
 
+    func testASheetToCheckWithTheScannerIsNeverDropped() throws {
+        let store = PrintRecordStore(folder: folder, keptSheets: 1, keptRecords: 1)
+        var old = record("checked", state: .sent, sent: Date(timeIntervalSince1970: 1))
+        old.scanCheck = ScanCheck(areas: [], white: nil, paperWhite: [94, 0, -4])
+        try store.add(old, sheet: noisyBitmap())
+        for index in 0..<3 { try store.add(record("p\(index)", state: .sent, sent: Date(timeIntervalSince1970: Double(1000 + index))), sheet: noisyBitmap()) }
+        XCTAssertEqual(store.history.map(\.title), ["p2", "checked"])
+        XCTAssertEqual(store.record(old.id)?.hasSheet, true)
+    }
+
     func testOnlyTheMostRecentSheetsAreKeptAndTheQueueAlways() throws {
         let store = PrintRecordStore(folder: folder, keptSheets: 2, keptRecords: 3)
         let queued = try store.add(record("queued", state: .queued, sent: nil), sheet: noisyBitmap())

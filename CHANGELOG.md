@@ -37,7 +37,8 @@ checklist in `Documentation/RELEASE.md` is fully ticked.
 ### Fixed
 - A print stopped because the **paper cassette is missing** now says so.
 - The scanner check of the validation assistant compared the patches of a **ColorChecker SG** with the reference
-  values in the wrong order, so the result was far too bad. The Classic was not affected.
+  values in the wrong order, so the result was far too bad. The Classic was not affected. A result kept in a
+  session already begun is put right by itself.
 
 The colour correction is unchanged.
 

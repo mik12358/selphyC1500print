@@ -575,34 +575,49 @@ struct ContentView: View {
     }
 
     /// Reads the dates the frames write, off the main thread, before the sheets are made.
-    private func loadDates(of sheets: [[URL?]], from copies: CopiesOnHand) async {
-        let framed = settings.sheetStyle != .plain || PhotoFrames.shared.hasOwnFrames
-        guard framed else { return }
+    private func loadDates(of sheets: [[URL?]], from copies: CopiesOnHand, look: SheetLook) async {
+        guard look.style != .plain || !look.own.isEmpty else { return }
         await PhotoCaptions.shared.loadDates(for: sheets.flatMap { $0 }.compactMap { $0.flatMap(copies.original(of:)) })
+    }
+
+    /// How the sheets are to look, as chosen when *Print* or *Add to Print Queue* was clicked: a frame or a margin
+    /// changed while the printer is asked goes on the next ones, and the history says what was printed.
+    private struct SheetLook {
+        var style: SheetStyle
+        var own: [URL: SheetStyle]
+        var calendarYear: Int, calendarMonth: Int
+        var language: AppLanguage
+        var spacing: PrintRaster.Spacing
+    }
+
+    private func look(of copies: CopiesOnHand) -> SheetLook {
+        let own = copies.originals.values.map { ($0, PhotoFrames.shared.ownStyle(for: $0)) }
+        return SheetLook(style: settings.sheetStyle, own: Dictionary(own.compactMap { url, style in style.map { (url, $0) } }, uniquingKeysWith: { first, _ in first }),
+                         calendarYear: settings.calendarYear, calendarMonth: settings.calendarMonth, language: settings.language,
+                         spacing: settings.sheetSpacing)
     }
 
     /// The frame, caption and date of each sheet, from the chosen style and each original photo's
     /// texts, and the white border of sheets of several photos.
-    private func decorations(for sheets: [[URL?]], from copies: CopiesOnHand) throws -> [SheetDecoration] {
-        let style = settings.sheetStyle
+    private func decorations(for sheets: [[URL?]], from copies: CopiesOnHand, look: SheetLook) throws -> [SheetDecoration] {
+        let style = look.style
         let year = Calendar(identifier: .gregorian).component(.year, from: Date())
-        let frames = PhotoFrames.shared
         // The frame's colours converted as the copies were (they match the settings, or they
         // could not be printed).
         var colours: FrameColours?
-        if style != .plain || frames.hasOwnFrames, let profile = try settings.readProfile() {
+        if style != .plain || !look.own.isEmpty, let profile = try settings.readProfile() {
             colours = try FrameColours.make(printerICC: profile, intent: copies.settings.intent,
                                             blackPointCompensation: copies.settings.blackPointCompensation,
                                             purpose: .print)
         }
         return sheets.map { places in
             let originals = places.map { $0.flatMap(copies.original(of:)) }
-            let own = originals.map { frames.ownStyle(for: $0) }
+            let own = originals.map { $0.flatMap { look.own[$0] } }
             let plain = style == .plain && own.allSatisfy { ($0 ?? .plain) == .plain }
             return SheetDecoration(style: style, styles: own.contains { $0 != nil } ? own : [],
                             texts: plain ? [] : originals.map { PhotoCaptions.shared.texts(for: $0) },
-                            calendarYear: settings.calendarYear, calendarMonth: settings.calendarMonth,
-                            greetingYear: year, language: settings.language, spacing: settings.sheetSpacing,
+                            calendarYear: look.calendarYear, calendarMonth: look.calendarMonth,
+                            greetingYear: year, language: look.language, spacing: look.spacing,
                             colours: plain ? nil : colours)
         }
     }
@@ -672,7 +687,7 @@ struct ContentView: View {
         let sheets = copySheets.filter { $0.contains { $0 != nil } }
         let positions = copyCropPositions
         let withBorder = settings.printsWithBorder
-        let copies = copiesOnHand
+        let copies = copiesOnHand, look = self.look(of: copies)
         // The line of each sheet in the history, but for what the print dialog decides (filled in below).
         let made = sheets.map { places in
             record(title: "", files: places.compactMap { $0 }, from: copies, printer: "", paper: "", withBorder: withBorder,
@@ -680,10 +695,15 @@ struct ContentView: View {
         }
         Task {
             let printer = printService.proposedPrinter(remembered: settings.printChoice)
+            // A printer that does not answer is waited for: not in silence.
+            let asks = !settings.hidePrintNotice
+            if asks { show(.init(text: tr("Reading the printer's setting…"), kind: .progress)) }
             guard await PrintAlerts.confirmNotice(settings: settings, printer: printer, reader: printerSettings) else {
+                show(.init(text: tr("Printing cancelled."), kind: .info))
                 isPrinting = false
                 return
             }
+            if asks { showDefaultStatus() }
             printRun += 1
             let run = printRun
             if let problem = await PrintAlerts.problems(printer: printer, sheets: sheets.count, supplies: records?.supplies),
@@ -692,10 +712,10 @@ struct ContentView: View {
                 isPrinting = false
                 return
             }
-            await loadDates(of: sheets, from: copies)
+            await loadDates(of: sheets, from: copies, look: look)
             let sheetDecorations: [SheetDecoration]
             do {
-                sheetDecorations = try decorations(for: sheets, from: copies)
+                sheetDecorations = try decorations(for: sheets, from: copies, look: look)
             } catch {
                 statusMessage = trf("Printing failed: %@", error.localizedDescription)
                 statusKind = .error
@@ -728,11 +748,13 @@ struct ContentView: View {
             // Every sheet sent goes in the history, as the printer received it.
             var recorded: [PrintRecord.ID?] = []
             var historyProblem: String?
-            var checkProblem: String?
+            var checkProblem: String?, checkNote: String?
             for (index, (template, sheet)) in zip(made, outcome.sent).enumerated() where !sheet.isPDF {
                 guard let records, let raster = sheet.raster, let area = sheet.area else { recorded.append(nil); continue }
                 var scanned: ScanCheck?
-                if checks {
+                if checks, sheet.isGrayscale {
+                    checkNote = PrintAlerts.noColoursToCheck
+                } else if checks {
                     do {
                         let position = sheets[index].compactMap { $0 }.first.flatMap { positions[$0] } ?? .centre
                         let check = try await scanCheck(of: sheets[index], raster: raster, area: area, from: copies, fit: fit, layout: layout,
@@ -762,7 +784,7 @@ struct ContentView: View {
             }
             let messages = PrintReport(outcome, warnings: [
                 outcome.scalingWarning, outcome.paperWarning, historyProblem.map { trf("Not kept in the history: %@", $0) },
-                checkProblem.map { trf("The areas to check with the scanner were not chosen: %@", $0) },
+                checkProblem.map { trf("The areas to check with the scanner were not chosen: %@", $0) }, checkNote,
             ])
             show(messages.sent)
             isPrinting = false
@@ -784,17 +806,17 @@ struct ContentView: View {
         let withBorder = settings.printsWithBorder
         let target = printService.sheetTarget(remembered: settings.printChoice, withBorder: withBorder)
         // The record of each sheet is made now, with the settings of the copies on hand.
-        let copies = copiesOnHand
+        let copies = copiesOnHand, look = self.look(of: copies)
         let made = sheets.map { places in
             record(title: "", files: places.compactMap { $0 }, from: copies, printer: target.printer, paper: target.paper,
                    withBorder: target.withBorder, area: target.area, state: .queued, sent: nil)
         }
         isQueueing = true
         Task {
-            await loadDates(of: sheets, from: copies)
+            await loadDates(of: sheets, from: copies, look: look)
             var added = 0
             do {
-                let sheetDecorations = try decorations(for: sheets, from: copies)
+                let sheetDecorations = try decorations(for: sheets, from: copies, look: look)
                 let checks = settings.checksWithScanner
                 if checks {
                     statusMessage = tr("Choosing the areas to check with the scanner…")

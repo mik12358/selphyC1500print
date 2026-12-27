@@ -468,6 +468,8 @@ final class PrintService {
         var borderAsked = false
         /// The copies asked for in the print dialog: each takes its paper and ink.
         var copies = 1
+        /// Black and white was chosen in the print dialog.
+        var isGrayscale = false
         /// The id of its job, when it is known (BorderlessJob).
         var job: Int? = nil
         /// A PDF was chosen in the print dialog in place of the printer: no paper and no ink taken.
@@ -843,7 +845,7 @@ final class PrintService {
                                   raster: view?.raster?.bitmap, area: view?.raster?.area,
                                   paperScalingWasOn: view?.paperScalingWasOn ?? false,
                                   withBorder: PrinterSetup.keepsBorder(asked: contentHasBorder, paper: choice.paper), borderAsked: contentHasBorder,
-                                  copies: Self.copies(in: operation.printInfo), job: result.job, isPDF: isPDF))
+                                  copies: Self.copies(in: operation.printInfo), isGrayscale: Self.isGrayscale(operation.printInfo), job: result.job, isPDF: isPDF))
         }
         return .sent(sent)
     }

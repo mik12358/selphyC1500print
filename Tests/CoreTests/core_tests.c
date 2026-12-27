@@ -838,6 +838,31 @@ static void test_check_align(void) {
     free(sheet);
 }
 
+/* Two photos of the same shape in the same wide margin: the white around them must not make one pass for the other. */
+static void test_check_align_wide_margin(void) {
+    const int w = 420, h = 560;
+    uint8_t *sheets[2];
+    for (int n = 0; n < 2; n++) {
+        sheets[n] = malloc(SHEET_W * SHEET_H * 3);
+        memset(sheets[n], 255, SHEET_W * SHEET_H * 3);
+        for (int y = 80; y < SHEET_H - 80; y++)
+            for (int x = 75; x < SHEET_W - 75; x++)
+                for (int c = 0; c < 3; c++)
+                    sheets[n][(y * SHEET_W + x) * 3 + c] = (uint8_t)(n ? 90 + 40 * sin(y / 13.0 + c) : 90 + 40 * cos(x / 11.0) * sin(y / 31.0 + c));
+    }
+    const double a[6] = { 1.1, 0, w / 2.0 - 1.1 * SHEET_W / 2, 0, 1.1, h / 2.0 - 1.1 * SHEET_H / 2 };
+    uint16_t *scan = make_check_scan(sheets[0], a, w, h, 0.9);
+    const selphy_point corners[4] = { { a[2], a[5] }, { a[2] + 1.1 * SHEET_W, a[5] }, { a[2] + 1.1 * SHEET_W, a[5] + 1.1 * SHEET_H }, { a[2], a[5] + 1.1 * SHEET_H } };
+    double out[9], match;
+    CHECK(selphy_check_align(sheets[0], SHEET_W, SHEET_H, scan, w, h, NULL, out, &match) == SELPHY_OK
+          && match > 0.97 && check_misplacement(out, a) < 1.5, "the right photo: match %.3f, off by %.2f pixels", match, check_misplacement(out, a));
+    CHECK(selphy_check_align(sheets[1], SHEET_W, SHEET_H, scan, w, h, NULL, out, &match) == SELPHY_OK && match < 0.8, "another photo in the same margin matches: %.3f", match);
+    CHECK(selphy_check_align(sheets[1], SHEET_W, SHEET_H, scan, w, h, corners, out, &match) == SELPHY_OK && match < 0.8, "the same by hand: %.3f", match);
+    free(scan);
+    free(sheets[0]);
+    free(sheets[1]);
+}
+
 int main(int argc, char **argv) {
     if (argc < 2) {
         fprintf(stderr, "usage: %s <printer-profile.icc>\n", argv[0]);
@@ -873,6 +898,7 @@ int main(int argc, char **argv) {
     test_check_area_colours(prn, prn_n);
     test_printer_from_lab(prn, prn_n);
     test_check_align();
+    test_check_align_wide_margin();
 
     free(prn);
     printf("%d checks, %d failures\n", checks, failures);

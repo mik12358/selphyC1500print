@@ -394,6 +394,51 @@ static double refine(const grid *g, const plane *scan, double a[6], int rounds) 
     return result;
 }
 
+#define BARE 250            /* every channel from here up: paper around the photo, or as white as that */
+
+/* The bare paper of the sheet as a plane: 255 where there is some, 0 where something is printed. */
+static int make_bare(plane *p, const uint8_t *rgb, size_t width, size_t height) {
+    uint8_t *mask = malloc(width * height * 3);
+    if (mask == NULL) return 0;
+    for (size_t i = 0; i < width * height; i++) {
+        const uint8_t *q = rgb + i * 3;
+        memset(mask + i * 3, q[0] >= BARE && q[1] >= BARE && q[2] >= BARE ? 255 : 0, 3);
+    }
+    int made = make_plane(p, mask, NULL, width, height, 1);
+    free(mask);
+    return made;
+}
+
+/* How well what is printed, by itself, matches the scan under a placement (0...1, as `refine` tells it).
+   With a wide margin the white around a photo is enough to line it up with any other photo of its shape: here
+   only the boxes clear of bare paper count. -1: too little is printed, or too evenly, to tell. */
+static double printed_match(const grid *g, const plane *bare, const plane *scan, const double a[6]) {
+    double m[PARAMS][PARAMS + 1], r = g->box * scale_of(a);
+    double n = 0, ss = 0, sss = 0, st = 0, stt = 0;
+    memset(m, 0, sizeof m);
+    for (int k = 0; k < g->n; k++) {
+        double s, white, t = g->v[k] / 255;
+        if (!box_mean(bare, g->x[k], g->y[k], g->box * 1.5, &white) || white > 0.5) continue;
+        if (!box_mean(scan, a[0] * g->x[k] + a[1] * g->y[k] + a[2], a[3] * g->x[k] + a[4] * g->y[k] + a[5], r, &s)) continue;
+        double row[4] = { 1, t, t * t, t * t * t };
+        for (int i = 0; i < 4; i++) {
+            for (int j = 0; j < 4; j++) m[i][j] += row[i] * row[j];
+            m[i][PARAMS] += row[i] * s;
+        }
+        n++; ss += s; sss += s * s; st += g->v[k]; stt += g->v[k] * g->v[k];
+    }
+    if (n < 40 || stt - st * st / n < n * 16) return -1;      /* a standard deviation of 4 out of 255 */
+    double variance = sss - ss * ss / n, explained = 0;
+    if (!(variance > n * 0.5)) return 0;
+    double right[4];
+    for (int i = 0; i < 4; i++) { right[i] = m[i][PARAMS]; m[i][i] += 1e-9 + m[i][i] * 1e-9; }
+    for (int i = 4; i < PARAMS; i++) m[i][i] = 1;             /* the unknowns not used here */
+    if (!solve(m)) return 0;
+    for (int i = 0; i < 4; i++) explained += m[i][PARAMS] * right[i];
+    explained -= ss * ss / n;
+    return explained > 0 ? sqrt(explained < variance ? explained / variance : 1) : 0;
+}
+
 /* Whether a placement still is a sheet of paper lying on the glass: its sides in proportion to within
    4% and square to within 2 degrees. */
 static int is_plausible(const double a[6]) {
@@ -431,12 +476,12 @@ selphy_status selphy_check_align(
         || width > 20000 || height > 20000 || scan_width > 60000 || scan_height > 60000) return SELPHY_ERR_ARGUMENT;
     const double pi = 3.14159265358979323846;
     size_t longest = scan_width > scan_height ? scan_width : scan_height, factor = (longest + 1799) / 1800;
-    plane sheet = { 0, 0, NULL }, scan = { 0, 0, NULL };
+    plane sheet = { 0, 0, NULL }, scan = { 0, 0, NULL }, bare = { 0, 0, NULL };
     grid coarse = { 0, 0, NULL, NULL, NULL }, middle = coarse, fine = coarse;
     int *dx = NULL, *dy = NULL;
     selphy_status status = SELPHY_ERR_MEMORY;
     double longSide = width > height ? (double)width : (double)height;
-    if (!make_plane(&sheet, sheet_rgb8, NULL, width, height, 1) || !make_plane(&scan, NULL, scan_rgb16, scan_width, scan_height, factor)
+    if (!make_plane(&sheet, sheet_rgb8, NULL, width, height, 1) || !make_bare(&bare, sheet_rgb8, width, height) || !make_plane(&scan, NULL, scan_rgb16, scan_width, scan_height, factor)
         || !make_grid(&coarse, &sheet, longSide / 32) || !make_grid(&middle, &sheet, longSide / 70)
         || !make_grid(&fine, &sheet, longSide / 190)) goto done;
     dx = malloc((size_t)coarse.n * 2 * sizeof *dx);
@@ -498,6 +543,8 @@ selphy_status selphy_check_align(
         placement p = best[i];
         if (initial == NULL) refine(&coarse, &scan, p.a, 12);
         p.match = refine(&middle, &scan, p.a, 12);
+        double printed = printed_match(&middle, &bare, &scan, p.a);
+        if (printed >= 0 && printed < p.match) p.match = printed;
         if (is_plausible(p.a) && p.match > result.match) result = p;
     }
     if (result.match > 0) {
@@ -511,6 +558,10 @@ selphy_status selphy_check_align(
         double as_is = correlation(&middle, &scan, result.a);
         result.match = as_is > 0 ? as_is : 0;
     }
+    if (result.match > 0) {
+        double printed = printed_match(&middle, &bare, &scan, result.a);
+        if (printed >= 0 && printed < result.match) result.match = printed;
+    }
     /* From pixel centres at whole numbers (selphy_chart_sample) to centres at .5, and back to the scan's own size. */
     double f = (double)factor;
     const double *a = result.a;
@@ -521,6 +572,7 @@ selphy_status selphy_check_align(
 
 done:
     free(sheet.sums);
+    free(bare.sums);
     free(scan.sums);
     free(dx);
     free(coarse.x);
