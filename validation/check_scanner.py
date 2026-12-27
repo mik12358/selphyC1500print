@@ -27,7 +27,7 @@ import selphy_core
 
 
 DEFAULT_REFERENCE = Path(__file__).parent / "references" / "classic-before-2014.csv"
-GRIDS = {24: (6, 4), 140: (14, 10)}          # patches -> (columns, rows), row-major order
+GRIDS = {24: (6, 4), 140: (14, 10)}          # patches -> (columns, rows)
 
 
 def read_reference(path):
@@ -51,6 +51,7 @@ def parse_corners(text):
 
 
 def patch_centres(corners, columns=6, rows=4):
+    """In the order of the reference values: along the rows, or for the SG down the columns (A1 to A10, then B1)."""
     tl, tr, bl, br = corners
     centres = []
     for r in range(rows):
@@ -58,7 +59,10 @@ def patch_centres(corners, columns=6, rows=4):
         left, right = tl + (bl - tl) * v, tr + (br - tr) * v
         for c in range(columns):
             centres.append(left + (right - left) * (c / (columns - 1)))
-    return np.array(centres)
+    centres = np.array(centres)
+    if (columns, rows) == GRIDS[140]:
+        centres = centres.reshape(rows, columns, 2).transpose(1, 0, 2).reshape(-1, 2)
+    return centres
 
 
 def check(scan_path, corners, reference, scanner_icc=None, radius_fraction=0.22):

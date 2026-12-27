@@ -18,6 +18,8 @@ struct ScanCheck: Codable, Equatable, Sendable {
         var expected: [Double]
         /// The photo's own colour there; nil when the originals were not at hand.
         var original: [Double]?
+        /// The name of the patch, on a printed ColorChecker.
+        var name: String?
 
         /// Tones a flatbed hardly tells apart: shown, but left out of the mean.
         var isDark: Bool { expected[0] < ScanCheck.darkL }
@@ -44,6 +46,8 @@ struct ScanCheck: Codable, Equatable, Sendable {
         var resolution: Double
         /// Whether the corners of the print were marked by hand.
         var byHand = false
+        /// The settings noted for the scanner's profile when the scan was measured.
+        var notes: String?
     }
 
     var areas: [Area]
@@ -52,11 +56,13 @@ struct ScanCheck: Codable, Equatable, Sendable {
     /// The paper white of the printer's profile (L*a*b* D50), for when there is no bare paper.
     var paperWhite: [Double]
     var measurements: [Measurement] = []
+    /// The edition of the ColorChecker (ReferenceSet.id) when the sheet is one, not a photo.
+    var chart: String?
 
     static let darkL = 25.0
     static let notPrintable = 3.0
-    /// Squares of 5 mm, 4 mm from the edges of the paper: large enough for the scanner to be out of the
-    /// glow of what is around, and up to 16 of them.
+    /// Squares of 5 mm (3.5 or 2.5 for colours that no larger one shows evenly), 4 mm from the edges of the
+    /// paper: large enough for the scanner to be out of the glow of what is around, and up to 16 of them.
     static let size = 59, edge = 48, most = 16
     /// Under `few` areas the check says little; under `least` it is not worth doing.
     static let least = 5, few = 10
@@ -268,7 +274,7 @@ enum ScanCheckAnalysis {
 
     /// Reads the areas in the scan. The scanner profile, or else the one in the scan, is needed.
     static func measure(_ check: ScanCheck, in scan: ScanImage, at alignment: Alignment, scannerICC: Data?, profileName: String,
-                        scanName: String, byHand: Bool, date: Date = Date()) throws -> ScanCheck.Measurement {
+                        scanName: String, byHand: Bool, notes: String? = nil, date: Date = Date()) throws -> ScanCheck.Measurement {
         guard let icc = scannerICC ?? scan.embeddedICC else { throw ScanAnalysisError.noScannerProfile }
         let samples = try ChartScanAnalysis.sample(scan, homography: alignment.matrix, rects: check.areas.map(\.rect) + (check.white.map { [$0.rect] } ?? []))
         var labs = try ChartScanAnalysis.lab(samples, icc: icc)
@@ -282,6 +288,6 @@ enum ScanCheckAnalysis {
         return ScanCheck.Measurement(
             date: date, scan: scanName, profile: scannerICC == nil ? scan.profileName ?? "" : profileName,
             printed: labs.map { LabMath.normaliseToPaperWhite($0, white: white).map(DeltaStats.round3) }, whiteMeasured: whiteMeasured,
-            resolution: (abs(m[0] * m[4] - m[1] * m[3]).squareRoot() * Double(PrintRaster.dpi)).rounded(), byHand: byHand)
+            resolution: (abs(m[0] * m[4] - m[1] * m[3]).squareRoot() * Double(PrintRaster.dpi)).rounded(), byHand: byHand, notes: notes)
     }
 }

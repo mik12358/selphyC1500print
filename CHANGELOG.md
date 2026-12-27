@@ -10,16 +10,26 @@ checklist in `Documentation/RELEASE.md` is fully ticked.
   the paper, equal all around or taller below the photo (up to 20 mm more). The photo stays whole, with its
   proportions; the inspector says its size and the white on each side. Kept with the sheet in the history.
 - **Check a Print with the Scanner** (*Advanced* menu, optional): turn on *I will check it with the scanner* before
-  printing, and the app chooses even areas on the photo; a day later it finds the sheet in your scan, compares
+  printing, and the app chooses even areas on the photo, with colours as different as possible; a day later it finds the sheet in your scan, compares
   the colours printed with those expected and, above all, with earlier scans of the same sheet. The app and the
   guide say that scans of dye-sublimation prints may not be exact in colour. Photos and prints are never changed.
   Tested on simulated scans, not yet on a real one.
+- **Print a ColorChecker** from the same window, to check the printer by itself: Classic or SG, in the edition you
+  choose. Its patches are measured and compared over time like the areas of a photo.
+- **Save as PDF…** for a check: the sheet with its areas, the colours expected and printed, the differences and the
+  settings of the print and of the scan.
+- **Scanner settings to remember** (*Settings > Colour*): free text beside the scanner profile, shown wherever the
+  app asks for a scan and written in the PDF.
 
 ### Changed
 - While a sheet prints, a printer that does not answer yet is *Connecting to the printer…* instead of "The printer
   cannot be reached", in the main window, the print queue and the validation assistant. The warning comes
   only after half a minute. Paper, ink and covers are still reported at once.
 - *Image placement* above the Postcard layout view is a menu, as in the inspector.
+
+### Fixed
+- The scanner check of the validation assistant compared the patches of a **ColorChecker SG** with the reference
+  values in the wrong order, so the result was far too bad. The Classic was not affected.
 
 The colour correction is unchanged.
 

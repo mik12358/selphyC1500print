@@ -670,7 +670,7 @@ final class InterfaceTests: XCTestCase {
         defer { window.close() }
         XCTAssertTrue(window.shows(settings.profileDisplayName), window.dump())
         // The scanner profile sits with the other colour profiles (owner, 2026-12-09).
-        XCTAssertTrue(window.shows(tr("Scanner profile (print validation)")), window.dump())
+        XCTAssertTrue(window.shows(tr("Scanner settings to remember")), window.dump())
 
         let bpc = settings.blackPointCompensation
         window.press(tr("Black point compensation (BPC)"))

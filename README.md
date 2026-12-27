@@ -67,8 +67,8 @@ The app is free. If it gives you better prints, a coffee helps keep it going. â˜
   holidays included.
 - **Check it on your own printer.** The *Print validation assistant* prints a test chart and photos
   in a blind order, measures the prints from scanner scans and tells you which settings give the
-  most faithful prints. *Check a Print with the Scanner* measures one of your own photos, mainly to
-  see whether prints change over time.
+  most faithful prints. *Check a Print with the Scanner* measures one of your own photos, or a
+  ColorChecker printed by the app, mainly to see whether prints change over time, and saves the result as a PDF.
 
 ![Full-screen comparison of a portrait: without correction on the left, with correction on the right](Documentation/images/full-screen-compare.png)
 

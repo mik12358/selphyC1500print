@@ -1,7 +1,7 @@
 import Foundation
 import SELPHYColorCore
 
-/// A physical colour target the user can own. The patches are in row-major order; four corner
+/// A physical colour target the user can own. The four corner
 /// patches are clicked on the scan and the others are found by interpolation.
 enum ColourTargetModel: String, Codable, CaseIterable, Identifiable, Sendable {
     case classic24
@@ -19,6 +19,12 @@ enum ColourTargetModel: String, Codable, CaseIterable, Identifiable, Sendable {
     var columns: Int { self == .classic24 ? 6 : 14 }
     var rows: Int { self == .classic24 ? 4 : 10 }
     var patchCount: Int { columns * rows }
+
+    /// Where a patch lies in the grid, from its place in the reference values: those of the Classic go
+    /// along the rows, those of the SG down the columns (A1 to A10, then B1).
+    func place(of index: Int) -> (column: Int, row: Int) {
+        self == .classic24 ? (index % columns, index / columns) : (index / rows, index % rows)
+    }
 
     /// The patches whose centres the user clicks, in this order: top-left, top-right,
     /// bottom-left, bottom-right of the grid.

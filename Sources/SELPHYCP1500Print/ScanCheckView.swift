@@ -10,6 +10,9 @@ struct ScanCheckView: View {
     @Environment(AppSettings.self) private var settings
     @Environment(\.openSettings) private var openSettings
     let model: ScanCheckModel
+    /// Prints the ColorChecker; nil where the window is shown on its own (tests).
+    var queue: PrintQueueModel?
+    @State private var choosesChecker = false
     /// The area under the pointer in the list, marked on the sheet.
     @State private var pointed: Int?
     @State private var corners: [[Double]] = []
@@ -34,14 +37,30 @@ struct ScanCheckView: View {
                 ScrollView { introduction.padding(Design.xl) }
             }
             Divider()
-            StatusLine(text: model.message?.text ?? tr("The scan and the photos are only read, never changed."), kind: model.message?.kind ?? .info)
+            StatusLine(text: status.text, kind: status.kind)
                 .padding(.horizontal, Design.l)
                 .padding(.vertical, Design.s)
         }
-        .frame(minWidth: 860, minHeight: 560)
+        .frame(minWidth: 940, minHeight: 560)
         .background(settings.theme.palette.windowBackground)
         .themed(settings.theme)
+        .sheet(isPresented: $choosesChecker) {
+            if let queue { CheckerPrintView(model: model, queue: queue).environment(settings) }
+        }
         .onChange(of: model.current?.id) { corners = []; comparedWith = nil }
+    }
+
+    private var status: (text: String, kind: MessageKind) {
+        if let message = model.message { return (message.text, message.kind) }
+        if model.speaksForQueue, let queue, let text = queue.status { return (text, queue.statusKind) }
+        return (tr("The scan and the photos are only read, never changed."), .info)
+    }
+
+    @ViewBuilder private var checkerButton: some View {
+        if let queue {
+            Button(tr("Print a ColorChecker…")) { choosesChecker = true }
+                .disabled(model.isWorking || queue.isPrinting)
+        }
     }
 
     // MARK: Nothing to check yet
@@ -50,8 +69,12 @@ struct ScanCheckView: View {
         VStack(alignment: .leading, spacing: Design.m) {
             Text(tr("Check a Print with the Scanner")).font(.title2.weight(.semibold))
             Text(tr("Before printing, turn on “I will check it with the scanner” in the panel on the right of the main window. The app picks even areas on the photo and keeps them with the sheet in the history. At least 24 hours after printing, scan the print and open the scan here: the app finds the sheet in it and compares the colours printed with those expected."))
+            Text(tr("You can also print a ColorChecker and check that: even patches of known colours, to follow the printer over time."))
             Text(Self.limits).foregroundStyle(.secondary)
-            anotherSheet
+            HStack(spacing: Design.m) {
+                checkerButton
+                anotherSheet
+            }
         }
         .frame(maxWidth: 620, alignment: .leading)
         .fixedSize(horizontal: false, vertical: true)
@@ -85,8 +108,9 @@ struct ScanCheckView: View {
             Picker(tr("Print"), selection: Binding(get: { record.id }, set: { model.chosen = $0 })) {
                 ForEach(model.sheets) { Text(title($0)).tag($0.id) }
             }
-            .frame(maxWidth: 380)
+            .frame(maxWidth: 340)
             anotherSheet
+            checkerButton
             Spacer()
             Button(tr("Forget this check")) { model.forget(record) }
                 .help(tr("Removes the areas and their measurements; the sheet stays in the history."))
@@ -136,6 +160,13 @@ struct ScanCheckView: View {
                 let change = compared.map { check.change(from: $0.measurement, to: latest) }
                 result(check, latest)
                 if let compared, let change { comparison(earlier, compared, change, profile: latest.profile) }
+                Button {
+                    saveReport(ScanReport(record: record, check: check, measurement: latest, compared: compared, change: change))
+                } label: {
+                    Label(tr("Save as PDF…"), systemImage: "doc.richtext")
+                }
+                .disabled(model.isWorking)
+                .help(tr("The sheet with its areas, the colours expected and printed, and the settings of the print and of the scan."))
                 table(check, latest, change: change)
             } else {
                 table(check, nil, change: nil)
@@ -161,6 +192,7 @@ struct ScanCheckView: View {
                     .font(.callout).fixedSize(horizontal: false, vertical: true)
                 Button(tr("Change in Settings…")) { openSettings() }.buttonStyle(.link)
             }
+            ScannerNotes(profile: settings.scannerProfileName)
             Button {
                 chooseScan(for: record)
             } label: {
@@ -177,6 +209,14 @@ struct ScanCheckView: View {
         corners = []
         comparedWith = nil
         Task { await model.measure(record, scan: url, settings: settings) }
+    }
+
+    private func saveReport(_ report: ScanReport) {
+        let panel = NSSavePanel()
+        panel.nameFieldStringValue = report.fileName
+        panel.allowedContentTypes = [.pdf]
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        Task { await model.save(report, to: url) }
     }
 
     private func result(_ check: ScanCheck, _ measurement: ScanCheck.Measurement) -> some View {
@@ -225,9 +265,9 @@ struct ScanCheckView: View {
 
     private func table(_ check: ScanCheck, _ measurement: ScanCheck.Measurement?, change: ScanCheck.Change?) -> some View {
         let differences = measurement.map(check.differences)
-        return VStack(alignment: .leading, spacing: Design.s) {
-            SectionTitle(text: trn(check.areas.count, one: "1 area", other: "%d areas"))
-            if let few = ScanCheckModel.suitability(check.areas.count) {
+        return LazyVStack(alignment: .leading, spacing: Design.s) {
+            SectionTitle(text: check.chart == nil ? trn(check.areas.count, one: "1 area", other: "%d areas") : trf("%d patches", check.areas.count))
+            if check.chart == nil, let few = ScanCheckModel.suitability(check.areas.count) {
                 Label(few, systemImage: "exclamationmark.triangle").font(.callout).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
             }
             ForEach(check.areas.indices, id: \.self) { index in
@@ -235,7 +275,7 @@ struct ScanCheckView: View {
                         printed: measurement.flatMap { $0.printed.indices.contains(index) ? $0.printed[index] : nil },
                         difference: differences.flatMap { $0.indices.contains(index) ? number($0[index]) : nil },
                         change: change.flatMap { $0.differences.indices.contains(index) ? number($0.differences[index]) : nil },
-                        fromPhoto: check.areas[index].beyondThePrinter.map(number))
+                        fromPhoto: check.areas[index].beyondThePrinter.map(number), isPatch: check.chart != nil)
                     .background(pointed == index ? Color.accentColor.opacity(0.15) : .clear, in: RoundedRectangle(cornerRadius: 4))
                     .onHover { inside in
                         if inside { pointed = index } else if pointed == index { pointed = nil }
@@ -261,6 +301,8 @@ private struct AreaRow: View {
     let difference: String?
     let change: String?
     let fromPhoto: String?
+    /// A patch of a printed ColorChecker rather than an area of a photo.
+    let isPatch: Bool
 
     var body: some View {
         HStack(alignment: .center, spacing: Design.m) {
@@ -275,6 +317,7 @@ private struct AreaRow: View {
             .help(tr("Left: the colour expected. Right: the colour printed."))
             .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: Design.xxs) {
+                if let name = area.name { Text(name).fontWeight(.medium) }
                 if let difference {
                     Text(trf("%@ ΔE00 from the expected colour", difference)).monospacedDigit()
                 } else {
@@ -282,7 +325,8 @@ private struct AreaRow: View {
                 }
                 if let change { note(trf("%@ ΔE00 from the earlier scan", change)) }
                 if area.isDark { note(tr("Very dark: the scanner hardly tells such tones apart, so it is left out of the mean.")) }
-                if let fromPhoto { note(trf("Even a perfect print differs from the photo here (%@ ΔE00 expected).", fromPhoto)) }
+                if let fromPhoto { note(isPatch ? trf("The SELPHY cannot reach this colour of the ColorChecker (%@ ΔE00 away): the nearest one is expected.", fromPhoto)
+                                         : trf("Even a perfect print differs from the photo here (%@ ΔE00 expected).", fromPhoto)) }
             }
             .font(.callout)
             Spacer(minLength: 0)
@@ -320,13 +364,14 @@ private struct CheckedSheet: View {
                                 .background(Rectangle().strokeBorder(.black.opacity(0.6), lineWidth: 0.5).padding(-0.5))
                                 .frame(width: side, height: side)
                                 .overlay(alignment: .topLeading) {
-                                    Text("\(index + 1)")
+                                    // The 140 patches of an SG are too close for their numbers.
+                                    if areas.count <= 32 || pointed == index { Text("\(index + 1)")
                                         .font(.caption2.bold())
                                         .foregroundStyle(.white)
                                         .padding(.horizontal, 3)
                                         .background(pointed == index ? Color.accentColor : .black.opacity(0.65), in: Capsule())
                                         .fixedSize()
-                                        .offset(x: -6, y: -8)
+                                        .offset(x: -6, y: -8) }
                                 }
                                 .offset(x: CGFloat(area.x) * scale, y: CGFloat(area.y) * scale)
                         }

@@ -449,25 +449,21 @@ struct ScannerCheckResult: Codable, Equatable, Sendable {
 }
 
 enum ScannerCheck {
-    /// Patch centres from the four corner patches (tl, tr, bl, br), row-major.
-    static func patchCentres(corners: [CGPoint], columns: Int, rows: Int) -> [CGPoint] {
+    /// Patch centres from the four corner patches (tl, tr, bl, br), in the order of the reference values.
+    static func patchCentres(corners: [CGPoint], model: ColourTargetModel) -> [CGPoint] {
         let tl = corners[0], tr = corners[1], bl = corners[2], br = corners[3]
-        var centres: [CGPoint] = []
-        for r in 0..<rows {
-            let v = Double(r) / Double(rows - 1)
+        return (0..<model.patchCount).map { index in
+            let place = model.place(of: index)
+            let u = Double(place.column) / Double(model.columns - 1), v = Double(place.row) / Double(model.rows - 1)
             let left = CGPoint(x: tl.x + (bl.x - tl.x) * v, y: tl.y + (bl.y - tl.y) * v)
             let right = CGPoint(x: tr.x + (br.x - tr.x) * v, y: tr.y + (br.y - tr.y) * v)
-            for c in 0..<columns {
-                let u = Double(c) / Double(columns - 1)
-                centres.append(CGPoint(x: left.x + (right.x - left.x) * u, y: left.y + (right.y - left.y) * u))
-            }
+            return CGPoint(x: left.x + (right.x - left.x) * u, y: left.y + (right.y - left.y) * u)
         }
-        return centres
     }
 
     /// Median of the square window around each centre (radius 22% of the patch pitch).
     static func samples(_ scan: ScanImage, corners: [CGPoint], model: ColourTargetModel) throws -> [UInt16] {
-        let centres = patchCentres(corners: corners, columns: model.columns, rows: model.rows)
+        let centres = patchCentres(corners: corners, model: model)
         let pitch = hypot(corners[1].x - corners[0].x, corners[1].y - corners[0].y) / Double(model.columns - 1)
         let radius = max(2, Int(pitch * 0.22))
         var out: [UInt16] = []
@@ -487,7 +483,7 @@ enum ScannerCheck {
 
     /// Patches where more than 2% of the sampled pixels have a channel at 0 or at the maximum.
     static func clippedPatches(_ scan: ScanImage, corners: [CGPoint], model: ColourTargetModel) -> [Int] {
-        let centres = patchCentres(corners: corners, columns: model.columns, rows: model.rows)
+        let centres = patchCentres(corners: corners, model: model)
         let pitch = hypot(corners[1].x - corners[0].x, corners[1].y - corners[0].y) / Double(model.columns - 1)
         let radius = max(2, Int(pitch * 0.22))
         var out: [Int] = []

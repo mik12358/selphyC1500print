@@ -126,7 +126,7 @@ struct SELPHYCP1500PrintApp: App {
         .commands { AdvancedCommands() }
         // Advanced > Check a Print with the Scanner: a photo printed, scanned and measured.
         Window(tr("Check a Print with the Scanner"), id: ScanCheckView.windowID) {
-            ScanCheckView(model: scanCheck)
+            ScanCheckView(model: scanCheck, queue: printQueue)
                 .environment(settings)
         }
         .defaultSize(width: 1000, height: 720)

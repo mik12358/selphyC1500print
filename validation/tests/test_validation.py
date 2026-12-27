@@ -217,6 +217,9 @@ class ReferenceTests(unittest.TestCase):
         self.assertEqual(Path(check_scanner.DEFAULT_REFERENCE).name, "classic-before-2014.csv")
         self.assertAlmostEqual(before[0][0], 37.986)       # dark skin, X-Rite before November 2014
         self.assertEqual(len(check_scanner.patch_centres(np.array([[0, 0], [130, 0], [0, 90], [130, 90]], float), 14, 10)), 140)
+        # The reference values of the SG go down the columns: A2 is below A1, B1 beside it.
+        sg = check_scanner.patch_centres(np.array([[0, 0], [130, 0], [0, 90], [130, 90]], float), 14, 10)
+        np.testing.assert_allclose(sg[[0, 1, 10, 139]], [[0, 0], [0, 10], [10, 0], [130, 90]])
 
 
 class ScannerCheckTests(unittest.TestCase):

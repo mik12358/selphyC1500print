@@ -339,8 +339,7 @@ struct CornerPicker: View {
                 Canvas { context, _ in
                     func view(_ p: CGPoint) -> CGPoint { CGPoint(x: origin.x + p.x * scale, y: origin.y + p.y * scale) }
                     if corners.count == 4 {
-                        let centres = ScannerCheck.patchCentres(corners: corners.map { CGPoint(x: $0[0], y: $0[1]) },
-                                                                columns: model.columns, rows: model.rows)
+                        let centres = ScannerCheck.patchCentres(corners: corners.map { CGPoint(x: $0[0], y: $0[1]) }, model: model)
                         for c in centres {
                             let p = view(c)
                             context.stroke(Path(ellipseIn: CGRect(x: p.x - 4, y: p.y - 4, width: 8, height: 8)), with: .color(.white), lineWidth: 2)

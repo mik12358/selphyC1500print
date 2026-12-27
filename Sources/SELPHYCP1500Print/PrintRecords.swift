@@ -102,6 +102,7 @@ struct PrintRecord: Codable, Identifiable, Equatable, Sendable {
         let intentTitle = RenderingIntent(rawValue: intent)?.title ?? intent
         let sheet = SheetLayout(rawValue: layout)?.title ?? ""
         let bpc = appliedBlackPointCompensation ? tr("yes") : tr("no")
+        if scanCheck?.chart != nil { return trf("%@ · BPC %@", intentTitle, bpc) }
         var parts = [trf("%@ · BPC %@", intentTitle, bpc), sheet]
         if layout == 1, fit == PrintFit.fill.rawValue, frameStyles.isEmpty {
             parts.append(PrintFit.fill.title)

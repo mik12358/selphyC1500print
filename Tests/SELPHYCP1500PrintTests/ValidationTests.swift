@@ -318,10 +318,24 @@ final class ValidationTests: XCTestCase {
         // The first patch has a red channel at 0: clipped.
         XCTAssertEqual(result.clippedPatches?.first, 0)
         XCTAssertFalse(result.clippedPatches?.contains(7) ?? true)
-        let interpolated = ScannerCheck.patchCentres(corners: corners, columns: 6, rows: 4)[7]
+        let interpolated = ScannerCheck.patchCentres(corners: corners, model: .classic24)[7]
         XCTAssertEqual(interpolated.x, centre(1, 1).x, accuracy: 1e-9)
         XCTAssertEqual(interpolated.y, centre(1, 1).y, accuracy: 1e-9)
         XCTAssertThrowsError(try ScannerCheck.check(scan, corners: [CGPoint(x: 1, y: 1)] + corners.dropFirst(), reference: reference, scannerICC: nil))
+    }
+
+    /// The reference values of the SG go down the columns (A1 to A10, then B1).
+    func testThePatchesOfAnSGAreReadInTheOrderOfItsReferenceValues() throws {
+        let reference = try XCTUnwrap(ReferenceSet.builtIn(id: "sg-before-2014"))
+        for (index, patch) in reference.patches.enumerated() {
+            let place = ColourTargetModel.sg140.place(of: index)
+            XCTAssertEqual(patch.name, "\(Character(UnicodeScalar(UInt8(65 + place.column))))\(place.row + 1)")
+        }
+        let corners = [CGPoint(x: 0, y: 0), CGPoint(x: 130, y: 0), CGPoint(x: 0, y: 90), CGPoint(x: 130, y: 90)]
+        let centres = ScannerCheck.patchCentres(corners: corners, model: .sg140)
+        XCTAssertEqual(centres[1].y, 10, accuracy: 1e-9, "A2 is below A1")
+        XCTAssertEqual(centres[10].x, 10, accuracy: 1e-9, "B1 is beside A1")
+        XCTAssertEqual(centres[139], CGPoint(x: 130, y: 90))
     }
 
     // MARK: Report

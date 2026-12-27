@@ -1,5 +1,6 @@
 import CoreGraphics
 import ImageIO
+import PDFKit
 import XCTest
 @testable import SELPHYCP1500Print
 
@@ -245,5 +246,101 @@ final class ScanCheckTests: XCTestCase {
         XCTAssertEqual(model.message?.kind, .success, model.message?.text ?? "")
         XCTAssertEqual(model.current?.scanCheck?.measurements.map(\.scan).contains("marked.png"), true)
         XCTAssertNil(model.unaligned)
+    }
+
+    // MARK: A printed ColorChecker
+
+    func testAPrintedColorCheckerIsMeasuredPatchByPatch() throws {
+        let profile = try printerProfile()
+        XCTAssertFalse(CheckerSheet.offered.contains { $0.id == "classic-1976" })
+        XCTAssertEqual(CheckerSheet.offered.count, ReferenceSet.builtIn.count - 1)
+        XCTAssertEqual(CheckerSheet.offered(id: "classic-1976").id, ReferenceSet.defaultID)
+
+        let (made, check) = try CheckerSheet.make(.default, printerICC: profile, caption: "ColorChecker, before November 2014")
+        XCTAssertEqual(check.areas.map(\.name), ReferenceSet.default.patches.map(\.name))
+        XCTAssertEqual(check.chart, ReferenceSet.defaultID)
+        XCTAssertFalse(check.areas.contains { $0.beyondThePrinter != nil }, "the SELPHY reaches every colour of the Classic")
+        for withBorder in [false, true] {
+            let (raster, area) = CheckerSheet.raster(made, withBorder: withBorder)
+            let sheet = ScanCheckAnalysis.onPaper(raster, area: area)
+            // Each area lies inside its patch, and the white on bare paper.
+            for rect in check.areas {
+                let first = (rect.y * sheet.width + rect.x) * 4, last = ((rect.y + rect.size - 1) * sheet.width + rect.x + rect.size - 1) * 4
+                XCTAssertEqual(sheet.pixels[first..<first + 3], sheet.pixels[last..<last + 3])
+                XCTAssertNotEqual(Array(sheet.pixels[first..<first + 3]), [255, 255, 255])
+            }
+            let white = try XCTUnwrap(check.white)
+            XCTAssertEqual(sheet.pixels[(white.y * sheet.width + white.x) * 4], 255)
+            guard !withBorder else { continue }
+            let image = scan(glass(sheet))
+            let alignment = try ScanCheckAnalysis.align(sheet, in: image)
+            let measured = try ScanCheckAnalysis.measure(check, in: image, at: alignment, scannerICC: profile, profileName: "p", scanName: "s", byHand: false, notes: "48 bit")
+            XCTAssertLessThan(check.differences(measured).max() ?? 9, 1.5)
+            XCTAssertEqual(measured.notes, "48 bit")
+        }
+        // A chart printed another day has the same areas: the two can be compared.
+        XCTAssertTrue(check.isComparable(with: try CheckerSheet.make(.default, printerICC: profile, caption: "another day").check))
+    }
+
+    func testTheSGFitsTheSheet() throws {
+        let (sheet, check) = try CheckerSheet.make(CheckerSheet.offered(id: "sg-after-2014"), printerICC: try printerProfile(), caption: "SG")
+        XCTAssertEqual([sheet.width, sheet.height], [PrintRaster.postcardWidth, PrintRaster.postcardHeight])
+        XCTAssertEqual(check.areas.count, 140)
+        let inside = SheetPaper.withBorder.area
+        XCTAssertTrue(check.areas.allSatisfy { $0.x > inside.x && $0.y > inside.y && $0.x + $0.size < inside.x + inside.width && $0.y + $0.size < inside.y + inside.height })
+        XCTAssertTrue(check.areas.contains { $0.beyondThePrinter != nil })
+        // Upright, A1 is at the bottom left: the chart is looked at with the long side across.
+        let a1 = check.areas[0], n10 = check.areas[139]
+        XCTAssertTrue(a1.x < n10.x && a1.y > n10.y)
+    }
+
+    func testAColorCheckerWaitsInThePrintQueue() async throws {
+        let suite = "selphy-scancheck-\(UUID().uuidString)"
+        let settings = AppSettings(defaults: try XCTUnwrap(UserDefaults(suiteName: suite)))
+        addTeardownBlock { UserDefaults().removePersistentDomain(forName: suite) }
+        try settings.chooseProfile(at: try profileURL())
+        let store = makeStore(), model = ScanCheckModel(store: store)
+        await model.addChecker(.default, printing: false, with: PrintQueueModel(store: store), settings: settings, in: nil)
+        XCTAssertEqual(model.message?.kind, .success, model.message?.text ?? "")
+        let queued = try XCTUnwrap(store.queue.first)
+        XCTAssertEqual(queued.scanCheck?.areas.count, 24)
+        XCTAssertEqual(queued.intent, RenderingIntent.relativeColorimetric.rawValue)
+        XCTAssertNil(model.current, "nothing to scan before it is printed")
+        store.markSent(queued.id, printer: "Canon SELPHY CP1500", paper: PrinterSetup.borderlessPostcard)
+        XCTAssertEqual(model.current?.id, queued.id)
+    }
+
+    // MARK: Notes and report
+
+    func testEachScannerProfileKeepsItsOwnNotes() throws {
+        let suite = "selphy-scancheck-\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        addTeardownBlock { UserDefaults().removePersistentDomain(forName: suite) }
+        let settings = AppSettings(defaults: defaults)
+        XCTAssertEqual(settings.scannerNotes(for: ""), "")
+        XCTAssertEqual(settings.scannerNotes(for: "other.icc"), "")
+        XCTAssertTrue(settings.scannerNotes(for: "cc.icc").contains("ProPhoto RGB"))
+        settings.setScannerNotes("600 dpi", for: "other.icc")
+        settings.setScannerNotes("", for: "cc.icc")
+        let again = AppSettings(defaults: defaults)
+        XCTAssertEqual(again.scannerNotes(for: "other.icc"), "600 dpi")
+        XCTAssertEqual(again.scannerNotes(for: "cc.icc"), "", "emptied by the user: it stays empty")
+    }
+
+    func testTheReportHasEveryArea() throws {
+        let (sheet, made) = try CheckerSheet.make(CheckerSheet.offered(id: "sg-before-2014"), printerICC: try printerProfile(), caption: "SG")
+        var check = made
+        let measured = ScanCheck.Measurement(date: Date(), scan: "scan.tif", profile: "scan.icc", printed: check.areas.map(\.expected), whiteMeasured: true,
+                                             resolution: 300, notes: "Color balance None")
+        check.measurements = [measured]
+        var entry = record("A/B: SG", area: BorderlessRaster.postcard.area)
+        entry.scanCheck = check
+        let report = ScanReport(record: entry, check: check, measurement: measured)
+        XCTAssertFalse(report.fileName.contains("/") || report.fileName.contains(":"))
+        let document = try XCTUnwrap(PDFDocument(data: try report.pdf(sheet: try PrintRaster.image(from: sheet))))
+        XCTAssertEqual(document.pageCount, report.pageCount)
+        XCTAssertEqual(report.pageCount, 6)
+        let text = document.string ?? ""
+        for expected in ["N10", "scan.tif", "Color balance None"] { XCTAssertTrue(text.contains(expected), "\(expected) is missing") }
     }
 }

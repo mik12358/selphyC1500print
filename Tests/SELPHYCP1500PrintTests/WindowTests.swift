@@ -2,6 +2,7 @@ import AppKit
 import ImageIO
 import SwiftUI
 import UniformTypeIdentifiers
+import PDFKit
 import XCTest
 @testable import SELPHYCP1500Print
 
@@ -373,6 +374,43 @@ final class WindowTests: XCTestCase {
                 settings.language = language
                 try snapshot(ScanCheckView(model: scanCheck).environment(settings), size: CGSize(width: 1000, height: 720),
                              name: "11g-scan-check-measured-\(language.rawValue)", dark: true, wait: 3, to: out)
+            }
+            // The report of the same check, page by page, and a ColorChecker to print and printed.
+            settings.language = .italian
+            let measured = try XCTUnwrap(scanCheck.current), measuredCheck = try XCTUnwrap(measured.scanCheck)
+            let latest = try XCTUnwrap(scanCheck.measurements(of: measured).first), earlier = scanCheck.earlier(than: latest, of: measured).first
+            func pages(_ report: ScanReport, _ sheet: PrintRaster.Bitmap, _ name: String) throws {
+                let document = try XCTUnwrap(PDFDocument(data: try report.pdf(sheet: try PrintRaster.image(from: sheet))))
+                for index in 0..<document.pageCount {
+                    let picture = try XCTUnwrap(document.page(at: index)).thumbnail(of: CGSize(width: 1190, height: 1684), for: .mediaBox)
+                    let png = try XCTUnwrap(picture.tiffRepresentation.flatMap(NSBitmapImageRep.init(data:))?.representation(using: .png, properties: [:]))
+                    try png.write(to: out.appendingPathComponent("\(name)-\(index + 1).png"))
+                }
+            }
+            var noted = latest
+            noted.notes = AppSettings.ownersScannerNotes
+            try pages(ScanReport(record: measured, check: measuredCheck, measurement: noted, compared: earlier,
+                                 change: earlier.map { measuredCheck.change(from: $0.measurement, to: latest) }), sheet, "11h-scan-report-it")
+            try snapshot(CheckerPrintView(model: scanCheck, queue: queueModel).environment(settings), size: CGSize(width: 540, height: 400),
+                         name: "11i-checker-print-it", dark: true, wait: 1, to: out)
+            settings.language = .english
+            for reference in [ReferenceSet.default, CheckerSheet.offered(id: "sg-before-2014")] {
+                let (chart, chartCheck) = try CheckerSheet.make(reference, printerICC: profile, caption: CheckerSheet.title(reference) + " · SELPHY CP1500 Print")
+                var printed = entry(3)
+                printed.title = CheckerSheet.title(reference)
+                printed.photos = []
+                printed.scanCheck = chartCheck
+                printed.scanCheck?.measurements = [.init(date: Date(), scan: "scan.tif", profile: "scanner.icc",
+                                                        printed: chartCheck.areas.map { [$0.expected[0] - 2, $0.expected[1] + 1, $0.expected[2] + 2] },
+                                                        whiteMeasured: true, resolution: 300)]
+                try records.add(printed, sheet: chart)
+                scanCheck.chosen = printed.id
+                try snapshot(ScanCheckView(model: scanCheck, queue: queueModel).environment(settings), size: CGSize(width: 1000, height: 720),
+                             name: "11j-checker-\(reference.model.rawValue)", dark: true, wait: 3, to: out)
+                if reference.model == .sg140 {
+                    try pages(ScanReport(record: printed, check: try XCTUnwrap(printed.scanCheck), measurement: try XCTUnwrap(printed.scanCheck?.measurements.first)),
+                              chart, "11k-checker-report")
+                }
             }
             settings.language = .english
         }

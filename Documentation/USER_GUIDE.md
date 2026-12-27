@@ -556,10 +556,13 @@ time**, for example after a new ink cassette. It is optional and needs a flatbed
 if you have one (*Settings > Colour*), or with a scanning program that embeds a profile in the scan.
 
 1. Before printing (or adding to the queue), turn on **I will check it with the scanner** in the inspector,
-   under Printing. The app chooses up to 16 even squares of 5 mm on the sheet, as different as possible in
-   colour and place, and keeps them with the sheet in the history. If the photo has few of them (much detail,
+   under Printing. The app chooses up to 16 even squares on the sheet with **colours as different as
+   possible**, always with a grey and a skin tone when the photo has them (told by the colour alone: wood or
+   sand can pass for skin). They are 5 mm wide, down to 2.5 mm for a colour found only in small
+   surfaces. It keeps them with the sheet in the history. If the photo has few of them (much detail,
    few plain surfaces) it says so, and you can print anyway or cancel. It turns itself off after that print.
-2. Let the print rest **at least 24 hours**, then scan it whole with the settings above. It may lie turned
+2. Let the print rest **at least 24 hours**, then scan it whole with the settings above. Those you noted
+   beside the scanner profile (*Settings > Colour*) are shown in the window. It may lie turned
    or a little crooked.
 3. Open **Advanced > Check a Print with the Scanner**, choose the print and then the scan. The app finds
    the sheet in the scan by the photo itself; if it cannot, it asks you to click the four corners of the sheet.
@@ -567,6 +570,17 @@ if you have one (*Settings > Colour*), or with a scanning program that embeds a 
    (ΔE00), then the mean and what it means. *Expected* is what the printer's profile predicts, not the
    photo: where the two differ, because the SELPHY cannot reach the colour or the rendering intent moves it, the area says so. Very dark areas are shown
    but left out of the mean, because a flatbed hardly tells them apart.
+
+**Save as PDF…** keeps the check: the sheet with its numbered areas, the result, the colours expected and
+printed side by side with their values, the settings of the print and of the scan, and what to keep in mind.
+
+**Print a ColorChecker…**, in the same window, prints the published colours of a ColorChecker on one
+Postcard, to check the printer by itself instead of a photo: its even patches are read more reliably. You
+can choose the edition: the Classic (before November 2014, the default; from November 2014; the 2005 data;
+the BabelColor average) or the SG with 140 smaller patches (before or from November 2014). The edition is written on the sheet and
+matters only if you put the print beside a real ColorChecker. Each colour is printed as near as the SELPHY
+gets to it, always in the same way whatever intent is chosen for the photos; those of the SG it cannot reach
+are marked. Once printed, the sheet is scanned, measured and compared over time like a photo.
 
 Scan the same print again, or print the same sheet again from the history (*Print again…*) and scan that: the
 new scan is **compared with the earlier ones** of that sheet, area by area. With the same scanner and
@@ -588,7 +602,9 @@ Five tabs:
 - **Colour**: the printer profile (the included Farbenwerk one, or another you choose), rendering
   intent and black point compensation (BPC is always on for Perceptual and Saturation with a v4
   profile, as the ICC specification requires), and the scanner profile of the validation assistant
-  and of *Check a Print with the Scanner*.
+  and of *Check a Print with the Scanner*. Under it, **Scanner settings to remember** is free text for
+  the settings the profile was made with: the app shows it wherever it asks for a scan, and
+  writes it in the PDF of a check. Each profile has its own text.
 - **Files**: the folder for the temporary copies (the system one by default; a chosen folder gets
   a subfolder "SELPHY CP1500 Print temporary", and only the app's own sessions older than 24 hours
   are ever removed from it), the folder of the print queue and history and how many printed sheets

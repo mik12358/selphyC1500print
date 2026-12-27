@@ -82,7 +82,8 @@ extension ValidationAssistantView {
                         Button(tr("Choose…")) { chooseScannerProfile() }
                     }
                     if model.data.scannerProfileName != nil, let check = model.scannerProfileCheck { profileFindings(check) }
-                    note(tr("The profile chosen here is remembered for the next sessions (Settings > Files)."))
+                    ScannerNotes(profile: model.data.scannerProfileName ?? "")
+                    note(tr("The profile chosen here is remembered for the next sessions (Settings > Colour)."))
                 }
                 .padding(.vertical, 4)
             }
@@ -258,6 +259,7 @@ extension ValidationAssistantView {
         VStack(alignment: .leading, spacing: 12) {
             paragraph(tr("Before scanning the prints, scan the ColorChecker again with the settings you will use for them. Compared with the scan of the scanner check, it shows whether a setting of the scanning software, or the scanner itself, has changed since."))
             restNotice
+            ScannerNotes(profile: model.data.scannerProfileName ?? "")
             if model.data.scannerCheck == nil {
                 note(tr("Do the scanner check first: this scan is compared with it."))
             }
