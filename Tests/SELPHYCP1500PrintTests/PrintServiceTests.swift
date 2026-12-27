@@ -57,6 +57,13 @@ final class PrintServiceTests: XCTestCase {
         // remembered from an earlier print, unseen in the dialog, it led to an off-centre sheet).
         let bordered = PrintChoice(printer: "Canon SELPHY CP1500", paper: "Postcard")
         XCTAssertEqual(PrinterSetup.paper(for: "Canon SELPHY CP1500", remembered: bordered), "Postcard.Fullbleed")
+        // Nor a paper the SELPHY does not have, left from another printer (issue #3).
+        for name in ["A4", "iso-a4", "Letter", "na-letter"] {
+            let large = PrintChoice(printer: "Canon SELPHY CP1500", paper: name)
+            XCTAssertEqual(PrinterSetup.paper(for: "Canon SELPHY CP1500", remembered: large), "Postcard.Fullbleed", name)
+            XCTAssertEqual(PrinterSetup.paper(for: "Canon SELPHY CP1500", remembered: large, withBorder: true), "Postcard", name)
+        }
+        XCTAssertEqual(PrinterSetup.paper(for: "Office Laser", remembered: PrintChoice(printer: "Office Laser", paper: "A4")), "A4")
         let office = PrintChoice(printer: "Office Laser", paper: "Postcard")
         XCTAssertEqual(PrinterSetup.paper(for: "Office Laser", remembered: office), "Postcard", "another printer keeps its paper")
         // Asked for (AppSettings.printsWithBorder), the Postcard with a border is the one proposed.
@@ -163,6 +170,53 @@ final class PrintServiceTests: XCTestCase {
         XCTAssertTrue(PrinterSetup.select(paper: "54x86mm.Fullbleed", in: info))
         XCTAssertEqual(info.paperSize.width, 153.07, accuracy: 0.01)
         XCTAssertFalse(PrinterSetup.select(paper: "A4", in: info))
+    }
+
+    /// The pages that go on the SELPHY's papers: those of its AirPrint description, no larger ones.
+    func testOnlyPagesOfTheSELPHYsSizeFitIt() {
+        for size in [CGSize(width: 283.46, height: 419.53), CGSize(width: 419.53, height: 283.46), CGSize(width: 252.28, height: 337.32),
+                     CGSize(width: 153.07, height: 243.78), CGSize(width: 289, height: 434)] {
+            XCTAssertTrue(PrinterSetup.fitsSELPHY(size), "\(size)")
+        }
+        for size in [CGSize(width: 595, height: 842), CGSize(width: 612, height: 792), CGSize(width: 297.6, height: 419.5), CGSize(width: 842, height: 595)] {
+            XCTAssertFalse(PrinterSetup.fitsSELPHY(size), "\(size)")
+        }
+    }
+
+    /// Issue #3: another printer first, then the SELPHY chosen in the print dialog. The paper of the
+    /// first one (A4 or Letter, from the generic driver of the CI's second queue) must not stay: the
+    /// SELPHY printed its bottom-left corner only.
+    func testThePaperOfAnotherPrinterDoesNotStayOnTheSELPHY() throws {
+        let names = NSPrinter.printerNames
+        guard let selphy = names.first(where: PrinterSetup.isSELPHY), names.contains("Office_Generic"), let printer = NSPrinter(name: selphy) else {
+            if ProcessInfo.processInfo.environment["SELPHY_TEST_PRINT_QUEUE"] != nil {
+                XCTFail("the CI should have set up a SELPHY print queue and a generic one: \(names)")
+            }
+            throw XCTSkip("no SELPHY and generic print queues on this Mac")
+        }
+        for (withBorder, postcard) in [(false, PrinterSetup.borderlessPostcard), (true, PrinterSetup.borderedPostcard)] {
+            let info = PrintService.defaultPrintInfo()
+            PrinterSetup.apply(PrintChoice(printer: "Office_Generic", paper: ""), to: info)
+            XCTAssertEqual(info.printer.name, "Office_Generic")
+            let large = PrinterSetup.choice(in: info).paper
+            XCTAssertFalse(PrinterSetup.fitsSELPHY(info.paperSize), "\(large) \(info.paperSize)")
+            // Another printer keeps its paper; a SELPHY's queue without the Postcard is refused.
+            XCTAssertTrue(PrinterSetup.keepToItsPapers(info, withBorder: withBorder))
+            XCTAssertEqual(PrinterSetup.choice(in: info).paper, large)
+            let generic = try XCTUnwrap(info.copy() as? NSPrintInfo)
+            XCTAssertFalse(PrinterSetup.keepToItsPapers(generic, withBorder: withBorder, isSELPHY: true))
+
+            info.printer = printer
+            diagnostic("Format check (paper after changing printer): \(large) -> \(PrinterSetup.choice(in: info).paper) \(info.paperSize)")
+            XCTAssertTrue(PrinterSetup.keepToItsPapers(info, withBorder: withBorder))
+            XCTAssertTrue(PrinterSetup.fitsSELPHY(info.paperSize))
+            PrinterSetup.proposePostcard(withBorder: withBorder, in: info)
+            XCTAssertEqual(PrinterSetup.choice(in: info).paper, postcard)
+        }
+        // A large paper remembered with the SELPHY by an earlier version is forgotten.
+        let info = PrintService.defaultPrintInfo()
+        PrinterSetup.apply(PrintChoice(printer: selphy, paper: "iso-a4"), to: info)
+        XCTAssertEqual(PrinterSetup.choice(in: info).paper, PrinterSetup.borderlessPostcard)
     }
 
     /// *Postcard (with border)* (2026-12-24): that paper is really selected on the SELPHY's

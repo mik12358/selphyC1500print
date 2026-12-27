@@ -892,6 +892,7 @@ enum SpanishStrings {
         "Place %d: empty": "Lugar %d: vacío",
         "Sheet %d": "Hoja %d",
         "The sheet has no photo.": "La hoja no tiene ninguna foto.",
+        "“%@” is not set up with the SELPHY's papers: the sheet would come out enlarged and cut off, so it was not printed. In System Settings > Printers & Scanners remove the printer, then add it again choosing AirPrint under “Use”.": "«%@» no está configurada con los papeles de la SELPHY: la hoja saldría ampliada y cortada, así que no se ha impreso. En Ajustes del Sistema > Impresoras y escáneres elimina la impresora y vuelve a añadirla eligiendo AirPrint en «Usar».",
         "The print system did not take the sheet: %@": "El sistema de impresión no ha aceptado la hoja: %@",
         "empty": "vacío",
         "%@ is an HDR image (PQ or HLG): it cannot be printed as it is. Export it as a standard (SDR) image first.": "%@ es una imagen HDR (PQ o HLG): no se puede imprimir tal cual. Expórtala primero como imagen estándar (SDR).",

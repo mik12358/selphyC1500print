@@ -41,6 +41,18 @@ checklist in `Documentation/RELEASE.md` is fully ticked.
 
 The colour correction is unchanged.
 
+## [2.0.4] - 2026-12-27
+
+On the SELPHY, always the SELPHY's own paper: no more sheets enlarged and cut off.
+
+### Fixed
+- **Prints that show only a corner of the photo, much enlarged** (issue #3). When a large paper such as A4 was
+  left from another printer, the app kept using it on the SELPHY at every print, although the preview showed a
+  Postcard. The app now uses only the SELPHY's papers, forgets a larger one remembered by an earlier version, and
+  checks the paper again after the print dialog.
+- If the printer was added with a driver that does not have the Postcard, the app no longer prints a wrong
+  sheet: it says so, and how to add the printer again with AirPrint.
+
 ## [2.0.3] - 2026-12-25
 
 Fixes along the whole path from the photo to the print, and shorter, clearer texts in the five languages.

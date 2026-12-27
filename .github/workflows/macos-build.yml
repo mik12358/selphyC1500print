@@ -201,6 +201,10 @@ jobs:
           nohup python3 scripts/fake-selphy.py "$SELPHY_TEST_PRINTED" 8632 > /dev/null 2>&1 &
           sudo lpadmin -p Canon_SELPHY_CP1500 -E -v ipp://127.0.0.1:8632/ipp/print -P Tests/Fixtures/Canon_SELPHY_CP1500.ppd
           lpstat -p Canon_SELPHY_CP1500
+          # Another printer, with macOS's generic driver: its large paper must not stay on the SELPHY.
+          sudo lpadmin -p Office_Generic -E -v socket://127.0.0.1:9 \
+            -P /System/Library/Frameworks/ApplicationServices.framework/Frameworks/PrintCore.framework/Resources/Generic.ppd
+          lpstat -p Office_Generic
       - name: Select the newest Xcode
         run: |
           ls -d /Applications/Xcode*.app || true

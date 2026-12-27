@@ -314,6 +314,8 @@ several sheets the dialog comes back for each of them, one file at a time.
 Choose the paper in the inspector, not in the print dialog, which in macOS 27 does not show the paper
 chosen. If a sheet still goes to the SELPHY on the other Postcard than the one in the inspector, the app
 says so until printing ends: its borders and sizes are not those of the preview. Set the same paper in both and print it again.
+A paper the SELPHY does not have, such as an A4 left from another printer, is never used on it: the app
+goes back to the Postcard of the inspector.
 
 Sheets kept in the queue or the history by earlier versions were made for the printer to enlarge: the
 app now enlarges them, once, and they come out at the same place and size as before. For the full
@@ -682,6 +684,8 @@ off in Settings > General.
 | borderless: a white border is thinner on one side, or the edge of the photo is cut a little | up to about 1 mm is the paper shifting in the printer; if it is more, check *Scale to fit paper size* in the dialog, and that the sheet was not made with version 1.4 or earlier |
 | "The print system did not take the sheet" | nothing was printed: check in System Settings > Printers & Scanners that the printer is there and not paused, then print again |
 | *On the printer* says "Not available" | wake the printer and check that it is on the same Wi-Fi network; allow the app in System Settings > Privacy & Security > Local Network. Over USB these settings cannot be read |
+| the print shows only a corner of the photo, much enlarged | update to version 2.0.4 or later: earlier ones could keep the paper of another printer, such as A4 |
+| "… is not set up with the SELPHY's papers" | nothing was printed: in System Settings > Printers & Scanners remove the printer and add it again, choosing AirPrint under *Use* |
 | prints look washed out or too contrasty | check Image Optimize on the printer (it turns itself back on) |
 | scanner check far above 5 ΔE00 | read the findings under the result: profile applied twice / not at all, a profile that misses its own patches, wrong chart edition, an automatic scan correction on |
 | *Connecting to the printer…* for more than a few seconds | wake the printer; after half a minute the app says that it cannot be reached |
