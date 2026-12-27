@@ -24,7 +24,7 @@ One question over UDP (port 8609), without opening a session. It prints nothing 
 | Ink cassette: none, Card, L or Postcard | Postcard measured; taking it out not tried | Warn before printing; ask about a new ink cassette |
 | The exact error (below) | Reported | Say what to do, instead of a general sentence |
 | Mains or battery, and the battery level | Mains measured; battery reported | Warn when the battery is low |
-| Settings in the printer's menu: Print Finish, Image Optimize, Filter (below) | Measured 2026-12-27 | Warn before printing that *Image Optimize* or a filter is on |
+| Settings in the printer's menu: Print Finish, Image Optimize, Filter (below) | Measured 2026-12-27 | Show them in the app, and warn before printing that *Image Optimize* is on |
 | Firmware version, smallest and largest JPEG taken | Measured | Details for a problem report |
 
 The errors, with the app's present sentence where one sentence covers several cases:
@@ -52,7 +52,8 @@ of the projects below lists them. Bytes of the 512-byte status, counted from 0:
 
 For the finish and Image Optimize each value is the one of the CPNP print command minus one. Bytes 42, 45 and 47 to 49
 are not known yet; they may be other settings. The app could only read these, not change them: no command that
-changes the menu is known.
+changes the menu is known. *Image Optimize* does act on AirPrint prints (measured on paper, 2026-12-07); the filter is
+reported not to; whether the finish does is not known.
 
 ### Asking how many sheets were loaded
 
