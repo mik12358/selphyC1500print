@@ -47,8 +47,11 @@ Measured on the owner's CP1500 on 2026-12-26, printer idle:
   answers yes to a borderless Postcard JPEG (Validate-Job).
 - The usage counters answer with an HTTP error 500: the request known from the notes is not enough.
 
-Not verified yet: printing over CPNP (tried only on the simulated printer), and what CPNP and IPP answer while
-an AirPrint job prints.
+- CPNP also answers while an AirPrint job is in the printer (2026-12-27), and its status shows some settings of the
+  printer's menu: see [`Documentation/CPNP.md`](../Documentation/CPNP.md).
+
+Not verified yet: printing over CPNP (tried only on the simulated printer), and what CPNP says while an AirPrint
+sheet really prints.
 
 ## Sources
 
