@@ -57,6 +57,16 @@ jobs:
           echo PLAIN; "$d/plain" SELPHY_Bonjour || true
           echo SANDBOX; "$d/Probe.app/Contents/MacOS/Probe" SELPHY_IP SELPHY_Bonjour SELPHY_Gone || true
           echo OPENED; open -W --stdout "$d/opened.txt" "$d/Probe.app" --args SELPHY_Bonjour || true; cat "$d/opened.txt"
+          mkdir -p shots; screencapture -x shots/alert.png || true
+          rm -rf "$d/Open.app"; cp -R "$d/Probe.app" "$d/Open.app"; sed -i '' 's/test.probe.sandbox/test.probe.open/' "$d/Open.app/Contents/Info.plist"
+          codesign --force --options runtime --timestamp=none -s - "$d/Open.app"
+          echo UNSANDBOXED_BUNDLE; "$d/Open.app/Contents/MacOS/Probe" SELPHY_Bonjour || true
+          sleep 1; screencapture -x shots/alert2.png || true
+          log show --last 1m --predicate 'process == "mDNSResponder" OR process == "UserNotificationCenter" OR process == "nehelper"' --style compact | grep -i "local network\|probe\|policy\|denied" | head -20 || true
           (dns-sd -L "Canon SELPHY CP1500" _ipp._tcp local & sleep 2; kill $!) || true
           cat "$d/printer.txt"
           log show --last 2m --predicate 'eventMessage CONTAINS "Probe" AND eventMessage CONTAINS "deny"' --style compact | head -20
+      - uses: actions/upload-artifact@v7
+        with: { name: probe-shots, path: shots }
+      - name: Publish the pictures
+        run: for f in shots/*.png; do sips -Z 700 -s format jpeg -s formatOptions 40 "$f" --out /tmp/s.jpg >/dev/null; echo "SHOT $(basename $f)"; base64 -i /tmp/s.jpg | fold -w 3000 | sed 's/^/B64 /'; done
