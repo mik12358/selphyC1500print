@@ -5,7 +5,7 @@ on:
     paths: ['.github/workflows/tmp-sandbox-probe.yml']
 jobs:
   probe:
-    runs-on: macos-26
+    runs-on: macos-15
     timeout-minutes: 10
     permissions: { contents: read }
     steps:
