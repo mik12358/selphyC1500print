@@ -745,7 +745,7 @@ static void test_check_areas(const uint8_t *prn, size_t prn_n) {
     for (int i = 0; i < count; i++) {
         const selphy_check_area *a = &areas[i];
         CHECK(a->x >= 20 && a->y >= 20 && a->x + a->size <= SHEET_W - 20 && a->y + a->size <= SHEET_H - 20, "area %d too near the border", i);
-        CHECK(a->spread <= 9, "area %d is not even: %.1f", i, a->spread);
+        CHECK(a->spread <= 12, "area %d is not even: %.1f", i, a->spread);
         CHECK(a->y + a->size <= 222 || a->y >= 270, "area %d is on the stripes", i);
         if (a->lab[0] < 25) dark++;
         for (int j = 0; j < i; j++)
@@ -771,6 +771,38 @@ static void test_check_areas(const uint8_t *prn, size_t prn_n) {
           && count == 0 && white.size == 12, "areas on a blank sheet: %d", count);
     CHECK(selphy_check_choose_areas(prn, prn_n, sheet, SHEET_W, SHEET_H, 24, 20, 99, 12, 6, areas, &count, &white) == SELPHY_ERR_ARGUMENT, "too many areas accepted");
     free(sheet);
+}
+
+/* On a blue sheet with a grey, a skin-coloured and a small red patch, all three are found, the grey and the skin first. */
+static void test_check_area_colours(const uint8_t *prn, size_t prn_n) {
+    const int w = 300, h = 400;
+    const struct { int x, y, size; uint8_t rgb[3]; } patches[3] = {
+        { 40, 40, 60, { 130, 130, 130 } }, { 200, 60, 60, { 205, 150, 120 } }, { 150, 300, 20, { 190, 40, 35 } } };
+    uint8_t *sheet = malloc((size_t)w * (size_t)h * 3);
+    for (int i = 0; i < w * h; i++) { sheet[i * 3] = 60; sheet[i * 3 + 1] = 90; sheet[i * 3 + 2] = 160; }
+    for (int n = 0; n < 3; n++)
+        for (int y = 0; y < patches[n].size; y++)
+            for (int x = 0; x < patches[n].size; x++) memcpy(sheet + ((patches[n].y + y) * w + patches[n].x + x) * 3, patches[n].rgb, 3);
+    selphy_check_area areas[4], white;
+    int count = 0;
+    CHECK(selphy_check_choose_areas(prn, prn_n, sheet, (size_t)w, (size_t)h, 32, 10, 4, 12, 6, areas, &count, &white) == SELPHY_OK && count == 4, "%d areas", count);
+    CHECK(hypot(areas[0].lab[1], areas[0].lab[2]) < 6, "the first area is not the grey");
+    CHECK(areas[1].lab[1] > 8 && areas[1].lab[2] > 8 && areas[1].size == 32, "the second area is not the skin");
+    CHECK(areas[2].lab[1] > 30 || areas[3].lab[1] > 30, "the red is not among the areas");
+    CHECK(areas[2].size == 16 || areas[3].size == 16, "the small patch is not a small area");
+    free(sheet);
+}
+
+static void test_printer_from_lab(const uint8_t *prn, size_t prn_n) {
+    const double lab[12] = { 50, 0, 0, 65, 18, 18, 50, -5, -22, 52, 90, 70 };
+    uint16_t rgb[12];
+    double printed[12];
+    CHECK(selphy_printer_from_lab(prn, prn_n, lab, rgb, 4) == SELPHY_OK, "Lab to printer failed");
+    CHECK(selphy_printer_predict_lab(prn, prn_n, SELPHY_INTENT_RELATIVE_COLORIMETRIC, rgb, printed, 4) == SELPHY_OK, "prediction failed");
+    for (int i = 0; i < 3; i++) CHECK(selphy_delta_e2000(lab + i * 3, printed + i * 3) < 1, "colour %d printed %.2f dE00 off", i, selphy_delta_e2000(lab + i * 3, printed + i * 3));
+    CHECK(selphy_delta_e2000(lab + 9, printed + 9) > 3, "a red out of reach passes for printable");
+    CHECK(selphy_printer_from_lab(prn, prn_n, NULL, rgb, 1) == SELPHY_ERR_ARGUMENT, "NULL accepted");
+    CHECK(selphy_printer_from_lab(prn, 40, lab, rgb, 1) == SELPHY_ERR_PRINTER_PROFILE, "a cut profile accepted");
 }
 
 static void test_check_align(void) {
@@ -838,6 +870,8 @@ int main(int argc, char **argv) {
     test_analysis_primaries_and_map(prn, prn_n);
     test_analysis_lab_outputs(prn, prn_n);
     test_check_areas(prn, prn_n);
+    test_check_area_colours(prn, prn_n);
+    test_printer_from_lab(prn, prn_n);
     test_check_align();
 
     free(prn);

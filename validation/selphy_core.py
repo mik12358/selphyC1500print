@@ -48,6 +48,7 @@ def lib():
         f64 = np.ctypeslib.ndpointer(np.float64, flags="C_CONTIGUOUS")
         _lib.selphy_source_to_lab.argtypes = [ctypes.c_char_p, ctypes.c_size_t, u16, f64, ctypes.c_size_t]
         _lib.selphy_printer_predict_lab.argtypes = [ctypes.c_char_p, ctypes.c_size_t, ctypes.c_int, u16, f64, ctypes.c_size_t]
+        _lib.selphy_printer_from_lab.argtypes = [ctypes.c_char_p, ctypes.c_size_t, f64, u16, ctypes.c_size_t]
         _lib.selphy_transform_create.argtypes = [
             ctypes.c_char_p, ctypes.c_size_t, ctypes.c_char_p, ctypes.c_size_t,
             ctypes.POINTER(_Options), ctypes.POINTER(ctypes.c_void_p)]
@@ -112,6 +113,14 @@ def correct(printer_icc, rgb16, intent=INTENT_PERCEPTUAL, black_point_compensati
         return out
     finally:
         lib().selphy_transform_free(handle)
+
+
+def printer_from_lab(printer_icc, lab):
+    """Lab D50 (relative to the paper white) -> device RGB (uint16) that prints it, relative colorimetric."""
+    values = np.ascontiguousarray(np.asarray(lab, dtype=np.float64).reshape(-1, 3))
+    out = np.zeros((len(values), 3), dtype=np.uint16)
+    _check(lib().selphy_printer_from_lab(printer_icc, len(printer_icc), values, out, len(values)))
+    return out
 
 
 def delta_e2000(lab1, lab2):

@@ -114,6 +114,13 @@ selphy_status selphy_printer_predict_lab(
     selphy_intent intent,
     const uint16_t *rgb16, double *lab_out, size_t pixel_count);
 
+/* Device RGB that prints a colour given as Lab (D50, relative to the paper white): printer B2A table,
+   relative colorimetric, no BPC. Colours out of the printer's reach come out as the nearest one the
+   profile gives; selphy_printer_predict_lab says which. rgb16_out receives R,G,B per colour. */
+selphy_status selphy_printer_from_lab(
+    const uint8_t *printer_icc, size_t printer_icc_size,
+    const double *lab, uint16_t *rgb16_out, size_t count);
+
 /* Intended appearance of source RGB: source profile -> Lab (D50), relative colorimetric, no BPC. */
 selphy_status selphy_source_to_lab(
     const uint8_t *source_icc, size_t source_icc_size,
@@ -205,15 +212,17 @@ selphy_status selphy_chart_sample(
 
 typedef struct {
     int x, y, size;      /* a square of the sheet, in its pixels */
-    double lab[3];       /* the predicted print of its mean colour (as selphy_printer_predict_lab) */
+    double lab[3];       /* the predicted print of its colour, the mean of the inner 60% that is read in the scan */
     double spread;       /* standard deviation inside it, largest of the three channels, 0...255 */
 } selphy_check_area;
 
 #define SELPHY_CHECK_MAX_AREAS 32
 
-/* Chooses up to max_areas even squares of `size` pixels, at least `edge` pixels from the borders of
-   the sheet, not overlapping, as different as possible from each other in colour and place. Bare
-   paper (all channels 253 or more) is left out, and at most two areas are darker than L* 25.
+/* Chooses up to max_areas even squares of `size` pixels (or 0.7 and 0.5 of it, for colours that no
+   larger one shows evenly), at least `edge` pixels from the borders of
+   the sheet, not overlapping, as different as possible from each other in colour: an even grey and an
+   even skin-like tone first, when there are any, then always the one furthest in dE00 from those chosen
+   (the place decides only between colours alike). Bare paper (all channels 253 or more) is left out, and at most two areas are darker than L* 25.
    out_areas has room for max_areas (at most SELPHY_CHECK_MAX_AREAS); out_count may come out 0: a
    photo with no even area is no error. sheet_rgb8: packed R,G,B as sent to the printer.
    out_white: the square of bare paper of white_size pixels furthest from the borders (at least

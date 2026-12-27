@@ -9,12 +9,37 @@
 /* ---- Even areas ------------------------------------------------------------------------ */
 
 #define STEP 6              /* a candidate every so many pixels */
-#define MAX_SPREAD 9.0      /* above this standard deviation (0...255) an area is not even */
+#define MAX_SPREAD 12.0     /* above this standard deviation (0...255) an area is not even */
 #define DARK_L 25.0         /* below, a flatbed hardly tells tones apart */
 #define MAX_DARK 2
 #define PAPER 253           /* every channel from here up: bare paper */
 
-typedef struct { int x, y; double spread; } spot;
+#define PLACE 4.0           /* dE00 the width of the sheet is worth when areas are told apart */
+#define EVENNESS 0.35       /* dE00 a unit of spread costs */
+#define SMALLER 2.0         /* dE00 each smaller size costs: small areas only for colours found nowhere else */
+#define SIZES 3             /* the size asked for, then 0.7 and 0.5 of it */
+#define INNER 0.6           /* the part of an area that is read in the scan (selphy_chart_sample) */
+
+typedef struct { int x, y, size; double spread; } spot;
+
+/* What the first areas are looked for. */
+enum { SEED_GREY, SEED_SKIN, SEED_NONE, SEED_ANY };
+
+/* How well a colour suits a first area; -1e30: not at all. Skin is told by its colour alone (the hue and
+   chroma of skin of every tone), so wood or sand may be taken for it. */
+static double seed_score(int seed, const double lab[3], double spread) {
+    double chroma = sqrt(lab[1] * lab[1] + lab[2] * lab[2]), hue = atan2(lab[2], lab[1]) * 180 / 3.14159265358979;
+    switch (seed) {
+    case SEED_GREY:
+        if (chroma > 5 || lab[0] < 35 || lab[0] > 88) return -1e30;
+        return -spread - 0.5 * chroma - 0.03 * fabs(lab[0] - 60);
+    case SEED_SKIN:
+        if (chroma < 14 || chroma > 40 || hue < 38 || hue > 75 || lab[0] < 30 || lab[0] > 85) return -1e30;
+        return -spread - 0.2 * fabs(hue - 56);
+    default:
+        return -spread - 0.03 * fabs(lab[0] - 60);
+    }
+}
 
 /* Sums over rectangles, per channel: the values and their squares. (w + 1) x (h + 1) x 6. */
 static double *channel_sums(const uint8_t *rgb, size_t w, size_t h) {
@@ -61,7 +86,7 @@ selphy_status selphy_check_choose_areas(
     memset(out_white, 0, sizeof *out_white);
     int w = (int)width, h = (int)height;
     selphy_status status = SELPHY_ERR_MEMORY;
-    size_t capacity = (size_t)(w / STEP + 1) * (size_t)(h / STEP + 1), count = 0;
+    size_t capacity = (size_t)(w / STEP + 1) * (size_t)(h / STEP + 1) * SIZES, count = 0;
     double *sums = channel_sums(rgb, width, height);
     spot *spots = malloc(capacity * sizeof *spots);
     uint16_t *means = malloc(capacity * 3 * sizeof *means);
@@ -86,49 +111,62 @@ selphy_status selphy_check_choose_areas(
         }
     }
 
-    for (int y = edge; y + size + edge <= h; y += STEP) {
-        for (int x = edge; x + size + edge <= w; x += STEP) {
-            double mean[3], spread;
-            square_statistics(sums, width, x, y, size, mean, &spread);
-            if (spread > MAX_SPREAD || (mean[0] >= PAPER && mean[1] >= PAPER && mean[2] >= PAPER)) continue;
-            spot s = { x, y, spread };
-            spots[count] = s;
-            for (int c = 0; c < 3; c++) means[count * 3 + c] = (uint16_t)(mean[c] * 257 + 0.5);
-            count++;
+    for (int k = 0; k < SIZES; k++) {
+        const double part[SIZES] = { 1, 0.7, 0.5 };
+        int side = (int)(size * part[k] + 0.5), inside = (int)(side * INNER + 0.5), offset = (side - inside) / 2;
+        if (side < 4 || inside < 1) break;
+        for (int y = edge; y + side + edge <= h; y += STEP) {
+            for (int x = edge; x + side + edge <= w; x += STEP) {
+                double mean[3], spread, ignored;
+                square_statistics(sums, width, x, y, side, mean, &spread);
+                /* In the dark the same spread is a larger difference to the eye. */
+                double light = (mean[0] + mean[1] + mean[2]) / 3 / 110;
+                if (spread > MAX_SPREAD * (light > 1 ? 1 : light < 0.35 ? 0.35 : light) || (mean[0] >= PAPER && mean[1] >= PAPER && mean[2] >= PAPER)) continue;
+                /* Even all over, with the colour of the part that will be read. */
+                square_statistics(sums, width, x + offset, y + offset, inside, mean, &ignored);
+                spot s = { x, y, side, spread };
+                spots[count] = s;
+                for (int c = 0; c < 3; c++) means[count * 3 + c] = (uint16_t)(mean[c] * 257 + 0.5);
+                count++;
+            }
         }
     }
     if (count == 0) { status = SELPHY_OK; goto done; }
     status = selphy_printer_predict_lab(printer_icc, printer_icc_size, SELPHY_INTENT_RELATIVE_COLORIMETRIC, means, lab, count);
     if (status != SELPHY_OK) goto done;
 
-    /* The first: the most even, better a middle tone. Each next one: the furthest from those chosen,
-       in colour (25 units of L*a*b* count as much as a quarter of the sheet's width), an even one first. */
-    double reach = width / 4.0;
+    /* First an even grey and an even skin tone, when the sheet has them: errors show there most. Then
+       each next one is the furthest in colour (dE00) from those chosen. The place counts little, so that
+       it decides only between colours alike: the width of the sheet is worth PLACE units. */
+    for (size_t i = 0; i < count; i++) nearest[i] = 1e30;
     int dark = 0, chosen = 0;
-    size_t pick = 0;
-    double best = 1e30;
-    for (size_t i = 0; i < count; i++) {
-        double cost = spots[i].spread + fabs(lab[i * 3] - 60) * 0.03;
-        nearest[i] = 1e30;
-        if (cost < best) { best = cost; pick = i; }
-    }
-    while (chosen < max_areas) {
-        selphy_check_area a = { spots[pick].x, spots[pick].y, size, { lab[pick * 3], lab[pick * 3 + 1], lab[pick * 3 + 2] }, spots[pick].spread };
+    for (int seed = SEED_GREY; chosen < max_areas; seed = seed < SEED_NONE ? seed + 1 : SEED_NONE) {
+        size_t pick = 0;
+        double best = -1e30;
+        int found = 0;
+        if (seed == SEED_NONE && chosen == 0) seed = SEED_ANY;
+        for (size_t i = 0; i < count; i++) {
+            if (nearest[i] < 0 || (lab[i * 3] < DARK_L && dark >= MAX_DARK)) continue;
+            double smaller = spots[i].size == size ? 0 : spots[i].size * 10 > size * 6 ? SMALLER : 2 * SMALLER;
+            double score = seed == SEED_NONE ? nearest[i] - EVENNESS * spots[i].spread : seed_score(seed, lab + i * 3, spots[i].spread);
+            score -= smaller;
+            if (score > best) { found = 1; best = score; pick = i; }
+        }
+        if (!found) {
+            if (seed == SEED_NONE || seed == SEED_ANY) break;
+            continue;
+        }
+        selphy_check_area a = { spots[pick].x, spots[pick].y, spots[pick].size, { lab[pick * 3], lab[pick * 3 + 1], lab[pick * 3 + 2] }, spots[pick].spread };
         out[chosen++] = a;
         if (a.lab[0] < DARK_L) dark++;
-        double top = 0;
-        int found = 0;
         for (size_t i = 0; i < count; i++) {
-            double dx = spots[i].x - a.x, dy = spots[i].y - a.y;
-            if (fabs(dx) < size + 4 && fabs(dy) < size + 4) { nearest[i] = -1; continue; }   /* overlaps */
-            double dl = lab[i * 3] - a.lab[0], da = lab[i * 3 + 1] - a.lab[1], db = lab[i * 3 + 2] - a.lab[2];
-            double d = sqrt((dl * dl + da * da + db * db) / 625 + (dx * dx + dy * dy) / (reach * reach));
+            if (nearest[i] < 0) continue;
+            double reach = (spots[i].size + a.size) / 2.0;
+            double dx = spots[i].x + spots[i].size / 2.0 - a.x - a.size / 2.0, dy = spots[i].y + spots[i].size / 2.0 - a.y - a.size / 2.0;
+            if (fabs(dx) < reach + 4 && fabs(dy) < reach + 4) { nearest[i] = -1; continue; }   /* overlaps */
+            double d = selphy_delta_e2000(lab + i * 3, a.lab) + PLACE * sqrt(dx * dx + dy * dy) / (double)width;
             if (d < nearest[i]) nearest[i] = d;
-            if (nearest[i] < 0 || (lab[i * 3] < DARK_L && dark >= MAX_DARK)) continue;
-            double score = nearest[i] - 0.06 * spots[i].spread;
-            if (!found || score > top) { found = 1; top = score; pick = i; }
         }
-        if (!found) break;
     }
     *out_count = chosen;
 
