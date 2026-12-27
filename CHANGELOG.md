@@ -28,6 +28,7 @@ checklist in `Documentation/RELEASE.md` is fully ticked.
 - *Image placement* above the Postcard layout view is a menu, as in the inspector.
 
 ### Fixed
+- A print stopped because the **paper cassette is missing** now says so.
 - The scanner check of the validation assistant compared the patches of a **ColorChecker SG** with the reference
   values in the wrong order, so the result was far too bad. The Classic was not affected.
 

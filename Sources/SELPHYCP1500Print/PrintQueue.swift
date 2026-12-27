@@ -169,6 +169,8 @@ enum PrintQueue {
                 add(tr("The printer's queue is paused: open it in System Settings > Printers & Scanners and resume it."))
             case "media-empty", "media-needed":
                 add(tr("No paper: put paper in the cassette."))
+            case "input-tray-missing":
+                add(tr("The paper cassette is missing: put it back."))
             case "media-jam":
                 add(tr("Paper jam: follow the instructions on the printer's screen."))
             case "marker-supply-empty", "marker-supply-missing", "toner-empty":

@@ -624,6 +624,7 @@ enum GermanStrings {
         "Stop": "Anhalten",
         "The ink cassette is used up or missing.": "Die Tintenkassette ist verbraucht oder fehlt.",
         "The job was cancelled.": "Der Auftrag wurde abgebrochen.",
+        "The paper cassette is missing: put it back.": "Die Papierkassette fehlt: Setze sie wieder ein.",
         "The paper or ink cassette in the printer does not match the paper size chosen.": "Die Papier- oder Tintenkassette im Drucker passt nicht zum gewählten Papierformat.",
         "The pattern settles how neutral greys and the most saturated colours print; the photographs show skin tones, foliage, sky and strong colours on real pictures.": "Das Muster klärt, wie neutrale Grautöne und die sattesten Farben gedruckt werden; die Fotografien zeigen Hauttöne, Laub, Himmel und kräftige Farben an echten Bildern.",
         "The print system stopped the job.": "Das Drucksystem hat den Auftrag angehalten.",

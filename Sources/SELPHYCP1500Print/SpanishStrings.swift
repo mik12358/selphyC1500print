@@ -624,6 +624,7 @@ enum SpanishStrings {
         "Stop": "Detener",
         "The ink cassette is used up or missing.": "El cartucho de tinta está agotado o no está.",
         "The job was cancelled.": "El trabajo se ha cancelado.",
+        "The paper cassette is missing: put it back.": "Falta el casete de papel: vuelve a ponerlo.",
         "The paper or ink cassette in the printer does not match the paper size chosen.": "El casete de papel o el cartucho de tinta de la impresora no corresponde al tamaño de papel elegido.",
         "The pattern settles how neutral greys and the most saturated colours print; the photographs show skin tones, foliage, sky and strong colours on real pictures.": "El patrón aclara cómo se imprimen los grises neutros y los colores más saturados; las fotografías muestran tonos de piel, follaje, cielo y colores intensos en imágenes reales.",
         "The print system stopped the job.": "El sistema de impresión ha detenido el trabajo.",

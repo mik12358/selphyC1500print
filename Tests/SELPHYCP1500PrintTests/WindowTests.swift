@@ -254,10 +254,13 @@ final class WindowTests: XCTestCase {
             try main("07-photos-\(language.rawValue)-grey", theme: .neutralGrey)
         }
         settings.language = .german
+        // The owner's scanner profile, whose settings are already noted.
+        settings.rememberScannerProfile(bookmark: Data([0]), name: AppSettings.ownersScannerProfile)
         for (tab, name) in [(SettingsView.Tab.colour, "colour"), (.files, "files"), (.general, "general")] {
             try snapshot(SettingsView(tab: tab).environment(settings), size: CGSize(width: 540, height: 680), name: "08-settings-\(name)-de-grey",
                          dark: true, wait: 1, to: out)
         }
+        settings.clearScannerProfile()
         settings.language = .english
         // PhotoPrism off (the default), then on.
         for on in [false, true] {

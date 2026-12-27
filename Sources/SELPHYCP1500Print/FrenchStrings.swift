@@ -624,6 +624,7 @@ enum FrenchStrings {
         "Stop": "Arrêter",
         "The ink cassette is used up or missing.": "La cassette d’encre est épuisée ou absente.",
         "The job was cancelled.": "La tâche a été annulée.",
+        "The paper cassette is missing: put it back.": "La cassette de papier est absente : remettez-la en place.",
         "The paper or ink cassette in the printer does not match the paper size chosen.": "La cassette de papier ou d’encre dans l’imprimante ne correspond pas au format de papier choisi.",
         "The pattern settles how neutral greys and the most saturated colours print; the photographs show skin tones, foliage, sky and strong colours on real pictures.": "La mire établit comment s’impriment les gris neutres et les couleurs les plus saturées ; les photographies montrent les tons chair, le feuillage, le ciel et les couleurs vives sur de vraies images.",
         "The print system stopped the job.": "Le système d’impression a arrêté la tâche.",

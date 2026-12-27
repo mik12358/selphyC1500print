@@ -424,6 +424,7 @@ final class PrintServiceTests: XCTestCase {
         XCTAssertEqual(PrintQueue.explanation(of: ["paused", "paused"]), PrintQueue.explanation(of: ["paused"]), "each sentence once")
         XCTAssertEqual(PrintQueue.explanation(of: ["offline-report"]), PrintQueue.explanation(of: ["connecting-to-device"]))
         XCTAssertNotNil(PrintQueue.explanation(of: ["marker-supply-empty-error"]))
+        XCTAssertEqual(PrintQueue.explanation(of: ["input-tray-missing"]), tr("The paper cassette is missing: put it back."))
     }
 
     func testTheAssistantGoesOnFromTheFirstSheetNotPrinted() throws {

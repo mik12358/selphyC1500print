@@ -52,7 +52,8 @@ struct ScanReport {
     // MARK: Words
 
     static func number(_ value: Double) -> String {
-        value.formatted(.number.precision(.fractionLength(1)).locale(Localizer.shared.language.locale))
+        // No "-0.0".
+        ((value * 10).rounded() / 10 + 0).formatted(.number.precision(.fractionLength(1)).locale(Localizer.shared.language.locale))
     }
 
     static func day(_ date: Date, time: Bool = true) -> String {
@@ -202,7 +203,7 @@ private struct ScanReportTable: View {
     }
 
     private func column(_ rows: Range<Int>) -> some View {
-        VStack(alignment: .leading, spacing: 5) {
+        VStack(alignment: .leading, spacing: 4) {
             ForEach(rows, id: \.self) { index in row(index).frame(height: 32, alignment: .top) }
         }
         .frame(width: 248, alignment: .topLeading)
@@ -234,12 +235,13 @@ private struct ScanReportTable: View {
                 .font(.system(size: 7.5))
                 .foregroundStyle(Color(white: 0.35))
                 .lineLimit(1)
+                .minimumScaleFactor(0.8)
             }
             Spacer(minLength: 0)
         }
     }
 
-    private func values(_ lab: [Double]) -> String { lab.map(ScanReport.number).joined(separator: " ; ") }
+    private func values(_ lab: [Double]) -> String { lab.map(ScanReport.number).joined(separator: "; ") }
 
     /// * very dark, † even a perfect print is not that colour: explained on the last page.
     private func marks(_ area: ScanCheck.Area) -> String { (area.isDark ? "*" : "") + (area.beyondThePrinter != nil ? "†" : "") }
