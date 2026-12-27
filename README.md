@@ -157,7 +157,7 @@ A resized image would show bands in those lines: the printer reproduced both she
 - **Borderless**: a sheet of four photos, scanned and measured. The photos have the size the app gave them,
   within 0.5%, and the sheet is in the middle of the paper to 0.1 mm. The app corrects
   the position by the shift measured on earlier prints; the paper itself can still move by up to about 1 mm.
-- **With a border**: checked on a print, the sheet comes out in the middle of the paper.
+- **With a border**: measured too. The sheet is not resized and comes out in the middle of the paper.
 
 The method is in
 [How it works](Documentation/HOW_IT_WORKS.md) (*Scaling*).
@@ -189,7 +189,7 @@ the history.
 - **Checked on real prints.** Corrected and uncorrected prints were measured with a scanner: the
   correction brings the colours closer to the photo. The preview remains the profile's prediction,
   not a print proof. The evidence is in the [roadmap](Documentation/ROADMAP.md) (track P).
-- The size and the position of the prints were verified on paper, borderless and with a border, on one
+- The size and the position of the prints were measured on real prints, borderless and with a border, on one
   CP1500. Another printer may differ a little.
 - For the best results, give the app the photo as it leaves your editor (16 bits, profile
   embedded), judge colours on a calibrated display, and print from the app rather than from

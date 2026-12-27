@@ -231,5 +231,19 @@ final class ScanCheckTests: XCTestCase {
         XCTAssertEqual(model.message?.kind, .warning)
         XCTAssertEqual(model.current?.scanCheck?.measurements.count, 1)
         XCTAssertFalse(model.isWorking)
+
+        // Marked by hand, that print is still another one, and the corners can be marked again.
+        let left = 130.0, top = 210.0, right = 130.0 + 1748, bottom = 210.0 + 1181
+        let corners = [CGPoint(x: left, y: bottom), CGPoint(x: left, y: top), CGPoint(x: right, y: top), CGPoint(x: right, y: bottom)]
+        await model.measure(current, corners: corners, settings: settings)
+        XCTAssertEqual(model.message?.text, ScanCheckAnalysis.Problem.notFoundByHand.localizedDescription)
+        XCTAssertNotNil(model.unaligned)
+
+        // The right print, once its corners are marked, is measured.
+        model.scan = (scan(glass(BorderlessRaster.postcard.onPaper(sent))), "marked.png")
+        await model.measure(current, corners: corners, settings: settings)
+        XCTAssertEqual(model.message?.kind, .success, model.message?.text ?? "")
+        XCTAssertEqual(model.current?.scanCheck?.measurements.map(\.scan).contains("marked.png"), true)
+        XCTAssertNil(model.unaligned)
     }
 }

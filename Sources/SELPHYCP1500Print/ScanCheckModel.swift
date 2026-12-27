@@ -15,7 +15,7 @@ final class ScanCheckModel {
     private(set) var message: PrintReport.Message?
     /// The scan waiting for its corners to be marked by hand, reduced for display.
     private(set) var unaligned: Unaligned?
-    @ObservationIgnored private var scan: (image: ScanImage, name: String)?
+    @ObservationIgnored var scan: (image: ScanImage, name: String)?
 
     struct Unaligned {
         var picture: CGImage
@@ -112,7 +112,7 @@ final class ScanCheckModel {
         do {
             let image = try await Task.detached(priority: .userInitiated) { try ScanImage.load(url) }.value
             scan = (image, url.lastPathComponent)
-            try await measure(record, corners: nil, settings: settings)
+            try await analyse(record, corners: nil, settings: settings)
         } catch ScanCheckAnalysis.Problem.notFound {
             await askForCorners(.notFound)
         } catch {
@@ -127,7 +127,7 @@ final class ScanCheckModel {
         message = .init(text: tr("Looking for the sheet in the scan…"), kind: .progress)
         defer { isWorking = false }
         do {
-            try await measure(record, corners: corners, settings: settings)
+            try await analyse(record, corners: corners, settings: settings)
             forgetScan()
         } catch {
             message = .init(text: error.localizedDescription, kind: .error)
@@ -146,7 +146,7 @@ final class ScanCheckModel {
         unaligned = nil
     }
 
-    private func measure(_ record: PrintRecord, corners: [CGPoint]?, settings: AppSettings) async throws {
+    private func analyse(_ record: PrintRecord, corners: [CGPoint]?, settings: AppSettings) async throws {
         guard let check = record.scanCheck, let (image, name) = scan else { return }
         guard let sheet = await sheet(of: record) else { throw PrintRecordStore.StoreError.missingSheet(record.title) }
         // A profile that was chosen and cannot be read is a problem, not a reason to use another one.

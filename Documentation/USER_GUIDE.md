@@ -285,8 +285,8 @@ same; the **Postcard layout** view, the resolution and the queue follow the choi
   and comes out in the middle of the paper.
 - **Postcard (with border)**: the sheet takes about 94 × 139 mm in the middle of the paper, so
   photos are about 6% smaller, with a white border of about 3 mm at the sides and 4 mm above and
-  below. The border chosen for two or four photos is added to it. Checked on a print: the sheet comes out
-  in the middle of the paper.
+  below. The border chosen for two or four photos is added to it. Verified by measuring
+  prints: the sheet is not resized and comes out in the middle of the paper.
 
 **The preview in the macOS print dialog** shows the sheet on the paper, as it will come out. When you
 press *Print*, the app sends the borderless sheet itself through the printer's queue. Of what the
@@ -622,7 +622,7 @@ off in Settings > General.
 
 - The colour model is the profile's own prediction; prints can differ (paper batch, ink ribbon,
   printer unit, ageing). Only the validation tells how close it gets on your printer.
-- The size and the position of the prints were verified on the Postcard, borderless and with a border, on one CP1500.
+- The size and the position of the prints were measured on the Postcard, borderless and with a border, on one CP1500.
   Another printer may differ a little: if the borders come out clearly uneven, say so in an [issue](https://github.com/mik12358/selphyC1500print/issues).
 - The preview depends on your display's profile; an uncalibrated screen limits what it can show.
 - Copies are 8-bit files (the printer receives 8 bits); conversions run at 16 bits.
