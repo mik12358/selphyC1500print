@@ -217,7 +217,7 @@ final class WindowTests: XCTestCase {
         ]
         for (name, language, state) in printerStates {
             settings.language = language
-            let reader = PrinterSettingsReader(settings: settings, printers: { ["Canon SELPHY CP1500"] }, ask: { _ in state })
+            let reader = PrinterSettingsReader(settings: settings, printers: { ["Canon SELPHY CP1500"] }, ask: { _ in state }, isOnScreen: { true })
             try snapshot(MainInspector(analysis: PreviewAnalysis(), openSettings: {}).themed(.neutralGrey).environment(settings).environment(reader),
                          size: CGSize(width: 280, height: 660), name: "06e-printer-settings-\(name)", dark: true, wait: 1, to: out)
         }
@@ -637,7 +637,7 @@ final class WindowTests: XCTestCase {
                          size: CGSize(width: 380, height: 560), name: "19-sheet-prompt-\(on ? "on" : "off")", dark: true, wait: 1, to: out)
             // The same with the printer read: set as needed, then still as for the sheet before.
             let reader = PrinterSettingsReader(settings: settings, printers: { ["Canon SELPHY CP1500"] },
-                                               ask: { .read(.init(imageOptimize: false, finish: .glossy), printer: $0) })
+                                               ask: { .read(.init(imageOptimize: false, finish: .glossy), printer: $0) }, isOnScreen: { true })
             try snapshot(SheetPromptView(prompt: prompt, print: {}, stop: {}).themed(.neutralGrey).environment(settings).environment(reader)
                             .background(ThemePalette.neutralGrey.windowBackground),
                          size: CGSize(width: 380, height: 600), name: "19b-sheet-prompt-read-\(on ? "on" : "off")", dark: true, wait: 1, to: out)

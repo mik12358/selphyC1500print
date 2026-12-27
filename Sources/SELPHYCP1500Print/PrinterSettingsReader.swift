@@ -26,14 +26,17 @@ final class PrinterSettingsReader {
     @ObservationIgnored private let settings: AppSettings
     @ObservationIgnored private let printers: @MainActor () -> [String]
     @ObservationIgnored private let ask: Question
+    @ObservationIgnored private let isOnScreen: @MainActor () -> Bool
     @ObservationIgnored private var reading: Task<State, Never>?
     @ObservationIgnored private var lastRead: ContinuousClock.Instant?
 
     init(settings: AppSettings, printers: @escaping @MainActor () -> [String] = { NSPrinter.printerNames },
-         ask: @escaping Question = PrinterSettingsReader.ask) {
+         ask: @escaping Question = PrinterSettingsReader.ask,
+         isOnScreen: @escaping @MainActor () -> Bool = { NSApp?.occlusionState.contains(.visible) ?? true }) {
         self.settings = settings
         self.printers = printers
         self.ask = ask
+        self.isOnScreen = isOnScreen
     }
 
     /// Reads the settings now; whoever asks while they are being read waits for the same answer.
@@ -61,7 +64,7 @@ final class PrinterSettingsReader {
     func follow(every interval: Duration = PrinterSettingsReader.interval) async {
         if !isRecent { state = .checking }
         while !Task.isCancelled {
-            if NSApp?.occlusionState.contains(.visible) ?? true {
+            if isOnScreen() {
                 await read()
             } else {
                 // Nobody can see them: the printer is left alone, and what was read grows old.

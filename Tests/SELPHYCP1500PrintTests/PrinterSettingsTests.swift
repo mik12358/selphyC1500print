@@ -190,6 +190,26 @@ final class PrinterSettingsTests: XCTestCase {
     }
 
     @MainActor
+    func testThePrinterIsLeftAloneWhileNobodyCanSeeTheSettings() async throws {
+        let asked = Mutex(0)
+        var onScreen = true
+        let reader = PrinterSettingsReader(settings: try makeSettings(), printers: { ["Canon SELPHY CP1500"] }, ask: { name in
+            asked.withLock { $0 += 1 }
+            return .read(.init(imageOptimize: true, finish: .glossy), printer: name)
+        }, isOnScreen: { onScreen })
+        let following = Task { await reader.follow(every: .milliseconds(5)) }
+        while asked.withLock({ $0 }) < 3 { try await Task.sleep(for: .milliseconds(5)) }
+        onScreen = false
+        while reader.state != .checking { try await Task.sleep(for: .milliseconds(5)) }
+        let count = asked.withLock { $0 }
+        try await Task.sleep(for: .milliseconds(100))
+        XCTAssertEqual(asked.withLock { $0 }, count)
+        XCTAssertEqual(reader.state, .checking, "what was read before is not the present setting")
+        following.cancel()
+        await following.value
+    }
+
+    @MainActor
     func testTheNoticeSpeaksOfImageOptimizeOnlyWhenItMatters() {
         XCTAssertFalse(PrintAlerts.noticeText(imageOptimize: false).contains("Image Optimize"))
         XCTAssertTrue(PrintAlerts.noticeText(imageOptimize: true).hasPrefix("Image Optimize is on"))
