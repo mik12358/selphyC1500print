@@ -9,7 +9,7 @@ projects (see *Sources*). It works only over the network, not over USB. The tool
 [`development utilities/`](../development%20utilities) speaks it, for trials.
 
 How far each point is known:
-- **Measured**: seen on the owner's CP1500 (firmware 1.0.7.0) on 2026-12-26, printer idle.
+- **Measured**: seen on the owner's CP1500 (firmware 1.0.7.0) on 2026-12-26 and 27, printer idle.
 - **Reported**: read in other projects, not tried here.
 
 ## Reading the printer's state, while printing stays on AirPrint
@@ -24,6 +24,7 @@ One question over UDP (port 8609), without opening a session. It prints nothing 
 | Ink cassette: none, Card, L or Postcard | Postcard measured; taking it out not tried | Warn before printing; ask about a new ink cassette |
 | The exact error (below) | Reported | Say what to do, instead of a general sentence |
 | Mains or battery, and the battery level | Mains measured; battery reported | Warn when the battery is low |
+| Settings in the printer's menu: Print Finish, Image Optimize, Filter (below) | Measured 2026-12-27 | Warn before printing that *Image Optimize* or a filter is on |
 | Firmware version, smallest and largest JPEG taken | Measured | Details for a problem report |
 
 The errors, with the app's present sentence where one sentence covers several cases:
@@ -38,6 +39,21 @@ The errors, with the app's present sentence where one sentence covers several ca
 | Paper jam | "Paper jam: follow the instructions on the printer's screen." |
 | A finished print to take away; battery flat; picture that cannot be read | No sentence of their own |
 
+### The settings chosen in the printer's menu
+
+Found by the owner on 2026-12-27, changing one setting at a time on the printer while *Stato SELPHY* recorded; none
+of the projects below lists them. Bytes of the 512-byte status, counted from 0:
+
+| Byte | Setting | Values |
+|---|---|---|
+| 43 | Print Finish | 1 Glossy, 3 Semi-gloss, 4 Satin |
+| 44 | Image Optimize | 1 off, 2 on |
+| 46 | Filter | 1 off, 2 Vivid, 3 Neutral, 4 Positive Film, 5 Sepia, 6 B/W |
+
+For the finish and Image Optimize each value is the one of the CPNP print command minus one. Bytes 42, 45 and 47 to 49
+are not known yet; they may be other settings. The app could only read these, not change them: no command that
+changes the menu is known.
+
 ### Asking how many sheets were loaded
 
 The app already counts the prints and sheets left (*Print Queue*), but only if the user says when paper or ink
@@ -51,7 +67,8 @@ These need the whole job to go through CPNP instead of AirPrint. **Not proposed.
 
 - Finish chosen for each job: glossy, semi-gloss, satin. Reported.
 - *Image Optimize* chosen for each job, so it could be forced off. Reported.
-- Patterns in the clear coat (glossy and matte areas, one bit per dot). Reported.
+- Patterns in the clear coat (glossy and matte areas, one bit per dot); this pass, like that of semi-gloss and satin,
+  is slower. Reported.
 - Up to 20 sheets in one job; going on after an error; cancelling. Reported.
 - The pass being printed (yellow, magenta, cyan, coat): it is told only to the session that prints. Reported.
 
@@ -80,5 +97,7 @@ switched off and on, and the colours would have to be checked again on a chart, 
 
 ## Sources
 
+- [SELPHY FTP Print Server](https://github.com/hgjazhgj/SELPHY_FTP_Print_Server) (only its manual is public). It sends
+  1232 x 1800 dots, as Canon's app does, and measures 287 dots per inch on paper instead of 300: not a size to copy.
 - [selphy-cli](https://github.com/songquanpeng/selphy-cli) and [selphy-print](https://github.com/tlambertz/selphy-print) (MIT)
 - [offprint](https://github.com/tinfoil-chewer/offprint) (GPL: only its protocol notes were read; its code must not be copied here)
