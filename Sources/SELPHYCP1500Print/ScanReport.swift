@@ -236,6 +236,7 @@ private struct ScanReportTable: View {
                 .foregroundStyle(Color(white: 0.35))
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
+                .fixedSize(horizontal: false, vertical: true)   // shrinks for the width only
             }
             Spacer(minLength: 0)
         }
