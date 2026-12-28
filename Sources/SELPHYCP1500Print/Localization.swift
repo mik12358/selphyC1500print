@@ -1,6 +1,5 @@
 import Foundation
 import Observation
-import Synchronization
 
 /// Interface languages. English is the default; the others can be selected in the app.
 enum AppLanguage: String, CaseIterable, Identifiable, Sendable {
@@ -42,11 +41,11 @@ enum AppLanguage: String, CaseIterable, Identifiable, Sendable {
 ///
 /// Observable: every view that calls `tr`, `trf` or `trn` while it is drawn reads `language`, so
 /// it is redrawn when the language changes, and only those views. Usable from any thread (the
-/// value is guarded by a mutex; the observation registrar is thread-safe).
+/// value is guarded by a lock; the observation registrar is thread-safe).
 final class Localizer: Observable, Sendable {
     static let shared = Localizer()
 
-    private let current = Mutex(AppLanguage.english)
+    private let current = Guarded(AppLanguage.english)
     private let registrar = ObservationRegistrar()
 
     var language: AppLanguage {

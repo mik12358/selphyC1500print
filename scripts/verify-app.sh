@@ -45,6 +45,20 @@ principal=$(/usr/libexec/PlistBuddy -c "Print :NSExtension:NSExtensionPrincipalC
 strings "$exe" | grep -q "$principal" || { echo "::error::Share extension: class $principal not in the executable"; exit 1; }
 nm -u "$exe" | grep -q "_NSExtensionMain" || { echo "::error::Share extension: does not start in NSExtensionMain"; exit 1; }
 codesign --verify --strict "$appex"
+# The oldest macOS: the same in the property lists and in the executables, which must not need a Swift
+# library that the app would have to carry (@rpath) or that only a later macOS has.
+for part in "$app:SELPHYCP1500Print" "$appex:$(basename "$exe")"; do
+  bundle="${part%%:*}"; binary="$bundle/Contents/MacOS/${part##*:}"
+  minimum=$(/usr/libexec/PlistBuddy -c "Print :LSMinimumSystemVersion" "$bundle/Contents/Info.plist")
+  built=$(vtool -show-build "$binary" | awk '$1 == "minos" { print $2; exit }')
+  echo "$(basename "$binary"): macOS $minimum in Info.plist, $built in the executable"
+  [ "$minimum" = "$built" ] || { echo "::error::$(basename "$binary"): minimum macOS $minimum in Info.plist, $built in the executable"; exit 1; }
+  libraries=$(otool -L "$binary")
+  echo "$libraries"
+  if grep -E "@rpath|libswiftSynchronization" <<< "$libraries" | grep -qv "weak"; then
+    echo "::error::$(basename "$binary") needs a library that macOS $minimum does not have"; exit 1
+  fi
+done
 appex_ent=$(codesign -d --entitlements - --xml "$appex" 2>/dev/null || codesign -d --entitlements :- "$appex")
 echo "$appex_ent" | grep -q com.apple.security.app-sandbox || { echo "::error::Share extension: not sandboxed"; exit 1; }
 /usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$app/Contents/Info.plist"

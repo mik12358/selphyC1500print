@@ -377,6 +377,56 @@ jobs:
           git push -q -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" HEAD:"refs/heads/$target"
 
 
+  older-macos:
+    # Experimental branch: the app built above, opened on the oldest macOS GitHub offers (its minimum,
+    # macOS 14, is no longer there). It must stay open and show its window; nothing is printed.
+    needs: [plan, package, windows]
+    if: ${{ !cancelled() && needs.package.result == 'success' }}
+    runs-on: macos-15
+    permissions:
+      # contents: write only for the picture of the window (branch ui-snapshots-review).
+      contents: write
+    steps:
+      - name: Download the app
+        uses: actions/download-artifact@v8
+        with:
+          name: SELPHY-CP1500-Print-app
+          path: ${{ runner.temp }}/app
+      - name: Open the app and look for its window
+        run: |
+          cd "$RUNNER_TEMP/app"
+          ditto -x -k ./*-macOS.zip .
+          sw_vers
+          open "SELPHY CP1500 Print.app"
+          sleep 25
+          screencapture -x "$RUNNER_TEMP/older-macos.png" || true
+          cat > "$RUNNER_TEMP/windows.swift" <<'SWIFT'
+          import CoreGraphics
+          let all = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] ?? []
+          for window in all where (window["kCGWindowOwnerName"] as? String)?.contains("SELPHY") == true && window["kCGWindowLayer"] as? Int == 0 {
+              print("window", window["kCGWindowBounds"] ?? "")
+          }
+          SWIFT
+          windows=$(swift "$RUNNER_TEMP/windows.swift" | tr '\n' ' ')
+          find ~/Library/Logs/DiagnosticReports -name "SELPHY*" -exec head -c 6000 {} \; 2>/dev/null || true
+          pgrep -x SELPHYCP1500Print > /dev/null || { echo "::error::the app is not running on macOS $(sw_vers -productVersion)"; exit 1; }
+          [ -n "$windows" ] || { echo "::error::the app runs but shows no window"; exit 1; }
+          echo "::notice title=Opened on macOS $(sw_vers -productVersion)::$windows"
+      - name: Publish the picture of the screen (never fails the run)
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [ -s "$RUNNER_TEMP/older-macos.png" ] || exit 0
+          git clone -q --depth 1 -b ui-snapshots-review "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "$RUNNER_TEMP/review"
+          cd "$RUNNER_TEMP/review"
+          cp "$RUNNER_TEMP/older-macos.png" .
+          git add -A
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -q -m "The app on macOS 15, from ${GITHUB_SHA::7}"
+          git push -q origin HEAD:ui-snapshots-review
+
   large-images:
     # The very large image tests at full camera size (6000 x 4000, 24 MP): before every release,
     # also when the release reuses the app verified on next, and on main when it is built.

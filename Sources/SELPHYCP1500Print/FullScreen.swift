@@ -1,7 +1,6 @@
 import AppKit
 import ImageIO
 import SwiftUI
-import Synchronization
 
 // Full-screen view: the photo at full resolution on darktable's middle grey, opened on request
 // (toolbar button, View menu, Shift-Cmd-F) and closed with Esc. Nothing is computed until it is
@@ -382,7 +381,7 @@ final class FullScreenModel {
 
 /// A flag a background computation checks between steps.
 final class CancellationFlag: Sendable {
-    private let value = Mutex(false)
+    private let value = Guarded(false)
     var isSet: Bool { value.withLock { $0 } }
     func set() { value.withLock { $0 = true } }
 }

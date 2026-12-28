@@ -706,7 +706,7 @@ struct PostcardLayoutView: View {
                         .contentShape(Rectangle())
                         .frame(width: rect.width, height: rect.height)
                         .position(x: rect.midX, y: rect.midY)
-                        .pointerStyle(dragStart == nil ? .grabIdle : .grabActive)
+                        .modifier(GrabPointer(isDragging: dragStart != nil))
                         .gesture(DragGesture(minimumDistance: 1)
                             .onChanged { value in
                                 let start = dragStart ?? current
@@ -723,6 +723,30 @@ struct PostcardLayoutView: View {
                     .position(x: geometry.size.width / 2, y: geometry.size.height - 8)
             }
         }
+    }
+}
+
+/// The open hand over what can be dragged, closed while dragging.
+private struct GrabPointer: ViewModifier {
+    let isDragging: Bool
+    @State private var isInside = false
+
+    func body(content: Content) -> some View {
+        if #available(macOS 15, *) {
+            content.pointerStyle(isDragging ? .grabActive : .grabIdle)
+        } else {
+            content
+                .onContinuousHover { phase in
+                    if case .active = phase { isInside = true } else { isInside = false }
+                    show(dragging: isDragging)
+                }
+                .onChange(of: isDragging) { show(dragging: isDragging) }
+                .onDisappear { if isInside { NSCursor.arrow.set() } }
+        }
+    }
+
+    private func show(dragging: Bool) {
+        (dragging ? NSCursor.closedHand : isInside ? .openHand : .arrow).set()
     }
 }
 

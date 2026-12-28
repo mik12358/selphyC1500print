@@ -3,6 +3,15 @@
 Versioning: `0.0.x` pre-releases while verification is incomplete; `1.0.0` only once the
 checklist in `Documentation/RELEASE.md` is fully ticked.
 
+## [Unreleased]
+
+Experimental branch, not released.
+
+### Changed
+- **Opens on macOS 14 (Sonoma) or later** instead of macOS 27, on Apple silicon. What the app does is unchanged. The
+  tests run on macOS 27; on macOS 15 it is only checked that the app opens; on macOS 14 nothing has been tried yet,
+  printing included.
+
 ## [2.0.4] - 2026-12-27
 
 On the SELPHY, always the SELPHY's own paper: no more sheets enlarged and cut off.

@@ -3,9 +3,9 @@ import PackageDescription
 
 let package = Package(
     name: "SELPHYCP1500Print",
-    // macOS 27.0 for now; 27.2 (owner's target) as soon as the CI runner image runs 27.2, so that
-    // the macOS tests keep running (the workflow says when).
-    platforms: [.macOS("27.0")],
+    // Experimental branch: macOS 14 (Sonoma) or later, Apple silicon. The tests run on macOS 27 only
+    // (GitHub has no macOS 14 machines); the app is also opened on macOS 15 (job "older-macos").
+    platforms: [.macOS("14.0")],
     products: [
         .executable(name: "SELPHYCP1500Print", targets: ["SELPHYCP1500Print"]),
         // The macOS Share menu entry, packed into the app by scripts/make-app.sh.

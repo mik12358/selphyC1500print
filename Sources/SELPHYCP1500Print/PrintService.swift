@@ -1,7 +1,6 @@
 import AppKit
 import ApplicationServices
 import ImageIO
-import Synchronization
 
 /// How the image is placed on the sheet.
 enum PrintFit: String, CaseIterable, Identifiable, Sendable {
@@ -171,7 +170,7 @@ enum PrinterSetup {
     }
 
     /// What was found of the printers whose name does not tell.
-    nonisolated private static let models = Mutex<[String: Bool]>([:])
+    nonisolated private static let models = Guarded<[String: Bool]>([:])
 
     /// The remembered printer if it is still set up, else the first SELPHY; nil leaves the system's choice.
     nonisolated static func printer(remembered: String, available: [String]) -> String? {

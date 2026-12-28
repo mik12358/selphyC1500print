@@ -1,6 +1,5 @@
 import Foundation
 import Observation
-import Synchronization
 
 /// The photos of the main window and the one shown in its preview, shared with the Statistics
 /// window: the main window publishes them, and choosing a photo in the statistics selects it in the
@@ -43,7 +42,7 @@ final class AnalysisStore: Sendable {
         var analysedPhotos = 0
     }
 
-    private let state = Mutex(State())
+    private let state = Guarded(State())
 
     /// How many times a photo was decoded and analysed (tests and diagnostics).
     var analysedPhotos: Int { locked { $0.analysedPhotos } }

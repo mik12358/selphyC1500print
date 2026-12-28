@@ -57,6 +57,18 @@ struct WorkSnapshot: Equatable, Sendable {
     var arrangement = SheetArrangement()
 }
 
+/// Runs `action` on the main thread at each notification, for as long as it is kept. (An `isolated
+/// deinit` in the class that observes would need a macOS later than 14.)
+private final class NotificationObserver {
+    private let token: any NSObjectProtocol
+
+    init(_ name: Notification.Name, _ action: @escaping @Sendable () -> Void) {
+        token = NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { _ in action() }
+    }
+
+    deinit { NotificationCenter.default.removeObserver(token) }
+}
+
 /// Keeps the work in progress between launches (1.4, on by default: Settings > General): the
 /// list of photos is written shortly after every change and found again when the app opens.
 ///
@@ -86,7 +98,7 @@ final class WorkInProgress {
     private var latest: WorkSnapshot?
     private var bookmarks: [URL: Data] = [:]
     private var writing: Task<Void, Never>?
-    private var quitting: NSObjectProtocol?
+    private var quitting: NotificationObserver?
 
     /// In the app's own (sandbox) Application Support.
     nonisolated static var defaultFile: URL {
@@ -107,13 +119,9 @@ final class WorkInProgress {
            let work = try? JSONDecoder().decode(SavedWork.self, from: data), work.version == SavedWork.currentVersion {
             saved = work
         }
-        quitting = NotificationCenter.default.addObserver(forName: NSApplication.willTerminateNotification, object: nil, queue: .main) { [weak self] _ in
+        quitting = NotificationObserver(NSApplication.willTerminateNotification) { [weak self] in
             MainActor.assumeIsolated { self?.writeNow() }
         }
-    }
-
-    isolated deinit {
-        if let quitting { NotificationCenter.default.removeObserver(quitting) }
     }
 
     /// The app's own copies still in the list (file names): not to be removed at launch.

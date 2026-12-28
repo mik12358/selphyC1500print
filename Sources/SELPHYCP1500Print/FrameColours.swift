@@ -1,5 +1,4 @@
 import Foundation
-import Synchronization
 
 /// The colours of frames, captions and postmarks as the printer needs them (1.4).
 ///
@@ -30,7 +29,7 @@ final class FrameColours: Sendable, Equatable {
     private let proof: PreviewService.PreviewTransform?
 
     /// The last ones made: building a transform takes much longer than using it.
-    private static let recent = Mutex<[FrameColours]>([])
+    private static let recent = Guarded<[FrameColours]>([])
 
     static func == (a: FrameColours, b: FrameColours) -> Bool { a.key == b.key }
 

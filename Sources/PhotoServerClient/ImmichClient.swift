@@ -2,15 +2,20 @@ import Foundation
 #if canImport(FoundationNetworking)
 import FoundationNetworking
 #endif
-import Synchronization
 
 /// The Immich REST API (/api), read only: the app never changes anything on the server.
 /// Authenticated by an API key sent as `x-api-key`; it needs only the permissions `permissions`.
 /// Versions 3 and 4 (checked against 3.4.3 and 4.0.1).
-public final class ImmichClient: PhotoServer {
+public final class ImmichClient: PhotoServer, @unchecked Sendable {
     public let root: URL
     /// Where the requests go: `root`, or where it redirects (see `connect`).
-    private let base: Mutex<URL>
+    /// Guarded by `lock` (`Mutex` would need macOS 15): the only thing here that changes.
+    private var base: URL {
+        get { lock.withLock { redirected } }
+        set { lock.withLock { redirected = newValue } }
+    }
+    private var redirected: URL
+    private let lock = NSLock()
     private let apiKey: String
     private let session: URLSession
     private let timeout: TimeInterval
@@ -25,7 +30,7 @@ public final class ImmichClient: PhotoServer {
 
     public init(root: URL, apiKey: String, session: URLSession = .shared, timeout: TimeInterval = 30) {
         self.root = root
-        base = Mutex(root)
+        redirected = root
         self.apiKey = apiKey
         self.session = session
         self.timeout = timeout
@@ -34,7 +39,7 @@ public final class ImmichClient: PhotoServer {
     // MARK: Requests
 
     private func request(_ path: String, _ query: [(String, String)] = [], body: Data? = nil, authenticated: Bool = true) -> URLRequest {
-        var components = URLComponents(url: base.withLock { $0 }, resolvingAgainstBaseURL: false)!
+        var components = URLComponents(url: base, resolvingAgainstBaseURL: false)!
         components.path = "/api/" + path
         if !query.isEmpty { components.queryItems = query.map { URLQueryItem(name: $0.0, value: $0.1) } }
         var request = URLRequest(url: components.url!, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: timeout)
@@ -66,12 +71,12 @@ public final class ImmichClient: PhotoServer {
     public func connect() async throws -> String {
         guard !apiKey.isEmpty else { throw PhotoServerError.noPassword }
         struct Version: Decodable { var major: Int, minor: Int, patch: Int }
-        base.withLock { $0 = root }
+        base = root
         let (data, http) = try await ServerRequests.data(for: request("server/version", authenticated: false), in: session)
         let version = try ServerRequests.decode(Version.self, data)
         if let answered = http.url.flatMap({ PhotoServerAddress.normalized($0.absoluteString) }), answered != root {
             guard PhotoServerAddress.isLocal(host: answered.host ?? "") else { throw PhotoServerError.notLocal }
-            base.withLock { $0 = answered }
+            base = answered
         }
         let text = "\(version.major).\(version.minor).\(version.patch)"
         guard version.major >= Self.oldestVersion else { throw PhotoServerError.tooOld(text) }

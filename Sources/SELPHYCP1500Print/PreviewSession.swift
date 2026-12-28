@@ -1,5 +1,4 @@
 import Foundation
-import Synchronization
 import CoreGraphics
 import ImageIO
 import CryptoKit
@@ -152,7 +151,7 @@ final class PreviewSession: Sendable {
         var timings: [String: Double] = [:]
     }
 
-    private let state: Mutex<State>
+    private let state: Guarded<State>
 
     var counters: Counters { locked { $0.counters } }
     /// Seconds spent in each stage the last time it was computed.
@@ -164,7 +163,7 @@ final class PreviewSession: Sendable {
 
     /// Capacities in entries; a full-resolution session keeps fewer (each entry can be hundreds of MB).
     init(corrections: Int = 3, transforms: Int = 6, renders: Int = 8) {
-        state = Mutex(State(
+        state = Guarded(State(
             corrections: LRU(capacity: corrections),
             transforms: LRU(capacity: transforms),
             renders: LRU(capacity: renders),
