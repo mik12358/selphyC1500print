@@ -63,10 +63,13 @@ int selphy_resolve_service(const char *name, const char *type, const char *domai
 
 /* Asks the printer itself, over IPP, how a job it was given ended: the newest finished one named `title`,
    except those in `excluded`. The queue's own word is not enough: it calls "completed" also a job cancelled on
-   the printer, or lost when it was switched off. Returns 1 with the printer's `job` id and `state` (7 canceled,
+   the printer, or lost when it was switched off. Jobs known to have finished more than `longest_ago` seconds
+   ago are left out: they are of an earlier print of the same photo. `ago` is how long ago the job finished, -1 when
+   the printer does not say. Returns 1 with the printer's `job` id and `state` (7 canceled,
    8 aborted, 9 completed), 0 when it lists none, -1 when it does not answer. Prints and changes nothing. */
 int selphy_printer_finished_job(const char *host, int port, int encrypted, const char *resource, const char *title,
-                                const int *excluded, int excluded_count, int timeout_ms, int *job, int *state);
+                                const int *excluded, int excluded_count, int longest_ago, int timeout_ms,
+                                int *job, int *state, int *ago);
 
 #ifdef __cplusplus
 }

@@ -169,15 +169,15 @@ final class BorderlessJobTests: XCTestCase {
         let last = await PrintService().print(stored: [.init(file: sheet, title: "forgotten again \(id)")], remembered: remembered, showsPanel: false, in: nil)
         let lost = try XCTUnwrap(last.printed.first)
         let answers = OneAnswer()
-        let witness = PrinterWitness(answers: { answers.next() }, finished: { _, _ in nil })
+        let witness = PrinterWitness(answers: { answers.next() }, finished: { _, _, _ in nil })
         // Its answer comes before the job is looked at.
-        let result = await PrintMonitor.follow(lost, every: .milliseconds(300), asking: .seconds(60), witness: witness) { _ in }
+        let result = await PrintMonitor.follow(lost, every: .milliseconds(300), asking: .seconds(60), patience: .seconds(1), witness: witness) { _ in }
         XCTAssertEqual(result, .unconfirmed)
         // Only the last question lost, but the printer says the sheet is printed: its word counts.
         let other = await PrintService().print(stored: [.init(file: sheet, title: "one lost \(id)")], remembered: remembered, showsPanel: false, in: nil)
         let whole = try XCTUnwrap(other.printed.first)
         let once = OneAnswer()
-        let sure = PrinterWitness(answers: { once.next() }, finished: { _, _ in PrinterWitness.Finished(job: 1_000_000, ending: .printed) })
+        let sure = PrinterWitness(answers: { once.next() }, finished: { _, _, _ in PrinterWitness.Finished(job: 1_000_000, ending: .printed) })
         let printed = await PrintMonitor.follow(whole, every: .milliseconds(300), asking: .seconds(60), witness: sure) { _ in }
         XCTAssertEqual(printed, .completed)
     }

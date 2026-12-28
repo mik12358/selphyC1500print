@@ -130,8 +130,10 @@ int selphy_queue_active_jobs(const char *queue, selphy_job_info *out, int max) {
 }
 
 int selphy_printer_finished_job(const char *host, int port, int encrypted, const char *resource, const char *title,
-                                const int *excluded, int excluded_count, int timeout_ms, int *job, int *state) {
-    if (!host || !resource || !title || !job || !state) return -1;
+                                const int *excluded, int excluded_count, int longest_ago, int timeout_ms,
+                                int *job, int *state, int *ago) {
+    if (!host || !resource || !title || !job || !state || !ago) return -1;
+    *ago = -1;
     *job = 0;
     *state = 0;
     http_t *http = httpConnect2(host, port, NULL, AF_UNSPEC, encrypted ? HTTP_ENCRYPTION_ALWAYS : HTTP_ENCRYPTION_IF_REQUESTED,
@@ -140,32 +142,37 @@ int selphy_printer_finished_job(const char *host, int port, int encrypted, const
     httpSetTimeout(http, timeout_ms / 1000.0, NULL, NULL);
     char uri[1024];
     httpAssembleURI(HTTP_URI_CODING_ALL, uri, sizeof uri, encrypted ? "ipps" : "ipp", NULL, host, port, resource);
-    static const char * const wanted[] = { "job-id", "job-name", "job-state" };
+    static const char * const wanted[] = { "job-id", "job-name", "job-state", "time-at-completed", "job-printer-up-time" };
     ipp_t *request = ippNewRequest(IPP_OP_GET_JOBS);
     ippAddString(request, IPP_TAG_OPERATION, IPP_TAG_URI, "printer-uri", NULL, uri);
     ippAddString(request, IPP_TAG_OPERATION, IPP_TAG_NAME, "requesting-user-name", NULL, cupsUser());
     ippAddString(request, IPP_TAG_OPERATION, IPP_TAG_KEYWORD, "which-jobs", NULL, "completed");
-    ippAddStrings(request, IPP_TAG_OPERATION, IPP_TAG_KEYWORD, "requested-attributes", 3, NULL, wanted);
+    ippAddStrings(request, IPP_TAG_OPERATION, IPP_TAG_KEYWORD, "requested-attributes", 5, NULL, wanted);
     ipp_t *answer = cupsDoRequest(http, request, resource);
     int found = answer ? 0 : -1;
-    int id = 0, value = 0, same = 0;
+    int id = 0, value = 0, same = 0, finished = 0, now = 0;
     /* One group of attributes per job, with a separator (no name) between them. */
     for (ipp_attribute_t *item = answer ? ippFirstAttribute(answer) : NULL;; item = ippNextAttribute(answer)) {
         const char *name = item ? ippGetName(item) : NULL;
         if (!name || ippGetGroupTag(item) != IPP_TAG_JOB) {
             int taken = 0;
             for (int i = 0; i < excluded_count; i++) if (excluded[i] == id) taken = 1;
-            if (same && !taken && value >= IPP_JSTATE_CANCELED && id > *job) {
+            /* Both on the printer's own clock, which starts when it is switched on. */
+            int age = finished > 0 && now >= finished ? now - finished : -1;
+            if (same && !taken && value >= IPP_JSTATE_CANCELED && age <= longest_ago && id > *job) {
+                *ago = age;
                 *job = id;
                 *state = value;
                 found = 1;
             }
-            id = value = same = 0;
+            id = value = same = finished = now = 0;
             if (!item) break;
             continue;
         }
         if (strcmp(name, "job-id") == 0) id = ippGetInteger(item, 0);
         else if (strcmp(name, "job-state") == 0) value = ippGetInteger(item, 0);
+        else if (strcmp(name, "time-at-completed") == 0) finished = ippGetInteger(item, 0);
+        else if (strcmp(name, "job-printer-up-time") == 0) now = ippGetInteger(item, 0);
         else if (strcmp(name, "job-name") == 0) {
             const char *text = ippGetString(item, 0, NULL);
             same = text && strcmp(text, title) == 0;

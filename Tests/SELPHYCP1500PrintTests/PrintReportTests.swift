@@ -109,6 +109,7 @@ final class PrintReportTests: XCTestCase {
         XCTAssertFalse(evidence.isSilent)
         XCTAssertEqual(evidence.ending(printer: nil, at: now), .unconfirmed)
         XCTAssertEqual(evidence.ending(printer: .printed, at: now), .unconfirmed)
+        XCTAssertEqual(evidence.ending(printer: .printed, isTimed: true, at: now), .completed, "only the network was away")
 
         // Done a moment after the paper ran out: cancelled, not printed. Much later the paper was put back.
         var needy = PrintMonitor.Evidence()

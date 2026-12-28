@@ -193,6 +193,7 @@ jobs:
       # What reaches the printer at the other end of that queue: a stand-in for the SELPHY keeps the
       # requests and the documents here, and the borderless sheets are compared with the job tried on paper.
       SELPHY_TEST_PRINTED: ${{ github.workspace }}/.test-printed
+      SELPHY_TEST_REALISTIC: ${{ github.workspace }}/.test-printed-realistic
     steps:
       - name: Check out repository
         uses: actions/checkout@v7
@@ -201,6 +202,11 @@ jobs:
           nohup python3 scripts/fake-selphy.py "$SELPHY_TEST_PRINTED" 8632 > /dev/null 2>&1 &
           sudo lpadmin -p Canon_SELPHY_CP1500 -E -v ipp://127.0.0.1:8632/ipp/print -P Tests/Fixtures/Canon_SELPHY_CP1500.ppd
           lpstat -p Canon_SELPHY_CP1500
+          # A second stand-in, with an address of its own: it also answers over CPNP, takes its time to print, goes
+          # off half way (RealisticPrinterTests).
+          sudo ifconfig lo0 alias 127.0.0.2 up
+          nohup python3 scripts/fake-selphy.py "$SELPHY_TEST_REALISTIC" 8632 127.0.0.2 > /dev/null 2>&1 &
+          sudo lpadmin -p Realistic_SELPHY_CP1500 -E -v ipp://127.0.0.2:8632/ipp/print -P Tests/Fixtures/Canon_SELPHY_CP1500.ppd
           # Another printer, with macOS's generic driver: its large paper must not stay on the SELPHY.
           sudo lpadmin -p Office_Generic -E -v socket://127.0.0.1:9 \
             -P /System/Library/Frameworks/ApplicationServices.framework/Frameworks/PrintCore.framework/Resources/Generic.ppd

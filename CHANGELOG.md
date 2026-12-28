@@ -77,6 +77,9 @@ checklist in `Documentation/RELEASE.md` is fully ticked.
 - Two sheets with the same title still printing when the app was closed no longer swap how they ended.
 - A single question lost on the Wi-Fi at the end of a sheet no longer makes it *not confirmed* when the printer says it
   is printed.
+- A sheet that printed well was said to be cancelled if one with the same title had been cancelled earlier and the
+  printer did not list the new one, and *not confirmed* after a short loss of the network. The app now looks at when
+  each job finished, asks again for a moment, and waits up to 45 seconds for a printer out of reach.
 - A **page range** or **several pages per sheet**, left in the print dialog or in a preset, no longer reaches the
   sheets: a sheet is always one whole page, and the dialog no longer offers the range.
 - A printer removed from System Settings while the app is open is now named in the message.

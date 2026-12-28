@@ -12,15 +12,17 @@ struct PrinterWitness: Sendable {
         /// The printer's own number for the job.
         var job: Int
         var ending: Ending
+        /// The printer says when it finished, and it was after the sheet was sent: it can only be the sheet's.
+        var isTimed = false
     }
 
     /// Whether the printer answers now (over CPNP, which goes on answering while an AirPrint sheet prints).
     var answers: @Sendable () async -> Bool
-    /// How the newest finished job with that title ended, except those given; nil when the printer does not say.
-    var finished: @Sendable (_ title: String, _ excluded: Set<Int>) async -> Finished?
+    /// How the newest job with that title finished since `sent` ended, except those given; nil when the printer does not say.
+    var finished: @Sendable (_ title: String, _ sent: Date, _ excluded: Set<Int>) async -> Finished?
 
     init(answers: @escaping @Sendable () async -> Bool,
-         finished: @escaping @Sendable (_ title: String, _ excluded: Set<Int>) async -> Finished?) {
+         finished: @escaping @Sendable (_ title: String, _ sent: Date, _ excluded: Set<Int>) async -> Finished?) {
         self.answers = answers
         self.finished = finished
     }
@@ -30,8 +32,8 @@ struct PrinterWitness: Sendable {
         guard let address = PrinterAddress(deviceURI: deviceURI), address != .usb else { return nil }
         self.init(answers: {
             await Self.offTheMainThread { address.resolvedHost().flatMap { CPNP.menuSettings(of: $0) } != nil }
-        }, finished: { title, excluded in
-            await Self.offTheMainThread { Endpoint(deviceURI: deviceURI)?.finished(title, excluding: excluded) }
+        }, finished: { title, sent, excluded in
+            await Self.offTheMainThread { Endpoint(deviceURI: deviceURI)?.finished(title, since: sent, excluding: excluded) }
         })
     }
 
@@ -67,18 +69,20 @@ struct PrinterWitness: Sendable {
         }
 
         /// See `PrinterWitness.finished`. Blocks.
-        func finished(_ title: String, excluding excluded: Set<Int>) -> Finished? {
+        func finished(_ title: String, since sent: Date, excluding excluded: Set<Int>) -> Finished? {
             let known = excluded.map { Int32(clamping: $0) }
-            var job: Int32 = 0, state: Int32 = 0
+            var job: Int32 = 0, state: Int32 = 0, ago: Int32 = -1
+            // A few seconds more: the two clocks count whole seconds, and the answer takes time.
+            let longest = Int32(clamping: Int(max(0, Date().timeIntervalSince(sent)).rounded(.up)) + 5)
             guard selphy_printer_finished_job(host, Int32(clamping: port), isEncrypted ? 1 : 0, path, title, known, Int32(known.count),
-                                              4000, &job, &state) == 1 else { return nil }
+                                              longest, 4000, &job, &state, &ago) == 1 else { return nil }
             let ending: Ending? = switch state {
             case 7: .cancelled
             case 8: .stopped
             case 9: .printed
             default: nil
             }
-            return ending.map { Finished(job: Int(job), ending: $0) }
+            return ending.map { Finished(job: Int(job), ending: $0, isTimed: ago >= 0) }
         }
     }
 

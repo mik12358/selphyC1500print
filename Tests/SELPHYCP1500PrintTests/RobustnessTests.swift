@@ -453,4 +453,25 @@ final class BuiltInTestPhotoTests: XCTestCase {
             XCTAssertEqual(try mean(of: sheet, in: CGRect(x: 0, y: 0, width: 40, height: 40)), [255, 255, 255], "white border")
         }
     }
+
+    /// Many copies with the same names, saved twice in one folder: each has a name and its own content; if one fails, none stays.
+    func testManyCopiesAreAllSavedOrNone() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("selphy-many-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let target = root.appendingPathComponent("saved", isDirectory: true)
+        try FileManager.default.createDirectory(at: target, withIntermediateDirectories: true)
+        var copies: [URL] = []
+        for index in 0..<150 {
+            let folder = root.appendingPathComponent("\(index)", isDirectory: true)
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            copies.append(folder.appendingPathComponent("photo \(index % 10).png"))
+            try Data("copy \(index)".utf8).write(to: copies[index])
+        }
+        let saved = try ExportService.save(copies: copies, to: target) + ExportService.save(copies: copies, to: target)
+        XCTAssertEqual(Set(saved.map(\.path)).count, 300)
+        XCTAssertEqual(try saved.map { try Data(contentsOf: $0) }, try (copies + copies).map { try Data(contentsOf: $0) })
+        try FileManager.default.removeItem(at: copies[149])
+        XCTAssertThrowsError(try ExportService.save(copies: copies, to: target))
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: target.path).count, 300)
+    }
 }

@@ -82,11 +82,12 @@ enum PrintMonitor {
         }
 
         /// How the sheet ended, `printer` being the printer's own word (nil: it does not say).
-        func ending(printer: PrinterWitness.Ending?, at now: ContinuousClock.Instant) -> Progress {
+        /// `isTimed`: and says that it finished after the sheet was sent, so a silence in between was only the network's.
+        func ending(printer: PrinterWitness.Ending?, isTimed: Bool = false, at now: ContinuousClock.Instant) -> Progress {
             switch printer {
             case .cancelled: return .failed(tr("The job was cancelled on the printer."))
             case .stopped: return .failed(tr("The printer stopped the job."))
-            case .printed where !wentSilent: return .completed
+            case .printed where !wentSilent || isTimed: return .completed
             case .printed, nil: break
             }
             if wentSilent { return .unconfirmed }
@@ -133,9 +134,10 @@ enum PrintMonitor {
     /// Follows the sheet until it is printed, fails or cannot be followed; `update` receives every
     /// change while it prints, `found` the id of its job when it was not known. Stops (`.unknown`) when the
     /// task is cancelled. `witness`: the printer to ask besides the print system (nil: that of the queue, if
-    /// it is a SELPHY on the network).
+    /// it is a SELPHY on the network). `patience`: how long a printer that has gone silent is waited for, at the end, before
+    /// its sheet is called not confirmed.
     @MainActor
-    static func follow(_ sheet: PrintService.SentSheet, every interval: Duration = .seconds(2), asking: Duration = .seconds(10),
+    static func follow(_ sheet: PrintService.SentSheet, every interval: Duration = .seconds(2), asking: Duration = .seconds(10), patience: Duration = .seconds(45),
                        witness given: PrinterWitness? = nil, found: (Int) -> Void = { _ in },
                        update: (Progress) -> Void) async -> Progress {
         let printer = sheet.printer
@@ -189,18 +191,39 @@ enum PrintMonitor {
                 let now = ContinuousClock.now
                 guard let witness else { return presence.evidence.ending(printer: nil, at: now) }
                 presence.stop()
-                var ending = await witness.finished(title, takenEndings[queue, default: []])
-                // Another sheet with the same title may have taken it meanwhile.
-                while let found = ending, takenEndings[queue, default: []].contains(found.job) {
-                    ending = await witness.finished(title, takenEndings[queue, default: []])
+                func ask() async -> PrinterWitness.Finished? {
+                    while let found = await witness.finished(title, sent, takenEndings[queue, default: []]) {
+                        // Unless another sheet with the same title has taken it meanwhile.
+                        if takenEndings[queue, default: []].insert(found.job).inserted { return found }
+                    }
+                    return nil
                 }
-                if let ending {
-                    takenEndings[queue, default: []].insert(ending.job)
-                } else if presence.evidence.hasAnswered, await !witness.answers() {
-                    // The question was repeated for some seconds: it has just gone.
-                    while !presence.evidence.isSilent { presence.evidence.note(answered: false) }
+                var ending = await ask()
+                // The printer may list the job a moment later, or be out of reach just now: a good sheet must not pass
+                // for a lost one. One that never answers (USB, no permission) is not waited for.
+                var unlisted = 0
+                while ending == nil, presence.evidence.hasAnswered, !Task.isCancelled {
+                    if await witness.answers() {
+                        presence.evidence.note(answered: true)
+                        unlisted += 1
+                        if unlisted > 2 { break }
+                    } else {
+                        presence.evidence.note(answered: false)
+                        if now.duration(to: .now) >= patience {
+                            // The question was repeated for some seconds: it has gone.
+                            while !presence.evidence.isSilent { presence.evidence.note(answered: false) }
+                            break
+                        }
+                        if presence.evidence.isSilent {
+                            let progress = connection.progress(for: ["offline"], at: .now)
+                            if progress != last { update(progress); last = progress }
+                        }
+                    }
+                    try? await Task.sleep(for: min(interval, .seconds(2)))
+                    ending = await ask()
                 }
-                return presence.evidence.ending(printer: ending?.ending, at: now)
+                if Task.isCancelled { return .unknown }
+                return presence.evidence.ending(printer: ending?.ending, isTimed: ending?.isTimed ?? false, at: now)
             case .cancelled:
                 return .failed(tr("The job was cancelled."))
             case .aborted:
