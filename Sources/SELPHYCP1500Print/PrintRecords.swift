@@ -277,7 +277,7 @@ final class PrintRecordStore {
     }
 
     /// The subfolder used inside a folder chosen in Settings: nothing else there is touched.
-    nonisolated static let chosenSubfolderName = "SELPHY CP1500 Print records"
+    nonisolated static let chosenSubfolderName = "\(AppEdition.current.appName) records"
 
     /// Where the records go for a folder chosen in Settings (nil: the app's own folder).
     nonisolated static func folder(in chosen: URL?) -> URL? {

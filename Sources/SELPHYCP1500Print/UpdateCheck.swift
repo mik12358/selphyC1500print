@@ -71,11 +71,17 @@ struct Release: Decodable, Sendable, Identifiable, Equatable {
     }
 
     var id: String { tagName }
-    var version: AppVersion? { AppVersion(tagName) }
 
-    /// The zipped app the release workflow publishes (SELPHY-CP1500-Print-<version>-macOS.zip).
+    /// The edition the release is for: what follows "_" in the tag (v2.0.4_macos14-26); nil for the
+    /// normal app. Up to 2.0.4 the app cannot read a version in such a tag, so it never offers one.
+    var edition: String? { tagName.firstIndex(of: "_").map { String(tagName[tagName.index(after: $0)...]) } }
+    var version: AppVersion? { AppVersion(String(tagName.prefix { $0 != "_" })) }
+
+    /// The zipped app the release workflow publishes: SELPHY-CP1500-Print-<version>-macOS.zip, or
+    /// SELPHY-CP1500-Print-<version>-<edition>.zip.
     var appZip: Asset? {
-        assets.first { $0.name.hasSuffix("-macOS.zip") } ?? assets.first { $0.name.lowercased().hasSuffix(".zip") }
+        if let edition { return assets.first { $0.name.hasSuffix("-\(edition).zip") } }
+        return assets.first { $0.name.hasSuffix("-macOS.zip") } ?? assets.first { $0.name.lowercased().hasSuffix(".zip") }
     }
 
     /// The SHA-256 file published next to the zip, if any.
@@ -113,11 +119,12 @@ enum UpdateCheck {
         return try decoder.decode([Release].self, from: data)
     }
 
-    /// The full releases (no drafts, no pre-releases) newer than `current` that carry the app,
-    /// newest first; nil when there is none.
-    static func offer(releases: [Release], current: AppVersion) -> UpdateOffer? {
+    /// The releases of this edition newer than `current` that carry its app, newest first; nil when
+    /// there is none. Drafts never count; pre-releases only for the edition for an older macOS, which
+    /// is published as experimental.
+    static func offer(releases: [Release], current: AppVersion, edition: AppEdition = .current) -> UpdateOffer? {
         let newer = releases
-            .filter { !$0.draft && !$0.prerelease && $0.appZip != nil }
+            .filter { $0.edition == edition.tag && !$0.draft && (!$0.prerelease || edition.tag != nil) && $0.appZip != nil }
             .compactMap { release in release.version.map { (release, $0) } }
             .filter { $0.1 > current }
             .sorted { $0.1 > $1.1 }
@@ -338,6 +345,7 @@ final class UpdateChecker {
     private(set) var download: Download = .none
     let currentVersion: AppVersion?
 
+    @ObservationIgnored private let edition: AppEdition
     @ObservationIgnored private let settings: AppSettings
     @ObservationIgnored private let network: any UpdateNetwork
     @ObservationIgnored private let downloadsFolder: @MainActor () -> URL?
@@ -345,11 +353,13 @@ final class UpdateChecker {
 
     init(settings: AppSettings,
          currentVersion: String? = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String,
+         edition: AppEdition = .current,
          network: any UpdateNetwork = GitHubNetwork(),
          downloadsFolder: @escaping @MainActor () -> URL? = { FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask).first },
          now: @escaping @MainActor () -> Date = { Date() }) {
         self.settings = settings
         self.currentVersion = currentVersion.flatMap(AppVersion.init)
+        self.edition = edition
         self.network = network
         self.downloadsFolder = downloadsFolder
         self.now = now
@@ -381,7 +391,7 @@ final class UpdateChecker {
         do {
             let releases = try UpdateCheck.releases(from: try await network.data(from: UpdateCheck.releasesURL))
             settings.lastUpdateCheck = now()
-            let found = UpdateCheck.offer(releases: releases, current: currentVersion)
+            let found = UpdateCheck.offer(releases: releases, current: currentVersion, edition: edition)
             if found?.latest != offer?.latest { download = .none }
             offer = found
             status = found == nil ? .upToDate : .available

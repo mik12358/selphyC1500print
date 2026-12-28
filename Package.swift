@@ -3,8 +3,9 @@ import PackageDescription
 
 let package = Package(
     name: "SELPHYCP1500Print",
-    // Experimental branch: macOS 14 (Sonoma) or later, Apple silicon. The tests run on macOS 27 only
-    // (GitHub has no macOS 14 machines); the app is also opened on macOS 15 (job "older-macos").
+    // One build for two apps (scripts/make-app.sh): the normal one, which asks for macOS 27 in its
+    // Info.plist, and the one for macOS 14 to 26 (Apple silicon). The tests run on macOS 27 only
+    // (GitHub has no macOS 14 machines); the second app is also opened on macOS 15 and 26 (job "older-macos").
     platforms: [.macOS("14.0")],
     products: [
         .executable(name: "SELPHYCP1500Print", targets: ["SELPHYCP1500Print"]),

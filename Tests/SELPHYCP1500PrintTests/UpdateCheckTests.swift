@@ -25,21 +25,28 @@ struct StubNetwork: UpdateNetwork {
 enum ReleaseFixtures {
     static let zip = Data("the new app".utf8)
 
-    static func zipURL(_ version: String) -> URL {
-        URL(string: "https://github.com/mik12358/selphyC1500print/releases/download/v\(version)/SELPHY-CP1500-Print-\(version)-macOS.zip")!
+    static func zipURL(_ version: String, edition: String? = nil) -> URL {
+        let tag = "v\(version)" + (edition.map { "_\($0)" } ?? "")
+        return URL(string: "https://github.com/mik12358/selphyC1500print/releases/download/\(tag)/\(zipName(version, edition: edition))")!
     }
 
-    static func release(_ version: String, draft: Bool = false, prerelease: Bool = false, zip: Bool = true,
+    static func zipName(_ version: String, edition: String?) -> String {
+        "SELPHY-CP1500-Print-\(version)-\(edition ?? "macOS").zip"
+    }
+
+    static func release(_ version: String, edition: String? = nil, draft: Bool = false, prerelease: Bool = false, zip: Bool = true,
                         body: String = "Notes") -> [String: Any] {
+        let tag = "v\(version)" + (edition.map { "_\($0)" } ?? "")
+        let name = zipName(version, edition: edition), url = zipURL(version, edition: edition).absoluteString
         var assets: [[String: Any]] = []
         if zip {
-            assets.append(["name": "SELPHY-CP1500-Print-\(version)-macOS.zip", "size": 12,
-                           "browser_download_url": zipURL(version).absoluteString, "content_type": "application/zip"])
-            assets.append(["name": "SELPHY-CP1500-Print-\(version)-macOS.zip.sha256", "size": 102,
-                           "browser_download_url": zipURL(version).absoluteString + ".sha256"])
+            assets.append(["name": name, "size": 12,
+                           "browser_download_url": url, "content_type": "application/zip"])
+            assets.append(["name": name + ".sha256", "size": 102,
+                           "browser_download_url": url + ".sha256"])
         }
-        return ["tag_name": "v\(version)", "name": "v\(version)", "body": body, "draft": draft, "prerelease": prerelease,
-                "html_url": "https://github.com/mik12358/selphyC1500print/releases/tag/v\(version)",
+        return ["tag_name": tag, "name": tag, "body": body, "draft": draft, "prerelease": prerelease,
+                "html_url": "https://github.com/mik12358/selphyC1500print/releases/tag/\(tag)",
                 "published_at": "2026-12-10T09:30:00Z", "assets": assets, "author": ["login": "someone"]]
     }
 
@@ -109,6 +116,44 @@ final class UpdateCheckTests: XCTestCase {
         XCTAssertEqual(offer.latestVersion.description, "1.0.10")
         XCTAssertNil(UpdateCheck.offer(releases: releases, current: try XCTUnwrap(AppVersion("1.0.10"))))
         XCTAssertNil(UpdateCheck.offer(releases: releases, current: try XCTUnwrap(AppVersion("2.0"))))
+    }
+
+    /// The two apps are published in one place: neither may ever offer the other's file.
+    func testEachEditionIsOfferedOnlyItsOwnReleases() async throws {
+        let older = AppEdition(info: ["SELPHYEdition": "macos14-26", "CFBundleName": "SELPHY CP1500 Print macOS 14-26",
+                                      "CFBundleIdentifier": "it.spinolo.selphycp1500print-macos14-26"])
+        XCTAssertEqual(older.tag, "macos14-26")
+        XCTAssertEqual(AppEdition(info: ["CFBundleName": "SELPHY CP1500 Print"]), .normal)
+        XCTAssertEqual(AppEdition.current, .normal, "the tests run as the normal app")
+        let releases = try UpdateCheck.releases(from: try ReleaseFixtures.json([
+            ReleaseFixtures.release("2.0.6", edition: "macos14-26", draft: true),
+            ReleaseFixtures.release("2.0.5", edition: "macos14-26", prerelease: true),
+            ReleaseFixtures.release("2.0.5"),
+            ReleaseFixtures.release("2.0.4", edition: "macos14-26", prerelease: true),
+            ReleaseFixtures.release("2.0.4"),
+            // Once it is no longer experimental: a full release, still not for the normal app.
+            ReleaseFixtures.release("3.0.0", edition: "macos14-26"),
+            ReleaseFixtures.release("4.0.0", edition: "something-else")
+        ]))
+        let current = try XCTUnwrap(AppVersion("2.0.3"))
+        let forNormal = try XCTUnwrap(UpdateCheck.offer(releases: releases, current: current, edition: .normal))
+        XCTAssertEqual(forNormal.releases.map(\.tagName), ["v2.0.5", "v2.0.4"])
+        XCTAssertEqual(forNormal.latest.appZip?.name, "SELPHY-CP1500-Print-2.0.5-macOS.zip")
+        let forOlder = try XCTUnwrap(UpdateCheck.offer(releases: releases, current: current, edition: older))
+        XCTAssertEqual(forOlder.releases.map(\.tagName), ["v3.0.0_macos14-26", "v2.0.5_macos14-26", "v2.0.4_macos14-26"])
+        XCTAssertEqual(forOlder.latestVersion.description, "3.0.0")
+        XCTAssertEqual(forOlder.latest.appZip?.name, "SELPHY-CP1500-Print-3.0.0-macos14-26.zip")
+        XCTAssertEqual(forOlder.latest.checksum?.name, "SELPHY-CP1500-Print-3.0.0-macos14-26.zip.sha256")
+        // The apps published up to 2.0.4 read the whole tag as a version and skip what they cannot read.
+        XCTAssertNil(AppVersion("v3.0.0_macos14-26"))
+
+        // The checker of the older edition: with only normal releases it has nothing to offer.
+        let (settings, cleanUp) = try makeSettings()
+        defer { cleanUp() }
+        let normalOnly = StubNetwork(answers: [UpdateCheck.releasesURL: try ReleaseFixtures.json([ReleaseFixtures.release("9.0.0")])])
+        let checker = UpdateChecker(settings: settings, currentVersion: "2.0.4", edition: older, network: normalOnly)
+        await checker.checkNow()
+        XCTAssertEqual(checker.status, .upToDate)
     }
 
     func testTheCheckIsDueOnceADay() {

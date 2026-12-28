@@ -613,7 +613,7 @@ enum ColorCorrectionService {
     }
 
     /// Name of the subfolder that holds the sessions in a folder chosen by the user.
-    static let temporarySubfolderName = "SELPHY CP1500 Print temporary"
+    static let temporarySubfolderName = "\(AppEdition.current.appName) temporary"
 
     /// Where the sessions live: a subfolder of the chosen folder, or of the system temporary folder.
     static func sessionRoot(in parent: URL?) -> URL {

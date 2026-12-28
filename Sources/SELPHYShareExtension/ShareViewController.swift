@@ -64,7 +64,9 @@ final class ShareViewController: NSViewController {
 
 /// Reads one shared item into a file of the extension's own.
 enum SharedPhotoLoader {
-    static let appIdentifier = "it.spinolo.selphycp1500print"
+    /// The app this extension belongs to: its own identifier without ".share" (each edition has its own).
+    static let appIdentifier = Bundle.main.bundleIdentifier.flatMap { $0.hasSuffix(".share") ? String($0.dropLast(6)) : nil }
+        ?? "it.spinolo.selphycp1500print"
 
     @MainActor
     static func copy(_ provider: NSItemProvider, into folder: URL) async throws -> URL {

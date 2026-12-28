@@ -3,14 +3,28 @@
 Versioning: `0.0.x` pre-releases while verification is incomplete; `1.0.0` only once the
 checklist in `Documentation/RELEASE.md` is fully ticked.
 
-## [Unreleased]
+## [2.0.4 for macOS 14-26] - 2026-12-28
 
-Experimental branch, not released.
+Experimental: SELPHY CP1500 Print for Macs that do not have macOS 27. If your Mac has macOS 27, use the normal 2.0.4.
 
-### Changed
-- **Opens on macOS 14 (Sonoma) or later** instead of macOS 27, on Apple silicon. What the app does is unchanged. The
-  tests run on macOS 27; on macOS 15 it is only checked that the app opens; on macOS 14 nothing has been tried yet,
-  printing included.
+### Before you use it
+- **Printing has only been checked on macOS 27.** Paper choice and borderless printing depend on macOS and may behave
+  differently on an older one: print one sheet first and look at its size and borders.
+- **It has never been opened on macOS 14 (Sonoma).** On macOS 15 and 26 only the opening of the app was tried, by an
+  automatic check, not printing.
+- It needs a Mac with **Apple silicon** and macOS 14 or later.
+- Please say how it goes, also when all is well, in the
+  [issues](https://github.com/mik12358/selphyC1500print/issues): your macOS version, the paper, and what came out.
+
+### What it is
+- **The same app as 2.0.4**, with the same functions, made from the same code.
+- **A separate app**, *SELPHY CP1500 Print macOS 14-26*: it can stay beside the normal one, with its own settings, print
+  history and server passwords. Nothing is carried over from the normal app.
+- **Its own updates**: it offers only new versions made for macOS 14 to 26, and the normal app never offers this one.
+
+### First opening
+The app is not notarised by Apple. On macOS 14, right-click it and choose *Open*. On macOS 15 and 26, try to open it
+once, then go to *System Settings > Privacy & Security* and choose *Open Anyway*.
 
 ## [2.0.4] - 2026-12-27
 

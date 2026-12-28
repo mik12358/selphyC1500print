@@ -213,7 +213,7 @@ struct ContentView: View {
         // squeezed under its content.
         .frame(minWidth: 980, minHeight: 600)
         .themed(settings.theme)
-        .navigationTitle("SELPHY CP1500 Print")
+        .navigationTitle(AppEdition.current.appName)
         .navigationSubtitle(currentPhoto?.lastPathComponent ?? "")
         .toolbar { mainToolbar }
         .alert(tr("The corrected copies could not be generated"), isPresented: Binding(

@@ -23,8 +23,8 @@ final class KeychainSecrets: PhotoServerSecrets, Sendable {
     init(_ service: PhotoService) {
         name = service.name
         switch service {
-        case .photoPrism: (self.service, account) = ("it.spinolo.selphycp1500print.photoprism", "app password")
-        case .immich: (self.service, account) = ("it.spinolo.selphycp1500print.immich", "API key")
+        case .photoPrism: (self.service, account) = ("\(AppEdition.current.identifier).photoprism", "app password")
+        case .immich: (self.service, account) = ("\(AppEdition.current.identifier).immich", "API key")
         }
     }
 
@@ -46,7 +46,7 @@ final class KeychainSecrets: PhotoServerSecrets, Sendable {
         guard let password, !password.isEmpty else { return }
         var item = query
         item[kSecValueData] = Data(password.utf8)
-        item[kSecAttrLabel] = "SELPHY CP1500 Print – \(name)"
+        item[kSecAttrLabel] = "\(AppEdition.current.appName) – \(name)"
         let status = SecItemAdd(item as CFDictionary, nil)
         guard status == errSecSuccess else {
             throw NSError(domain: NSOSStatusErrorDomain, code: Int(status),

@@ -1,13 +1,28 @@
 #!/bin/bash
-# Builds "SELPHY CP1500 Print.app" from the SwiftPM executable.
+# Builds "SELPHY CP1500 Print.app" from the SwiftPM executable, or the separate app for macOS 14 to 26.
 # Usage: scripts/make-app.sh [output-dir]      (default: build-app)
 # Env:   SIGN_IDENTITY  codesign identity; "-" (default) = ad-hoc signature.
+#        EDITION        empty (default) = the normal app; macos14-26 = the app for an older macOS, with
+#                       a name, an identifier and updates of its own (Sources/.../AppEdition.swift).
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
 out="${1:-$root/build-app}"
 identity="${SIGN_IDENTITY:--}"
-app="$out/SELPHY CP1500 Print.app"
+edition="${EDITION:-}"
+case "$edition" in
+  "") name="SELPHY CP1500 Print" ;;
+  macos14-26) name="SELPHY CP1500 Print macOS 14-26"; identifier="it.spinolo.selphycp1500print-macos14-26"; minimum="14.0" ;;
+  *) echo "unknown edition: $edition" >&2; exit 1 ;;
+esac
+app="$out/$name.app"
+
+# Makes the property list of the app, or of its Share extension ("$2" = .share), the edition's own.
+edition_plist() {
+  [ -n "$edition" ] || return 0
+  /usr/libexec/PlistBuddy -c "Set :CFBundleIdentifier $identifier${2:-}" -c "Set :CFBundleName $name" \
+    -c "Set :CFBundleDisplayName $name" -c "Set :LSMinimumSystemVersion $minimum" "$1"
+}
 
 cd "$root"
 swift build -c release
@@ -20,6 +35,8 @@ rm -rf "$app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp "$bin" "$app/Contents/MacOS/SELPHYCP1500Print"
 cp Packaging/Info.plist "$app/Contents/Info.plist"
+edition_plist "$app/Contents/Info.plist"
+[ -z "$edition" ] || /usr/libexec/PlistBuddy -c "Add :SELPHYEdition string $edition" "$app/Contents/Info.plist"
 cp Packaging/AppIcon.icns "$app/Contents/Resources/AppIcon.icns"
 # About window credits, and the full licence text of the vendored LittleCMS (MIT: the notice must
 # accompany every copy).
@@ -40,6 +57,7 @@ appex="$app/Contents/PlugIns/SELPHYShare.appex"
 mkdir -p "$appex/Contents/MacOS"
 cp "$bindir/SELPHYShareExtension" "$appex/Contents/MacOS/SELPHYShareExtension"
 cp Packaging/ShareExtension/Info.plist "$appex/Contents/Info.plist"
+edition_plist "$appex/Contents/Info.plist" .share
 version=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$app/Contents/Info.plist")
 /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $version" "$appex/Contents/Info.plist"
 plutil -lint "$appex/Contents/Info.plist"

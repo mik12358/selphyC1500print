@@ -8,8 +8,8 @@ concurrency:
   # for the one before it, it does not stop it).
   group: >-
     selphy-cp1500-ci-${{ github.ref }}-${{ github.event_name }}${{
-    github.event_name == 'workflow_dispatch' && inputs.release && format('-release-{0}', github.run_id) || '' }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' && !(github.event_name == 'workflow_dispatch' && inputs.release) }}
+    github.event_name == 'workflow_dispatch' && (inputs.release || inputs.release_macos14_26) && format('-release-{0}', github.run_id) || '' }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' && !(github.event_name == 'workflow_dispatch' && (inputs.release || inputs.release_macos14_26)) }}
 
 on:
   push:
@@ -22,6 +22,10 @@ on:
     inputs:
       release:
         description: 'Publish a GitHub release (tag v<version from Packaging/Info.plist>) from this commit'
+        type: boolean
+        default: false
+      release_macos14_26:
+        description: 'Publish the separate app for macOS 14 to 26 (experimental pre-release, tag v<version>_macos14-26) from this commit'
         type: boolean
         default: false
       readme_images:
@@ -63,6 +67,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE: ${{ inputs.release }}
+          RELEASE_OLDER: ${{ inputs.release_macos14_26 }}
           BEFORE: ${{ github.event.before }}
         run: |
           set -uo pipefail
@@ -80,6 +85,20 @@ jobs:
               app=$(gh api "repos/$repo/actions/runs/$id/artifacts" \
                       -q '[.artifacts[] | select(.name == "SELPHY-CP1500-Print-app" and .expired == false)] | length' || echo 0)
               if [ "$jobs" = 6 ] && [ "$app" = 1 ]; then reuse=$id; build=false; break; fi
+            done
+          fi
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch && "$RELEASE_OLDER" == true ]]; then
+            # The app for macOS 14 to 26 comes from any branch and from any run that checked this very
+            # commit, opening it on the older Macs included.
+            runs=$(gh api "repos/$repo/actions/workflows/macos-build.yml/runs?head_sha=$GITHUB_SHA&per_page=50" \
+                     -q '.workflow_runs[] | select(.conclusion == "success") | .id' || true)
+            for id in $runs; do
+              [ "$id" = "$GITHUB_RUN_ID" ] && continue
+              jobs=$(gh api "repos/$repo/actions/runs/$id/jobs" \
+                       -q '[.jobs[] | select(.name == "core-linux" or .name == "photoprism" or .name == "immich" or .name == "test" or .name == "windows" or .name == "package" or (.name | startswith("older-macos"))) | select(.conclusion == "success")] | length' || echo 0)
+              app=$(gh api "repos/$repo/actions/runs/$id/artifacts" \
+                      -q '[.artifacts[] | select(.name == "SELPHY-CP1500-Print-macos14-26-app" and .expired == false)] | length' || echo 0)
+              if [ "$jobs" = 8 ] && [ "$app" = 1 ]; then reuse=$id; build=false; break; fi
             done
           fi
           if [ -n "$reuse" ]; then
@@ -264,8 +283,11 @@ jobs:
         run: |
           newest=$(ls -d /Applications/Xcode_*.app 2>/dev/null | grep -v -i beta | sort -V | tail -1)
           if [ -n "$newest" ]; then sudo xcode-select -s "$newest/Contents/Developer"; fi
-      - name: Build the .app bundle (ad-hoc signed)
-        run: scripts/make-app.sh "$RUNNER_TEMP/app"
+      - name: Build the .app bundles (ad-hoc signed)
+        # The normal app and the separate one for macOS 14 to 26, from the same executables.
+        run: |
+          scripts/make-app.sh "$RUNNER_TEMP/app"
+          EDITION=macos14-26 scripts/make-app.sh "$RUNNER_TEMP/app"
       - name: Verify bundle, signature and entitlements
         run: |
           app="$RUNNER_TEMP/app/SELPHY CP1500 Print.app"
@@ -278,6 +300,14 @@ jobs:
           ditto -c -k --keepParent "$app" "$zip"
           (cd "$RUNNER_TEMP" && shasum -a 256 "$(basename "$zip")" > "$(basename "$zip").sha256")
           echo "ZIP_NAME=$(basename "$zip")" >> "$GITHUB_ENV"
+          older="$RUNNER_TEMP/app/SELPHY CP1500 Print macOS 14-26.app"
+          scripts/verify-app.sh "$older"
+          [ "$(/usr/libexec/PlistBuddy -c "Print :SELPHYEdition" "$older/Contents/Info.plist")" = macos14-26 ]
+          [ "$(/usr/libexec/PlistBuddy -c "Print :LSMinimumSystemVersion" "$older/Contents/Info.plist")" = 14.0 ]
+          zip="$RUNNER_TEMP/SELPHY-CP1500-Print-$version-macos14-26.zip"
+          ditto -c -k --keepParent "$older" "$zip"
+          (cd "$RUNNER_TEMP" && shasum -a 256 "$(basename "$zip")" > "$(basename "$zip").sha256")
+          echo "OLDER_ZIP_NAME=$(basename "$zip")" >> "$GITHUB_ENV"
       - name: Upload app bundle
         uses: actions/upload-artifact@v7
         with:
@@ -285,6 +315,13 @@ jobs:
           path: |
             ${{ runner.temp }}/${{ env.ZIP_NAME }}
             ${{ runner.temp }}/${{ env.ZIP_NAME }}.sha256
+      - name: Upload the app for macOS 14 to 26
+        uses: actions/upload-artifact@v7
+        with:
+          name: SELPHY-CP1500-Print-macos14-26-app
+          path: |
+            ${{ runner.temp }}/${{ env.OLDER_ZIP_NAME }}
+            ${{ runner.temp }}/${{ env.OLDER_ZIP_NAME }}.sha256
 
   windows:
     # The tests that open windows, one after another (they drive the real windows through the
@@ -378,11 +415,15 @@ jobs:
 
 
   older-macos:
-    # Experimental branch: the app built above, opened on the oldest macOS GitHub offers (its minimum,
-    # macOS 14, is no longer there). It must stay open and show its window; nothing is printed.
+    # The app for macOS 14 to 26 built above, opened on the older macOS versions GitHub offers (its
+    # minimum, macOS 14, is no longer there). It must stay open and show its window; nothing is printed.
     needs: [plan, package, windows]
     if: ${{ !cancelled() && needs.package.result == 'success' }}
-    runs-on: macos-15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-26]
+    runs-on: ${{ matrix.os }}
     permissions:
       # contents: write only for the picture of the window (branch ui-snapshots-review).
       contents: write
@@ -390,14 +431,14 @@ jobs:
       - name: Download the app
         uses: actions/download-artifact@v8
         with:
-          name: SELPHY-CP1500-Print-app
+          name: SELPHY-CP1500-Print-macos14-26-app
           path: ${{ runner.temp }}/app
       - name: Open the app and look for its window
         run: |
           cd "$RUNNER_TEMP/app"
-          ditto -x -k ./*-macOS.zip .
+          ditto -x -k ./*-macos14-26.zip .
           sw_vers
-          open "SELPHY CP1500 Print.app"
+          open "SELPHY CP1500 Print macOS 14-26.app"
           sleep 25
           screencapture -x "$RUNNER_TEMP/older-macos.png" || true
           cat > "$RUNNER_TEMP/windows.swift" <<'SWIFT'
@@ -421,11 +462,16 @@ jobs:
           [ -s "$RUNNER_TEMP/older-macos.png" ] || exit 0
           git clone -q --depth 1 -b ui-snapshots-review "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "$RUNNER_TEMP/review"
           cd "$RUNNER_TEMP/review"
-          cp "$RUNNER_TEMP/older-macos.png" .
+          cp "$RUNNER_TEMP/older-macos.png" "older-${{ matrix.os }}.png"
           git add -A
           git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
-            commit -q -m "The app on macOS 15, from ${GITHUB_SHA::7}"
-          git push -q origin HEAD:ui-snapshots-review
+            commit -q -m "The app on ${{ matrix.os }}, from ${GITHUB_SHA::7}"
+          # The other Mac of this job may have published its picture in the meantime.
+          git push -q origin HEAD:ui-snapshots-review || {
+            git fetch -q --unshallow origin ui-snapshots-review || git fetch -q origin ui-snapshots-review
+            git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" rebase -q origin/ui-snapshots-review
+            git push -q origin HEAD:ui-snapshots-review
+          }
 
   large-images:
     # The very large image tests at full camera size (6000 x 4000, 24 MP): before every release,
@@ -434,7 +480,7 @@ jobs:
     if: >-
       needs.plan.result == 'success' &&
       (startsWith(github.ref, 'refs/tags/v') ||
-       (github.event_name == 'workflow_dispatch' && inputs.release) ||
+       (github.event_name == 'workflow_dispatch' && (inputs.release || inputs.release_macos14_26)) ||
        (github.ref == 'refs/heads/main' && needs.plan.outputs.build == 'true'))
     runs-on: xcode-27
     permissions:
@@ -531,4 +577,54 @@ jobs:
           # So is a release from a branch other than main.
           prerelease: ${{ startsWith(env.VERSION, '0.') || github.ref != 'refs/heads/main' }}
           make_latest: ${{ github.ref == 'refs/heads/main' && !startsWith(env.VERSION, '0.') }}
+          files: dist/*
+
+  release-macos14-26:
+    # Publishes the separate app for macOS 14 to 26 as an experimental pre-release, never the latest
+    # release. Its tag, v<version>_macos14-26, is one the normal app does not read as a version
+    # (UpdateCheck.swift), so no normal app ever offers this file. Only an app opened on the older
+    # Macs in this run, or in the run that already verified this commit, is published.
+    if: >-
+      always() && needs.plan.result == 'success' && needs['large-images'].result == 'success' &&
+      github.event_name == 'workflow_dispatch' && inputs.release_macos14_26 &&
+      (needs.plan.outputs.reuse_run != '' ||
+       (needs.core-linux.result == 'success' && needs.photoprism.result == 'success' && needs.immich.result == 'success' &&
+        needs.test.result == 'success' && needs.windows.result == 'success' &&
+        needs.package.result == 'success' && needs.older-macos.result == 'success'))
+    needs: [plan, core-linux, photoprism, immich, test, windows, package, older-macos, large-images]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+      - name: Download the verified app
+        uses: actions/download-artifact@v8
+        with:
+          name: SELPHY-CP1500-Print-macos14-26-app
+          path: dist
+          run-id: ${{ needs.plan.outputs.reuse_run || github.run_id }}
+          github-token: ${{ github.token }}
+      - name: Release notes from the changelog, and the app's name and checksum
+        run: |
+          version=$(grep -o 'CFBundleShortVersionString</key><string>[^<]*' Packaging/Info.plist | sed 's/.*<string>//')
+          [ -n "$version" ] || { echo "::error::version not found in Info.plist"; exit 1; }
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+          awk -v v="$version for macOS 14-26" '$0 ~ "^## \\[" v "\\]" {on=1; next} /^## \[/ {on=0} on' CHANGELOG.md > notes.md
+          [ -s notes.md ] || { echo "::error::no changelog entry for $version for macOS 14-26"; exit 1; }
+          cd dist
+          zip="SELPHY-CP1500-Print-$version-macos14-26.zip"
+          [ -f "$zip" ] && [ -f "$zip.sha256" ] || { echo "::error::$zip or its checksum not found: $(ls)"; exit 1; }
+          [ "$(ls | wc -l)" -eq 2 ] || { echo "::error::unexpected files: $(ls)"; exit 1; }
+          sha256sum -c "$zip.sha256"
+      - name: Create the GitHub pre-release
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: v${{ env.VERSION }}_macos14-26
+          target_commitish: ${{ github.sha }}
+          name: v${{ env.VERSION }} for macOS 14-26 (experimental)
+          body_path: notes.md
+          prerelease: true
+          make_latest: false
           files: dist/*

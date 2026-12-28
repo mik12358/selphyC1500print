@@ -39,20 +39,28 @@ plutil -lint "$plist"
 [ "$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$plist")" = \
   "$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$app/Contents/Info.plist")" ] \
   || { echo "::error::Share extension: version differs from the app's"; exit 1; }
+# Only one app may use each identifier: the edition for an older macOS has its own, and the extension follows.
+identifier=$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$app/Contents/Info.plist")
+edition=$(/usr/libexec/PlistBuddy -c "Print :SELPHYEdition" "$app/Contents/Info.plist" 2>/dev/null || true)
+[ "$identifier" = "it.spinolo.selphycp1500print${edition:+-$edition}" ] \
+  || { echo "::error::identifier $identifier does not fit the edition '$edition'"; exit 1; }
+[ "$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$plist")" = "$identifier.share" ] \
+  || { echo "::error::Share extension: its identifier does not start with the app's"; exit 1; }
 exe="$appex/Contents/MacOS/$(/usr/libexec/PlistBuddy -c "Print :CFBundleExecutable" "$plist")"
 [ -x "$exe" ] || { echo "::error::Share extension: executable missing"; exit 1; }
 principal=$(/usr/libexec/PlistBuddy -c "Print :NSExtension:NSExtensionPrincipalClass" "$plist")
 strings "$exe" | grep -q "$principal" || { echo "::error::Share extension: class $principal not in the executable"; exit 1; }
 nm -u "$exe" | grep -q "_NSExtensionMain" || { echo "::error::Share extension: does not start in NSExtensionMain"; exit 1; }
 codesign --verify --strict "$appex"
-# The oldest macOS: the same in the property lists and in the executables, which must not need a Swift
-# library that the app would have to carry (@rpath) or that only a later macOS has.
+# The oldest macOS: the executables must open on the one the property lists ask for (the normal app asks
+# for a later one than they need), and must not need a Swift library that the app would have to carry
+# (@rpath) or that only a later macOS has.
 for part in "$app:SELPHYCP1500Print" "$appex:$(basename "$exe")"; do
   bundle="${part%%:*}"; binary="$bundle/Contents/MacOS/${part##*:}"
   minimum=$(/usr/libexec/PlistBuddy -c "Print :LSMinimumSystemVersion" "$bundle/Contents/Info.plist")
   built=$(vtool -show-build "$binary" | awk '$1 == "minos" { print $2; exit }')
   echo "$(basename "$binary"): macOS $minimum in Info.plist, $built in the executable"
-  [ "$minimum" = "$built" ] || { echo "::error::$(basename "$binary"): minimum macOS $minimum in Info.plist, $built in the executable"; exit 1; }
+  [ "$(printf '%s\n' "$built" "$minimum" | sort -V | tail -1)" = "$minimum" ] || { echo "::error::$(basename "$binary"): minimum macOS $minimum in Info.plist, $built in the executable"; exit 1; }
   libraries=$(otool -L "$binary")
   echo "$libraries"
   if grep -E "@rpath|libswiftSynchronization" <<< "$libraries" | grep -qv "weak"; then
