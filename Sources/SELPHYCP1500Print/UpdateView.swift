@@ -201,7 +201,7 @@ struct AutomaticUpdateCheck: ViewModifier {
 
     func body(content: Content) -> some View {
         content.task {
-            if UpdateCheck.isAvailable, await updates.checkIfDue() { openWindow(id: UpdateView.windowID) }
+            if await updates.checkIfDue() { openWindow(id: UpdateView.windowID) }
         }
     }
 }
@@ -213,11 +213,9 @@ struct UpdateCommands: Commands {
 
     var body: some Commands {
         CommandGroup(after: .appInfo) {
-            if UpdateCheck.isAvailable {
-                Button(tr("Check for Updates…")) {
-                    openWindow(id: UpdateView.windowID)
-                    Task { await updates.checkNow() }
-                }
+            Button(tr("Check for Updates…")) {
+                openWindow(id: UpdateView.windowID)
+                Task { await updates.checkNow() }
             }
         }
     }

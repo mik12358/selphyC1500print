@@ -682,10 +682,10 @@ final class InterfaceTests: XCTestCase {
         general.press(tr("Reopen the photos of the last session"))
         XCTAssertFalse(settings.reopenWork, general.dump())
 
-        // The update check is off in the version for macOS 14, and its settings are not shown.
-        XCTAssertFalse(UpdateCheck.isAvailable)
-        XCTAssertFalse(general.shows(tr("Check for updates automatically (once a day)")), general.dump())
-        XCTAssertTrue(settings.checkForUpdates, "what the user chose for the normal app stays")
+        XCTAssertTrue(settings.checkForUpdates, "the update check is on by default")
+        general.press(tr("Check for updates automatically (once a day)"))
+        XCTAssertFalse(settings.checkForUpdates, general.dump())
+        XCTAssertTrue(general.shows(tr("Not checked yet")), general.dump())
 
         XCTAssertEqual(settings.theme, .neutralGrey, "the default")
         general.choose(AppTheme.dark.title)

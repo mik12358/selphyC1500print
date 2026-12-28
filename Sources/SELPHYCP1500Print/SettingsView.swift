@@ -316,27 +316,25 @@ struct SettingsView: View {
                         ))
                     }
 
-                    if UpdateCheck.isAvailable {
-                        Section(tr("Updates")) {
-                            Toggle(tr("Check for updates automatically (once a day)"), isOn: Bindable(settings).checkForUpdates)
-                            HStack(alignment: .firstTextBaseline) {
-                                Text(settings.lastUpdateCheck.map { trf("Last check: %@", $0.formatted(date: .abbreviated, time: .shortened)) }
-                                     ?? tr("Not checked yet"))
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                                Spacer()
-                                if let updates {
-                                    Button(tr("Check Now")) {
-                                        openWindow(id: UpdateView.windowID)
-                                        Task { await updates.checkNow() }
-                                    }
-                                }
-                            }
-                            Text(tr("The app asks GitHub for the list of releases; nothing about you or your photos is sent. A new version is never installed by itself."))
+                    Section(tr("Updates")) {
+                        Toggle(tr("Check for updates automatically (once a day)"), isOn: Bindable(settings).checkForUpdates)
+                        HStack(alignment: .firstTextBaseline) {
+                            Text(settings.lastUpdateCheck.map { trf("Last check: %@", $0.formatted(date: .abbreviated, time: .shortened)) }
+                                 ?? tr("Not checked yet"))
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
-                                .fixedSize(horizontal: false, vertical: true)
+                            Spacer()
+                            if let updates {
+                                Button(tr("Check Now")) {
+                                    openWindow(id: UpdateView.windowID)
+                                    Task { await updates.checkNow() }
+                                }
+                            }
                         }
+                        Text(tr("The app asks GitHub for the list of releases; nothing about you or your photos is sent. A new version is never installed by itself."))
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
                 }
 
