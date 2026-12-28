@@ -210,7 +210,7 @@ enum PrintMonitor {
                     if await witness.answers() {
                         presence.evidence.note(answered: true)
                         unlisted += 1
-                        if unlisted > 2 { break }
+                        if unlisted > 3 { break }
                     } else {
                         presence.evidence.note(answered: false)
                         if now.duration(to: .now) >= patience {
@@ -223,7 +223,7 @@ enum PrintMonitor {
                             if progress != last { update(progress); last = progress }
                         }
                     }
-                    try? await Task.sleep(for: min(interval, .seconds(2)))
+                    try? await Task.sleep(for: .seconds(2))
                     ending = await ask()
                 }
                 if Task.isCancelled { return .unknown }
