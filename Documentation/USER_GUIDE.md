@@ -24,6 +24,11 @@ ordinary sRGB-tagged files that you print as usual.
 Requirements: macOS 27.0 or later. The printer is added in System Settings > Printers & Scanners;
 it prints through AirPrint (USB or Wi-Fi), without a Canon driver.
 
+For macOS 14, 15 or 26 (Apple silicon) there is a separate, **experimental** app,
+[SELPHY CP1500 Print macOS 14-26](https://github.com/mik12358/selphyC1500print/releases/tag/v2.0.4_macos14-26),
+with its own settings, print history and updates. Printing has only been checked on macOS 27, and that app has never been
+opened on macOS 14: print one sheet first and look at its size and borders.
+
 ## 2. The main window
 
 Until there is something to preview, the window shows the three steps of the work — choose the

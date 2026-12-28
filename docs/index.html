@@ -105,6 +105,8 @@ nav .links a:hover { color: var(--text); text-decoration: none; }
 .hero .lead { max-width: 720px; margin: 22px auto 0; }
 .hero .actions { display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; margin-top: 34px; }
 .hero .facts { margin-top: 16px; font-size: 14px; color: var(--muted); }
+.hero .facts.older { margin-top: 6px; }
+.hero .facts.older a { text-decoration: underline; }
 
 /* Before / after */
 .compare-box { margin: 56px auto 0; max-width: 1080px; }
@@ -312,6 +314,7 @@ footer a { color: var(--text); }
       <a class="button ghost" href="#how">How it works</a>
     </div>
     <p class="facts"><span class="version">Free</span> · macOS 27 or later · English, Italiano, Deutsch, Français, Español</p>
+    <p class="facts older">On macOS 14, 15 or 26? <a class="older-link" href="https://github.com/mik12358/selphyC1500print/releases/tag/v2.0.4_macos14-26">Try the experimental version</a> · Apple silicon, printing not checked there yet</p>
 
     <div class="compare-box">
       <div class="compare" id="compare">
@@ -590,6 +593,7 @@ footer a { color: var(--text); }
       <li><h3>Add your photos</h3><p>Drag them in, send them from Photos or the iPhone, or pick them from PhotoPrism or Immich. Check the preview, then <strong>Print…</strong></p></li>
     </ol>
     <p class="tip"><strong>One setting on the printer:</strong> switch <strong>Image Optimize</strong> off (Setup &gt; Print settings), or it would correct the colours a second time. It returns to on when the printer switches off.</p>
+    <p class="tip"><strong>No macOS 27?</strong> A separate, <strong>experimental</strong> app does the same on Macs with Apple silicon and macOS 14, 15 or 26: <a class="older-link" href="https://github.com/mik12358/selphyC1500print/releases/tag/v2.0.4_macos14-26">SELPHY CP1500 Print macOS 14-26</a>. Printing has only been checked on macOS 27, and the app has never been opened on macOS 14: print one sheet first, and <a href="https://github.com/mik12358/selphyC1500print/issues">say how it goes</a>.</p>
     <p class="center muted" style="margin-top: 30px;">Everything step by step in the <a href="https://github.com/mik12358/selphyC1500print/blob/main/Documentation/USER_GUIDE.md">user guide</a>.</p>
   </div>
 </section>
@@ -670,6 +674,17 @@ footer a { color: var(--text); }
       var url = zip && zip.browser_download_url;
       if (url && url.indexOf("https://github.com/mik12358/selphyC1500print/releases/download/") === 0) {
         document.querySelectorAll(".download-link").forEach(function (a) { a.href = url; });
+      }
+    })
+    .catch(function () {});
+
+  // The app for macOS 14 to 26: the page of its newest release, which says what has been checked
+  fetch("https://api.github.com/repos/mik12358/selphyC1500print/releases?per_page=30")
+    .then(function (r) { return r.ok ? r.json() : null; })
+    .then(function (releases) {
+      var newest = (releases || []).filter(function (r) { return !r.draft && /^v[0-9.]+_macos14-26$/.test(r.tag_name); })[0];
+      if (newest && newest.html_url.indexOf("https://github.com/mik12358/selphyC1500print/releases/tag/") === 0) {
+        document.querySelectorAll(".older-link").forEach(function (a) { a.href = newest.html_url; });
       }
     })
     .catch(function () {});

@@ -9,7 +9,7 @@ processing, shows you on screen what the print will look like, and prepares each
 printer's native 300 dpi, borderless or with a white border. **Your photo is resized only once, by the
 app, to the printer's own dots.**
 
-[**Download the latest version**](https://github.com/mik12358/selphyC1500print/releases) ·
+[**Download the latest version**](https://github.com/mik12358/selphyC1500print/releases/latest) ·
 [Website](https://mik12358.github.io/selphyC1500print/) ·
 [User guide](Documentation/USER_GUIDE.md)
 
@@ -97,9 +97,11 @@ stand-in servers whose photos are parts of the same pictures; the frames are dra
 ## Get started
 
 1. **Download** `SELPHY-CP1500-Print-<version>-macOS.zip` from
-   [Releases](https://github.com/mik12358/selphyC1500print/releases) and unzip it. The app needs
+   [the latest release](https://github.com/mik12358/selphyC1500print/releases/latest) and unzip it. The app needs
    **macOS 27** or later. It is free, signed ad hoc and not notarised, so the first time
-   right-click it and choose **Open**.
+   right-click it and choose **Open**. For macOS 14, 15 or 26 on Apple silicon there is a separate
+   [experimental app](https://github.com/mik12358/selphyC1500print/releases/tag/v2.0.4_macos14-26):
+   printing has only been checked on macOS 27, and it has never been opened on macOS 14.
 2. **Add the printer** in System Settings > Printers & Scanners. It prints through AirPrint over
    USB or Wi-Fi, with no Canon driver. On the printer, switch **Image Optimize** off
    (Setup > Print settings): it would correct the colours a second time.

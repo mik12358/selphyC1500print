@@ -36,6 +36,11 @@ history: `CHANGELOG.md`; versions and releases: `Documentation/RELEASE.md`.
 4. Since 1.0.0 (2026-12-08) releases are full releases; still ad-hoc signed and not notarised,
    until the owner decides otherwise.
 
+5. The separate, experimental app for macOS 14 to 26 (same code, `EDITION=macos14-26`): a
+   `## [x.y.z for macOS 14-26]` section in the CHANGELOG, then the same command with
+   `-f release_macos14_26=true` in place of `release=true`. Always a pre-release, tag
+   `vx.y.z_macos14-26`, never the latest: see `Documentation/RELEASE.md`.
+
 ## Conventions
 - **Interface in English; Italian, German, French and Spanish selectable.** Every user-facing string
   goes through `tr(...)` / `trf(...)` / `trn(...)` and needs its entry in every table
@@ -66,4 +71,4 @@ history: `CHANGELOG.md`; versions and releases: `Documentation/RELEASE.md`.
 - A refused network, permission or folder access is an answer, not an obstacle to get around.
 
 ## Open items (see the ROADMAP)
-- 1.0.0 released (2026-12-08) after the physical checks; 1.3.0 and 1.3.1 released (2026-12-19), 1.3.2 (2026-12-20, borderless Postcard really selected), 1.3.3 (2026-12-22, sturdier launch), 1.4.0 (2026-12-22, list reopened, frame colours, *Use PhotoPrism*, three languages), 2.0.0 (2026-12-24, borderless enlargement made up for, Postcard with a border, Immich experimental), 2.0.1 (2026-12-25, fixes only), 2.0.2 (2026-12-25, borderless sheets at the printer's own 1248 x 1872 dots), 2.0.3 (2026-12-25, workflow fixes, texts revised), 2.0.4 (2026-12-27, only the SELPHY's own papers, issue #3). Both papers verified on real prints (2026-12-27). Next: the items under *Next* in the ROADMAP, an Immich user's confirmation, Card and L papers (see the ROADMAP). AI enlargement is dropped for good (2026-12-23).
+- 1.0.0 released (2026-12-08) after the physical checks; 1.3.0 and 1.3.1 released (2026-12-19), 1.3.2 (2026-12-20, borderless Postcard really selected), 1.3.3 (2026-12-22, sturdier launch), 1.4.0 (2026-12-22, list reopened, frame colours, *Use PhotoPrism*, three languages), 2.0.0 (2026-12-24, borderless enlargement made up for, Postcard with a border, Immich experimental), 2.0.1 (2026-12-25, fixes only), 2.0.2 (2026-12-25, borderless sheets at the printer's own 1248 x 1872 dots), 2.0.3 (2026-12-25, workflow fixes, texts revised), 2.0.4 (2026-12-27, only the SELPHY's own papers, issue #3). 2.0.4 for macOS 14-26 (2026-12-28, separate experimental app; waiting for users' reports). Both papers verified on real prints (2026-12-27). Next: the items under *Next* in the ROADMAP, an Immich user's confirmation, Card and L papers (see the ROADMAP). AI enlargement is dropped for good (2026-12-23).
