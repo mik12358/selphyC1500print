@@ -202,6 +202,10 @@ enum PrintMonitor {
                 // The printer may list the job a moment later, or be out of reach just now: a good sheet must not pass
                 // for a lost one. One that never answers (USB, no permission) is not waited for.
                 var unlisted = 0
+                if ending == nil, !presence.evidence.hasAnswered, presence.evidence.misses == 0 {
+                    // Already over when it began to be followed, as at launch: whether the printer is there is not known yet.
+                    presence.evidence.note(answered: await witness.answers())
+                }
                 while ending == nil, presence.evidence.hasAnswered, !Task.isCancelled {
                     if await witness.answers() {
                         presence.evidence.note(answered: true)
