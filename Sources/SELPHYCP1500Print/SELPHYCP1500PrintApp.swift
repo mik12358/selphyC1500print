@@ -137,6 +137,8 @@ struct SELPHYCP1500PrintApp: App {
         }
         .windowResizability(.contentSize)
         .defaultPosition(.center)
+        // No entry in the Window menu while the update check is off (UpdateCheck.isAvailable).
+        .commandsRemoved()
         Settings {
             SettingsView()
                 .environment(settings)

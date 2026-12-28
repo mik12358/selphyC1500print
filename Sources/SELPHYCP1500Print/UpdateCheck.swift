@@ -96,6 +96,11 @@ struct UpdateOffer: Sendable, Equatable {
 
 /// The pure parts of the update check: which releases count, when to ask, the checksum.
 enum UpdateCheck {
+    /// Off in the experimental version for macOS 14: the published releases need macOS 27. Nothing asks
+    /// GitHub, and the menu entry and the settings are not shown (what the user chose for the normal
+    /// app, which keeps its settings in the same place, is not touched).
+    static let isAvailable = false
+
     /// The project's published releases (the release workflow publishes only from `main`).
     static let releasesURL = URL(string: "https://api.github.com/repos/mik12358/selphyC1500print/releases?per_page=30")!
     /// The automatic check asks at most once in this interval.

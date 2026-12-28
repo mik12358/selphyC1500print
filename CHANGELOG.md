@@ -11,6 +11,8 @@ Experimental branch, not released.
 - **Opens on macOS 14 (Sonoma) or later** instead of macOS 27, on Apple silicon. What the app does is unchanged. The
   tests run on macOS 27; on macOS 15 it is only checked that the app opens; on macOS 14 nothing has been tried yet,
   printing included.
+- **No check for updates** in this version: the published releases need macOS 27 and would not open on an older one.
+  The menu entry and the settings are gone, and GitHub is never asked.
 
 ## [2.0.4] - 2026-12-27
 
