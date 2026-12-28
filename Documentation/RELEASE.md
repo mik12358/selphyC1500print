@@ -44,7 +44,8 @@ every release's notes.
 ## The separate app for macOS 14 to 26 (experimental)
 The same code makes a second app, *SELPHY CP1500 Print macOS 14-26* (`EDITION=macos14-26 scripts/make-app.sh`), with a
 name, an identifier (`it.spinolo.selphycp1500print-macos14-26`), settings and updates of its own (`AppEdition.swift`).
-- Every run builds and verifies both apps, and opens this one on macOS 15 and 26 (job `older-macos`).
+- Every run builds and verifies both apps. A run started by hand also opens this one on macOS 15 and 26 (job
+  `older-macos`), and it is published only if that works; when GitHub has no such Mac free, run the failed jobs again.
 - To publish it: write a `## [x.y.z for macOS 14-26]` section in `CHANGELOG.md` (its release notes), then run the workflow
   with "release_macos14_26" ticked, on any branch. "release" publishes the normal app only: a version of both takes both.
 - It is always a pre-release, never the latest release. The tag is `vx.y.z_macos14-26` and the zip ends in `-macos14-26.zip`:

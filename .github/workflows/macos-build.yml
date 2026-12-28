@@ -89,16 +89,16 @@ jobs:
           fi
           if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch && "$RELEASE_OLDER" == true ]]; then
             # The app for macOS 14 to 26 comes from any branch and from any run that checked this very
-            # commit, opening it on the older Macs included.
+            # commit; this run then opens it on the older Macs before publishing it.
             runs=$(gh api "repos/$repo/actions/workflows/macos-build.yml/runs?head_sha=$GITHUB_SHA&per_page=50" \
                      -q '.workflow_runs[] | select(.conclusion == "success") | .id' || true)
             for id in $runs; do
               [ "$id" = "$GITHUB_RUN_ID" ] && continue
               jobs=$(gh api "repos/$repo/actions/runs/$id/jobs" \
-                       -q '[.jobs[] | select(.name == "core-linux" or .name == "photoprism" or .name == "immich" or .name == "test" or .name == "windows" or .name == "package" or (.name | startswith("older-macos"))) | select(.conclusion == "success")] | length' || echo 0)
+                       -q '[.jobs[] | select(.name == "core-linux" or .name == "photoprism" or .name == "immich" or .name == "test" or .name == "windows" or .name == "package") | select(.conclusion == "success")] | length' || echo 0)
               app=$(gh api "repos/$repo/actions/runs/$id/artifacts" \
                       -q '[.artifacts[] | select(.name == "SELPHY-CP1500-Print-macos14-26-app" and .expired == false)] | length' || echo 0)
-              if [ "$jobs" = 8 ] && [ "$app" = 1 ]; then reuse=$id; build=false; break; fi
+              if [ "$jobs" = 6 ] && [ "$app" = 1 ]; then reuse=$id; build=false; break; fi
             done
           fi
           if [ -n "$reuse" ]; then
@@ -417,8 +417,12 @@ jobs:
   older-macos:
     # The app for macOS 14 to 26 built above, opened on the older macOS versions GitHub offers (its
     # minimum, macOS 14, is no longer there). It must stay open and show its window; nothing is printed.
+    # Only in runs started by hand, always before that app is published: GitHub often has none of these
+    # Macs free, and a push must not wait for them.
     needs: [plan, package, windows]
-    if: ${{ !cancelled() && needs.package.result == 'success' }}
+    if: >-
+      ${{ !cancelled() && github.event_name == 'workflow_dispatch' && !inputs.release &&
+      (needs.package.result == 'success' || needs.plan.outputs.reuse_run != '') }}
     strategy:
       fail-fast: false
       matrix:
@@ -427,12 +431,15 @@ jobs:
     permissions:
       # contents: write only for the picture of the window (branch ui-snapshots-review).
       contents: write
+      actions: read
     steps:
       - name: Download the app
         uses: actions/download-artifact@v8
         with:
           name: SELPHY-CP1500-Print-macos14-26-app
           path: ${{ runner.temp }}/app
+          run-id: ${{ needs.plan.outputs.reuse_run || github.run_id }}
+          github-token: ${{ github.token }}
       - name: Open the app and look for its window
         run: |
           cd "$RUNNER_TEMP/app"
@@ -582,15 +589,15 @@ jobs:
   release-macos14-26:
     # Publishes the separate app for macOS 14 to 26 as an experimental pre-release, never the latest
     # release. Its tag, v<version>_macos14-26, is one the normal app does not read as a version
-    # (UpdateCheck.swift), so no normal app ever offers this file. Only an app opened on the older
-    # Macs in this run, or in the run that already verified this commit, is published.
+    # (UpdateCheck.swift), so no normal app ever offers this file. Only an app that this run has
+    # opened on the older Macs is published.
     if: >-
       always() && needs.plan.result == 'success' && needs['large-images'].result == 'success' &&
-      github.event_name == 'workflow_dispatch' && inputs.release_macos14_26 &&
+      github.event_name == 'workflow_dispatch' && inputs.release_macos14_26 && needs.older-macos.result == 'success' &&
       (needs.plan.outputs.reuse_run != '' ||
        (needs.core-linux.result == 'success' && needs.photoprism.result == 'success' && needs.immich.result == 'success' &&
         needs.test.result == 'success' && needs.windows.result == 'success' &&
-        needs.package.result == 'success' && needs.older-macos.result == 'success'))
+        needs.package.result == 'success'))
     needs: [plan, core-linux, photoprism, immich, test, windows, package, older-macos, large-images]
     runs-on: ubuntu-latest
     permissions:
