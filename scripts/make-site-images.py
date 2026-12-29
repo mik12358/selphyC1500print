@@ -90,6 +90,9 @@ def screenshots():
     for target, (folder, name) in SCREENSHOTS.items():
         base = ROOT / "Documentation" / "images" if folder == "doc" else SNAP
         shutil.copyfile(base / name, OUT / target)
+    # The box "On the printer" alone, cut out of the inspector.
+    inspector = Image.open(SNAP / "06e-printer-settings-on.png").convert("RGB")
+    inspector.crop((8, 362, 255, 502)).save(OUT / "on-the-printer.png", optimize=True)
 
 
 def icon():
