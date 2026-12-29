@@ -24,7 +24,7 @@ jobs:
           p="$(xcode-select -p)/Platforms/MacOSX.platform/Developer"
           export DYLD_FRAMEWORK_PATH="$p/Library/Frameworks:$p/Library/PrivateFrameworks" DYLD_LIBRARY_PATH="$p/usr/lib"
           x="$(xcrun --find xctest)"
-          for t in PrintRecordsTests/testThumbnailsAreCountedByTheirMemory ScanCheckTests/testTheSheetToCheckIsKeptAndAReprintIsComparedWithIt PrintServiceTests/testUnreadableFilesFailWithAMessage; do
+          for t in PrintRecordsTests ScanCheckTests PrintServiceTests; do
             echo "=== $t"
             xcrun lldb --batch -o "settings set target.env-vars DYLD_FRAMEWORK_PATH=$DYLD_FRAMEWORK_PATH DYLD_LIBRARY_PATH=$DYLD_LIBRARY_PATH SELPHY_TEST_PRINTER_PROFILE=$SELPHY_TEST_PRINTER_PROFILE" -o run -k "bt 45" -k "image lookup -v -a \$pc" -k "register read" -k quit -- "$x" -XCTest "SELPHYCP1500PrintTests.$t" "$RUNNER_TEMP/SELPHYCP1500PrintTests.xctest" 2>&1 | tail -110
           done
