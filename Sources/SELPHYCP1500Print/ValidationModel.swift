@@ -40,6 +40,10 @@ final class ValidationModel {
     /// Called for every validation sheet that came out, with its copies (the supplies count).
     @ObservationIgnored var sheetPrinted: ((Int) -> Void)?
 
+    /// Files are being written or scans measured, or sheets are printing: the sheets of the session and what they
+    /// hold cannot change now, or a code would no longer stand for the sheet that carries it.
+    var isOccupied: Bool { printingSheets || busy != nil }
+
     let settings: AppSettings
     private let storeURL: URL?
     @ObservationIgnored private var saveFailed = false
@@ -131,12 +135,15 @@ final class ValidationModel {
     }
 
     func reset() {
+        guard !isOccupied else { return }
         scannerProfileCheck = nil
         data = ValidationSessionData()
         data.visual = PhotoRole.allCases.map { VisualVerdict(photoRole: $0.rawValue) }
         useRememberedScannerProfile()
         report = ""
         models = [:]
+        alignmentImages = [:]
+        reprintSelection = []
         message = nil
         errorMessage = nil
         if !saveFailed { storageWarning = nil }
@@ -195,7 +202,24 @@ final class ValidationModel {
 
     // MARK: Photos and plan
 
+    /// With or without a scanner. The two ways print different sheets: a print order whose files are not written
+    /// yet is made again; files already written stay as they are, and the session goes on with them.
+    func setMode(_ mode: ValidationMode) {
+        guard !isOccupied, mode != data.mode else { return }
+        data.mode = mode
+        if data.exportedAt == nil { data.plan = [] }
+    }
+
+    /// The chart sheets of the session: those of the print order once its files are written, else those the way of
+    /// judging the prints asks for.
+    var chartVariants: [ChartVariant] {
+        let planned = Set(data.plan.compactMap(\.chartVariant))
+        if data.exportedAt != nil, !planned.isEmpty { return ChartVariant.allCases.filter(planned.contains) }
+        return data.mode == .scanner ? ChartVariant.allCases : [.v0, .v1]
+    }
+
     func setPhoto(_ url: URL?, for role: PhotoRole) {
+        guard !isOccupied else { return }
         data.photos.removeAll { $0.role == role }
         if let url, let bookmark = try? Bookmarks.make(url) {
             data.photos.append(PhotoSlot(role: role, name: url.lastPathComponent, bookmark: bookmark))
@@ -208,7 +232,7 @@ final class ValidationModel {
 
     /// Fills the five photographs with the test pictures that come with the app.
     func useBuiltInPhotos() {
-        guard BuiltInTestPhotos.available else { return }
+        guard BuiltInTestPhotos.available, !isOccupied else { return }
         data.photos = PhotoRole.allCases.map { role in
             PhotoSlot(role: role, name: BuiltInTestPhotos.fileName(for: role), bookmark: Data(), builtIn: true)
         }
@@ -219,6 +243,7 @@ final class ValidationModel {
     }
 
     func makePlan() {
+        guard !isOccupied else { return }
         let roles = PhotoRole.allCases.filter { role in data.photos.contains { $0.role == role } }
         data.plan = ValidationPlan.make(mode: data.mode, photos: roles)
         data.exportedAt = nil
@@ -229,6 +254,7 @@ final class ValidationModel {
 
     /// Writes the files to print, named by code, plus the print order and the key.
     func exportPrintSet(to folder: URL) async {
+        guard !isOccupied else { return }
         if data.plan.isEmpty { makePlan() }
         busy = tr("Preparing the files to print…")
         defer { busy = nil }
@@ -237,6 +263,7 @@ final class ValidationModel {
         do {
             let profileURL = try settings.resolveProfileURL()
             guard let profileURL else { throw ColorCorrectionService.CorrectionError.profileLoad(tr("Choose the printer ICC profile in Settings first.")) }
+            let digest = ContentDigest.of(try printerProfile())
             let plan = data.plan
             let photos = data.photos
             let target = try await Task.detached(priority: .userInitiated) {
@@ -245,6 +272,9 @@ final class ValidationModel {
             data.exportFolderName = target.path
             data.exportFolderBookmark = try? Bookmarks.make(folder)
             data.exportedAt = Date()
+            // The profile the sheets are made with, for the report.
+            data.printerProfileDigest = digest
+            data.printerProfileName = settings.activeProfileName
             // New files: none of them is printed yet.
             data.printed = [:]
             data.acceptedPaper = nil
@@ -269,17 +299,19 @@ final class ValidationModel {
         if url != nil, let bookmark = data.scannerProfileBookmark {
             settings.rememberScannerProfile(bookmark: bookmark, name: data.scannerProfileName)
         }
-        scannerProfileCheck = scannerICC().map(ScannerProfileCheck.inspect)
+        scannerProfileCheck = (try? scannerICC()).map(ScannerProfileCheck.inspect)
     }
 
-    /// The bytes of the session's scanner profile; their SHA-256 is kept for the report, so that
-    /// it names the very profile the measurements used.
-    private func scannerICC() -> Data? {
-        let icc = try? Bookmarks.withAccess(data.scannerProfileBookmark) { try Data(contentsOf: $0) }
-        if let icc {
-            let digest = ContentDigest.of(icc)
-            if data.scannerProfileDigest != digest { data.scannerProfileDigest = digest }
+    /// The bytes of the session's scanner profile, nil when none is chosen; their SHA-256 is kept for the
+    /// report, so that it names the very profile the measurements used. A profile chosen that can no longer be
+    /// read is an error: the one embedded in the scan would be used in its place, under its name.
+    private func scannerICC() throws -> Data? {
+        guard data.scannerProfileBookmark != nil || data.scannerProfileName != nil else { return nil }
+        guard let icc = try? Bookmarks.withAccess(data.scannerProfileBookmark, { try Data(contentsOf: $0) }) else {
+            throw ValidationProblem.scannerProfileUnreadable(data.scannerProfileName ?? "")
         }
+        let digest = ContentDigest.of(icc)
+        if data.scannerProfileDigest != digest { data.scannerProfileDigest = digest }
         return icc
     }
 
@@ -288,7 +320,7 @@ final class ValidationModel {
 
     /// Inspects the chosen scanner profile again (when the assistant opens).
     func inspectScannerProfile() async {
-        guard let icc = scannerICC() else { scannerProfileCheck = nil; return }
+        guard let icc = try? scannerICC() else { scannerProfileCheck = nil; return }
         scannerProfileCheck = await Task.detached(priority: .utility) { ScannerProfileCheck.inspect(icc) }.value
     }
 
@@ -306,19 +338,27 @@ final class ValidationModel {
     }
 
     func runScannerCheck(scan: ScanImage, slot: ColorCheckerSlot = .first) async {
-        guard data.corners(slot).count == 4 else { return }
+        guard data.corners(slot).count == 4, busy == nil else { return }
         busy = tr("Measuring the ColorChecker…")
         defer { busy = nil }
-        let corners = data.corners(slot).map { CGPoint(x: $0[0], y: $0[1]) }
+        let points = data.corners(slot), bookmark = data.checkerScanBookmark(slot), profile = data.scannerProfileBookmark
+        let corners = points.map { CGPoint(x: $0[0], y: $0[1]) }
         let reference = data.reference
-        let icc = scannerICC()
+        /// Another scan, point, reference or profile chosen in the meantime: this result belongs to none of them.
+        func isCurrent() -> Bool {
+            data.corners(slot) == points && data.checkerScanBookmark(slot) == bookmark && data.reference == reference
+                && data.scannerProfileBookmark == profile
+        }
         do {
+            let icc = try scannerICC()
             let result = try await Task.detached(priority: .userInitiated) {
                 try ScannerCheck.check(scan, corners: corners, reference: reference, scannerICC: icc)
             }.value
+            guard isCurrent() else { return }
             data.setCheck(result, slot)
             errorMessage = nil
         } catch {
+            guard isCurrent() else { return }
             errorMessage = error.localizedDescription
         }
     }
@@ -359,12 +399,23 @@ final class ValidationModel {
     }
 
     func analyseScans() async {
-        alignmentImages = [:]
+        guard busy == nil else { return }
         let items = data.plan.filter { $0.chartVariant != nil && data.scans[$0.code] != nil }
         guard !items.isEmpty else { return }
-        let icc = scannerICC()
+        let icc: Data?
+        do {
+            icc = try scannerICC()
+            errorMessage = nil
+        } catch {
+            errorMessage = error.localizedDescription
+            return
+        }
+        alignmentImages = [:]
+        let profile = data.scannerProfileBookmark
         for (index, item) in items.enumerated() {
             busy = trf("Analysing scan %d of %d…", index + 1, items.count)
+            // Another profile chosen in the meantime: what is left would be measured with the old one.
+            guard data.scannerProfileBookmark == profile else { break }
             guard var entry = data.scans[item.code], let variant = item.chartVariant else { continue }
             let bookmark = entry.bookmark
             let name = entry.name
@@ -383,6 +434,8 @@ final class ValidationModel {
                 entry.result = nil
                 entry.error = error.localizedDescription
             }
+            // Another scan chosen for this sheet while its old one was measured keeps its place.
+            guard data.scannerProfileBookmark == profile, data.scans[item.code]?.bookmark == bookmark else { continue }
             data.scans[item.code] = entry
         }
         busy = nil
@@ -391,7 +444,7 @@ final class ValidationModel {
 
     /// Draws the scan of a chart with the marks found and the sampled areas (Chart scans step).
     func showAlignment(_ code: String) async {
-        guard let entry = data.scans[code], let result = entry.result else { return }
+        guard busy == nil, let entry = data.scans[code], let result = entry.result else { return }
         busy = tr("Drawing the alignment…")
         let bookmark = entry.bookmark
         let made = await Task.detached(priority: .userInitiated) { () -> AlignmentImage? in
@@ -400,6 +453,8 @@ final class ValidationModel {
             }) ?? nil
         }.value
         busy = nil
+        // Another scan chosen in the meantime: this drawing is not its own.
+        guard data.scans[code]?.bookmark == bookmark, data.scans[code]?.result == result else { return }
         if let made {
             alignmentImages[code] = made.image
             errorMessage = nil
@@ -441,7 +496,7 @@ final class ValidationModel {
         let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "development build"
         return ValidationAIExport.markdown(session: data, models: modelPatches, findings: findings,
                                           context: .init(appVersion: version, date: Date(),
-                                                         printerProfileName: settings.activeProfileName, paper: paperForReport))
+                                                         printerProfileName: data.printerProfileName ?? settings.activeProfileName, paper: paperForReport))
     }
 
     /// Saves the file for an AI where the user chooses.
@@ -489,6 +544,21 @@ final class ValidationModel {
             NSWorkspace.shared.activateFileViewerSelecting([target.appendingPathComponent("REPORT.md")])
         } catch {
             errorMessage = error.localizedDescription
+        }
+    }
+}
+
+/// Why a step of the assistant cannot go on.
+enum ValidationProblem: LocalizedError, Equatable {
+    case scannerProfileUnreadable(String)
+    case photoMissing(String)
+
+    var errorDescription: String? {
+        switch self {
+        case .scannerProfileUnreadable(let name):
+            trf("The scanner profile “%@” can no longer be read, so nothing was measured: choose it again, or remove it to use the profile embedded in the scans.", name)
+        case .photoMissing(let name):
+            trf("The photograph “%@” can no longer be found, so the files were not written: choose it again, or leave it out.", name)
         }
     }
 }

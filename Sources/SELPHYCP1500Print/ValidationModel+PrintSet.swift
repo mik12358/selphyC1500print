@@ -10,6 +10,24 @@ extension ValidationModel {
         let stamp = ISO8601DateFormatter.string(from: Date(), timeZone: .current, formatOptions: [.withFullDate])
         let target = uniqueFolder(in: folder, name: "SELPHY validation \(stamp)")
         try fm.createDirectory(at: target, withIntermediateDirectories: true)
+        do {
+            try writeSheets(plan: plan, photos: photos, target: target, profileURL: profileURL)
+        } catch {
+            // Not a folder with some of the sheets, which would look ready to print.
+            try? fm.removeItem(at: target)
+            throw error
+        }
+        return target
+    }
+
+    nonisolated private static func writeSheets(plan: [PlanItem], photos: [PhotoSlot], target: URL, profileURL: URL) throws {
+        let fm = FileManager.default
+        /// The file of a photograph of the plan: a sheet that cannot be made is an error, or the printing would stop there.
+        func photo(_ role: PhotoRole) throws -> URL {
+            let slot = photos.first { $0.role == role }
+            guard let url = slot?.url else { throw ValidationProblem.photoMissing(slot?.name ?? role.title) }
+            return url
+        }
         let work = fm.temporaryDirectory.appendingPathComponent("selphy-validation-\(UUID().uuidString)", isDirectory: true)
         try fm.createDirectory(at: work, withIntermediateDirectories: true)
         defer { try? fm.removeItem(at: work) }
@@ -37,7 +55,7 @@ extension ValidationModel {
             case .chart(let variant):
                 source = chartFiles[variant.modelVariant]!
             case .photoPair(let role, let correctedFirst):
-                guard let slot = photos.first(where: { $0.role == role }), let url = slot.url else { continue }
+                let url = try photo(role)
                 let access = url.startAccessingSecurityScopedResource()
                 defer { if access { url.stopAccessingSecurityScopedResource() } }
                 let correctedCopy = try corrected(url, intent: .perceptual)
@@ -46,7 +64,7 @@ extension ValidationModel {
                                     correctedFirst: correctedFirst, to: sheet)
                 source = sheet
             case .photo(let role, let isCorrected):
-                guard let slot = photos.first(where: { $0.role == role }), let url = slot.url else { continue }
+                let url = try photo(role)
                 let access = url.startAccessingSecurityScopedResource()
                 defer { if access { url.stopAccessingSecurityScopedResource() } }
                 if isCorrected {
@@ -70,7 +88,6 @@ extension ValidationModel {
         try fm.createDirectory(at: keyFolder, withIntermediateDirectories: true)
         try ValidationPlan.keyCSV(plan).write(to: keyFolder.appendingPathComponent("run-plan.csv"), atomically: true, encoding: .utf8)
         try readme(plan: plan).write(to: target.appendingPathComponent("READ ME.txt"), atomically: true, encoding: .utf8)
-        return target
     }
 
     nonisolated static func readme(plan: [PlanItem]) -> String {

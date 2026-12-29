@@ -143,7 +143,7 @@ extension ValidationAssistantView {
                         Button(tr("Clear the points")) { model.data.setCorners([], slot) }
                             .disabled(corners.isEmpty)
                         Button(tr("Measure")) { Task { await model.runScannerCheck(scan: scan, slot: slot) } }
-                            .disabled(corners.count < 4)
+                            .disabled(corners.count < 4 || model.busy != nil)
                             .keyboardShortcut(.return, modifiers: [.command])
                     }
                 }
@@ -160,7 +160,7 @@ extension ValidationAssistantView {
             Text(String(format: "ΔE00 mean %.2f · median %.2f · 95th pct %.2f · max %.2f", check.summary.mean, check.summary.median,
                         check.summary.p95, check.summary.max))
                 .font(.body.monospacedDigit())
-            Text(trf("Profile used: %@. Reference: %@.", check.profileUsed, check.referenceTitle)).font(.caption).foregroundStyle(.secondary)
+            Text(trf("Profile used: %@. Reference: %@.", ScannerCheckResult.profileTitle(check.profileUsed), check.referenceTitle)).font(.caption).foregroundStyle(.secondary)
             if check.isTrustworthy {
                 Label(trf("Normal for a flatbed: differences between prints smaller than about %.1f ΔE00 will not be interpreted.", check.resolution),
                       systemImage: "checkmark.circle").foregroundStyle(.green)
@@ -169,7 +169,7 @@ extension ValidationAssistantView {
                       systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
             }
             if let other = check.alternativeProfile, let mean = check.alternativeMean {
-                note(trf("With the %@ instead, the mean would be %.2f ΔE00.", other, mean)
+                note(trf("With the %@ instead, the mean would be %.2f ΔE00.", ScannerCheckResult.profileTitle(other), mean)
                      + (mean + 2 < check.summary.mean ? " " + tr("That is much lower: the scan was probably already converted, so do not apply the scanner profile again.") : ""))
             }
             let worst = check.de00.enumerated().sorted { $0.element > $1.element }.prefix(3)

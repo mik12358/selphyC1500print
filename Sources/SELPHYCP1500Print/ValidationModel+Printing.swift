@@ -79,7 +79,7 @@ extension ValidationModel {
 
     /// Prints the selected sheets again (they are marked as not printed, then printed in code order).
     func printAgain(_ codes: Set<String>) {
-        guard !codes.isEmpty, !printingSheets else { return }
+        guard !codes.isEmpty, !isOccupied else { return }
         for code in codes { data.printed[code] = nil }
         if data.printed.isEmpty { data.acceptedPaper = nil }
         reprintSelection = []
@@ -87,7 +87,7 @@ extension ValidationModel {
     }
 
     func startPrintingSheets() {
-        guard !printingSheets else { return }
+        guard !isOccupied else { return }
         printTask = Task { await printSheets() }
     }
 

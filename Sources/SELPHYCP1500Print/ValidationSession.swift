@@ -257,7 +257,9 @@ struct ValidationSessionData: Codable, Equatable {
     var againCheck: ScannerCheckResult?
     var scans: [String: ScanEntry] = [:]
     var visual: [VisualVerdict] = []
+    /// The printer profile the files to print were made with: its SHA-256 and its name, for the report.
     var printerProfileDigest: Data?
+    var printerProfileName: String?
     /// The sheets printed from the assistant, by code.
     var printed: [String: PrintedSheet] = [:]
     /// A paper other than the borderless Postcard that the user chose to go on with: the sheets
@@ -288,14 +290,15 @@ struct ValidationSessionData: Codable, Equatable {
         colorCheckerScanName = try container.decodeIfPresent(String.self, forKey: .colorCheckerScanName)
         colorCheckerScanBookmark = try container.decodeIfPresent(Data.self, forKey: .colorCheckerScanBookmark)
         corners = try value(.corners, defaults.corners)
-        scannerCheck = try container.decodeIfPresent(ScannerCheckResult.self, forKey: .scannerCheck)?.inReferenceOrder
+        scannerCheck = try container.decodeIfPresent(ScannerCheckResult.self, forKey: .scannerCheck)?.inReferenceOrder.withProfileKeys
         againScanName = try container.decodeIfPresent(String.self, forKey: .againScanName)
         againScanBookmark = try container.decodeIfPresent(Data.self, forKey: .againScanBookmark)
         againCorners = try value(.againCorners, defaults.againCorners)
-        againCheck = try container.decodeIfPresent(ScannerCheckResult.self, forKey: .againCheck)?.inReferenceOrder
+        againCheck = try container.decodeIfPresent(ScannerCheckResult.self, forKey: .againCheck)?.inReferenceOrder.withProfileKeys
         scans = try value(.scans, defaults.scans)
         visual = try value(.visual, defaults.visual)
         printerProfileDigest = try container.decodeIfPresent(Data.self, forKey: .printerProfileDigest)
+        printerProfileName = try container.decodeIfPresent(String.self, forKey: .printerProfileName)
         printed = try value(.printed, defaults.printed)
         acceptedPaper = try container.decodeIfPresent(String.self, forKey: .acceptedPaper)
     }

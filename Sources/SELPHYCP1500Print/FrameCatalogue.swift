@@ -225,7 +225,8 @@ struct StampFrame: FrameDesign {
 struct MatFrame: FrameDesign {
     var group: SheetStyle.Group { .classic }
     var title: String { tr("Gallery mat") }
-    var texts: FrameTexts { [.caption] }
+    /// The year follows the caption.
+    var texts: FrameTexts { [.caption, .date] }
     var backdrop: Int? { 0xF2EEE6 }
     func window(_ place: FramePlace) -> FrameWindow { place.inset(15, 12, 15, 17) }
     func paint(_ f: FramePainting) { f.painter.paintMat(f.ctx, photo: f.photo, texts: f.texts) }

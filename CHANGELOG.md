@@ -18,6 +18,24 @@ checklist in `Documentation/RELEASE.md` is fully ticked.
   such a name; and a name close to the longest a disk allows stopped the conversion. Both names are now shortened.
 - **First opening**: the update window, the README, the guide and the site said to right-click the app and choose
   *Open*, which macOS 15 and later no longer offer. They now say *System Settings > Privacy & Security > Open Anyway*.
+- **Validation assistant, scanner profile**: a profile chosen that could no longer be read (deleted, or on a disk not
+  connected) was silently replaced by the one embedded in the scan, while the report named the chosen one. Now nothing
+  is measured and the assistant says why.
+- Validation assistant: the print order, the photographs and the session can no longer be changed while the sheets
+  print or the files are written: a code could have ended up on another sheet than the one it stands for.
+- Validation assistant: another scan, point, reference or profile chosen while a scan is measured is no longer given
+  the result of the one before.
+- Validation assistant: a photograph that can no longer be found is reported when the files are exported. Its sheet
+  was left out without a word, and printing then stopped there, however often the files were exported.
+- Validation assistant: choosing *with* or *without a scanner* after making the print order, before exporting the
+  files, makes the order again; the number of sheets announced was not the number printed.
+- Validation report: the five patches furthest from the intended colour are now always five (those the scanner cannot
+  measure were taken away after counting); the two ColorChecker checks are no longer said to use different profiles
+  after a change of language; the file for an AI gives the SHA-256 of the printer profile, which was always *unknown*.
+- **Statistics**: a photo that cannot be read is said so in *Distribution*, *Gamut* and the comparison of the intents,
+  which said *Computing…* for ever; the colours of the photo before no longer stay in the gamut plot meanwhile.
+- **Gallery mat** frame: the year the photo was taken is printed after the caption, but the preview could leave it out.
+  It now shows it, and the date appears below the caption field as for the other frames that write it.
 
 ## [2.1.1 for macOS 14-26] - 2026-12-29
 

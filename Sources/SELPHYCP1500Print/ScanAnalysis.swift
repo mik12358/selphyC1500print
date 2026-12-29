@@ -214,9 +214,9 @@ struct ChartScanResult: Codable, Equatable, Sendable {
     var verdict: ChartVerdict { ChartVerdict(mean: summary.all.mean) }
 
     /// The patches furthest from their intended colour (uniformity greys left out: they have no
-    /// intended colour of their own to match).
-    func worstPatches(_ count: Int) -> [MeasuredPatch] {
-        Array(patches.filter { $0.group != "uniformity" }.sorted { $0.de00 > $1.de00 }.prefix(count))
+    /// intended colour of their own to match), among those that count.
+    func worstPatches(_ count: Int, where counts: (MeasuredPatch) -> Bool = { _ in true }) -> [MeasuredPatch] {
+        Array(patches.filter { $0.group != "uniformity" && counts($0) }.sorted { $0.de00 > $1.de00 }.prefix(count))
     }
 
     /// The patch groups of the chart, in the order of the chart.
@@ -417,7 +417,8 @@ struct ScannerCheckResult: Codable, Equatable, Sendable {
     var referenceLab: [[Double]]
     var de00: [Double]
     var summary: DeltaStats
-    /// Which profile was used: "scanner profile", "embedded profile" or "sRGB".
+    /// Which profile was used: "scanner profile", "embedded profile" or "sRGB" (in English in every language;
+    /// `profileTitle` says it in the interface's).
     var profileUsed: String
     /// The same scan read with the other available profile, when there is one (the "applied
     /// twice or not at all" check).
@@ -449,6 +450,32 @@ struct ScannerCheckResult: Codable, Equatable, Sendable {
 }
 
 extension ScannerCheckResult {
+    static let scannerProfile = "scanner profile", embeddedProfile = "embedded profile", sRGB = "sRGB"
+
+    /// One of the names above, in the language of the interface.
+    static func profileTitle(_ name: String) -> String {
+        switch name {
+        case scannerProfile: tr("scanner profile")
+        case embeddedProfile: tr("embedded profile")
+        case sRGB: tr("sRGB")
+        default: name
+        }
+    }
+
+    /// Up to 2.1.1 the name of the profile was kept in the language of the day: after a change of language, two
+    /// checks made with the same profile seemed made with two.
+    var withProfileKeys: ScannerCheckResult {
+        func key(_ name: String) -> String {
+            [Self.scannerProfile, Self.embeddedProfile, Self.sRGB].first { key in
+                key == name || AppLanguage.allCases.contains { $0.table?[key] == name }
+            } ?? name
+        }
+        var result = self
+        result.profileUsed = key(profileUsed)
+        result.alternativeProfile = alternativeProfile.map(key)
+        return result
+    }
+
     /// Up to 2.0.4 the patches of an SG were read along the rows, while the reference values go down the
     /// columns: the colours measured were right, in the wrong places. Such a result, kept in a session, is put in
     /// order, so that a scan made today can be compared with it. Told by the figures: in the right order an SG
@@ -539,9 +566,9 @@ enum ScannerCheck {
         let samples = try samples(scan, corners: corners, model: reference.model)
         // The profile to use: the one chosen for the scanner, else the embedded one, else sRGB.
         var candidates: [(String, Data?)] = []
-        if let scannerICC { candidates.append((tr("scanner profile"), scannerICC)) }
-        if let embedded = scan.embeddedICC, embedded != scannerICC { candidates.append((tr("embedded profile"), embedded)) }
-        if candidates.isEmpty { candidates.append((tr("sRGB"), nil)) }
+        if let scannerICC { candidates.append((ScannerCheckResult.scannerProfile, scannerICC)) }
+        if let embedded = scan.embeddedICC, embedded != scannerICC { candidates.append((ScannerCheckResult.embeddedProfile, embedded)) }
+        if candidates.isEmpty { candidates.append((ScannerCheckResult.sRGB, nil)) }
         let reference3 = reference.patches.map(\.lab)
         func evaluate(_ icc: Data?) throws -> ([[Double]], [Double]) {
             let measured = try ChartScanAnalysis.lab(samples, icc: icc)

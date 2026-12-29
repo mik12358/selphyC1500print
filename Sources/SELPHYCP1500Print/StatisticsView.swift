@@ -16,6 +16,9 @@ final class StatisticsModel {
     private(set) var isWorking = false
     @ObservationIgnored private var rowsRun = 0
     private(set) var scope: DeltaEScope?
+    /// Why there is no scope or no comparison of the intents: the photo cannot be read (nil: being computed).
+    private(set) var scopeError: String?
+    private(set) var intentsError: String?
     private(set) var gamutPoints: [GamutPoint] = []
     private(set) var printerOutline: GamutOutline?
     @ObservationIgnored private var printerSurface: GamutSurface?
@@ -103,17 +106,27 @@ final class StatisticsModel {
                    blackPointCompensation: Bool, axis: ScopeAxis) async {
         guard let photo else {
             scope = nil
+            scopeError = nil
+            gamutPoints = []
             return
         }
         let key = "\(photo.path)|\(intent.rawValue)|\(blackPointCompensation)|\(profileDigest.base64EncodedString())"
         var maps = key == scopeMapsKey ? scopeMaps : nil
         if maps == nil {
             scope = nil
-            maps = try? await Task.detached(priority: .utility) {
-                try PreviewSession().quickAnalysis(sourceURL: photo, printerICC: printerICC, intent: intent,
-                                                   blackPointCompensation: blackPointCompensation).maps
-            }.value
+            scopeError = nil
+            gamutPoints = []
+            var problem: String?
+            do {
+                maps = try await Task.detached(priority: .utility) {
+                    try PreviewSession().quickAnalysis(sourceURL: photo, printerICC: printerICC, intent: intent,
+                                                       blackPointCompensation: blackPointCompensation).maps
+                }.value
+            } catch {
+                problem = error.localizedDescription
+            }
             if Task.isCancelled { return }
+            scopeError = problem
             scopeMaps = maps
             scopeMapsKey = maps == nil ? nil : key
             scopeMapsPhoto = maps == nil ? nil : photo
@@ -126,6 +139,7 @@ final class StatisticsModel {
         }
         if outlineDigest != profileDigest {
             let surface = await Task.detached(priority: .utility) { GamutSurface.printer(icc: printerICC) }.value
+            if Task.isCancelled { return }
             printerSurface = surface
             printerOutline = surface?.outline
             outlineDigest = profileDigest
@@ -158,6 +172,7 @@ final class StatisticsModel {
 
     func loadIntents(photo: URL?, printerICC: Data, profileDigest: Data, blackPointCompensation: Bool) async {
         intentResults = []
+        intentsError = nil
         guard let photo else { return }
         let store = store
         let entries = await Task.detached(priority: .utility) {
@@ -166,6 +181,7 @@ final class StatisticsModel {
         }.value
         if Task.isCancelled { return }
         intentResults = entries.compactMap(\.result)
+        if intentResults.isEmpty { intentsError = entries.lazy.compactMap(\.row.error).first ?? tr("Cannot be read") }
     }
 }
 
@@ -560,6 +576,8 @@ struct StatisticsView: View {
                 }
                 if let scope = model.scope, scope.axis == scopeAxis {
                     DeltaEScopeView(scope: scope) { fraction in markPreview(scope: scope, fraction: fraction) }
+                } else if let error = model.scopeError {
+                    Label(error, systemImage: "exclamationmark.triangle").foregroundStyle(.orange).frame(height: 200)
                 } else {
                     Text(tr("Computing…")).foregroundStyle(.secondary).frame(height: 200)
                 }
@@ -577,7 +595,7 @@ struct StatisticsView: View {
 
     private var gamutSection: some View {
         GamutSectionView(outline: model.printerOutline, points: model.gamutPoints, slice: model.slice,
-                         selectedPhoto: selected, printShift: $printShift)
+                         problem: model.scopeError, selectedPhoto: selected, printShift: $printShift)
     }
 
     private var scopeExplanation: String {
@@ -607,7 +625,9 @@ struct StatisticsView: View {
     private var intents: some View {
         GroupBox(tr("Rendering intents compared (selected photo)")) {
             VStack(alignment: .leading, spacing: 8) {
-                if model.intentResults.isEmpty {
+                if let error = model.intentsError {
+                    Label(error, systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
+                } else if model.intentResults.isEmpty {
                     Text(tr("Computing…")).foregroundStyle(.secondary)
                 } else {
                     let complete = model.intentResults.count == RenderingIntent.allCases.count
@@ -769,6 +789,8 @@ struct GamutSectionView: View {
     let outline: GamutOutline?
     let points: [GamutPoint]
     let slice: StatisticsModel.SliceData?
+    /// The photo cannot be read: there are no colours of it to show.
+    var problem: String? = nil
     let selectedPhoto: URL?
     @Binding var printShift: PrintShift
     var highlight: GamutHighlight = .shared
@@ -776,7 +798,9 @@ struct GamutSectionView: View {
     var body: some View {
         GroupBox(tr("Colours and printer gamut (selected photo)")) {
             VStack(alignment: .leading, spacing: 8) {
-                if let outline = outline {
+                if let problem {
+                    Label(problem, systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
+                } else if let outline = outline {
                     HStack(alignment: .top, spacing: 14) {
                         VStack(alignment: .leading, spacing: 4) {
                             Text(tr("Seen from above (a*-b*)")).font(.callout.weight(.medium))
@@ -877,6 +901,7 @@ struct StatisticsPhotoView: View {
     let photo: URL?
     let marks: Marks
     @State private var image: CGImage?
+    @State private var unreadable = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -895,6 +920,8 @@ struct StatisticsPhotoView: View {
                         }
                     }
                     .padding(6)
+                } else if unreadable {
+                    Label(tr("Cannot be read"), systemImage: "exclamationmark.triangle").foregroundStyle(.white)
                 } else {
                     ProgressView().controlSize(.small)
                 }
@@ -909,6 +936,7 @@ struct StatisticsPhotoView: View {
                 .fixedSize(horizontal: false, vertical: true)
         }
         .task(id: photo) {
+            unreadable = false
             guard let photo else { image = nil; return }
             let made = await Task.detached(priority: .userInitiated) {
                 ThumbnailCache.shared.thumbnail(url: photo, maxPixel: 1200)
@@ -916,6 +944,7 @@ struct StatisticsPhotoView: View {
             // The photo chosen before this one may be ready later.
             guard !Task.isCancelled else { return }
             image = made
+            unreadable = made == nil
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(tr("The original photo: what you explore in the plots is shown on it."))

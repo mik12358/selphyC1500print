@@ -66,7 +66,7 @@ extension ValidationAssistantView {
                         }
                     }
                     Button(tr("Analyse")) { Task { await model.analyseScans() } }
-                        .disabled(!charts.contains { model.data.scans[$0.code] != nil })
+                        .disabled(model.busy != nil || !charts.contains { model.data.scans[$0.code] != nil })
                         .keyboardShortcut(.return, modifiers: [.command])
                 }
                 if model.data.scannerCheck == nil {
@@ -146,6 +146,7 @@ extension ValidationAssistantView {
                 note(tr("Pink circles: the corner marks found. Blue frames: the area measured on each patch. Every frame must sit inside its patch."))
             } else {
                 Button(tr("Show the alignment")) { Task { await model.showAlignment(code) } }
+                    .disabled(model.busy != nil)
             }
         }
         .padding(.vertical, 6)
@@ -382,7 +383,7 @@ extension ValidationAssistantView {
                 }
                 Text(tr("The five patches furthest from the intended colour, per variant")).bold()
                 ForEach(variants) { v in
-                    let worst = results[v]!.worstPatches(5).filter(findings.isMeasurable)
+                    let worst = results[v]!.worstPatches(5, where: findings.isMeasurable)
                     Text(verbatim: "\(v.rawValue): " + worst.map { "\($0.name) \(String(format: "%.1f", $0.de00))" }.joined(separator: " · "))
                         .font(.callout).fixedSize(horizontal: false, vertical: true)
                 }

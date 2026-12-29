@@ -6,8 +6,7 @@ import UniformTypeIdentifiers
 extension ValidationAssistantView {
     // MARK: Files to print
 
-    /// The chart sheets of this mode.
-    var chartVariants: [ChartVariant] { model.data.mode == .scanner ? ChartVariant.allCases : [.v0, .v1] }
+    var chartVariants: [ChartVariant] { model.chartVariants }
 
     /// The photographs that will be printed (one sheet each).
     var photoSheetCount: Int { PhotoRole.allCases.filter { role in model.data.photos.contains { $0.role == role } }.count }
@@ -21,6 +20,7 @@ extension ValidationAssistantView {
                 .fixedSize(horizontal: false, vertical: true)
             chartSheetsBox
             photoSheetsBox
+                .disabled(model.isOccupied)
             GroupBox(tr("What to do here")) {
                 VStack(alignment: .leading, spacing: 10) {
                     filesStepRow(1, done: photoSheetCount > 0 || model.data.plan.isEmpty == false,
@@ -29,12 +29,13 @@ extension ValidationAssistantView {
                     filesStepRow(2, done: !model.data.plan.isEmpty, title: tr("Make the print order"),
                                  detail: tr("Draws the random order of the sheets and gives each one its code. Changing the photographs afterwards makes it again.")) {
                         Button(model.data.plan.isEmpty ? tr("Make the print order") : tr("Shuffle the print order again")) { model.makePlan() }
+                            .disabled(model.isOccupied)
                     }
                     if !model.data.plan.isEmpty { printOrder.padding(.leading, 30) }
                     filesStepRow(3, done: model.data.exportedAt != nil, title: tr("Export the files to print"),
                                  detail: tr("Writes one file per sheet, named only by its code, into a folder you choose, with the key in a separate folder: open it only after scanning.")) {
                         Button(tr("Export the files to print…")) { exportPrintSet() }
-                            .disabled(model.data.plan.isEmpty || !settings.hasProfile)
+                            .disabled(model.data.plan.isEmpty || !settings.hasProfile || model.isOccupied)
                     }
                     if let exported = model.data.exportedAt {
                         note(trf("Exported on %@ to %@. Go on with Next: the sheets are printed in the next step.",
@@ -257,6 +258,7 @@ extension ValidationAssistantView {
                             model.startPrintingSheets()
                         }
                         .buttonStyle(.borderedProminent)
+                        .disabled(model.isOccupied)
                         Spacer()
                     } else {
                         Label(tr("All the sheets are printed."), systemImage: "checkmark.circle").foregroundStyle(.green)
@@ -336,7 +338,7 @@ extension ValidationAssistantView {
                                                           : trf("Print the %d selected sheets again", model.reprintSelection.count)) {
                     model.printAgain(model.reprintSelection)
                 }
-                .disabled(model.reprintSelection.isEmpty)
+                .disabled(model.reprintSelection.isEmpty || model.isOccupied)
                 if !model.reprintSelection.isEmpty {
                     Button(tr("Clear the selection")) { model.reprintSelection = [] }
                 }

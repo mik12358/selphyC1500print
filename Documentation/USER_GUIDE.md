@@ -401,7 +401,7 @@ kept with the list, like the captions. The frames:
   (place and date; with two or four photos per sheet a smaller postmark, beside the stamp or under
   it, and the photo a little smaller to make room). A portrait photo becomes a portrait stamp; two
   or four photos a sheet of stamps.
-- **Classic frames**: *Gallery mat*, *35 mm film*, *Deckle-edged print* (month in the border),
+- **Classic frames**: *Gallery mat* (caption and year), *35 mm film*, *Deckle-edged print* (month in the border),
   *Album corners*, *Washi tape*.
 - **Calendar**: the month chosen under the photo, Sundays and holidays in red. The month
   and day names and the national holidays follow the interface language (Italy also with English).
