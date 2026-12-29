@@ -22,15 +22,18 @@ enum PrintMonitor {
     /// does (or when the print system cannot be asked).
     static func problemBeforePrinting(_ printer: String) async -> String? {
         let status = await Task.detached(priority: .userInitiated) { PrintQueue.status(of: printer) }.value
-        guard let answer = status, let status = answer else { return nil }
+        return status.flatMap { $0 }.flatMap { problem(in: $0, of: printer) }
+    }
+
+    /// The same for a state already read. What the queue says of a printer that does not answer is left out: it is
+    /// what the Mac remembers of the last job, true or not now, and the printer is not asked. The sheet is sent, and
+    /// `ConnectionWatch` tells whether the printer is there.
+    static func problem(in status: PrintQueue.Status, of printer: String) -> String? {
         if status.accepting == false {
             return trf("The printer %@ does not accept jobs at the moment: check it in System Settings > Printers & Scanners.", printer)
         }
-        if status.isPaused || status.state == .stopped {
-            return PrintQueue.explanation(of: status.reasons + ["paused"])
-        }
-        // A connection being made for another job is no problem to report.
-        return PrintQueue.explanation(of: status.reasons.filter { !PrintQueue.isConnecting($0) })
+        let reasons = status.reasons.filter { !PrintQueue.isUnreachable($0) }
+        return PrintQueue.explanation(of: status.isPaused ? reasons + ["paused"] : reasons)
     }
 
     /// Tells a printer that is being reached from one that cannot be: the reasons are the same, only
@@ -40,15 +43,21 @@ enum PrintMonitor {
         static let patience: Duration = .seconds(30)
         private var unreachableSince: ContinuousClock.Instant?
 
-        mutating func progress(for reasons: [String], at now: ContinuousClock.Instant) -> Progress {
+        /// `answers`: the printer itself has just answered (PrinterWitness). Then it is there, whatever the print
+        /// system still says, and at most the connection for the sheet is being made.
+        mutating func progress(for reasons: [String], answers: Bool = false, at now: ContinuousClock.Instant) -> Progress {
             guard reasons.contains(where: PrintQueue.isUnreachable) else {
                 unreachableSince = nil
                 return .printing(PrintQueue.explanation(of: reasons))
             }
+            let other = PrintQueue.explanation(of: reasons.filter { !PrintQueue.isUnreachable($0) })
+            if answers {
+                unreachableSince = nil
+                return other == nil && reasons.contains(where: PrintQueue.isConnecting) ? .connecting : .printing(other)
+            }
             let since = unreachableSince ?? now
             unreachableSince = since
             if since.duration(to: now) >= Self.patience { return .printing(PrintQueue.explanation(of: reasons)) }
-            let other = PrintQueue.explanation(of: reasons.filter { !PrintQueue.isUnreachable($0) })
             return other.map { .printing($0) } ?? .connecting
         }
     }
@@ -69,6 +78,9 @@ enum PrintMonitor {
         /// Only a printer that has answered during this print can go silent: over USB, or with the network
         /// permission refused, it never answers and nothing follows from it.
         var isSilent: Bool { hasAnswered && misses >= Self.missesToBeSilent }
+
+        /// Whether it answered the last question.
+        var isAnswering: Bool { hasAnswered && misses == 0 }
 
         mutating func note(answered: Bool) {
             hasAnswered = hasAnswered || answered
@@ -240,7 +252,7 @@ enum PrintMonitor {
                 // While the printer is off the print system may give no reason at all.
                 if presence.evidence.isSilent { reasons.append("offline") }
                 if job.state == .stopped || printerStatus??.isPaused == true { reasons.append("paused") }
-                let progress = connection.progress(for: reasons, at: .now)
+                let progress = connection.progress(for: reasons, answers: presence.evidence.isAnswering, at: .now)
                 if progress != last { update(progress); last = progress }
             }
             try? await Task.sleep(for: interval)

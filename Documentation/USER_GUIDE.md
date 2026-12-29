@@ -416,8 +416,8 @@ with the same profile and rendering intent, and white stays paper white. With on
 the preview shows them as they are expected to print; the frame pictures and the sheets of two and
 four photos show the frame's own colours.
 
-Before printing, the app looks at the printer's queue: a paused queue, no paper, an empty ink
-cassette or a printer that cannot be reached are reported, and you can still print anyway. If you ask for more
+Before printing, the app looks at the printer's queue: a paused queue, no paper or an empty ink
+cassette are reported, and you can still print anyway. If you ask for more
 copies in the dialog than the ink or paper left, it asks again. While it prints,
 a printer that does not answer yet is *Connecting to the printer…*: over Wi-Fi that lasts a few seconds and
 is nothing to worry about; only after half a minute does the app say that it cannot be reached. After

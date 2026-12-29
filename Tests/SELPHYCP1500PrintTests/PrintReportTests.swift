@@ -48,6 +48,44 @@ final class PrintReportTests: XCTestCase {
                        .printing(PrintQueue.explanation(of: ["media-empty"])))
     }
 
+    /// The print system may go on saying "offline" of a printer that answers.
+    func testAPrinterThatAnswersIsNotCalledUnreachable() {
+        var watch = PrintMonitor.ConnectionWatch()
+        let start = ContinuousClock.now
+        XCTAssertEqual(watch.progress(for: ["offline"], at: start), .connecting)
+        XCTAssertEqual(watch.progress(for: ["offline"], answers: true, at: start + .seconds(40)), .printing(nil))
+        XCTAssertEqual(watch.progress(for: ["connecting-to-device"], answers: true, at: start + .seconds(80)), .connecting)
+        XCTAssertEqual(watch.progress(for: ["offline", "media-empty"], answers: true, at: start + .seconds(81)),
+                       .printing(PrintQueue.explanation(of: ["media-empty"])))
+        XCTAssertEqual(watch.progress(for: ["offline"], at: start + .seconds(90)), .connecting, "counted from when it stops answering")
+        XCTAssertEqual(watch.progress(for: ["offline"], at: start + .seconds(120)), .printing(PrintQueue.explanation(of: ["offline"])))
+
+        var evidence = PrintMonitor.Evidence()
+        XCTAssertFalse(evidence.isAnswering, "not asked yet")
+        evidence.note(answered: true)
+        XCTAssertTrue(evidence.isAnswering)
+        evidence.note(answered: false)
+        XCTAssertFalse(evidence.isAnswering)
+    }
+
+    /// What the queue remembers of a printer that did not answer once is no reason to stop a print (owner's report, 2.1.0).
+    func testBeforePrintingARememberedOfflineIsNoProblem() {
+        func problem(_ reasons: [String], _ state: PrintQueue.Status.State = .idle, accepting: Bool? = true) -> String? {
+            PrintMonitor.problem(in: .init(queue: "SELPHY", state: state, accepting: accepting, reasons: reasons, makeAndModel: ""), of: "SELPHY")
+        }
+        for reason in ["offline", "offline-report", "timed-out", "timed-out-warning", "shutdown", "connecting-to-device"] {
+            XCTAssertNil(problem([reason]), reason)
+        }
+        XCTAssertNil(problem([]))
+        // What the user must do is still said, alone.
+        XCTAssertEqual(problem(["offline", "media-empty-error"]), tr("No paper: put paper in the cassette."))
+        let paused = PrintQueue.explanation(of: ["paused"])
+        XCTAssertNotNil(paused)
+        XCTAssertEqual(problem(["offline", "paused"]), paused)
+        XCTAssertEqual(problem(["offline"], .stopped), paused)
+        XCTAssertNotNil(problem([], accepting: false))
+    }
+
     func testTheMessagesWhileThePrinterIsReached() {
         let report = PrintReport(.sent([sheet("a", copies: 3), sheet("b")]), warnings: ["Another paper."])
         XCTAssertEqual(report.following(1, .connecting),

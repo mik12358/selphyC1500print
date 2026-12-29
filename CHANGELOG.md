@@ -3,6 +3,14 @@
 Versioning: `0.0.x` pre-releases while verification is incomplete; `1.0.0` only once the
 checklist in `Documentation/RELEASE.md` is fully ticked.
 
+## [Unreleased]
+
+### Fixed
+- Before printing, the app could say that the printer cannot be reached although it was there, and the sheet then
+  printed: it trusted what the Mac remembered of an earlier job. It no longer stops a print for that. If the printer
+  really does not answer, the app shows *Connecting to the printer…* and warns after half a minute; and it does not
+  warn while the SELPHY itself answers. Paper, ink, covers and a paused queue are still reported before printing.
+
 ## [2.1.0] - 2026-12-29
 
 The app talks with the printer better: it shows the SELPHY's own settings, says more exactly how each sheet ended, and can check a printed photo with your scanner. Also a white margin around the photo, and many fixes to printing.
