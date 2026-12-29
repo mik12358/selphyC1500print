@@ -49,6 +49,26 @@ final class SheetArrangementTests: XCTestCase {
         XCTAssertEqual(back.leavingOut([d]), alone)
     }
 
+    func testAPhotoLeftOutThatLeavesTheListLeavesNoEmptyPlace() {
+        var arrangement = SheetArrangement.listOrder([a, b, c, d], layout: .two)
+        arrangement.swapPlaces(0, 2)                                                    // [c b] [a d]
+        let shown = arrangement.leavingOut([b])                                         // [c a] [d -]
+        let kept = arrangement.removing(leftOut: b, from: [a, b, c, d], layout: .two)
+        XCTAssertEqual(kept.reconciled(with: [a, c, d], layout: .two), shown, "the sheets stay as they were shown")
+        // Another one left out keeps its place, and an empty place of the user's stays.
+        let other = arrangement.removing(leftOut: b, from: [a, b, c, d], layout: .two).reconciled(with: [a, c, d], layout: .two)
+        XCTAssertEqual(other.leavingOut([a]), arrangement.leavingOut([a, b]))
+        var gap = SheetArrangement.listOrder([a, b, c], layout: .four)
+        gap.swapPlaces(0, 3)                                                            // [- b c a]
+        XCTAssertEqual(gap.removing(leftOut: c, from: [a, b, c], layout: .four).sheets, [[nil, b, a, nil]])
+        // A photo added since the places were chosen, and places chosen for another number per sheet.
+        let added = gap.removing(leftOut: b, from: [a, b, c, e], layout: .four).reconciled(with: [a, c, e], layout: .four)
+        XCTAssertEqual(added, gap.reconciled(with: [a, b, c, e], layout: .four).leavingOut([b]))
+        XCTAssertEqual(arrangement.removing(leftOut: b, from: [a, b, c, d], layout: .one).sheets, shown.sheets)
+        // The plain list order follows the list by itself.
+        XCTAssertEqual(SheetArrangement().removing(leftOut: a, from: [a, b], layout: .two), SheetArrangement())
+    }
+
     func testTheChosenPlacesFollowTheList() {
         var arrangement = SheetArrangement.listOrder([a, b, c, d, e], layout: .four)
         arrangement.swapPlaces(0, 4)                                       // [e b c d] [a - - -]

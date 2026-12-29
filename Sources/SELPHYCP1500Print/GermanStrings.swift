@@ -42,7 +42,7 @@ enum GermanStrings {
         "The download did not succeed: %@": "Das Laden ist fehlgeschlagen: %@",
         "The downloaded file does not match its published SHA-256 checksum, so it was not kept.": "Die geladene Datei stimmt nicht mit ihrer veröffentlichten SHA-256-Prüfsumme überein und wurde deshalb nicht behalten.",
         "This copy of the app has no version number (development build): there is nothing to compare.": "Diese Kopie der App hat keine Versionsnummer (Entwicklungsversion): Es gibt nichts zu vergleichen.",
-        "To update, quit SELPHY CP1500 Print, open the zip and move the new app to the Applications folder, replacing the old one. Your settings are kept. The first time, right-click the new app and choose Open.": "Zum Aktualisieren beende SELPHY CP1500 Print, öffne die ZIP-Datei und bewege die neue App in den Ordner „Programme“, wo sie die alte ersetzt. Deine Einstellungen bleiben erhalten. Klicke beim ersten Mal mit der rechten Maustaste auf die neue App und wähle „Öffnen“.",
+        "To update, quit SELPHY CP1500 Print, open the zip and move the new app to the Applications folder, replacing the old one. Your settings are kept. The first time, try to open the new app once, then choose Open Anyway in System Settings > Privacy & Security.": "Zum Aktualisieren beende SELPHY CP1500 Print, öffne die ZIP-Datei und bewege die neue App in den Ordner „Programme“, wo sie die alte ersetzt. Deine Einstellungen bleiben erhalten. Versuche beim ersten Mal, die neue App zu öffnen, und wähle dann „Dennoch öffnen“ unter Systemeinstellungen > Datenschutz & Sicherheit.",
         "Try Again": "Erneut versuchen",
         "reading…": "wird gelesen …",
         "Printed on %@": "Gedruckt am %@",

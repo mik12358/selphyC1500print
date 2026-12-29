@@ -163,7 +163,7 @@ struct UpdateView: View {
             Label(trf("Downloaded to %@: %@", url.deletingLastPathComponent().lastPathComponent, url.lastPathComponent),
                   systemImage: "checkmark.circle")
                 .foregroundStyle(.green)
-            Text(tr("To update, quit SELPHY CP1500 Print, open the zip and move the new app to the Applications folder, replacing the old one. Your settings are kept. The first time, right-click the new app and choose Open."))
+            Text(tr("To update, quit SELPHY CP1500 Print, open the zip and move the new app to the Applications folder, replacing the old one. Your settings are kept. The first time, try to open the new app once, then choose Open Anyway in System Settings > Privacy & Security."))
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)

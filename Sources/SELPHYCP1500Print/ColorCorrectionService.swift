@@ -184,7 +184,7 @@ enum ColorCorrectionService {
                 // "<name>_SELPHY.png", numbered if two sources share a name.
                 let outputURL = ExportService.uniqueURL(
                     in: sessionFolder,
-                    baseName: sourceURL.deletingPathExtension().lastPathComponent + "_SELPHY",
+                    baseName: ExportService.baseName(forCopyOf: sourceURL),
                     pathExtension: OutputFormat.png.fileExtension
                 )
 

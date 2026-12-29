@@ -12,8 +12,8 @@ ordinary sRGB-tagged files that you print as usual.
 ## 1. Install and first launch
 
 1. Download `SELPHY-CP1500-Print-<version>-macOS.zip` from the GitHub Releases page and unzip it.
-2. The app is signed ad hoc and not notarised: the first time, right-click it and choose **Open**
-   (or run `xattr -dr com.apple.quarantine "SELPHY CP1500 Print.app"` in Terminal).
+2. The app is signed ad hoc and not notarised: the first time, try to open it once, then choose
+   **Open Anyway** in System Settings > Privacy & Security (or run `xattr -dr com.apple.quarantine "SELPHY CP1500 Print.app"` in Terminal).
 3. The Farbenwerk profile of the CP1500 (`ICC-Profile165-CP1500c.icc`) is **included in the app**
    and used from the first launch: there is nothing to choose. **ICC profile provided by
    https://www.farbenwerk.com.** In **Settings** (⌘,) you can choose another profile with
@@ -27,8 +27,8 @@ it prints through AirPrint (USB or Wi-Fi), without a Canon driver.
 For macOS 14, 15 or 26 (Apple silicon) there is a separate app with the same functions,
 [SELPHY CP1500 Print macOS 14-26](https://github.com/mik12358/selphyC1500print/releases/tag/v2.1.0_macos14-26),
 with its own settings, print history and updates. A user reports that version 2.0.4 works on macOS 14. The prints we measured
-were made on macOS 27: on an older one, print one sheet first and look at its size and borders. To open it the
-first time on macOS 15 or 26, try once, then choose **Open Anyway** in System Settings > Privacy & Security.
+were made on macOS 27: on an older one, print one sheet first and look at its size and borders. It is opened the
+first time in the same way.
 
 ## 2. The main window
 
@@ -368,8 +368,8 @@ margin goes with *No frame* only, and the paper can still shift by about 1 mm in
 sheets in order (a last sheet with fewer photos leaves its other places white). The **Postcard
 layout** view (shown by itself once the corrected copies are generated) then shows every sheet as it will print; drag a photo onto another place to swap
 them, also between sheets, or onto an empty place to move it there — the sheets print as shown,
-in that order. **Back to the list order** undoes it; a photo removed from the list leaves its
-place empty, and a photo added takes the first empty place. Each is scaled whole
+in that order. **Back to the list order** undoes it. Once you have moved photos, one removed from the list leaves its
+place empty (unless it was left out of the print), and a photo added takes the first empty place. Each is scaled whole
 into its part of the sheet — turned if it lies the other way, never cropped or stretched — with a
 white border between the photos and around them (2 mm each by default: set **Between photos**, 0 to 10 mm, and **At the edge**, 2 to 10 mm, in the inspector under Photos per sheet; a wider border only makes the photos smaller; at least 2 mm stays at the edge, because the paper shifts by about 1 mm from print to print); *Image placement* applies to one photo per
 sheet only, and not to a photo with a frame. For the sharpest result, give each photo at least the dots of its place: 1133 × 838
@@ -664,7 +664,7 @@ When there is a new version, a window shows its number and what changed (the rel
 English). **Download** saves the new zip to your Downloads folder, checked against its published
 checksum; **Show in Finder** then shows it. Nothing is installed by itself: quit the app, open the
 zip and move the new app to Applications, replacing the old one (your settings are kept; the first
-time, right-click it and choose **Open**). **Skip This Version** stops the daily check from
+time, try to open it once, then choose **Open Anyway** in System Settings > Privacy & Security). **Skip This Version** stops the daily check from
 showing that version again; **Later** asks again the next day. To stop the daily check, switch it
 off in Settings > General.
 
@@ -689,7 +689,7 @@ off in Settings > General.
 
 | Problem | What to do |
 |---|---|
-| "can't be opened because Apple cannot check it" | right-click → Open, or the `xattr` command above |
+| "can't be opened because Apple cannot check it" | System Settings > Privacy & Security > **Open Anyway**, or the `xattr` command above |
 | no preview, message about the profile | the profile you chose may have moved: choose it again, or **Use the built-in profile** in Settings |
 | thumbnails stay grey | the file cannot be decoded by macOS; check it opens in Preview |
 | *SELPHY CP1500 Print* missing from the Share menu | open the app once from the Applications folder, then turn it on in System Settings > General > Login Items & Extensions > Sharing |

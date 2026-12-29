@@ -42,7 +42,7 @@ enum ItalianStrings {
         "The download did not succeed: %@": "Il download non è riuscito: %@",
         "The downloaded file does not match its published SHA-256 checksum, so it was not kept.": "Il file scaricato non corrisponde al checksum SHA-256 pubblicato, quindi non è stato tenuto.",
         "This copy of the app has no version number (development build): there is nothing to compare.": "Questa copia dell'app non ha un numero di versione (build di sviluppo): non c'è nulla da confrontare.",
-        "To update, quit SELPHY CP1500 Print, open the zip and move the new app to the Applications folder, replacing the old one. Your settings are kept. The first time, right-click the new app and choose Open.": "Per aggiornare, esci da SELPHY CP1500 Print, apri lo zip e sposta la nuova app nella cartella Applicazioni, sostituendo quella vecchia. Le impostazioni restano. La prima volta fai clic destro sulla nuova app e scegli Apri.",
+        "To update, quit SELPHY CP1500 Print, open the zip and move the new app to the Applications folder, replacing the old one. Your settings are kept. The first time, try to open the new app once, then choose Open Anyway in System Settings > Privacy & Security.": "Per aggiornare, esci da SELPHY CP1500 Print, apri lo zip e sposta la nuova app nella cartella Applicazioni, sostituendo quella vecchia. Le impostazioni restano. La prima volta prova ad aprire la nuova app, poi scegli Apri comunque in Impostazioni di Sistema > Privacy e sicurezza.",
         "Try Again": "Riprova",
         "reading…": "lettura…",
         "Printed on %@": "Stampata il %@",

@@ -55,6 +55,9 @@ final class RealisticPrinterTests: XCTestCase {
         XCTAssertEqual(late, [.completed, cancelled], "listed some seconds after the end")
         let namesake = try await endings(["old namesake"])
         XCTAssertEqual(namesake, [.completed], "a sheet with the same title cancelled an hour ago is not this one")
+        // Longer than a job's name may be: the sheet is still found in the printer's list.
+        let long = try await endings([String(repeating: "写真", count: 50)])
+        XCTAssertEqual(long, [.completed], "a photo with a very long name")
         let gap = try await endings(["network gap"])
         XCTAssertEqual(gap, [.completed], "out of reach for a while, but printed")
         let cut = try await endings(["power cut"])

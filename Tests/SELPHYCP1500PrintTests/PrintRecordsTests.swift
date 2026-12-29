@@ -380,6 +380,34 @@ final class PrintRecordsTests: XCTestCase {
 
     // MARK: Printing the stored sheet
 
+    func testAJobTitleIsAlwaysOneThePrintSystemTakes() {
+        func title(_ name: String, others: Int = 0) -> String {
+            PrintService.jobTitle(for: [URL(fileURLWithPath: "/p/\(name).png")] + (0..<others).map { URL(fileURLWithPath: "/p/\($0).png") })
+        }
+        XCTAssertEqual(title("Città d’arte 1_SELPHY"), "Città d’arte 1_SELPHY")
+        XCTAssertEqual(title(String(repeating: "a", count: 240)).utf8.count, 240)
+        // CUPS refuses a name longer than 255 bytes, or with a line break in it.
+        XCTAssertEqual(title(String(repeating: "写", count: 200)), String(repeating: "写", count: 85))
+        XCTAssertEqual(title(String(repeating: "写", count: 200), others: 3), String(repeating: "写", count: 84) + " +3")
+        XCTAssertEqual(title(String(repeating: "👨‍👩‍👧", count: 40)), String(repeating: "👨‍👩‍👧", count: 14), "no character is cut in half")
+        XCTAssertEqual(title("one\ntwo"), "one two")
+    }
+
+    func testTheCopyOfAPhotoWithAVeryLongNameHasANameTheDiskTakes() throws {
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        XCTAssertEqual(ExportService.baseName(forCopyOf: URL(fileURLWithPath: "/p/Mare 1.jpg")), "Mare 1_SELPHY")
+        for character in ["a", "è", "写", "👨‍👩‍👧"] {
+            let photo = URL(fileURLWithPath: "/p/" + String(repeating: character, count: 250) + ".jpg")
+            let name = ExportService.baseName(forCopyOf: photo)
+            XCTAssertTrue(name.hasPrefix(character) && name.hasSuffix(character + "_SELPHY"))
+            for _ in 0..<3 {
+                let copy = ExportService.uniqueURL(in: folder, baseName: name, pathExtension: "jpeg")
+                try Data([1]).write(to: copy)
+            }
+        }
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: folder.path).count, 12)
+    }
+
     func testAStoredSheetPrintsDotForDotOnThePaperItWasMadeFor() throws {
         let width = PrintRaster.postcardWidth, height = PrintRaster.postcardHeight
         let sheet = noisyBitmap(width: width, height: height, seed: 42)

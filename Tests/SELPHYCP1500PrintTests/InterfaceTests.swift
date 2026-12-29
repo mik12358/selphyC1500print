@@ -294,6 +294,22 @@ final class HostedView {
 
     /// Chooses `item` in the pop-up menu that offers it (a menu-style Picker), as a person would:
     /// open the menu, click the item.
+    /// Does what an accessibility action named `action` does (also in the menu of a photo of the list), on the control
+    /// whose label contains `label`.
+    func perform(_ action: String, on label: String, file: StaticString = #filePath, line: UInt = #line) {
+        for node in nodes() where node.texts.contains(where: { $0.contains(label) }) {
+            guard node.object.responds(to: NSSelectorFromString("accessibilityCustomActions")),
+                  let actions = node.object.value(forKey: "accessibilityCustomActions") as? [NSAccessibilityCustomAction],
+                  let found = actions.first(where: { $0.name == action }) else { continue }
+            if let handler = found.handler { _ = handler() } else if let target = found.target, let selector = found.selector {
+                _ = target.perform(selector, with: found)
+            }
+            pump(0.3)
+            return
+        }
+        XCTFail("No “\(label)” with the action “\(action)”. Tree:\n\(dump())", file: file, line: line)
+    }
+
     func choose(_ item: String, file: StaticString = #filePath, line: UInt = #line) {
         // Radio groups and segmented pickers show their items directly.
         if let radio = nodes().first(where: { $0.role == NSAccessibility.Role.radioButton.rawValue && $0.matches(item) }) {
@@ -496,6 +512,13 @@ final class InterfaceTests: XCTestCase {
         XCTAssertTrue(window.waitUntil { window.shows(tr("No photo of the list is set to print: tick at least one.")) }, window.dump())
         XCTAssertEqual(window.control(tr("Print…"))?.enabled, false)
         XCTAssertEqual(window.control(tr("Generate corrected copies"))?.enabled, false)
+        // One left out goes from the list: the copy of the other is still there.
+        window.press(first)
+        XCTAssertTrue(window.waitUntil { window.shows(one) }, window.dump())
+        window.perform(tr("Remove from list"), on: photos[1].lastPathComponent)
+        XCTAssertTrue(window.waitUntil { selection.photos == [photos[0]] }, window.dump())
+        XCTAssertTrue(window.shows(one), window.dump())
+        XCTAssertEqual(window.control(tr("Print…"))?.enabled, true)
     }
 
     func testTheMenusOfTheMainWindowAndTheSettingsStayInStep() throws {

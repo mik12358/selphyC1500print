@@ -681,7 +681,7 @@ final class PrintService {
             throw PrintError.raster(URL(fileURLWithPath: title), view.rasterError ?? PrintError.noPhotos)
         }
         let operation = NSPrintOperation(view: view, printInfo: info)
-        operation.jobTitle = title
+        operation.jobTitle = acceptedTitle(title)
         operation.printPanel.options.remove(.showsPageRange)
         operation.showsPrintPanel = showsPanel
         operation.showsProgressPanel = true
@@ -793,8 +793,18 @@ final class PrintService {
     /// The job title of a sheet: the first photo's name, "+n" for the others.
     nonisolated static func jobTitle(for urls: [URL]) -> String {
         guard let url = urls.first else { return "" }
-        let title = url.deletingPathExtension().lastPathComponent
-        return urls.count > 1 ? "\(title) +\(urls.count - 1)" : title
+        return acceptedTitle(url.deletingPathExtension().lastPathComponent, suffix: urls.count > 1 ? " +\(urls.count - 1)" : "")
+    }
+
+    /// A title as the print system and the printer take it: at most 255 bytes, on one line. Any other is replaced
+    /// ("Untitled"), and the sheet's job could then not be found again to say how it ended.
+    nonisolated static func acceptedTitle(_ title: String, suffix: String = "") -> String {
+        let line = String(String.UnicodeScalarView(title.unicodeScalars.map { $0.properties.generalCategory == .control ? " " : $0 }))
+        var room = 255 - suffix.utf8.count
+        return line.prefix { character in
+            room -= character.utf8.count
+            return room >= 0
+        } + suffix
     }
 
     /// The printer the next print goes to unless changed in the panel (for the checks before printing).

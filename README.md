@@ -110,7 +110,7 @@ stand-in servers whose photos are parts of the same pictures; the frames are dra
 1. **Download** `SELPHY-CP1500-Print-<version>-macOS.zip` from
    [the latest release](https://github.com/mik12358/selphyC1500print/releases/latest) and unzip it. The app needs
    **macOS 27** or later. It is free, signed ad hoc and not notarised, so the first time
-   right-click it and choose **Open**. For macOS 14, 15 or 26 on Apple silicon there is a separate app
+   try to open it once, then choose **Open Anyway** in System Settings > Privacy & Security. For macOS 14, 15 or 26 on Apple silicon there is a separate app
    with the same functions,
    [SELPHY CP1500 Print macOS 14-26](https://github.com/mik12358/selphyC1500print/releases/tag/v2.1.0_macos14-26).
 2. **Add the printer** in System Settings > Printers & Scanners. It prints through AirPrint over

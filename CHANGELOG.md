@@ -3,6 +3,22 @@
 Versioning: `0.0.x` pre-releases while verification is incomplete; `1.0.0` only once the
 checklist in `Documentation/RELEASE.md` is fully ticked.
 
+## [Unreleased]
+
+### Fixed
+- **Photos left out of a print** (2 or 4 per sheet, after moving photos between places): removing one of them from
+  the list left an empty, white place on the printed sheets. The others now stay where they are shown.
+- After *Back to the list order*, removing a photo left its place empty; the sheets now follow the list again, as
+  before any photo was moved.
+- Removing a photo left out while the copies are generated no longer stops the conversion of the others, and
+  *Cancel* no longer says that the list has changed when it has not.
+- Ticking or unticking a photo while the copies are being saved no longer hides how the saving ended.
+- **Very long file names**: a sheet whose photo has a name longer than 255 bytes (about 85 Chinese or Japanese
+  characters) could be reported as *not confirmed* although it had printed, because the print system does not take
+  such a name; and a name close to the longest a disk allows stopped the conversion. Both names are now shortened.
+- **First opening**: the update window, the README, the guide and the site said to right-click the app and choose
+  *Open*, which macOS 15 and later no longer offer. They now say *System Settings > Privacy & Security > Open Anyway*.
+
 ## [2.1.1 for macOS 14-26] - 2026-12-29
 
 SELPHY CP1500 Print for Macs with Apple silicon and macOS 14, 15 or 26. If your Mac has macOS 27, use the normal 2.1.1. The same news: photos left out of a print without removing them from the list, and no more false "The printer cannot be reached".

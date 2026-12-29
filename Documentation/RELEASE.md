@@ -13,7 +13,8 @@ own PhotoPrism or Immich, on the local network, once turned on in Settings.
 
 ## Signing: ad-hoc only, no notarisation (owner decision)
 There is no Developer ID and the app is not notarised. The CI signs ad-hoc
-(`codesign --sign -`). Users must open it the first time with right-click → Open, or run
+(`codesign --sign -`). Users must try to open it once, then choose Open Anyway in System Settings > Privacy & Security
+(macOS 15 and later no longer offer right-click → Open), or run
 `xattr -dr com.apple.quarantine "SELPHY CP1500 Print.app"` after unzipping. This is stated in
 every release's notes.
 

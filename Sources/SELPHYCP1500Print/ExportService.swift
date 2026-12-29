@@ -23,6 +23,17 @@ enum ExportService {
         }
     }
 
+    /// The name of a photo's corrected copy: "<name>_SELPHY". A file name holds 255 UTF-16 units: a photo whose own
+    /// name (counted decomposed, as some disks keep it) leaves no room for the ending, a number and the extension is cut.
+    static func baseName(forCopyOf photo: URL) -> String {
+        var room = 230
+        let name = photo.deletingPathExtension().lastPathComponent.prefix { character in
+            room -= String(character).decomposedStringWithCanonicalMapping.utf16.count
+            return room >= 0
+        }
+        return name + "_SELPHY"
+    }
+
     /// First URL in `folder` that does not exist yet: `name.ext`, then `name 2.ext`, `name 3.ext`...
     static func uniqueURL(in folder: URL, baseName: String, pathExtension: String) -> URL {
         var candidate = folder.appendingPathComponent(baseName).appendingPathExtension(pathExtension)

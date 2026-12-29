@@ -91,6 +91,13 @@ struct SheetArrangement: Equatable, Sendable {
         return SheetArrangement(places: result, perSheet: perSheet)
     }
 
+    /// What to keep when a photo left out of the print leaves the list `photos` too: the others stay where they are
+    /// shown, instead of finding its place empty. The plain list order stays one.
+    func removing(leftOut photo: URL, from photos: [URL], layout: SheetLayout) -> SheetArrangement {
+        guard !places.isEmpty else { return self }
+        return (layout.rawValue == perSheet ? reconciled(with: photos, layout: layout) : self).leavingOut([photo])
+    }
+
     /// The sheets, place by place.
     var sheets: [[URL?]] {
         stride(from: 0, to: places.count, by: perSheet).map { Array(places[$0..<min($0 + perSheet, places.count)]) }

@@ -63,6 +63,8 @@ struct ContentView: View {
     @State private var leftOut: Set<URL> = []
     /// The photos being converted.
     @State private var converting: [URL] = []
+    /// The conversion was stopped because the photos to print changed, not by the user.
+    @State private var conversionOutdated = false
     @State private var printService = PrintService()
     @State private var isPrinting = false
     /// Sheets are being made and stored for the print queue.
@@ -561,9 +563,10 @@ struct ContentView: View {
 
     /// The sheets changed in the Postcard layout view.
     private func rearrange(_ shown: SheetArrangement) {
-        // Back to the list order: the photos left out too.
+        // Back to the list order: the photos left out too, and from here on the sheets follow the list as before
+        // any photo was moved (a photo removed leaves no empty place).
         sheetArrangement = shown.isListOrder(of: printedPhotos)
-            ? .listOrder(selectedPhotos, layout: settings.photosPerSheet)
+            ? SheetArrangement()
             : wholeArrangement.merging(shown, leavingOut: leftOut)
     }
 
@@ -1103,19 +1106,21 @@ struct ContentView: View {
     private func removePhoto(_ url: URL) {
         // The next photo takes its place on screen (the one before, for the last).
         if currentPhoto == url { previewPhoto = Self.neighbour(of: url, in: selectedPhotos) }
+        if leftOut.contains(url) {
+            sheetArrangement = sheetArrangement.removing(leftOut: url, from: selectedPhotos, layout: settings.photosPerSheet)
+        }
         selectedPhotos.removeAll { $0 == url }
         cropPositions[url] = nil
         access.release(url)
-        if leftOut.contains(url), covered(by: madeSources) {
-            // It was not going to print: the copies of the others stay.
+        if leftOut.remove(url) != nil {
+            // It was not going to print: the copies of the others stay, and their conversion goes on.
             if madeSources.count == madeCopies.count, let index = madeSources.firstIndex(of: url) {
                 madeSources.remove(at: index)
                 madeCopies.remove(at: index)
             }
-            leftOut.remove(url)
+            if selectedPhotos.isEmpty { showDefaultStatus() }
             return
         }
-        leftOut.remove(url)
         // What was said of the copies on hand no longer holds.
         showDefaultStatus()
         resetGeneratedCopies()
@@ -1128,11 +1133,11 @@ struct ContentView: View {
     /// photo that prints has one.
     private func setPrinted(_ urls: [URL], _ printed: Bool) {
         if printed { leftOut.subtract(urls) } else { leftOut.formUnion(urls) }
-        if isPreparing, !covered(by: converting) { conversionWork?.cancel() }
+        if isPreparing, !covered(by: converting) { stopOutdatedConversion() }
         if !madeCopies.isEmpty, !covered(by: madeSources) { resetGeneratedCopies() }
         // What was saved is no longer what would be saved now.
         savedFolder = nil
-        if !isPreparing, !isPrinting, !isQueueing { showDefaultStatus() }
+        if !isPreparing, !isPrinting, !isQueueing, !isSaving { showDefaultStatus() }
     }
 
     /// The photo after `url` in the list, or the one before when it is the last.
@@ -1155,13 +1160,19 @@ struct ContentView: View {
 
     /// The list changed: the copies on hand go, and a conversion of the old list stops.
     private func resetGeneratedCopies() {
-        conversionWork?.cancel()
+        stopOutdatedConversion()
         madeCopies.removeAll()
         madeSources.removeAll()
         generatedWith = nil
         generatedWithBPC = nil
         generatedFolder = nil
         savedFolder = nil
+    }
+
+    private func stopOutdatedConversion() {
+        guard let conversionWork else { return }
+        conversionOutdated = true
+        conversionWork.cancel()
     }
 
     /// The responder-chain action ("showSettingsWindow:") does nothing on macOS 14+: use the environment action.
@@ -1239,6 +1250,7 @@ struct ContentView: View {
             let photoURLs = printedPhotos
             guard !photoURLs.isEmpty else { return }
             converting = photoURLs
+            conversionOutdated = false
             // The chosen temporary folder (kept open by the settings), or the system one if it is
             // not reachable.
             let parent: URL?
@@ -1279,21 +1291,23 @@ struct ContentView: View {
                     let result = try await work.value
                     // The copies on hand are always those of the list: a photo removed meanwhile must
                     // not print, and one added has no copy. One left out meanwhile keeps its copy.
-                    guard Set(selectedPhotos).isSuperset(of: photoURLs), covered(by: photoURLs) else {
+                    let listed = Set(selectedPhotos)
+                    let made = zip(photoURLs, result.files).filter { listed.contains($0.0) }
+                    guard !made.isEmpty, covered(by: photoURLs) else {
                         try? FileManager.default.removeItem(at: result.folder)
                         throw ColorCorrectionService.CorrectionError.cancelled
                     }
 
-                    madeCopies = result.files
+                    madeCopies = made.map(\.1)
                     // The copies are ready to print: show how they go on the sheets.
                     copiesGeneratedCount += 1
-                    madeSources = result.files.count == photoURLs.count ? photoURLs : []
+                    madeSources = made.map(\.0)
                     generatedWith = copySettings
                     generatedWithBPC = result.effectiveBlackPointCompensation
                     generatedFolder = result.folder
                     savedFolder = nil
                     generatedSummary = trf("%@ · BPC %@", intent.title, result.effectiveBlackPointCompensation ? tr("yes") : tr("no"))
-                    var message = trn(result.files.count, one: "1 corrected copy generated: print it or save it.", other: "%d corrected copies generated: print them or save them.")
+                    var message = trn(made.count, one: "1 corrected copy generated: print it or save it.", other: "%d corrected copies generated: print them or save them.")
                     if !result.assumedSRGBSources.isEmpty {
                         message += trf(" No embedded profile (assumed sRGB): %@.", Self.names(of: result.assumedSRGBSources))
                     }
@@ -1306,13 +1320,13 @@ struct ContentView: View {
                     statusMessage = message
                     statusKind = .success
                 } catch ColorCorrectionService.CorrectionError.cancelled {
-                    if printedPhotos == photoURLs {
-                        statusMessage = tr("Conversion cancelled. No files were created.")
-                    } else if selectedPhotos.isEmpty {
+                    if selectedPhotos.isEmpty {
                         showDefaultStatus()
-                    } else {
+                    } else if conversionOutdated {
                         statusMessage = tr("The list of photos changed during the conversion: generate the corrected copies again.")
                         statusKind = .warning
+                    } else {
+                        statusMessage = tr("Conversion cancelled. No files were created.")
                     }
                 } catch {
                     statusMessage = trf("Conversion failed: %@", error.localizedDescription)
