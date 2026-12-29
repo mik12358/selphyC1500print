@@ -45,6 +45,7 @@ SCREENSHOTS = {  # name on the page: (source folder, file)
     "photoprism.png": ("doc", "photoprism.png"),
     "immich.png": ("doc", "immich.png"),
     "print-queue.png": ("snap", "11b-print-queue-grey.png"),
+    "scan-check.png": ("doc", "scan-check.png"),
 }
 
 

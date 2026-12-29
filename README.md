@@ -44,6 +44,13 @@ The app is free. If it gives you better prints, a coffee helps keep it going. â˜
   originals for you, with their title or description, place and date already written in the captions
   and the postmark. A green printer icon shows the photos you have already printed, new photos and
   albums show up by themselves, and nothing on the server is ever changed.
+- **It works with your printer, not just through it.** Over Wi-Fi the app reads *Image Optimize* and *Print
+  Finish* from the SELPHY and warns you when Image Optimize would change the colours, tells you in plain words what the printer
+  needs, and at the end asks the printer whether the sheet really came out
+  ([how](#the-app-and-the-printer-talk)).
+- **Check a print with the scanner.** Scan a photo you have printed: the app finds it in the scan, measures up
+  to 16 of its colours and tells you how close they are to those expected, and whether your prints change
+  over time ([how it works](#check-a-print-with-the-scanner)).
 - **Borderless, or with a white border.** Both are made in the printer's own
   dots: choose the whole paper, or a slightly smaller photo in a white frame.
 - **A white margin, as wide as you like.** For one photo per sheet, equal all around or taller at the
@@ -65,10 +72,9 @@ The app is free. If it gives you better prints, a coffee helps keep it going. â˜
   you can also save as PNG or JPEG.
 - **In your language.** English, Italian, German, French and Spanish, month names and calendar
   holidays included.
-- **Check it on your own printer.** The *Print validation assistant* prints a test chart and photos
-  in a blind order, measures the prints from scanner scans and tells you which settings give the
-  most faithful prints. *Check a Print with the Scanner* measures one of your own photos, or a
-  ColorChecker printed by the app, mainly to see whether prints change over time, and saves the result as a PDF.
+- **Find the best settings for your own printer.** The *Print validation assistant* prints a test chart and
+  photos in a blind order, measures the prints from scanner scans and tells you which settings give the
+  most faithful prints.
 
 ![Full-screen comparison of a portrait: without correction on the left, with correction on the right](Documentation/images/full-screen-compare.png)
 
@@ -102,9 +108,9 @@ stand-in servers whose photos are parts of the same pictures; the frames are dra
 1. **Download** `SELPHY-CP1500-Print-<version>-macOS.zip` from
    [the latest release](https://github.com/mik12358/selphyC1500print/releases/latest) and unzip it. The app needs
    **macOS 27** or later. It is free, signed ad hoc and not notarised, so the first time
-   right-click it and choose **Open**. For macOS 14, 15 or 26 on Apple silicon there is a separate
-   [experimental app](https://github.com/mik12358/selphyC1500print/releases/tag/v2.0.4_macos14-26):
-   printing has only been checked on macOS 27, and it has never been opened on macOS 14.
+   right-click it and choose **Open**. For macOS 14, 15 or 26 on Apple silicon there is a separate app
+   with the same functions,
+   [SELPHY CP1500 Print macOS 14-26](https://github.com/mik12358/selphyC1500print/releases/tag/v2.1.0_macos14-26).
 2. **Add the printer** in System Settings > Printers & Scanners. It prints through AirPrint over
    USB or Wi-Fi, with no Canon driver. On the printer, switch **Image Optimize** off
    (Setup > Print settings): it would correct the colours a second time.
@@ -184,8 +190,59 @@ The method is in
   2 mm (the default), because the paper shifts a little from print to print. With a border it is
   added to the white the printer leaves.
 
+### The app and the printer talk
+
+A print does not end when the Mac has sent it. The app follows each sheet until it has come out, and on a
+SELPHY connected by Wi-Fi it also asks the printer itself:
+
+- **Before printing: how the printer is set.** The box **On the printer**, in the inspector, shows whether
+  *Image Optimize* is on, in orange because it would change the corrected colours, with where to switch it
+  off, and which *Print Finish* is set. When the app can read that Image Optimize is off, the notice before
+  printing no longer mentions it. The app only reads these settings: you change them on the printer.
+- **While it prints: messages you can trust.** A printer that takes a few seconds to answer is
+  *Connecting to the printerâ€¦*, not an error; only after half a minute does the app say that it cannot be
+  reached. What needs you is said at once: no paper, paper cassette missing, ink used up, a paper jam, a
+  cover open.
+- **At the end: did the sheet come out?** macOS calls a print "completed" even when it was cancelled on the
+  printer, or when the printer was switched off half way. The app asks the SELPHY: a sheet cancelled or stopped there is
+  marked *Not printed* in the history, and when the printer does not confirm a sheet, the app tells you to
+  check.
+
+Over USB these questions cannot be asked: printing works as usual, and the app goes by what macOS says. The first time, macOS asks whether
+the app may use the local network: allow it.
+
 The [user guide](Documentation/USER_GUIDE.md) (*5. Printing*) has the details, the print queue and
 the history.
+
+## Check a print with the scanner
+
+Are the colours on the paper the ones expected? Has anything changed since the last ink cassette? With a flatbed
+scanner the app can measure it on your own photos (**Advanced > Check a Print with the Scanner**).
+
+![Check a Print with the Scanner: the sheet with its numbered areas on the left, the colours expected and printed side by side on the right](Documentation/images/scan-check.png)
+
+*The window with example measurements.*
+
+1. **Before printing, turn on *I will check it with the scanner*** in the inspector. The app chooses up to 16 small
+   even areas of the photo, with colours as different as possible, a grey and a skin tone among them when
+   there are any, and remembers the colour expected in each: what the printer's profile predicts.
+2. **Let the print rest for at least 24 hours**, while its colours settle. Then scan it whole, at 300 dpi,
+   with the automatic corrections of the scanning software off.
+3. **Open the scan in the app.** It recognises the photo in the scan by itself, even turned or a little crooked. If it cannot,
+   you click the four corners of the sheet.
+4. **Read the result.** Each area shows the colour expected and the colour printed side by side, with their
+   difference (Î”E00: the smaller, the closer), then the mean and what it means in words.
+5. **Repeat it later.** Scan the same print again, or a new print of the same sheet, and the app compares the
+   two scans area by area and says whether the prints differ.
+
+You can also **print a ColorChecker** and check that, to follow the printer by itself, and **save every check as
+a PDF**.
+
+**How far to trust it.** Comparing prints over time is what it does best: with the same scanner and the same
+settings, most of the scanner's own error cancels out. A single result is less certain, because the scanner and its
+profile can account for differences of up to about 6 Î”E00. The check needs a scanner profile, chosen in
+Settings > Colour or embedded in the scan. It never changes a photo or a print. All the steps are in the
+[user guide](Documentation/USER_GUIDE.md#check-a-print-with-the-scanner-advanced-menu).
 
 ## Good to know
 
@@ -194,6 +251,11 @@ the history.
   not a print proof. The evidence is in the [roadmap](Documentation/ROADMAP.md) (track P).
 - The size and the position of the prints were measured on real prints, borderless and with a border, on one
   CP1500. Another printer may differ a little.
+- What the app asks the printer and the scanner check are new. They were tested with a simulated SELPHY and
+  simulated scans, not yet on a real printer and a real scan: if something looks wrong,
+  [say so](https://github.com/mik12358/selphyC1500print/issues).
+- The app for macOS 14 to 26 is made from the same code, with its own settings, print history and updates. A user reports that
+  version 2.0.4 works on macOS 14; the prints we measured were made on macOS 27, so print one sheet first and look at its size and borders.
 - For the best results, give the app the photo as it leaves your editor (16 bits, profile
   embedded), judge colours on a calibrated display, and print from the app rather than from
   the saved copies. More tips in [How it works](Documentation/HOW_IT_WORKS.md).
@@ -203,7 +265,8 @@ the history.
 - Nothing about you or your photos is sent over the network. Once a day the app asks GitHub
   whether a new version is out (you can turn it off in Settings > General); if there is one it
   shows what changed and downloads the new zip when you ask. Nothing is installed by itself.
-  On your local network the app asks the SELPHY for its own settings (*Image Optimize*, *Print Finish*).
+  On your local network the app asks the SELPHY for its settings (*Image Optimize*, *Print Finish*) and whether
+  your sheets came out.
   If you connect a PhotoPrism or Immich server (in Settings), the app also talks to that server,
   on your local network, and only reads from it; its password or key stays in the macOS Keychain.
 - To start with an empty list instead of the last one, hold Shift while opening the app, or turn off

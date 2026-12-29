@@ -94,7 +94,12 @@ The colour correction is unchanged.
 
 ## [2.1.0 for macOS 14-26] - 2026-12-29
 
-SELPHY CP1500 Print for Macs with Apple silicon and macOS 14, 15 or 26. If your Mac has macOS 27, use the normal 2.1.0. No longer experimental: a user reports that it works correctly on macOS 14.
+SELPHY CP1500 Print for Macs with Apple silicon and macOS 14, 15 or 26. If your Mac has macOS 27, use the normal 2.1.0. No longer experimental: a user reports that version 2.0.4 works correctly on macOS 14.
+
+### Good to know
+- The sizes and borders of the prints were measured on macOS 27. On an older macOS, print one sheet first and look at
+  its size and borders; if something is off, [say so](https://github.com/mik12358/selphyC1500print/issues) with your
+  macOS version.
 
 ### What it is
 - **The same app as 2.1.0**, with everything new in it (see [its notes](https://github.com/mik12358/selphyC1500print/releases/tag/v2.1.0)), made from the same code.

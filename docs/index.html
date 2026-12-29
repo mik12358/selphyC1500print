@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>SELPHY CP1500 Print: better colour from your Canon SELPHY, on the Mac</title>
-<meta name="description" content="A free Mac app that pre-corrects your photos with the Canon SELPHY CP1500's own ICC profile and prints them at the printer's native 300 dpi: colours closer to your photo, resized only once, frames and captions, photos from PhotoPrism, Immich and AirDrop.">
+<meta name="description" content="A free Mac app that pre-corrects your photos with the Canon SELPHY CP1500's own ICC profile and prints them at the printer's native 300 dpi: colours closer to your photo, resized only once, prints checked with your scanner, frames and captions, photos from PhotoPrism, Immich and AirDrop.">
 <meta name="google-site-verification" content="Pa33BE2Lz6oRaT2in3fjYHVmXqNmTx8PDdGaQ8pcxOA">
 <link rel="canonical" href="https://mik12358.github.io/selphyC1500print/">
 <meta property="og:type" content="website">
@@ -81,10 +81,10 @@ nav {
   border-bottom: 1px solid rgba(255, 255, 255, 0.06);
 }
 nav .wrap { display: flex; align-items: center; gap: 28px; height: 60px; }
-.brand { display: flex; align-items: center; gap: 10px; color: var(--text); font-weight: 650; font-size: 16px; }
+.brand { white-space: nowrap; flex: none; display: flex; align-items: center; gap: 10px; color: var(--text); font-weight: 650; font-size: 16px; }
 .brand img { width: 30px; height: 30px; }
 .brand:hover { text-decoration: none; }
-nav .links { display: flex; gap: 24px; margin-left: auto; font-size: 14px; }
+nav .links { display: flex; gap: 20px; margin-left: auto; font-size: 14px; }
 nav .links a { color: var(--muted); white-space: nowrap; }
 nav .links a:hover { color: var(--text); text-decoration: none; }
 .button {
@@ -94,8 +94,8 @@ nav .links a:hover { color: var(--text); text-decoration: none; }
 .button:hover { text-decoration: none; filter: brightness(1.06); }
 .button.small { padding: 7px 16px; font-size: 14px; }
 .nav-actions { display: flex; gap: 10px; align-items: center; }
-.coffee-nav { background: #ffdd00; color: #000; gap: 7px; }
-.coffee-nav svg { width: 17px; height: 17px; }
+.coffee-nav { white-space: nowrap; background: #ffdd00; color: #000; gap: 7px; }
+.coffee-nav svg { flex: none; width: 17px; height: 17px; }
 .button.ghost { background: transparent; color: var(--text); box-shadow: inset 0 0 0 1.5px #4a4a4e; }
 .button svg { width: 18px; height: 18px; }
 
@@ -201,6 +201,22 @@ nav .links a:hover { color: var(--text); text-decoration: none; }
 .sheet-label { text-align: center; font-size: 14px; color: var(--muted); margin-top: 14px; }
 .sheets figure { margin: 0; }
 
+/* The printer's settings and messages */
+.talk { display: grid; grid-template-columns: 0.8fr 1fr; gap: 26px; align-items: center; }
+.talk .shot { width: 100%; }
+.says { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
+.says li { background: var(--bg-3); border-radius: 14px; padding: 16px 18px; font-size: 15px; color: var(--muted); }
+.says strong { display: block; color: var(--text); font-size: 16px; font-weight: 600; margin-bottom: 4px; }
+.says .when { display: block; color: var(--accent); font-size: 13px; font-weight: 600; margin-bottom: 6px; }
+
+/* The scanner check, step by step */
+.scan-shot { max-width: 1000px; margin: 56px auto 0; }
+.scan-shot figcaption, .fine { font-size: 14px; color: var(--muted); margin-top: 14px; text-align: center; }
+.steps.four { grid-template-columns: repeat(4, 1fr); margin-top: 40px; }
+.steps.four .step { padding: 26px 24px; }
+.steps.four h3 { font-size: 19px; }
+.steps.four p { font-size: 16px; }
+
 /* Frames strip */
 .frames-section { padding-bottom: 60px; overflow: hidden; }
 .strip {
@@ -250,9 +266,12 @@ footer .cols { display: grid; grid-template-columns: 1.4fr 1fr; gap: 40px; }
 footer p + p { margin-top: 10px; }
 footer a { color: var(--text); }
 
-@media (max-width: 1080px) {
+@media (max-width: 1180px) {
   nav .links { display: none; }
   .nav-actions { margin-left: auto; }
+}
+@media (max-width: 560px) {
+  .talk { grid-template-columns: 1fr; }
 }
 @media (max-width: 900px) {
   nav .wrap { justify-content: space-between; }
@@ -264,7 +283,7 @@ footer a { color: var(--text); }
   nav .wrap { padding: 0 16px; gap: 12px; }
   .coffee-nav { padding: 7px 10px; }
   section { padding: 80px 0; }
-  .steps, .cards, .start ol { grid-template-columns: 1fr; }
+  .steps, .steps.four, .cards, .start ol { grid-template-columns: 1fr; }
   .feature, .feature.flip { grid-template-columns: 1fr; gap: 36px; padding: 50px 0; }
   .feature.flip .text { order: 0; }
   .compare-bar { justify-content: center; }
@@ -289,9 +308,9 @@ footer a { color: var(--text); }
     <div class="links">
       <a href="#how">How it works</a>
       <a href="#features">Features</a>
+      <a href="#printer">Printer &amp; scanner</a>
       <a href="#frames">Frames</a>
       <a href="#library">PhotoPrism &amp; Immich</a>
-      <a href="#start">Get started</a>
       <a href="https://github.com/mik12358/selphyC1500print">GitHub</a>
     </div>
     <div class="nav-actions">
@@ -314,7 +333,7 @@ footer a { color: var(--text); }
       <a class="button ghost" href="#how">How it works</a>
     </div>
     <p class="facts"><span class="version">Free</span> · macOS 27 or later · English, Italiano, Deutsch, Français, Español</p>
-    <p class="facts older">On macOS 14, 15 or 26? <a class="older-link" href="https://github.com/mik12358/selphyC1500print/releases/tag/v2.0.4_macos14-26">Try the experimental version</a> · Apple silicon, printing not checked there yet</p>
+    <p class="facts older">On macOS 14, 15 or 26? <a class="older-link" href="https://github.com/mik12358/selphyC1500print/releases/tag/v2.1.0_macos14-26">Get the version for your Mac</a> · Apple silicon</p>
 
     <div class="compare-box">
       <div class="compare" id="compare">
@@ -420,6 +439,7 @@ footer a { color: var(--text); }
         <h2>Borderless, or with a border.</h2>
         <p><strong>Borderless</strong>, up to the edge. The SELPHY prints an area a little larger than the paper. The app sends a sheet of exactly that size, so there is nothing left to enlarge, and fills the extra strip by continuing the edges: the strip falls outside, not your photo. The paper can still shift by up to a millimetre.</p>
         <p><strong>With a border</strong>, in a white frame. The photo is a little smaller, about 94 × 139 mm, in the middle of the paper.</p>
+        <p>Want more white? For one photo per sheet, set a <strong>white margin</strong> as wide as you like, up to 30 mm, equal all around or taller below.</p>
         <p>Both are made in the printer's own dots, and both are <strong>verified by measuring real prints</strong>: the sheet is not resized and comes out in the middle.</p>
       </div>
       <div class="papers">
@@ -455,6 +475,66 @@ footer a { color: var(--text); }
       </div>
     </div>
 
+  </div>
+</section>
+
+<section id="printer" style="background: var(--bg-2);">
+  <div class="wrap">
+    <div class="feature" style="padding: 0;">
+      <div class="text">
+        <p class="eyebrow">The app and your printer <span class="pill">New</span></p>
+        <h2>It listens to your SELPHY.</h2>
+        <p><strong>Before printing</strong>, over Wi-Fi, the app reads the printer's own settings. If <strong>Image Optimize</strong> is on, which would change the corrected colours, you see it in orange, with where to switch it off.</p>
+        <p><strong>While it prints</strong>, the messages say what is really going on: a printer still waking up is not an error, and what needs you is said at once.</p>
+        <p><strong>At the end</strong>, the app asks the printer how each sheet ended. A sheet cancelled on the printer is marked <em>Not printed</em>, even when macOS calls it completed.</p>
+      </div>
+      <div class="talk">
+        <img class="shot" src="images/on-the-printer.png" alt="The box On the printer in the app: Image Optimize is on, in orange, with where to switch it off; Print Finish is Satin" loading="lazy">
+        <ul class="says">
+          <li><span class="when">The first seconds</span><strong>Connecting to the printer…</strong>Not "cannot be reached": that comes only after half a minute.</li>
+          <li><span class="when">Something is needed</span><strong>The paper cassette is missing: put it back.</strong>Paper, ink, jams and covers, in plain words.</li>
+          <li><span class="when">The sheet did not come out</span><strong>The job was cancelled on the printer.</strong>In the history it is <em>Not printed</em>.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="scanner">
+  <div class="wrap">
+    <div class="center">
+      <p class="eyebrow">Check a print with the scanner <span class="pill">New</span></p>
+      <h2>Did it print the right colours? Measure it.</h2>
+      <p class="lead">Put one of your own prints on a flatbed scanner. The app compares the colours on the paper with those expected, and tells you whether your prints change over time, for example after a new ink cassette.</p>
+    </div>
+    <figure class="scan-shot">
+      <img class="shot" src="images/scan-check.png" alt="A print with sixteen numbered areas and, beside it, the colours expected and printed with their differences" loading="lazy">
+      <figcaption>Each pair of colours: expected on the left, printed on the right. Example measurements.</figcaption>
+    </figure>
+    <div class="steps four">
+      <div class="step">
+        <div class="num">1</div>
+        <h3>Tick a box, then print</h3>
+        <p>With <strong>I will check it with the scanner</strong> on, the app picks up to 16 even areas of your photo, with colours as different as possible, and remembers the colour expected in each.</p>
+      </div>
+      <div class="step">
+        <div class="num">2</div>
+        <h3>Wait a day, then scan</h3>
+        <p>The colours of a fresh print need 24 hours to settle. Then scan it whole at 300 dpi, automatic corrections off.</p>
+      </div>
+      <div class="step">
+        <div class="num">3</div>
+        <h3>Open the scan</h3>
+        <p>The app recognises your photo in the scan by itself, even turned or a little crooked, and measures the same areas.</p>
+      </div>
+      <div class="step">
+        <div class="num">4</div>
+        <h3>See what changed</h3>
+        <p>Expected and printed colours side by side, with the difference and a verdict in words. Scan again later and the app compares the two.</p>
+      </div>
+    </div>
+    <p class="lead center" style="margin: 44px auto 0; max-width: 820px; font-size: 18px;">Comparing prints over time is what it does best: with the same scanner and settings, most of the scanner's own error cancels out. You can also print a ColorChecker to follow the printer by itself, and save every check as a PDF. It needs a scanner profile, yours or the one embedded in the scan.</p>
+    <p class="fine">The printer's answers and the scanner check are new, and tested so far with a simulated printer and simulated scans: <a href="https://github.com/mik12358/selphyC1500print/issues">say how it goes</a>.</p>
   </div>
 </section>
 
@@ -592,8 +672,8 @@ footer a { color: var(--text); }
       <li><h3>Add the printer</h3><p>In System Settings &gt; Printers &amp; Scanners. It prints through AirPrint over USB or Wi-Fi, with no Canon driver.</p></li>
       <li><h3>Add your photos</h3><p>Drag them in, send them from Photos or the iPhone, or pick them from PhotoPrism or Immich. Check the preview, then <strong>Print…</strong></p></li>
     </ol>
-    <p class="tip"><strong>One setting on the printer:</strong> switch <strong>Image Optimize</strong> off (Setup &gt; Print settings), or it would correct the colours a second time. It returns to on when the printer switches off.</p>
-    <p class="tip"><strong>No macOS 27?</strong> A separate, <strong>experimental</strong> app does the same on Macs with Apple silicon and macOS 14, 15 or 26: <a class="older-link" href="https://github.com/mik12358/selphyC1500print/releases/tag/v2.0.4_macos14-26">SELPHY CP1500 Print macOS 14-26</a>. Printing has only been checked on macOS 27, and the app has never been opened on macOS 14: print one sheet first, and <a href="https://github.com/mik12358/selphyC1500print/issues">say how it goes</a>.</p>
+    <p class="tip"><strong>One setting on the printer:</strong> switch <strong>Image Optimize</strong> off (Setup &gt; Print settings), or it would correct the colours a second time. It returns to on when the printer switches off. Over Wi-Fi the app shows you whether it is on.</p>
+    <p class="tip"><strong>No macOS 27?</strong> A separate app does the same on Macs with Apple silicon and macOS 14, 15 or 26: <a class="older-link" href="https://github.com/mik12358/selphyC1500print/releases/tag/v2.1.0_macos14-26">SELPHY CP1500 Print macOS 14-26</a>. The prints we measured were made on macOS 27: on an older one, print one sheet first, and <a href="https://github.com/mik12358/selphyC1500print/issues">say how it goes</a>.</p>
     <p class="center muted" style="margin-top: 30px;">Everything step by step in the <a href="https://github.com/mik12358/selphyC1500print/blob/main/Documentation/USER_GUIDE.md">user guide</a>.</p>
   </div>
 </section>
@@ -602,7 +682,7 @@ footer a { color: var(--text); }
   <div class="wrap">
     <p class="eyebrow">Private by design</p>
     <h2>Your photos stay yours.</h2>
-    <p class="lead">Your originals are only read, never changed. Nothing about you or your photos is sent anywhere: the app only asks GitHub once a day whether a new version is out (you can turn it off) and, only on your local network, the SELPHY for its own settings and, if you turn them on, your PhotoPrism or Immich for your photos.</p>
+    <p class="lead">Your originals are only read, never changed. Nothing about you or your photos is sent anywhere: the app only asks GitHub once a day whether a new version is out (you can turn it off) and, only on your local network, the SELPHY for its settings and whether your sheets came out and, if you turn them on, your PhotoPrism or Immich for your photos.</p>
   </div>
 </section>
 
