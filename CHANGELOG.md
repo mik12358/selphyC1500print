@@ -101,6 +101,10 @@ SELPHY CP1500 Print for Macs with Apple silicon and macOS 14, 15 or 26. If your 
   its size and borders; if something is off, [say so](https://github.com/mik12358/selphyC1500print/issues) with your
   macOS version.
 
+### Fixed
+- **On macOS 15 (Sequoia) the app quit as soon as you printed on a SELPHY.** Version 2.0.4 for macOS 14-26 has this
+  problem: on macOS 15, update to this one. Found by running the tests on that macOS, with a simulated SELPHY.
+
 ### What it is
 - **The same app as 2.1.0**, with everything new in it (see [its notes](https://github.com/mik12358/selphyC1500print/releases/tag/v2.1.0)), made from the same code.
 - **A separate app**, *SELPHY CP1500 Print macOS 14-26*: it can stay beside the normal one, with its own settings, print

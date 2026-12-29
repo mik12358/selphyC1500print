@@ -133,9 +133,12 @@ enum PrinterSetup {
         var list: Unmanaged<CFArray>?
         guard PMSessionGetCurrentPrinter(session, &printer) == noErr, let printer,
               PMPrinterGetPaperList(printer, &list) == noErr,
-              let papers = list?.takeUnretainedValue() as? [AnyObject] else { return false }
-        for object in papers {
-            let candidate = OpaquePointer(Unmanaged.passUnretained(object).toOpaque())
+              let papers = list?.takeUnretainedValue() else { return false }
+        // Read as bare pointers, never as Swift objects: a PMPaper is an object only on some versions of macOS,
+        // and on macOS 15 the app quit here at every print on a SELPHY (2.0.4 for macOS 14-26).
+        for index in 0..<CFArrayGetCount(papers) {
+            guard let paper = CFArrayGetValueAtIndex(papers, index) else { continue }
+            let candidate = OpaquePointer(paper)
             var id: Unmanaged<CFString>?
             var ppd: Unmanaged<CFString>?
             PMPaperGetID(candidate, &id)
