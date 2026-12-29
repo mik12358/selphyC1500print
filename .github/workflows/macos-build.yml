@@ -264,7 +264,11 @@ jobs:
           [ "$ran" -eq "$listed" ] || { echo "::error::computing tests: $listed listed, $ran run"; exit 1; }
       - name: Keep the tests for the older Macs (runs started by hand)
         if: github.event_name == 'workflow_dispatch' && !inputs.release
-        run: tar -czf "$RUNNER_TEMP/tests.tgz" -C "$(swift build --show-bin-path)" SELPHYCP1500PrintPackageTests.xctest
+        run: |
+          cd "$(swift build --show-bin-path)"
+          ls
+          otool -L SELPHYCP1500PrintTests.xctest/Contents/MacOS/*
+          tar -czf "$RUNNER_TEMP/tests.tgz" SELPHYCP1500PrintTests.xctest $(ls -d PackageFrameworks *.dylib 2>/dev/null)
       - name: Upload the tests for the older Macs
         if: github.event_name == 'workflow_dispatch' && !inputs.release
         uses: actions/upload-artifact@v7
@@ -546,7 +550,7 @@ jobs:
           export DYLD_FRAMEWORK_PATH="$platform/Library/Frameworks:$platform/Library/PrivateFrameworks" DYLD_LIBRARY_PATH="$platform/usr/lib"
           xctest="$(xcrun --find xctest)"
           for class in $CLASSES; do
-            "$xctest" -XCTest "SELPHYCP1500PrintTests.$class" "$RUNNER_TEMP/SELPHYCP1500PrintPackageTests.xctest" > "$RUNNER_TEMP/$class.log" 2>&1 || echo "error: $class ended with $?" >> "$RUNNER_TEMP/$class.log"
+            "$xctest" -XCTest "SELPHYCP1500PrintTests.$class" "$RUNNER_TEMP/SELPHYCP1500PrintTests.xctest" > "$RUNNER_TEMP/$class.log" 2>&1 || echo "error: $class ended with $?" >> "$RUNNER_TEMP/$class.log"
             result=$(grep -E 'Executed [0-9]+ tests?' "$RUNNER_TEMP/$class.log" | tail -1)
             echo "$class: ${result:-did not run}"
           done | tee "$RUNNER_TEMP/older-tests.txt"
