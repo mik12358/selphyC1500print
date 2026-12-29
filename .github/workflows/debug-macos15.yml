@@ -1,0 +1,43 @@
+name: debug macos15 (temporary)
+on:
+  push:
+    branches: [claude/project-thread-gn8vx1]
+    paths: ['.github/workflows/debug-macos15.yml']
+jobs:
+  crash:
+    runs-on: macos-15
+    timeout-minutes: 20
+    permissions: { contents: read, actions: read }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: tests-for-older-macos
+          path: ${{ runner.temp }}
+          run-id: 52477514006
+          github-token: ${{ github.token }}
+      - name: crash
+        env:
+          SELPHY_TEST_PRINTER_PROFILE: ${{ github.workspace }}/ICC-Profile165-CP1500c.icc
+        run: |
+          tar -xzf "$RUNNER_TEMP/tests.tgz" -C "$RUNNER_TEMP"
+          p="$(xcode-select -p)/Platforms/MacOSX.platform/Developer"
+          export DYLD_FRAMEWORK_PATH="$p/Library/Frameworks:$p/Library/PrivateFrameworks" DYLD_LIBRARY_PATH="$p/usr/lib"
+          x="$(xcrun --find xctest)"
+          for c in PrintRecordsTests ScanCheckTests PrintServiceTests BorderlessJobTests; do
+            "$x" -XCTest "SELPHYCP1500PrintTests.$c" "$RUNNER_TEMP/SELPHYCP1500PrintTests.xctest" 2>&1 | grep -E "started|error|atal" | tail -2 || true
+          done
+          sleep 20
+          for f in ~/Library/Logs/DiagnosticReports/*.ips; do
+            echo "=== $f"
+            python3 - "$f" <<'P'
+          import json,sys
+          t=open(sys.argv[1]).read().split('\n',1)[1]
+          d=json.loads(t); im=d['usedImages']
+          print(d.get('exception'),d.get('termination'),d.get('asi'))
+          th=[x for x in d['threads'] if x.get('triggered')][0]
+          print(th.get('queue'),th.get('name'))
+          for fr in th['frames'][:45]:
+              i=im[fr['imageIndex']]; print(i.get('name'),fr.get('symbol'),fr.get('sourceFile'),fr.get('sourceLine'),hex(fr['imageOffset']))
+          P
+          done
