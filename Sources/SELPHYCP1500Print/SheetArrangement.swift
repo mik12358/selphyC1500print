@@ -66,6 +66,31 @@ struct SheetArrangement: Equatable, Sendable {
         return SheetArrangement(places: result, perSheet: n)
     }
 
+    /// Without the photos left out of the print: the others close up, as if those were not in the list; an
+    /// empty place of the user's stays empty.
+    func leavingOut(_ leftOut: Set<URL>) -> SheetArrangement {
+        guard !leftOut.isEmpty else { return self }
+        var result = places.filter { place in place.map { !leftOut.contains($0) } ?? true }
+        while result.count % perSheet != 0 { result.append(nil) }
+        while result.count >= perSheet, result.suffix(perSheet).allSatisfy({ $0 == nil }) { result.removeLast(perSheet) }
+        return SheetArrangement(places: result, perSheet: perSheet)
+    }
+
+    /// This arrangement of the whole list after its sheets, shown without the photos left out, were changed to
+    /// `shown`: those photos keep their places for when they are printed again.
+    func merging(_ shown: SheetArrangement, leavingOut leftOut: Set<URL>) -> SheetArrangement {
+        guard !leftOut.isEmpty else { return shown }
+        var next = shown.places[...]
+        var result = places.map { place -> URL? in
+            if let place, leftOut.contains(place) { return place }
+            return next.popFirst() ?? nil
+        }
+        result += next
+        while result.count % perSheet != 0 { result.append(nil) }
+        while result.count >= perSheet, result.suffix(perSheet).allSatisfy({ $0 == nil }) { result.removeLast(perSheet) }
+        return SheetArrangement(places: result, perSheet: perSheet)
+    }
+
     /// The sheets, place by place.
     var sheets: [[URL?]] {
         stride(from: 0, to: places.count, by: perSheet).map { Array(places[$0..<min($0 + perSheet, places.count)]) }

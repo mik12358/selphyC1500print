@@ -25,6 +25,30 @@ final class SheetArrangementTests: XCTestCase {
         XCTAssertEqual(arrangement.sheets, [[e, b, c, nil], [a, nil, d, nil]], "a place that does not exist changes nothing")
     }
 
+    func testPhotosLeftOutOfThePrintLetTheOthersCloseUpAndKeepTheirPlace() {
+        let whole = SheetArrangement.listOrder([a, b, c, d, e], layout: .two)           // [a b] [c d] [e -]
+        XCTAssertEqual(whole.leavingOut([]), whole)
+        let shown = whole.leavingOut([b])
+        XCTAssertEqual(shown.sheets, [[a, c], [d, e]])
+        XCTAssertTrue(shown.isListOrder(of: [a, c, d, e]))
+        XCTAssertEqual(whole.leavingOut([a, b, c, d, e]).sheets, [])
+        // Nothing moved: back where it was.
+        XCTAssertEqual(whole.merging(shown, leavingOut: [b]), whole)
+        // Moved meanwhile: the others go where they were put, the photo left out stays in its place.
+        var moved = shown
+        moved.swapPlaces(0, 3)                                                          // [e c] [d a]
+        let merged = whole.merging(moved, leavingOut: [b])
+        XCTAssertEqual(merged.sheets, [[e, b], [c, d], [a, nil]])
+        XCTAssertEqual(merged.leavingOut([b]), moved)
+        // A photo moved to an empty place at the end is not lost.
+        var alone = SheetArrangement.listOrder([a, b, c, d], layout: .four)
+        alone = alone.leavingOut([d])                                                   // [a b c -]
+        alone.swapPlaces(0, 3)                                                          // [- b c a]
+        let back = SheetArrangement.listOrder([a, b, c, d], layout: .four).merging(alone, leavingOut: [d])
+        XCTAssertEqual(back.sheets, [[nil, b, c, d], [a, nil, nil, nil]])
+        XCTAssertEqual(back.leavingOut([d]), alone)
+    }
+
     func testTheChosenPlacesFollowTheList() {
         var arrangement = SheetArrangement.listOrder([a, b, c, d, e], layout: .four)
         arrangement.swapPlaces(0, 4)                                       // [e b c d] [a - - -]

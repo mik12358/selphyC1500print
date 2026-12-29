@@ -57,6 +57,8 @@ The app is free. If it gives you better prints, a coffee helps keep it going. â˜
   bottom like an exhibition print: the photo stays whole, only smaller.
 - **One, two or four photos per sheet.** Drag them to the place you want; empty places stay white,
   and the white border between them is yours to choose.
+- **Print only the photos you want.** Untick a photo and it stays in the list for another time, with its caption,
+  frame and crop.
 - **Repeat each photo.** One switch, and every photo gets a sheet of its own with two or four
   copies of itself: wallet prints for the family, mini photos to share, in a single go.
 - **Frames, captions and dates.** Polaroid and typewriter captions with the date the photo was

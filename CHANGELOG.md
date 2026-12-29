@@ -5,6 +5,13 @@ checklist in `Documentation/RELEASE.md` is fully ticked.
 
 ## [Unreleased]
 
+### Added
+- **Leave photos out of a print** without removing them from *To print*: untick a photo in the list and it stays
+  there, dimmed, with its caption, frame and crop, but is not converted, saved or printed until you tick it again.
+  With 2 or 4 photos per sheet the others close up, and it goes back to its place when it returns. The button at the
+  foot of the list ticks all the photos or none; the list says how many are not printed, also when the app is opened
+  again.
+
 ### Fixed
 - Before printing, the app could say that the printer cannot be reached although it was there, and the sheet then
   printed: it trusted what the Mac remembered of an earlier job. It no longer stops a print for that. If the printer

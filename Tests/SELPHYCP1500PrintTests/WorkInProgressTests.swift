@@ -61,7 +61,7 @@ final class WorkInProgressTests: XCTestCase {
         var snapshot = WorkSnapshot()
         snapshot.photos = [WorkSnapshot.Photo(url: a, caption: "Estate", place: "Roma"),
                            WorkSnapshot.Photo(url: b, frame: .holly, crop: CropPosition(x: 0.2, y: 0.9)),
-                           WorkSnapshot.Photo(url: c, frame: .plain)]
+                           WorkSnapshot.Photo(url: c, frame: .plain, isLeftOut: true)]
         snapshot.selected = b
         snapshot.arrangement = SheetArrangement(places: [c, nil, a, b], perSheet: 2)
         await leave(snapshot, in: place)
@@ -73,6 +73,7 @@ final class WorkInProgressTests: XCTestCase {
         XCTAssertEqual(photos.map(\.caption), ["Estate", "", ""])
         XCTAssertEqual(photos.map(\.place), ["Roma", "", ""])
         XCTAssertEqual(photos.map(\.frame), [nil, .holly, .plain])
+        XCTAssertEqual(photos.map(\.isLeftOut), [false, false, true])
         XCTAssertEqual(photos.map(\.crop), [nil, CropPosition(x: 0.2, y: 0.9), nil])
         XCTAssertEqual(restored.snapshot.selected?.lastPathComponent, "b.jpg")
         XCTAssertEqual(restored.snapshot.arrangement.places.map { $0?.lastPathComponent }, ["c.jpg", nil, "a.jpg", "b.jpg"], "empty places too")

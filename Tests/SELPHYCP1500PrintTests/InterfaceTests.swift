@@ -463,6 +463,41 @@ final class InterfaceTests: XCTestCase {
         XCTAssertTrue(window.waitUntil { selection.photos.isEmpty })
     }
 
+    /// A photo left out stays in the list; its copy, once made, is there again with it.
+    func testAPhotoLeftOutIsNotConvertedNorPrinted() throws {
+        let settings = try interfaceSettings(profile: true)
+        let selection = PhotoSelection()
+        let photos = try interfacePhotos(2)
+        let window = HostedView(ContentView(initialPhotos: photos).environment(settings).environment(selection))
+        defer { window.close() }
+        let first = trf("Print %@ with the others", photos[0].lastPathComponent), second = trf("Print %@ with the others", photos[1].lastPathComponent)
+        let one = trn(1, one: "1 copy ready", other: "%d copies ready"), both = trn(2, one: "1 copy ready", other: "%d copies ready")
+        XCTAssertTrue(window.waitUntil { window.control(second) != nil && window.control(tr("Generate corrected copies"))?.enabled == true }, window.dump())
+        window.press(second)
+        XCTAssertTrue(window.waitUntil { window.shows(tr("Left out of the print")) }, window.dump())
+        window.press(tr("Generate corrected copies"))
+        XCTAssertTrue(window.waitUntil(timeout: 30) { window.shows(one) }, window.dump())
+        XCTAssertEqual(selection.photos, photos, "still in the list")
+        // It has no copy: they are made again, for both.
+        window.press(second)
+        XCTAssertTrue(window.waitUntil { !window.shows(one) && !window.shows(tr("Left out of the print")) }, window.dump())
+        XCTAssertEqual(window.control(tr("Print…"))?.enabled, false)
+        window.press(tr("Generate corrected copies"))
+        XCTAssertTrue(window.waitUntil(timeout: 30) { window.shows(both) }, window.dump())
+        // Left out and back: nothing to make again.
+        window.press(first)
+        XCTAssertTrue(window.waitUntil { window.shows(one) }, window.dump())
+        XCTAssertEqual(window.control(tr("Print…"))?.enabled, true)
+        window.press(first)
+        XCTAssertTrue(window.waitUntil { window.shows(both) }, window.dump())
+        // None: nothing to print, and why.
+        window.press(first)
+        window.press(second)
+        XCTAssertTrue(window.waitUntil { window.shows(tr("No photo of the list is set to print: tick at least one.")) }, window.dump())
+        XCTAssertEqual(window.control(tr("Print…"))?.enabled, false)
+        XCTAssertEqual(window.control(tr("Generate corrected copies"))?.enabled, false)
+    }
+
     func testTheMenusOfTheMainWindowAndTheSettingsStayInStep() throws {
         let settings = try interfaceSettings(profile: true)
         let photos = try interfacePhotos(1)

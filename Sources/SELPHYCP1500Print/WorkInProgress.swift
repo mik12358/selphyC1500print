@@ -25,6 +25,8 @@ struct SavedWork: Codable, Equatable, Sendable {
         /// The same for a photo from Immich.
         var immich: String?
         var date: Date?
+        /// Left out of the print for now (2.1.1); absent: printed.
+        var leftOut: Bool?
     }
 
     static let currentVersion = 1
@@ -50,6 +52,8 @@ struct WorkSnapshot: Equatable, Sendable {
         /// The same for a photo from Immich.
         var immich: String?
         var date: Date?
+        /// In the list, but left out of the print for now.
+        var isLeftOut = false
     }
 
     var photos: [Photo] = []
@@ -189,7 +193,8 @@ final class WorkInProgress {
             if let x = photo.cropX, let y = photo.cropY { crop = CropPosition(x: x, y: y) }
             result.snapshot.photos.append(WorkSnapshot.Photo(
                 url: place.url, caption: photo.caption ?? "", place: photo.place ?? "", frame: photo.frame.flatMap(SheetStyle.init(rawValue:)),
-                crop: crop, photoPrism: photo.photoPrism, immich: photo.immich, date: photo.date))
+                crop: crop, photoPrism: photo.photoPrism, immich: photo.immich, date: photo.date,
+                isLeftOut: photo.leftOut ?? false))
         }
         result.snapshot.selected = saved.selected.flatMap { urls[$0] }
         result.snapshot.arrangement = SheetArrangement(places: saved.places.map { $0.flatMap { urls[$0] } }, perSheet: saved.perSheet)
@@ -263,6 +268,7 @@ final class WorkInProgress {
             entry.photoPrism = photo.photoPrism
             entry.immich = photo.immich
             entry.date = photo.date
+            entry.leftOut = photo.isLeftOut ? true : nil
             numbers[photo.url] = work.photos.count
             work.photos.append(entry)
         }
@@ -338,6 +344,7 @@ struct WorkKeeper: View {
     let selected: URL?
     let arrangement: SheetArrangement
     let crops: [URL: CropPosition]
+    let leftOut: Set<URL>
     /// The work of the last session is back: this one is written from now on.
     let isReady: Bool
     let serverUID: (URL, PhotoService) -> String?
@@ -355,7 +362,8 @@ struct WorkKeeper: View {
             return WorkSnapshot.Photo(url: url, caption: captions.caption(for: url), place: captions.place(for: url),
                                       frame: frames.ownStyle(for: url), crop: crops[url], photoPrism: photoPrism, immich: immich,
                                       // Any other photo's date is read from its file.
-                                      date: photoPrism == nil && immich == nil ? nil : captions.knownDate(for: url) ?? nil)
+                                      date: photoPrism == nil && immich == nil ? nil : captions.knownDate(for: url) ?? nil,
+                                      isLeftOut: leftOut.contains(url))
         }, selected: selected, arrangement: arrangement)
     }
 

@@ -39,7 +39,7 @@ struct ContentView: View {
     @AppStorage("inspectorVisible") private var inspectorVisible = true
     @State private var analysis = PreviewAnalysis()
     /// The photos the copies on hand were made from, and the settings used.
-    @State private var generatedSources: [URL] = []
+    @State private var madeSources: [URL] = []
     @State private var generatedWith: CopySettings?
     /// Whether black point compensation was applied to them (not the same as set: see the service).
     @State private var generatedWithBPC: Bool?
@@ -58,7 +58,11 @@ struct ContentView: View {
     @State private var copiesGeneratedCount = 0
     @State private var access = PhotoAccess()
     @State private var showingPhotoPicker = false
-    @State private var generatedCopies: [URL] = []
+    @State private var madeCopies: [URL] = []
+    /// The photos of the list left out of the print for now.
+    @State private var leftOut: Set<URL> = []
+    /// The photos being converted.
+    @State private var converting: [URL] = []
     @State private var printService = PrintService()
     @State private var isPrinting = false
     /// Sheets are being made and stored for the print queue.
@@ -84,8 +88,9 @@ struct ContentView: View {
     private var defaultStatus: String {
         if !settings.hasProfile { return tr("Choose the printer profile in Settings to start.") }
         if selectedPhotos.isEmpty { return tr("Add photos (JPEG, JPEG XL, HEIC, AVIF, WebP, PNG, TIFF) to see them as they will print.") }
+        if printedPhotos.isEmpty { return Self.allLeftOut }
         if !generatedCopies.isEmpty && !copiesOutdated { return tr("The corrected copies are ready: print them or save them.") }
-        return trn(selectedPhotos.count,
+        return trn(printedPhotos.count,
                    one: "1 photo. Check the preview, then generate the corrected copy.",
                    other: "%d photos. Check the previews, then generate the corrected copies.")
     }
@@ -98,8 +103,8 @@ struct ContentView: View {
         _selectedPhotos = State(initialValue: initialPhotos)
         _previewPhoto = State(initialValue: initialPhotos.first)
         if copiesReady, let first = initialPhotos.first {
-            _generatedCopies = State(initialValue: initialPhotos)
-            _generatedSources = State(initialValue: initialPhotos)
+            _madeCopies = State(initialValue: initialPhotos)
+            _madeSources = State(initialValue: initialPhotos)
             _generatedFolder = State(initialValue: first.deletingLastPathComponent())
             _generatedSummary = State(initialValue: "Perceptual · BPC yes")
         }
@@ -129,6 +134,22 @@ struct ContentView: View {
         if let previewPhoto, selectedPhotos.contains(previewPhoto) { return previewPhoto }
         return selectedPhotos.first
     }
+
+    /// The photos of the list that print.
+    private var printedPhotos: [URL] { leftOut.isEmpty ? selectedPhotos : selectedPhotos.filter { !leftOut.contains($0) } }
+
+    /// The copies on hand of the photos that print, with their photos in the same order. The copy of a photo left out
+    /// stays, for when it is printed again.
+    private var generatedCopies: [URL] {
+        guard !leftOut.isEmpty, madeSources.count == madeCopies.count else { return madeCopies }
+        return zip(madeSources, madeCopies).filter { !leftOut.contains($0.0) }.map(\.1)
+    }
+
+    private var generatedSources: [URL] {
+        leftOut.isEmpty ? madeSources : madeSources.filter { !leftOut.contains($0) }
+    }
+
+    private static var allLeftOut: String { tr("No photo of the list is set to print: tick at least one.") }
 
     /// The formats the app reads (shared with the Share extension and the Info.plist).
     private static let supportedImageTypes = PhotoImport.contentTypes
@@ -184,6 +205,8 @@ struct ContentView: View {
                         selection: currentPhoto,
                         states: copyStates,
                         resolutions: photoResolutions,
+                        leftOut: leftOut,
+                        setPrinted: setPrinted,
                         select: { previewPhoto = $0 },
                         remove: removePhoto,
                         clear: clearPhotos,
@@ -302,7 +325,7 @@ struct ContentView: View {
             .buttonStyle(.borderedProminent)
             .disabled(generateUnavailableReason != nil || isPreparing || isQueueing)
             .help(generateUnavailableReason ?? trn(
-                selectedPhotos.count,
+                printedPhotos.count,
                 one: "Converts the photo in the list with the printer profile into a corrected copy to print or save. The original is not changed.",
                 other: "Converts the %d photos in the list with the printer profile into corrected copies to print or save. The originals are not changed."))
         }
@@ -380,8 +403,8 @@ struct ContentView: View {
                     drop: { addPhotos($0) })
             } else {
                 PreviewPanel(photo: currentPhoto, hasPhotos: true, analysis: analysis,
-                             sheets: PreviewPanel.Sheets(arrangement: arrangement, photos: selectedPhotos,
-                                                         change: { if !settings.repeatEachPhoto { sheetArrangement = $0 } },
+                             sheets: PreviewPanel.Sheets(arrangement: arrangement, photos: printedPhotos,
+                                                         change: { if !settings.repeatEachPhoto { rearrange($0) } },
                                                          select: { previewPhoto = $0 }),
                              showLayout: copiesGeneratedCount,
                              cropPosition: currentPhoto.map { url in
@@ -526,9 +549,22 @@ struct ContentView: View {
     /// The sheets of several photos: the arrangement chosen, kept in step with the list.
     private var arrangement: SheetArrangement {
         if settings.repeatEachPhoto, settings.photosPerSheet != .one {
-            return .repeating(selectedPhotos, layout: settings.photosPerSheet)
+            return .repeating(printedPhotos, layout: settings.photosPerSheet)
         }
-        return sheetArrangement.reconciled(with: selectedPhotos, layout: settings.photosPerSheet)
+        return wholeArrangement.leavingOut(leftOut)
+    }
+
+    /// The same with the places kept for the photos left out of the print.
+    private var wholeArrangement: SheetArrangement {
+        sheetArrangement.reconciled(with: selectedPhotos, layout: settings.photosPerSheet)
+    }
+
+    /// The sheets changed in the Postcard layout view.
+    private func rearrange(_ shown: SheetArrangement) {
+        // Back to the list order: the photos left out too.
+        sheetArrangement = shown.isListOrder(of: printedPhotos)
+            ? .listOrder(selectedPhotos, layout: settings.photosPerSheet)
+            : wholeArrangement.merging(shown, leavingOut: leftOut)
     }
 
     /// The sheets of the copies on hand: the places chosen in the Postcard layout view for several
@@ -973,7 +1009,7 @@ struct ContentView: View {
     @ViewBuilder
     private var workKeeper: some View {
         if let work {
-            WorkKeeper(work: work, photos: selectedPhotos, selected: currentPhoto, arrangement: sheetArrangement, crops: cropPositions,
+            WorkKeeper(work: work, photos: selectedPhotos, selected: currentPhoto, arrangement: sheetArrangement, crops: cropPositions, leftOut: leftOut,
                        isReady: workRestored, serverUID: { servers?[$1].photoUID(of: $0) })
                 .task { await reopenWork() }
         }
@@ -992,6 +1028,7 @@ struct ContentView: View {
             PhotoCaptions.shared.prefill(photo.url, caption: photo.caption, place: photo.place, date: photo.date)
             if let frame = photo.frame { PhotoFrames.shared.set(frame, for: photo.url, common: settings.sheetStyle) }
             if let crop = photo.crop, cropPositions[photo.url] == nil { cropPositions[photo.url] = crop }
+            if photo.isLeftOut { leftOut.insert(photo.url) }
             if let uid = photo.photoPrism { servers?.photoPrism.adopt(photo.url, uid: uid) }
             if let uid = photo.immich { servers?.immich.adopt(photo.url, uid: uid) }
         }
@@ -1069,9 +1106,33 @@ struct ContentView: View {
         selectedPhotos.removeAll { $0 == url }
         cropPositions[url] = nil
         access.release(url)
+        if leftOut.contains(url), covered(by: madeSources) {
+            // It was not going to print: the copies of the others stay.
+            if madeSources.count == madeCopies.count, let index = madeSources.firstIndex(of: url) {
+                madeSources.remove(at: index)
+                madeCopies.remove(at: index)
+            }
+            leftOut.remove(url)
+            return
+        }
+        leftOut.remove(url)
         // What was said of the copies on hand no longer holds.
         showDefaultStatus()
         resetGeneratedCopies()
+    }
+
+    /// Whether these photos include every one that prints.
+    private func covered(by photos: [URL]) -> Bool { Set(photos).isSuperset(of: printedPhotos) }
+
+    /// Prints these photos of the list again, or leaves them out for now. The copies on hand stay as long as every
+    /// photo that prints has one.
+    private func setPrinted(_ urls: [URL], _ printed: Bool) {
+        if printed { leftOut.subtract(urls) } else { leftOut.formUnion(urls) }
+        if isPreparing, !covered(by: converting) { conversionWork?.cancel() }
+        if !madeCopies.isEmpty, !covered(by: madeSources) { resetGeneratedCopies() }
+        // What was saved is no longer what would be saved now.
+        savedFolder = nil
+        if !isPreparing, !isPrinting, !isQueueing { showDefaultStatus() }
     }
 
     /// The photo after `url` in the list, or the one before when it is the last.
@@ -1084,6 +1145,7 @@ struct ContentView: View {
         showDefaultStatus()
         selectedPhotos.removeAll()
         cropPositions.removeAll()
+        leftOut.removeAll()
         // A new list starts with its photos in their order, not in the places left by the old one.
         sheetArrangement = SheetArrangement()
         access.releaseAll()
@@ -1094,8 +1156,8 @@ struct ContentView: View {
     /// The list changed: the copies on hand go, and a conversion of the old list stops.
     private func resetGeneratedCopies() {
         conversionWork?.cancel()
-        generatedCopies.removeAll()
-        generatedSources.removeAll()
+        madeCopies.removeAll()
+        madeSources.removeAll()
         generatedWith = nil
         generatedWithBPC = nil
         generatedFolder = nil
@@ -1153,6 +1215,7 @@ struct ContentView: View {
     private var generateUnavailableReason: String? {
         if !settings.hasProfile { return tr("Choose the ICC profile in Settings first.") }
         if selectedPhotos.isEmpty { return tr("Add photos to the list first.") }
+        if printedPhotos.isEmpty { return Self.allLeftOut }
         return nil
     }
 
@@ -1173,7 +1236,9 @@ struct ContentView: View {
                 return
             }
 
-            let photoURLs = selectedPhotos
+            let photoURLs = printedPhotos
+            guard !photoURLs.isEmpty else { return }
+            converting = photoURLs
             // The chosen temporary folder (kept open by the settings), or the system one if it is
             // not reachable.
             let parent: URL?
@@ -1213,16 +1278,16 @@ struct ContentView: View {
                 do {
                     let result = try await work.value
                     // The copies on hand are always those of the list: a photo removed meanwhile must
-                    // not print, and one added has no copy.
-                    guard selectedPhotos == photoURLs else {
+                    // not print, and one added has no copy. One left out meanwhile keeps its copy.
+                    guard Set(selectedPhotos).isSuperset(of: photoURLs), covered(by: photoURLs) else {
                         try? FileManager.default.removeItem(at: result.folder)
                         throw ColorCorrectionService.CorrectionError.cancelled
                     }
 
-                    generatedCopies = result.files
+                    madeCopies = result.files
                     // The copies are ready to print: show how they go on the sheets.
                     copiesGeneratedCount += 1
-                    generatedSources = result.files.count == photoURLs.count ? photoURLs : []
+                    madeSources = result.files.count == photoURLs.count ? photoURLs : []
                     generatedWith = copySettings
                     generatedWithBPC = result.effectiveBlackPointCompensation
                     generatedFolder = result.folder
@@ -1241,7 +1306,7 @@ struct ContentView: View {
                     statusMessage = message
                     statusKind = .success
                 } catch ColorCorrectionService.CorrectionError.cancelled {
-                    if selectedPhotos == photoURLs {
+                    if printedPhotos == photoURLs {
                         statusMessage = tr("Conversion cancelled. No files were created.")
                     } else if selectedPhotos.isEmpty {
                         showDefaultStatus()

@@ -13,6 +13,10 @@ struct PhotoSidebar: View {
     let states: [URL: CopyState]
     /// Each photo's pixels per inch on the sheet, when known (PrintResolution).
     var resolutions: [URL: Double] = [:]
+    /// The photos that stay in the list but are not printed for now.
+    var leftOut: Set<URL> = []
+    /// Prints these photos again, or leaves them out.
+    var setPrinted: ([URL], Bool) -> Void = { _, _ in }
     let select: (URL) -> Void
     let remove: (URL) -> Void
     let clear: () -> Void
@@ -39,7 +43,7 @@ struct PhotoSidebar: View {
                                 .listRowSeparator(.hidden)
                         }
                     } header: {
-                        Text(trn(photos.count, one: "1 photo", other: "%d photos"))
+                        Text(header)
                     }
                 }
                 .listStyle(.sidebar)
@@ -60,6 +64,12 @@ struct PhotoSidebar: View {
             }
         }
         .dropDestination(for: URL.self) { urls, _ in drop(urls) } isTargeted: { isTargeted = $0 }
+    }
+
+    /// How many photos, and how many of them do not print: always in sight.
+    private var header: String {
+        let count = trn(photos.count, one: "1 photo", other: "%d photos")
+        return leftOut.isEmpty ? count : count + " · " + trn(leftOut.count, one: "1 not printed", other: "%d not printed")
     }
 
     private var emptyState: some View {
@@ -95,6 +105,18 @@ struct PhotoSidebar: View {
             .disabled(photos.isEmpty)
             .help(tr("Remove every photo from the list (the files are not touched)"))
             Spacer()
+            Menu {
+                Button(tr("Print all the photos")) { setPrinted(photos, true) }
+                    .disabled(leftOut.isEmpty)
+                Button(tr("Print none")) { setPrinted(photos, false) }
+                    .disabled(leftOut.count == photos.count)
+            } label: {
+                Label(tr("Photos to print"), systemImage: "checklist")
+            }
+            .menuStyle(.borderlessButton)
+            .fixedSize()
+            .disabled(photos.isEmpty)
+            .help(tr("Choose which photos of the list to print"))
         }
         .labelStyle(.iconOnly)
         .buttonStyle(.borderless)
@@ -118,14 +140,29 @@ struct PhotoSidebar: View {
     }
 
     private func row(for url: URL) -> some View {
+        HStack(spacing: Design.xs) {
+            Toggle(trf("Print %@ with the others", url.lastPathComponent),
+                   isOn: Binding(get: { !leftOut.contains(url) }, set: { setPrinted([url], $0) }))
+                .toggleStyle(.checkbox)
+                .labelsHidden()
+                .help(tr("Turned off, the photo stays in the list with its caption, frame and crop, but is not converted, saved or printed."))
+            photo(url)
+        }
+    }
+
+    private func photo(_ url: URL) -> some View {
         let state = states[url] ?? .none
         let isSelected = url == selection
+        let isLeftOut = leftOut.contains(url)
         return HStack(spacing: Design.s) {
             ThumbnailView(url: url, side: Design.thumbnail)
+                .opacity(isLeftOut ? 0.4 : 1)
             VStack(alignment: .leading, spacing: Design.xxs) {
                 Text(url.lastPathComponent)
                     .lineLimit(1)
                     .truncationMode(.middle)
+                    .foregroundStyle(isLeftOut ? .secondary : .primary)
+                if isLeftOut { Text(tr("Left out of the print")).font(.caption).foregroundStyle(.secondary) }
                 switch state {
                 case .ready:
                     status(tr("Copy ready"), symbol: "checkmark", color: .green)
@@ -134,7 +171,7 @@ struct PhotoSidebar: View {
                 case .none:
                     EmptyView()
                 }
-                if let ppi = resolutions[url], PrintResolution.isLow(ppi) {
+                if !isLeftOut, let ppi = resolutions[url], PrintResolution.isLow(ppi) {
                     status(trf("Low resolution: %d ppi", Int(ppi.rounded())), symbol: "exclamationmark", color: .orange)
                         .help(tr("The photo has fewer pixels than its place on the sheet: it is enlarged and prints softer."))
                 }
@@ -150,6 +187,8 @@ struct PhotoSidebar: View {
         .contentShape(Rectangle())
         .onTapGesture { select(url) }
         .contextMenu {
+            Button(isLeftOut ? tr("Print this photo") : tr("Do not print this photo")) { setPrinted([url], isLeftOut) }
+            Divider()
             Button(tr("Remove from list")) { remove(url) }
         }
         .help(url.path)

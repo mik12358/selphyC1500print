@@ -41,7 +41,10 @@ evidence. Then it has three columns:
   them from other apps (see *Photos from other apps and from the iPhone* below) or pick them from
   your own photo server (*Photos from PhotoPrism*, *Photos from Immich*); ↑ and ↓ move through
   the list, ⌫ removes a photo (the trash button at the foot removes them all). Originals are never
-  modified. Once the copies are made, each photo says *Copy ready*, or *Settings
+  modified. To print only some of the photos, untick the others: they stay in the list, dimmed, with their
+  caption, frame and crop, but are not converted, saved or printed until you tick them again. With 2 or 4
+  photos per sheet the others close up. The button with the ticks at the foot of the list turns all of
+  them on or off, and the top of the list says how many are not printed. Once the copies are made, each photo says *Copy ready*, or *Settings
   changed* when the rendering intent, BPC or the profile changed after they were made.
 - **Preview** (centre): choose what to look at in the view menu:
   - *Original* — the photo with its own colours (wide-gamut files keep their gamut);
@@ -205,7 +208,7 @@ a place for each.
 
 When the app opens, it finds the list as you left it: the photos in their order, the one on
 screen, captions and places, the frames of single photos, the part of the photo chosen with *Fill
-the paper* and the places on the sheets. The corrected copies are not kept: generate them again.
+the paper*, the places on the sheets and the photos left out of the print. The corrected copies are not kept: generate them again.
 
 - The photos downloaded from PhotoPrism or Immich are there too, without asking the server again.
 - A photo moved or renamed on the same disk is found again. One that was deleted, is in the Trash
