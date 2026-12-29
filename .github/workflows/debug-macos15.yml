@@ -24,20 +24,7 @@ jobs:
           p="$(xcode-select -p)/Platforms/MacOSX.platform/Developer"
           export DYLD_FRAMEWORK_PATH="$p/Library/Frameworks:$p/Library/PrivateFrameworks" DYLD_LIBRARY_PATH="$p/usr/lib"
           x="$(xcrun --find xctest)"
-          for c in PrintRecordsTests ScanCheckTests PrintServiceTests BorderlessJobTests; do
-            "$x" -XCTest "SELPHYCP1500PrintTests.$c" "$RUNNER_TEMP/SELPHYCP1500PrintTests.xctest" 2>&1 | grep -E "started|error|atal" | tail -2 || true
-          done
-          sleep 20
-          for f in ~/Library/Logs/DiagnosticReports/*.ips; do
-            echo "=== $f"
-            python3 - "$f" <<'P'
-          import json,sys
-          t=open(sys.argv[1]).read().split('\n',1)[1]
-          d=json.loads(t); im=d['usedImages']
-          print(d.get('exception'),d.get('termination'),d.get('asi'))
-          th=[x for x in d['threads'] if x.get('triggered')][0]
-          print(th.get('queue'),th.get('name'))
-          for fr in th['frames'][:45]:
-              i=im[fr['imageIndex']]; print(i.get('name'),fr.get('symbol'),fr.get('sourceFile'),fr.get('sourceLine'),hex(fr['imageOffset']))
-          P
+          for t in PrintRecordsTests/testThumbnailsAreCountedByTheirMemory ScanCheckTests/testTheSheetToCheckIsKeptAndAReprintIsComparedWithIt PrintServiceTests/testUnreadableFilesFailWithAMessage; do
+            echo "=== $t"
+            xcrun lldb --batch -o "settings set target.env-vars DYLD_FRAMEWORK_PATH=$DYLD_FRAMEWORK_PATH DYLD_LIBRARY_PATH=$DYLD_LIBRARY_PATH SELPHY_TEST_PRINTER_PROFILE=$SELPHY_TEST_PRINTER_PROFILE" -o run -k "bt 45" -k "image lookup -v -a \$pc" -k "register read" -k quit -- "$x" -XCTest "SELPHYCP1500PrintTests.$t" "$RUNNER_TEMP/SELPHYCP1500PrintTests.xctest" 2>&1 | tail -110
           done
