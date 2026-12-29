@@ -1,7 +1,7 @@
 # What CPNP could give the app
 
-**In the app so far**: *Image Optimize* and *Print Finish* read from the printer's status (built 2026-12-27, not
-released: `CPNP.swift`, `PrinterSettingsReader.swift`), and whether the printer still answers while a sheet prints (`PrinterWitness.swift`). Everything else goes through AirPrint (IPP). This page records
+**In the app so far**: *Image Optimize* and *Print Finish* read from the printer's status (built 2026-12-27:
+`CPNP.swift`, `PrinterSettingsReader.swift`), and whether the printer still answers while a sheet prints (`PrinterWitness.swift`). Everything else goes through AirPrint (IPP). This page records
 what Canon's own network protocol could add, so that the work in the [ROADMAP](ROADMAP.md) ("Next") can be decided on facts.
 
 CPNP is the protocol of Canon's phone app. Canon does not document it: what is known was worked out by other

@@ -24,10 +24,11 @@ ordinary sRGB-tagged files that you print as usual.
 Requirements: macOS 27.0 or later. The printer is added in System Settings > Printers & Scanners;
 it prints through AirPrint (USB or Wi-Fi), without a Canon driver.
 
-For macOS 14, 15 or 26 (Apple silicon) there is a separate, **experimental** app,
-[SELPHY CP1500 Print macOS 14-26](https://github.com/mik12358/selphyC1500print/releases/tag/v2.0.4_macos14-26),
-with its own settings, print history and updates. Printing has only been checked on macOS 27, and that app has never been
-opened on macOS 14: print one sheet first and look at its size and borders.
+For macOS 14, 15 or 26 (Apple silicon) there is a separate app with the same functions,
+[SELPHY CP1500 Print macOS 14-26](https://github.com/mik12358/selphyC1500print/releases/tag/v2.1.0_macos14-26),
+with its own settings, print history and updates. A user reports that version 2.0.4 works on macOS 14. The prints we measured
+were made on macOS 27: on an older one, print one sheet first and look at its size and borders. To open it the
+first time on macOS 15 or 26, try once, then choose **Open Anyway** in System Settings > Privacy & Security.
 
 ## 2. The main window
 
@@ -670,6 +671,9 @@ off in Settings > General.
   printer unit, ageing). Only the validation tells how close it gets on your printer.
 - The size and the position of the prints were measured on the Postcard, borderless and with a border, on one CP1500.
   Another printer may differ a little: if the borders come out clearly uneven, say so in an [issue](https://github.com/mik12358/selphyC1500print/issues).
+- What the app asks the printer over the network (its settings, how a sheet ended) and *Check a print with the
+  scanner* were tested with a simulated SELPHY and simulated scans, not yet on a real printer and a real scan. If
+  something looks wrong, say so in an [issue](https://github.com/mik12358/selphyC1500print/issues).
 - The preview depends on your display's profile; an uncalibrated screen limits what it can show.
 - Copies are 8-bit files (the printer receives 8 bits); conversions run at 16 bits.
 - Very large photos take a few seconds at full resolution (full-screen view, export).
@@ -694,7 +698,7 @@ off in Settings > General.
 | photos missing from the list when the app opens | they were moved to another disk, deleted, or are on a disk not connected: connect it and add them again |
 | borderless: a white border is thinner on one side, or the edge of the photo is cut a little | up to about 1 mm is the paper shifting in the printer; if it is more, check *Scale to fit paper size* in the dialog, and that the sheet was not made with version 1.4 or earlier |
 | "The print system did not take the sheet" | nothing was printed: check in System Settings > Printers & Scanners that the printer is there and not paused, then print again |
-| *On the printer* says "Not available" | wake the printer and check that it is on the same Wi-Fi network; allow the app in System Settings > Privacy & Security > Local Network. Over USB these settings cannot be read |
+| *On the printer* says "Not available" | wake the printer and check that it is on the same Wi-Fi network; allow the app in System Settings > Privacy & Security > Local Network (from macOS 15 on; macOS 14 has no such page). Over USB these settings cannot be read |
 | the print shows only a corner of the photo, much enlarged | update to version 2.0.4 or later: earlier ones could keep the paper of another printer, such as A4 |
 | "… is not set up with the SELPHY's papers" | nothing was printed: in System Settings > Printers & Scanners remove the printer and add it again, choosing AirPrint under *Use*; then quit the app and open it again |
 | "The printer did not confirm…" | the printer needed something, or stopped answering, before the end: look whether the sheet came out, and use *Print again…* in the history if it did not |
