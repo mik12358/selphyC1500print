@@ -3,7 +3,9 @@
 Versioning: `0.0.x` pre-releases while verification is incomplete; `1.0.0` only once the
 checklist in `Documentation/RELEASE.md` is fully ticked.
 
-## [Unreleased]
+## [2.1.0] - 2026-12-29
+
+The app talks with the printer better: it shows the SELPHY's own settings, says more exactly how each sheet ended, and can check a printed photo with your scanner. Also a white margin around the photo, and many fixes to printing.
 
 ### Added
 - **On the printer**, in the inspector under *Paper on the SELPHY*: whether **Image Optimize** is on in the
@@ -89,6 +91,20 @@ checklist in `Documentation/RELEASE.md` is fully ticked.
   automatic tests compare the dots with those made as before. A long print no longer keeps every sheet in memory.
 
 The colour correction is unchanged.
+
+## [2.1.0 for macOS 14-26] - 2026-12-29
+
+SELPHY CP1500 Print for Macs with Apple silicon and macOS 14, 15 or 26. If your Mac has macOS 27, use the normal 2.1.0. No longer experimental: a user reports that it works correctly on macOS 14.
+
+### What it is
+- **The same app as 2.1.0**, with everything new in it (see [its notes](https://github.com/mik12358/selphyC1500print/releases/tag/v2.1.0)), made from the same code.
+- **A separate app**, *SELPHY CP1500 Print macOS 14-26*: it can stay beside the normal one, with its own settings, print
+  history and server passwords. Nothing is carried over from the normal app.
+- **Its own updates**: it offers only new versions made for macOS 14 to 26, and the normal app never offers this one.
+
+### First opening
+The app is not notarised by Apple. On macOS 14, right-click it and choose *Open*. On macOS 15 and 26, try to open it
+once, then go to *System Settings > Privacy & Security* and choose *Open Anyway*.
 
 ## [2.0.4 for macOS 14-26] - 2026-12-28
 

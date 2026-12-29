@@ -36,9 +36,9 @@ history: `CHANGELOG.md`; versions and releases: `Documentation/RELEASE.md`.
 4. Since 1.0.0 (2026-12-08) releases are full releases; still ad-hoc signed and not notarised,
    until the owner decides otherwise.
 
-5. The separate, experimental app for macOS 14 to 26 (same code, `EDITION=macos14-26`): a
+5. The separate app for macOS 14 to 26 (same code, `EDITION=macos14-26`): a
    `## [x.y.z for macOS 14-26]` section in the CHANGELOG, then the same command with
-   `-f release_macos14_26=true` in place of `release=true`. Always a pre-release, tag
+   `-f release_macos14_26=true` in place of `release=true`. A full release, tag
    `vx.y.z_macos14-26`, never the latest: see `Documentation/RELEASE.md`.
 
 ## Conventions

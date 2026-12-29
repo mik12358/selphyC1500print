@@ -1249,6 +1249,7 @@ enum FrenchStrings {
         "Semi-gloss": "Semi-brillante",
         "Set in the printer's own menu: the app reads these settings over the network and cannot change them.": "Réglés dans le menu de l’imprimante : l’app lit ces réglages par le réseau et ne peut pas les modifier.",
         "The printer does not answer: it may be off or asleep, or the app may not use the local network (System Settings > Privacy & Security > Local Network). Printing works as usual.": "L’imprimante ne répond pas : elle est peut-être éteinte ou en veille, ou l’app n’est pas autorisée à utiliser le réseau local (Réglages Système > Confidentialité et sécurité > Réseau local). L’impression fonctionne comme d’habitude.",
+        "The printer does not answer: it may be off or asleep. Printing works as usual.": "L’imprimante ne répond pas : elle est peut-être éteinte ou en veille. L’impression fonctionne comme d’habitude.",
         "The printer's setting cannot be read from here: check it on its screen.": "Le réglage de l’imprimante ne peut pas être lu d’ici : vérifiez-le sur son écran.",
         "These settings can be read over Wi-Fi, not over USB. Printing works as usual.": "Ces réglages se lisent par Wi-Fi, pas par USB. L’impression fonctionne comme d’habitude.",
         "Unknown": "Inconnu",

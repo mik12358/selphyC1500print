@@ -82,7 +82,13 @@ extension PrinterSettingsReader.Reason {
         switch self {
         case .noPrinter: tr("No SELPHY among the printers of this Mac.")
         case .usb: tr("These settings can be read over Wi-Fi, not over USB. Printing works as usual.")
-        case .noAnswer: tr("The printer does not answer: it may be off or asleep, or the app may not use the local network (System Settings > Privacy & Security > Local Network). Printing works as usual.")
+        case .noAnswer:
+            // The permission for the local network came with macOS 15: before it there is no such page in System Settings.
+            if #available(macOS 15, *) {
+                tr("The printer does not answer: it may be off or asleep, or the app may not use the local network (System Settings > Privacy & Security > Local Network). Printing works as usual.")
+            } else {
+                tr("The printer does not answer: it may be off or asleep. Printing works as usual.")
+            }
         }
     }
 }

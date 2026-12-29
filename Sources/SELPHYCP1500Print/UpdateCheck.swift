@@ -120,8 +120,8 @@ enum UpdateCheck {
     }
 
     /// The releases of this edition newer than `current` that carry its app, newest first; nil when
-    /// there is none. Drafts never count; pre-releases only for the edition for an older macOS, which
-    /// is published as experimental.
+    /// there is none. Drafts never count; pre-releases only for the edition for an older macOS, whose
+    /// first version was published as one.
     static func offer(releases: [Release], current: AppVersion, edition: AppEdition = .current) -> UpdateOffer? {
         let newer = releases
             .filter { $0.edition == edition.tag && !$0.draft && (!$0.prerelease || edition.tag != nil) && $0.appZip != nil }

@@ -25,7 +25,7 @@ on:
         type: boolean
         default: false
       release_macos14_26:
-        description: 'Publish the separate app for macOS 14 to 26 (experimental pre-release, tag v<version>_macos14-26) from this commit'
+        description: 'Publish the separate app for macOS 14 to 26 (tag v<version>_macos14-26, never the latest release) from this commit'
         type: boolean
         default: false
       readme_images:
@@ -262,6 +262,16 @@ jobs:
           ran=$(grep -o '<testcase ' "$RUNNER_TEMP/parallel.xml" 2>/dev/null | wc -l | tr -d ' ')
           echo "computing tests: $listed listed, $ran run"
           [ "$ran" -eq "$listed" ] || { echo "::error::computing tests: $listed listed, $ran run"; exit 1; }
+      - name: Keep the tests for the older Macs (runs started by hand)
+        if: github.event_name == 'workflow_dispatch' && !inputs.release
+        run: tar -czf "$RUNNER_TEMP/tests.tgz" -C "$(swift build --show-bin-path)" SELPHYCP1500PrintPackageTests.xctest
+      - name: Upload the tests for the older Macs
+        if: github.event_name == 'workflow_dispatch' && !inputs.release
+        uses: actions/upload-artifact@v7
+        with:
+          name: tests-for-older-macos
+          path: ${{ runner.temp }}/tests.tgz
+          retention-days: 3
       - name: Publish test diagnostics as annotations
         if: always()
         run: |
@@ -486,6 +496,69 @@ jobs:
             git push -q origin HEAD:ui-snapshots-review
           }
 
+  older-macos-tests:
+    # The tests of printing, of what is read from the printer, of the margin and of the scanner check, built
+    # above on macOS 27 and run on the older macOS versions GitHub offers, with the same stand-ins for the
+    # SELPHY. Only in runs started by hand, like "older-macos".
+    needs: [plan, test]
+    if: github.event_name == 'workflow_dispatch' && !inputs.release
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-26]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    permissions:
+      contents: read
+    env:
+      SELPHY_TEST_PRINTER_PROFILE: ${{ github.workspace }}/ICC-Profile165-CP1500c.icc
+      SELPHY_TEST_DIAGNOSTICS: ${{ github.workspace }}/.test-diagnostics.txt
+      SELPHY_LARGE_IMAGES: reduced
+      SELPHY_TEST_PRINT_QUEUE: '1'
+      SELPHY_TEST_PRINTED: ${{ github.workspace }}/.test-printed
+      SELPHY_TEST_REALISTIC: ${{ github.workspace }}/.test-printed-realistic
+      CLASSES: >-
+        RealisticPrinterTests BorderlessJobTests PrintServiceTests PrintMatrixTests PrintReportTests PrintRecordsTests
+        PrinterSettingsTests PhotoMarginTests ScanCheckTests UpdateCheckTests WorkInProgressTests AirDropWatcherTests
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+      - name: Download the tests
+        uses: actions/download-artifact@v8
+        with:
+          name: tests-for-older-macos
+          path: ${{ runner.temp }}
+      - name: Set up the print queues and the stand-ins for the printer, as in the job "test"
+        run: |
+          nohup python3 scripts/fake-selphy.py "$SELPHY_TEST_PRINTED" 8632 > /dev/null 2>&1 &
+          sudo lpadmin -p Canon_SELPHY_CP1500 -E -v ipp://127.0.0.1:8632/ipp/print -P Tests/Fixtures/Canon_SELPHY_CP1500.ppd
+          sudo ifconfig lo0 alias 127.0.0.2 up
+          nohup python3 scripts/fake-selphy.py "$SELPHY_TEST_REALISTIC" 8632 127.0.0.2 > /dev/null 2>&1 &
+          sudo lpadmin -p Realistic_SELPHY_CP1500 -E -v ipp://127.0.0.2:8632/ipp/print -P Tests/Fixtures/Canon_SELPHY_CP1500.ppd
+          sudo lpadmin -p Office_Generic -E -v socket://127.0.0.1:9 \
+            -P /System/Library/Frameworks/ApplicationServices.framework/Frameworks/PrintCore.framework/Resources/Generic.ppd
+      - name: Run the tests
+        run: |
+          sw_vers
+          tar -xzf "$RUNNER_TEMP/tests.tgz" -C "$RUNNER_TEMP"
+          platform="$(xcode-select -p)/Platforms/MacOSX.platform/Developer"
+          # The tests look for XCTest where the Xcode that built them has it: here it is in this Mac's own.
+          export DYLD_FRAMEWORK_PATH="$platform/Library/Frameworks:$platform/Library/PrivateFrameworks" DYLD_LIBRARY_PATH="$platform/usr/lib"
+          xctest="$(xcrun --find xctest)"
+          for class in $CLASSES; do
+            "$xctest" -XCTest "SELPHYCP1500PrintTests.$class" "$RUNNER_TEMP/SELPHYCP1500PrintPackageTests.xctest" > "$RUNNER_TEMP/$class.log" 2>&1 || echo "error: $class ended with $?" >> "$RUNNER_TEMP/$class.log"
+            result=$(grep -E 'Executed [0-9]+ tests?' "$RUNNER_TEMP/$class.log" | tail -1)
+            echo "$class: ${result:-did not run}"
+          done | tee "$RUNNER_TEMP/older-tests.txt"
+          ! grep -qE 'did not run|Executed 0 tests' "$RUNNER_TEMP/older-tests.txt" && ! grep -lE "error:|Test Case .* failed" "$RUNNER_TEMP"/*Tests.log
+      - name: Publish the summary as an annotation
+        if: ${{ !cancelled() }}
+        run: |
+          body=$( { cat "$RUNNER_TEMP/older-tests.txt"; grep -hE "error:|Test Case .* (failed|skipped)" "$RUNNER_TEMP"/*Tests.log | head -40
+            [ -s "$RUNNER_TEMP/RealisticPrinterTests.log" ] && tail -5 "$RUNNER_TEMP/RealisticPrinterTests.log"
+          } | cut -c1-260 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')
+          echo "::notice title=tests on macOS $(sw_vers -productVersion)::${body}"
+
   large-images:
     # The very large image tests at full camera size (6000 x 4000, 24 MP): before every release,
     # also when the release reuses the app verified on next, and on main when it is built.
@@ -593,8 +666,8 @@ jobs:
           files: dist/*
 
   release-macos14-26:
-    # Publishes the separate app for macOS 14 to 26 as an experimental pre-release, never the latest
-    # release. Its tag, v<version>_macos14-26, is one the normal app does not read as a version
+    # Publishes the separate app for macOS 14 to 26 as a full release from main (a pre-release from any
+    # other branch), never the latest one. Its tag, v<version>_macos14-26, is one the normal app does not read as a version
     # (UpdateCheck.swift), so no normal app ever offers this file. Only an app that this run has
     # opened on the older Macs is published.
     if: >-
@@ -631,13 +704,13 @@ jobs:
           [ -f "$zip" ] && [ -f "$zip.sha256" ] || { echo "::error::$zip or its checksum not found: $(ls)"; exit 1; }
           [ "$(ls | wc -l)" -eq 2 ] || { echo "::error::unexpected files: $(ls)"; exit 1; }
           sha256sum -c "$zip.sha256"
-      - name: Create the GitHub pre-release
+      - name: Create the GitHub release
         uses: softprops/action-gh-release@v3
         with:
           tag_name: v${{ env.VERSION }}_macos14-26
           target_commitish: ${{ github.sha }}
-          name: v${{ env.VERSION }} for macOS 14-26 (experimental)
+          name: v${{ env.VERSION }} for macOS 14-26
           body_path: notes.md
-          prerelease: true
+          prerelease: ${{ github.ref != 'refs/heads/main' }}
           make_latest: false
           files: dist/*
