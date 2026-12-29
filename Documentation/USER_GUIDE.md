@@ -25,7 +25,7 @@ Requirements: macOS 27.0 or later. The printer is added in System Settings > Pri
 it prints through AirPrint (USB or Wi-Fi), without a Canon driver.
 
 For macOS 14, 15 or 26 (Apple silicon) there is a separate app with the same functions,
-[SELPHY CP1500 Print macOS 14-26](https://github.com/mik12358/selphyC1500print/releases/tag/v2.1.0_macos14-26),
+[SELPHY CP1500 Print macOS 14-26](https://github.com/mik12358/selphyC1500print/releases/tag/v2.1.1_macos14-26),
 with its own settings, print history and updates. A user reports that version 2.0.4 works on macOS 14. The prints we measured
 were made on macOS 27: on an older one, print one sheet first and look at its size and borders. It is opened the
 first time in the same way.
