@@ -214,6 +214,8 @@ enum FrenchStrings {
         "% of pixels": "% des pixels",
         "%@ · %@ · rendering intent: %@": "%@ · %@ · mode de rendu : %@",
         "95th pct": "95e cent.",
+        "ΔE00 mean %.2f · median %.2f · 95th pct %.2f · max %.2f": "ΔE00 moyen %.2f · médian %.2f · 95e cent. %.2f · maximum %.2f",
+        "The profile's own prediction is not shown: the printer profile the sheets were made with is no longer the one chosen in Settings, or cannot be read. Choose it again to see it.": "La prédiction du profil n’est pas affichée : le profil de l’imprimante avec lequel les feuilles ont été faites n’est plus celui choisi dans les Réglages, ou ne peut pas être lu. Choisissez-le de nouveau pour la voir.",
         "99th pct": "99e cent.",
         "All loaded photos": "Toutes les photos chargées",
         "Colour deviation statistics": "Statistiques d’écart des couleurs",

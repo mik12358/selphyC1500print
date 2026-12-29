@@ -38,6 +38,33 @@ enum AnalysisExport {
         return lines.joined(separator: "\n") + "\n"
     }
 
+    /// The text cut to what fits in `width` points, with an ellipsis when something is left out.
+    static func fitted(_ text: String, width: CGFloat, font: NSFont) -> String {
+        func fits(_ text: String) -> Bool { (text as NSString).size(withAttributes: [.font: font]).width <= width }
+        let line = text.replacingOccurrences(of: "\n", with: " ")
+        if fits(line) { return line }
+        let characters = Array(line)
+        var low = 0, high = characters.count
+        while low < high {
+            let middle = (low + high + 1) / 2
+            if fits(String(characters.prefix(middle)) + "…") { low = middle } else { high = middle - 1 }
+        }
+        return String(characters.prefix(low)) + "…"
+    }
+
+    /// The text on as many lines as `width` points need, broken between words.
+    static func wrapped(_ text: String, width: CGFloat, font: NSFont) -> [String] {
+        var lines: [String] = []
+        for word in text.split(separator: " ").map(String.init) {
+            if let last = lines.last, ((last + " " + word) as NSString).size(withAttributes: [.font: font]).width <= width {
+                lines[lines.count - 1] = last + " " + word
+            } else {
+                lines.append(word)
+            }
+        }
+        return lines
+    }
+
     /// A4 report: the table of all photos and, if given, the intent comparison of one photo.
     static func pdf(
         rows: [PhotoAnalysisRow], intent: RenderingIntent, intentPhoto: String?, intentResults: [IntentResult], date: Date = Date()
@@ -53,6 +80,8 @@ enum AnalysisExport {
         var y: CGFloat = 800
         context.beginPDFPage(nil)
 
+        /// The figures of the PDF follow the app's language, like its texts.
+        func shown(_ value: Double, _ decimals: Int) -> String { localized("%.\(decimals)f", value) }
         func draw(_ text: String, x: CGFloat, size: CGFloat = 9, bold: Bool = false, color: NSColor = .black) {
             let font = bold ? NSFont.boldSystemFont(ofSize: size) : NSFont.systemFont(ofSize: size)
             (text as NSString).draw(at: CGPoint(x: x, y: y), withAttributes: [.font: font, .foregroundColor: color])
@@ -72,7 +101,7 @@ enum AnalysisExport {
 
         line("SELPHY CP1500 Print", size: 16, bold: true, gap: 20)
         line(tr("Predicted colour deviation per photo"), size: 11, bold: true, gap: 16)
-        line(trf("%@ · %@ · rendering intent: %@", DateFormatter.localizedString(from: date, dateStyle: .medium, timeStyle: .short),
+        line(trf("%@ · %@ · rendering intent: %@", date.localized(date: .abbreviated, time: .shortened),
                  tr("model estimates on a reduced copy, not print measurements"), intent.title), size: 8, gap: 18, color: .darkGray)
 
         let columns: [(String, CGFloat)] = [
@@ -88,18 +117,17 @@ enum AnalysisExport {
         for row in rows {
             newPageIfNeeded()
             if y == 800 && row.id != rows.first?.id { header() }
-            let name = row.name.count > 30 ? String(row.name.prefix(29)) + "…" : row.name
-            draw(name, x: 40)
+            draw(fitted(row.name, width: 168, font: .systemFont(ofSize: 9)), x: 40)
             if let s = row.statistics {
-                draw(number(s.mean, 1), x: 215)
-                draw(number(s.median, 1), x: 255)
-                draw(number(s.p95, 1), x: 300)
-                draw(number(s.max, 1), x: 345)
-                draw(number(row.shareNotReproducible * 100, 0) + "%", x: 385)
-                draw(number(row.shareBelowDarkest * 100, 0) + "%", x: 430)
-                draw(number(row.gamutLossShare * 100, 0) + "%", x: 495)
+                draw(shown(s.mean, 1), x: 215)
+                draw(shown(s.median, 1), x: 255)
+                draw(shown(s.p95, 1), x: 300)
+                draw(shown(s.max, 1), x: 345)
+                draw(shown(row.shareNotReproducible * 100, 0) + "%", x: 385)
+                draw(shown(row.shareBelowDarkest * 100, 0) + "%", x: 430)
+                draw(shown(row.gamutLossShare * 100, 0) + "%", x: 495)
             } else {
-                draw(row.error ?? "—", x: 215, color: .red)
+                draw(fitted(row.error ?? "—", width: 340, font: .systemFont(ofSize: 9)), x: 215, color: .red)
             }
             y -= 13
         }
@@ -107,7 +135,7 @@ enum AnalysisExport {
         if let intentPhoto, !intentResults.isEmpty {
             y -= 14
             newPageIfNeeded(90)
-            line(trf("Rendering intents for %@", intentPhoto), size: 11, bold: true, gap: 16)
+            line(fitted(trf("Rendering intents for %@", intentPhoto), width: 515, font: .boldSystemFont(ofSize: 11)), size: 11, bold: true, gap: 16)
             let intentColumns: [(String, CGFloat)] = [
                 (tr("Intent"), 40), (tr("Mean"), 215), (tr("95th pct"), 265), (tr("ΔE > 3"), 320),
                 (tr("Shadows lost"), 375), (tr("Dull colours"), 450)
@@ -116,16 +144,18 @@ enum AnalysisExport {
             y -= 14
             for result in intentResults {
                 draw(result.intent.title, x: 40)
-                draw(number(result.meanDeltaE, 1), x: 215)
-                draw(number(result.p95DeltaE, 1), x: 265)
-                draw(number(result.shareNotReproducible * 100, 0) + "%", x: 320)
-                draw(number(result.shareBelowDarkest * 100, 0) + "%", x: 375)
-                draw(number(result.gamutLossShare * 100, 0) + "%", x: 450)
+                draw(shown(result.meanDeltaE, 1), x: 215)
+                draw(shown(result.p95DeltaE, 1), x: 265)
+                draw(shown(result.shareNotReproducible * 100, 0) + "%", x: 320)
+                draw(shown(result.shareBelowDarkest * 100, 0) + "%", x: 375)
+                draw(shown(result.gamutLossShare * 100, 0) + "%", x: 450)
                 y -= 13
             }
             if let best = IntentAdvisor.best(intentResults) {
                 y -= 6
-                line(IntentAdvisor.explanation(for: best, among: intentResults), size: 8, color: .darkGray)
+                for part in wrapped(IntentAdvisor.explanation(for: best, among: intentResults), width: 515, font: .systemFont(ofSize: 8)) {
+                    line(part, size: 8, gap: 11, color: .darkGray)
+                }
             }
         }
         context.endPDFPage()

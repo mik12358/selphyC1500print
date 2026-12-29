@@ -285,7 +285,7 @@ struct DeltaEScopeView: View {
                 guide.addLine(to: CGPoint(x: size.width, y: yy))
                 context.stroke(guide, with: .color(.white.opacity(0.25)), style: StrokeStyle(lineWidth: 0.5, dash: [3, 3]))
             }
-            let label = value < DeltaEScope.maxDeltaE ? String(format: "%.0f", value) : String(format: "%.0f+", value)
+            let label = value < DeltaEScope.maxDeltaE ? localized("%.0f", value) : localized("%.0f+", value)
             context.draw(Text(label).font(.system(size: 9)).foregroundColor(.white.opacity(0.7)),
                          at: CGPoint(x: 4, y: max(7, yy + (value < DeltaEScope.maxDeltaE ? -7 : 7))), anchor: .leading)
         }

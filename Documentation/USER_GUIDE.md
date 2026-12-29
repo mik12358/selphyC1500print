@@ -264,7 +264,7 @@ window remembers the last one):
 - **All photos** — a sortable table of every loaded photo over the whole window (click a row to
   preview it).
 
-CSV / PDF export is at the top right in every view.
+CSV / PDF export is at the top right in every view, once all the photos are analysed.
 
 All figures are predictions of the profile's model computed on a reduced copy, not measurements.
 
@@ -557,7 +557,8 @@ and the assistant says so.
 9. **Report** — first a **summary**: the settings for the most faithful prints (pre-correction,
    rendering intent, the printer's Image Optimize), each with its numbers, and what limits the
    measurements (the scanner's error, the shadows it cannot see, the difference from the
-   profile's own prediction, sheet uniformity). The comparisons are made **patch by patch between
+   profile's own prediction, given only while the profile chosen in Settings is the one the sheets
+   were made with, sheet uniformity). The comparisons are made **patch by patch between
    two sheets** (the scanner's own error largely cancels), on the patches the scanner can measure:
    those darker than its floor plus 4 L\* are left out. Then the tables of the variants with what
    the model predicted, the pass/fail criteria declared beforehand (G1–G4), and **In depth**: the

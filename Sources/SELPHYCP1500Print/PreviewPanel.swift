@@ -236,23 +236,23 @@ struct PreviewPanel: View {
                         set: { deltaEScale.low = Float($0); deltaEScale = deltaEScale.clamped() }
                     ), in: 0...20, step: 0.5)
                     .frame(maxWidth: 180)
-                    Text(String(format: "%.1f", deltaEScale.low)).font(.caption.monospacedDigit())
+                    Text(localized("%.1f", deltaEScale.low)).font(.caption.monospacedDigit())
                     Text(tr("to")).font(.caption)
                     Slider(value: Binding(
                         get: { Double(deltaEScale.high) },
                         set: { deltaEScale.high = Float($0); deltaEScale = deltaEScale.clamped() }
                     ), in: 1...30, step: 0.5)
                     .frame(maxWidth: 180)
-                    Text(String(format: "%.1f", deltaEScale.high)).font(.caption.monospacedDigit())
+                    Text(localized("%.1f", deltaEScale.high)).font(.caption.monospacedDigit())
                     Button(tr("Reset")) { deltaEScale = .standard }
                         .controlSize(.small)
                         .disabled(deltaEScale == .standard)
                 }
                 HStack(spacing: 8) {
-                    Text(String(format: "%.1f", deltaEScale.low)).font(.caption2.monospacedDigit())
+                    Text(localized("%.1f", deltaEScale.low)).font(.caption2.monospacedDigit())
                     HeatLegend(scale: deltaEScale)
                         .frame(width: 200, height: 10)
-                    Text(String(format: "%.1f", deltaEScale.high)).font(.caption2.monospacedDigit())
+                    Text(localized("%.1f", deltaEScale.high)).font(.caption2.monospacedDigit())
                     Text(tr("ΔE00: transparent below the first value, red from the second."))
                         .font(.caption)
                         .foregroundStyle(.secondary)
@@ -266,7 +266,7 @@ struct PreviewPanel: View {
                     Text(tr("Margin above the darkest tone")).font(.caption)
                     Slider(value: $shadowMargin, in: 0...15, step: 0.5)
                         .frame(maxWidth: 180)
-                    Text(String(format: "%.1f L*", shadowMargin)).font(.caption.monospacedDigit())
+                    Text(localized("%.1f L*", shadowMargin)).font(.caption.monospacedDigit())
                     Text(trf("Highlighted: darker than L* %.0f, the darkest tone the printer reproduces: %.0f%% of pixels.", darkest + shadowMargin, share * 100))
                         .font(.caption)
                         .foregroundStyle(.secondary)
@@ -279,7 +279,7 @@ struct PreviewPanel: View {
                     Text(tr("Chroma lost above")).font(.caption)
                     Slider(value: $gamutLoss, in: 2...30, step: 1)
                         .frame(maxWidth: 180)
-                    Text(String(format: "C* %.0f", gamutLoss)).font(.caption.monospacedDigit())
+                    Text(localized("C* %.0f", gamutLoss)).font(.caption.monospacedDigit())
                     Text(trf("Highlighted: colours the print makes duller by more than this: %.0f%% of pixels.", share * 100))
                         .font(.caption)
                         .foregroundStyle(.secondary)
@@ -293,7 +293,7 @@ struct PreviewPanel: View {
                     Slider(value: $revealThreshold, in: 0...max(0.1, revealStart), step: 0.1)
                         .frame(maxWidth: 220)
                         .accessibilityLabel(tr("Corrected above ΔE00"))
-                    Text(String(format: "%.1f", revealThreshold)).font(.caption.monospacedDigit())
+                    Text(localized("%.1f", revealThreshold)).font(.caption.monospacedDigit())
                     Button(tr("Reset")) { revealThreshold = revealStart }
                         .controlSize(.small)
                         .disabled(revealThreshold == revealStart)

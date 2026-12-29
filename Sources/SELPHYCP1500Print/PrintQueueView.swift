@@ -178,7 +178,7 @@ private struct RecordRow<Actions: View>: View {
 
     private var placeLine: String {
         let paper = PrinterSetup.paperTitle(record.paper)
-        let when = record.date.formatted(date: .abbreviated, time: .shortened)
+        let when = record.date.localized(date: .abbreviated, time: .shortened)
         let printer = record.printer.isEmpty ? tr("printer not chosen") : record.printer
         return record.state == .queued
             ? trf("Made for %@, %@ · added %@", printer, paper, when)
@@ -335,7 +335,7 @@ private struct SuppliesSection: View {
         guard let date = supplies.resetDate else {
             return trn(count, one: "1 sheet sent from this app.", other: "%d sheets sent from this app.")
         }
-        return trn(count, one: "1 sheet sent since %@.", other: "%d sheets sent since %@.", date.formatted(date: .abbreviated, time: .omitted))
+        return trn(count, one: "1 sheet sent since %@.", other: "%d sheets sent since %@.", date.localized(date: .abbreviated, time: .omitted))
     }
 
     private var printerLine: String {

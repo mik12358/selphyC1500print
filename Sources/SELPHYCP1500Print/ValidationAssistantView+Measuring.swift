@@ -28,7 +28,7 @@ extension ValidationAssistantView {
                                     Text(entry.name).lineLimit(1).truncationMode(.middle)
                                     Spacer()
                                     if let result = entry.result {
-                                        Text(String(format: "ΔE00 %.2f", result.summary.all.mean)).font(.callout.monospacedDigit()).foregroundStyle(.secondary)
+                                        Text(localized("ΔE00 %.2f", result.summary.all.mean)).font(.callout.monospacedDigit()).foregroundStyle(.secondary)
                                     } else if let error = entry.error {
                                         Label(error, systemImage: "exclamationmark.triangle").font(.caption).foregroundStyle(.orange).lineLimit(2)
                                     }
@@ -81,7 +81,7 @@ extension ValidationAssistantView {
     func chartScanDetail(_ code: String, _ result: ChartScanResult) -> some View {
         let all = result.summary.all
         VStack(alignment: .leading, spacing: 10) {
-            Text(String(format: "ΔE00 mean %.2f · median %.2f · 95th pct %.2f · max %.2f", all.mean, all.median, all.p95, all.max))
+            Text(trf("ΔE00 mean %.2f · median %.2f · 95th pct %.2f · max %.2f", all.mean, all.median, all.p95, all.max))
                 .font(.body.monospacedDigit())
             let verdict = result.verdict
             Label(verdict.text, systemImage: verdict.symbol).foregroundStyle(verdict.colour)
@@ -99,8 +99,8 @@ extension ValidationAssistantView {
                     let s = result.summary.groups[group]!
                     GridRow {
                         Text(ChartScanResult.groupTitle(group))
-                        Text(String(format: "%.2f", s.mean)).monospacedDigit()
-                        Text(String(format: "%.2f", s.max)).monospacedDigit()
+                        Text(localized("%.2f", s.mean)).monospacedDigit()
+                        Text(localized("%.2f", s.max)).monospacedDigit()
                     }
                 }
             }
@@ -116,7 +116,7 @@ extension ValidationAssistantView {
                         .overlay(Rectangle().stroke(Color.secondary.opacity(0.4)))
                         Text(verbatim: "\(ChartScanResult.groupTitle(patch.group)) · \(patch.name)")
                         Spacer()
-                        Text(String(format: "ΔE00 %.1f", patch.de00)).monospacedDigit().foregroundStyle(.secondary)
+                        Text(localized("ΔE00 %.1f", patch.de00)).monospacedDigit().foregroundStyle(.secondary)
                     }
                     .frame(maxWidth: 520)
                 }
@@ -317,7 +317,7 @@ extension ValidationAssistantView {
                             GridRow {
                                 Text(verbatim: "\(p.from.rawValue) → \(p.to.rawValue)")
                                 Text(Self.pairQuestion(p))
-                                Text(String(format: "%+.2f", p.meanChange)).monospacedDigit()
+                                Text(localized("%+.2f", p.meanChange)).monospacedDigit()
                                 Text(verbatim: "\(p.better)").monospacedDigit()
                                 Text(verbatim: "\(p.worse)").monospacedDigit()
                                 Text(Self.pairVerdict(p.verdict))
@@ -338,10 +338,10 @@ extension ValidationAssistantView {
                         ForEach(findings.modelOffsets, id: \.variant) { o in
                             GridRow {
                                 Text(o.variant.rawValue)
-                                Text(String(format: "%.2f", o.meanDeltaE)).monospacedDigit()
-                                Text(String(format: "%+.1f", o.dL)).monospacedDigit()
-                                Text(String(format: "%+.1f", o.da)).monospacedDigit()
-                                Text(String(format: "%+.1f", o.db)).monospacedDigit()
+                                Text(localized("%.2f", o.meanDeltaE)).monospacedDigit()
+                                Text(localized("%+.1f", o.dL)).monospacedDigit()
+                                Text(localized("%+.1f", o.da)).monospacedDigit()
+                                Text(localized("%+.1f", o.db)).monospacedDigit()
                             }
                         }
                     }
@@ -357,7 +357,7 @@ extension ValidationAssistantView {
                         GridRow {
                             Text(ChartScanResult.groupTitle(group))
                             ForEach(variants) { v in
-                                Text(ValidationReport.format(results[v]?.summary.groups[group]?.mean)).monospacedDigit()
+                                Text(twoDecimals(results[v]?.summary.groups[group]?.mean)).monospacedDigit()
                             }
                         }
                     }
@@ -374,9 +374,9 @@ extension ValidationAssistantView {
                             GridRow {
                                 Text(c.variant.rawValue)
                                 ForEach(Array(c.labs.enumerated()), id: \.offset) { _, lab in
-                                    Text(String(format: "L* %.1f  b* %.1f", lab[0], lab[2])).monospacedDigit()
+                                    Text(localized("L* %.1f  b* %.1f", lab[0], lab[2])).monospacedDigit()
                                 }
-                                Text(String(format: "%.2f", c.maxDifference)).monospacedDigit()
+                                Text(localized("%.2f", c.maxDifference)).monospacedDigit()
                             }
                         }
                     }
@@ -384,7 +384,7 @@ extension ValidationAssistantView {
                 Text(tr("The five patches furthest from the intended colour, per variant")).bold()
                 ForEach(variants) { v in
                     let worst = results[v]!.worstPatches(5, where: findings.isMeasurable)
-                    Text(verbatim: "\(v.rawValue): " + worst.map { "\($0.name) \(String(format: "%.1f", $0.de00))" }.joined(separator: " · "))
+                    Text(verbatim: "\(v.rawValue): " + worst.map { "\($0.name) \(localized("%.1f", $0.de00))" }.joined(separator: " · "))
                         .font(.callout).fixedSize(horizontal: false, vertical: true)
                 }
                 .font(.callout)
@@ -445,12 +445,12 @@ extension ValidationAssistantView {
                             let s = results[variant]!.summary
                             GridRow {
                                 Text(variant.title).lineLimit(1)
-                                Text(ValidationReport.format(s.all.mean))
-                                Text(ValidationReport.format(s.all.median))
-                                Text(ValidationReport.format(s.all.p95))
-                                Text(ValidationReport.format(s.neutralChromaP95))
+                                Text(twoDecimals(s.all.mean))
+                                Text(twoDecimals(s.all.median))
+                                Text(twoDecimals(s.all.p95))
+                                Text(twoDecimals(s.neutralChromaP95))
                                 Text("\(s.darkStepsDistinguishable)/\(s.darkStepsTotal)")
-                                Text(ValidationReport.format(model.models[variant]?.all.mean)).foregroundStyle(.secondary)
+                                Text(twoDecimals(model.models[variant]?.all.mean)).foregroundStyle(.secondary)
                             }
                         }
                     }

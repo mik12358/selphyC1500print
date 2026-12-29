@@ -228,6 +228,9 @@ struct ValidationFindings: Equatable, Sendable {
                                                         floor, measurableFrom)))
         }
         let offsets = modelOffsets
+        if offsets.isEmpty, !corners.isEmpty {
+            out.append(Line(kind: .caution, text: w.tr("The profile's own prediction is not shown: the printer profile the sheets were made with is no longer the one chosen in Settings, or cannot be read. Choose it again to see it.")))
+        }
         if !offsets.isEmpty {
             let n = Double(offsets.count)
             let mean = offsets.map(\.meanDeltaE).reduce(0, +) / n

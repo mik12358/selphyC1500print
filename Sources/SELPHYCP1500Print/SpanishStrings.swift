@@ -214,6 +214,8 @@ enum SpanishStrings {
         "% of pixels": "% de píxeles",
         "%@ · %@ · rendering intent: %@": "%@ · %@ · propósito de conversión: %@",
         "95th pct": "Perc. 95",
+        "ΔE00 mean %.2f · median %.2f · 95th pct %.2f · max %.2f": "ΔE00 medio %.2f · mediana %.2f · perc. 95 %.2f · máximo %.2f",
+        "The profile's own prediction is not shown: the printer profile the sheets were made with is no longer the one chosen in Settings, or cannot be read. Choose it again to see it.": "La predicción del perfil no se muestra: el perfil de la impresora con el que se hicieron las hojas ya no es el elegido en Ajustes, o no se puede leer. Elígelo de nuevo para verla.",
         "99th pct": "Perc. 99",
         "All loaded photos": "Todas las fotos cargadas",
         "Colour deviation statistics": "Estadísticas de desviación del color",

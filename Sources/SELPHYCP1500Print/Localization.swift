@@ -77,6 +77,22 @@ func trf(_ key: String, _ args: CVarArg...) -> String {
     String(format: Localizer.shared.translate(key), locale: Localizer.shared.language.locale, arguments: args)
 }
 
+/// Figures shown in the interface, in a `String(format:)` pattern with no words to translate: the decimal
+/// separator is that of the selected language, as in the texts of `trf`.
+func localized(_ format: String, _ args: CVarArg...) -> String {
+    String(format: format, locale: Localizer.shared.language.locale, arguments: args)
+}
+
+/// A measured value with two decimals, or a dash when there is none.
+func twoDecimals(_ value: Double?) -> String { value.map { localized("%.2f", $0) } ?? "–" }
+
+extension Date {
+    /// The date and time in the language of the interface (not that of the Mac).
+    func localized(date: Date.FormatStyle.DateStyle, time: Date.FormatStyle.TimeStyle) -> String {
+        formatted(Date.FormatStyle(date: date, time: time, locale: Localizer.shared.language.locale))
+    }
+}
+
 /// Picks the singular or plural key for `count`. `args` are the other placeholders; for the
 /// plural key the count itself is passed first (`%d`).
 func trn(_ count: Int, one: String, other: String, _ args: CVarArg...) -> String {

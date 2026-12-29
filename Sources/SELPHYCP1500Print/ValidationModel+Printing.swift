@@ -127,6 +127,12 @@ extension ValidationModel {
 
     nonisolated static let printedElsewhere = "printed elsewhere"
 
+    /// The folder written by `exportPrintSet`: by its name in the folder chosen then, which the bookmark finds also
+    /// after it was moved or renamed.
+    nonisolated static func exportedFolder(_ path: String, in parent: URL) -> URL {
+        parent.appendingPathComponent(URL(fileURLWithPath: path).lastPathComponent, isDirectory: true)
+    }
+
     /// The exported file of a sheet in the folder written by `exportPrintSet`.
     nonisolated static func sheetFile(code: String, in folder: URL) -> URL? {
         let files = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
@@ -150,7 +156,7 @@ extension ValidationModel {
         }
         let access = parent.startAccessingSecurityScopedResource()
         defer { if access { parent.stopAccessingSecurityScopedResource() } }
-        let folder = URL(fileURLWithPath: path, isDirectory: true)
+        let folder = Self.exportedFolder(path, in: parent)
         var first = true
         // The sheet printed just before in this run: its code goes on its back.
         var justPrinted: String?
@@ -223,7 +229,7 @@ extension ValidationModel {
         }
         if nextSheetToPrint == nil, let last = lastCodePrinted, let rest = restUntil {
             message = trf("All the sheets are printed. Write %@ on the back of the last one (the code only), and let them rest until %@ before scanning (24 hours).",
-                          last, rest.formatted(date: .abbreviated, time: .shortened))
+                          last, rest.localized(date: .abbreviated, time: .shortened))
         }
     }
 

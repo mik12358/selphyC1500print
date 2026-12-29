@@ -99,7 +99,7 @@ struct UpdateView: View {
                             Text(trf("Version %@", release.version?.description ?? release.tagName))
                                 .font(.headline)
                             if let date = release.publishedAt {
-                                Text(date.formatted(date: .long, time: .omitted))
+                                Text(date.localized(date: .long, time: .omitted))
                                     .font(.caption)
                                     .foregroundStyle(.secondary)
                             }

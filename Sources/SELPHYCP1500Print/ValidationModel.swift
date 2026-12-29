@@ -142,6 +142,8 @@ final class ValidationModel {
         useRememberedScannerProfile()
         report = ""
         models = [:]
+        modelPatches = [:]
+        findings = nil
         alignmentImages = [:]
         reprintSelection = []
         message = nil
@@ -378,12 +380,20 @@ final class ValidationModel {
         let files = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
         var matched = 0
         for item in data.plan where item.chartVariant != nil {
-            if let file = files.first(where: { Self.scanExtensions.contains($0.pathExtension.lowercased()) && Self.name($0, matches: item.code) }) {
+            if let file = Self.scan(of: item.code, among: files) {
                 setScan(file, code: item.code)
                 matched += 1
             }
         }
         return matched
+    }
+
+    /// The scan of a sheet among the files of a folder. With several, the one named by the code alone, or else the
+    /// first by name: the folder lists them in no order, and an old scan could have taken the place of the good one.
+    nonisolated static func scan(of code: String, among files: [URL]) -> URL? {
+        let scans = files.filter { scanExtensions.contains($0.pathExtension.lowercased()) && name($0, matches: code) }
+            .sorted { $0.lastPathComponent.localizedStandardCompare($1.lastPathComponent) == .orderedAscending }
+        return scans.first { $0.deletingPathExtension().lastPathComponent.uppercased() == code.uppercased() } ?? scans.first
     }
 
     /// The file types a scan can be saved as (16-bit TIFF or PNG).
@@ -467,18 +477,19 @@ final class ValidationModel {
 
     func updateReport() async {
         let results = data.chartResults
-        if !results.isEmpty, let printer = try? printerProfile() {
-            var patches: [ChartVariant: [MeasuredPatch]] = [:]
+        var patches: [ChartVariant: [MeasuredPatch]] = [:]
+        var models: [ChartVariant: ScanSummary] = [:]
+        // Only with the profile the sheets were made with: another one predicts other prints.
+        if !results.isEmpty, let printer = try? printerProfile(), Self.madeSheets(printer, digest: data.printerProfileDigest) {
             for variant in Set(results.keys.map(\.modelVariant)) {
                 patches[variant] = try? ValidationReport.modelPatches(printerICC: printer, variant: variant)
             }
-            var models: [ChartVariant: ScanSummary] = [:]
             for variant in results.keys {
                 if let predicted = patches[variant.modelVariant] { models[variant] = .make(predicted) }
             }
-            self.models = models
-            self.modelPatches = patches
         }
+        self.models = models
+        modelPatches = patches
         let judged = data.visual.filter { $0.choice != .notJudged || !$0.notes.isEmpty }
         findings = results.isEmpty ? nil : ValidationFindings.make(results: results, models: modelPatches,
                                                                    scannerCheck: data.againCheck ?? data.scannerCheck, visual: judged)
@@ -488,6 +499,11 @@ final class ValidationModel {
                                            record: data.record,
                                            scannerProfile: data.scannerProfileName.map { ($0, data.scannerProfileDigest) },
                                            paper: paperForReport, findings: findings)
+    }
+
+    /// Whether the sheets were made with this printer profile (sessions of earlier versions do not say: taken as such).
+    nonisolated static func madeSheets(_ profile: Data, digest: Data?) -> Bool {
+        digest.map { $0 == ContentDigest.of(profile) } ?? true
     }
 
     /// The file for an AI: everything needed to interpret the session, in one Markdown file.

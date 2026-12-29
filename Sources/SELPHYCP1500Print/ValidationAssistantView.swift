@@ -225,13 +225,13 @@ struct ValidationAssistantView: View {
         if let rest = model.restUntil {
             if rest > Date() {
                 Label(trf("The last sheet was printed on %@: scan the prints from %@, 24 hours after, when their colours have settled.",
-                          (model.lastPrinted ?? Date()).formatted(date: .abbreviated, time: .shortened),
-                          rest.formatted(date: .abbreviated, time: .shortened)), systemImage: "clock")
+                          (model.lastPrinted ?? Date()).localized(date: .abbreviated, time: .shortened),
+                          rest.localized(date: .abbreviated, time: .shortened)), systemImage: "clock")
                     .foregroundStyle(.orange)
                     .fixedSize(horizontal: false, vertical: true)
             } else {
                 Label(trf("The prints have rested for 24 hours (the last sheet was printed on %@): they can be scanned.",
-                          (model.lastPrinted ?? Date()).formatted(date: .abbreviated, time: .shortened)), systemImage: "checkmark.circle")
+                          (model.lastPrinted ?? Date()).localized(date: .abbreviated, time: .shortened)), systemImage: "checkmark.circle")
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }

@@ -144,6 +144,64 @@ final class ValidationRobustnessTests: XCTestCase {
         XCTAssertEqual(result.worstPatches(5, where: { $0.intendedLab[0] >= 3 }).map(\.id), ["3", "4", "5", "6", "7"])
     }
 
+    // MARK: Files moved, scans kept beside others, another profile
+
+    func testTheExportedFolderIsFoundAfterItsParentIsMoved() throws {
+        let fm = FileManager.default
+        let base = fm.temporaryDirectory.appendingPathComponent("selphy-moved-\(UUID().uuidString)", isDirectory: true)
+        defer { try? fm.removeItem(at: base) }
+        let before = base.appendingPathComponent("Prints"), after = base.appendingPathComponent("Prints 2026")
+        let exported = before.appendingPathComponent("SELPHY validation 2026-12-29")
+        try fm.createDirectory(at: exported, withIntermediateDirectories: true)
+        try Data([1]).write(to: exported.appendingPathComponent("P01.png"))
+        XCTAssertNotNil(ValidationModel.sheetFile(code: "P01", in: ValidationModel.exportedFolder(exported.path, in: before)))
+        try fm.moveItem(at: before, to: after)
+        XCTAssertNotNil(ValidationModel.sheetFile(code: "P01", in: ValidationModel.exportedFolder(exported.path, in: after)))
+    }
+
+    func testTheScanNamedByItsCodeAloneIsPreferred() {
+        func scan(_ names: [String]) -> String? {
+            ValidationModel.scan(of: "P05", among: names.map { URL(fileURLWithPath: "/scans/\($0)") })?.lastPathComponent
+        }
+        let names = ["P05 old.tif", "p05.tiff", "P05-first.tif", "P050.tif", "P05.txt"]
+        XCTAssertEqual(scan(names), "p05.tiff")
+        XCTAssertEqual(scan(names.reversed()), "p05.tiff")
+        XCTAssertEqual(scan(["P05 scan 10.tif", "P05 scan 2.tif"]), "P05 scan 2.tif")
+        XCTAssertEqual(scan(["P05 scan 2.tif", "P05 scan 10.tif"]), "P05 scan 2.tif")
+        XCTAssertNil(scan(["P050.tif", "P06.tif"]))
+    }
+
+    func testAnotherPrinterProfileDoesNotPredictTheSheets() async throws {
+        let suite = "selphy-validation-robust-\(UUID().uuidString)"
+        addTeardownBlock { UserDefaults().removePersistentDomain(forName: suite) }
+        let builtIn = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent(BuiltInProfile.fileName)
+        let model = ValidationModel(settings: AppSettings(defaults: try XCTUnwrap(UserDefaults(suiteName: suite)), builtInProfile: builtIn),
+                                    storeURL: nil)
+        let profile = try XCTUnwrap(model.settings.readProfile())
+        let patches = try ValidationReport.modelPatches(printerICC: profile, variant: .v0)
+        model.makePlan()
+        let code = try XCTUnwrap(model.data.plan.first { $0.chartVariant == .v0 }?.code)
+        model.data.scans[code] = ScanEntry(name: "\(code).tif", bookmark: Data(), result: ChartScanResult(
+            label: "V0", scan: "\(code).tif", paperWhiteLab: [95, 0, 0], patches: patches, summary: .make(patches), marks: []))
+
+        await model.updateReport()
+        XCTAssertNotNil(model.models[.v0], "a session of an earlier version does not say which profile")
+        model.data.printerProfileDigest = ContentDigest.of(profile)
+        await model.updateReport()
+        XCTAssertNotNil(model.models[.v0])
+        XCTAssertFalse(model.report.contains("prediction is not shown"))
+
+        model.data.printerProfileDigest = ContentDigest.of(Data([1]))
+        await model.updateReport()
+        XCTAssertTrue(model.models.isEmpty)
+        XCTAssertTrue(model.modelPatches.isEmpty)
+        XCTAssertTrue(try XCTUnwrap(model.findings).modelOffsets.isEmpty)
+        XCTAssertTrue(model.report.contains("prediction is not shown"))
+        model.reset()
+        XCTAssertNil(model.findings)
+    }
+
     // MARK: Statistics
 
     func testAPhotoThatCannotBeReadIsNotComputedForEver() async throws {

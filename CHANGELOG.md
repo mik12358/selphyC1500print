@@ -36,6 +36,20 @@ checklist in `Documentation/RELEASE.md` is fully ticked.
   which said *Computing…* for ever; the colours of the photo before no longer stay in the gamut plot meanwhile.
 - **Gallery mat** frame: the year the photo was taken is printed after the caption, but the preview could leave it out.
   It now shows it, and the date appears below the caption field as for the other frames that write it.
+- **Statistics**: *Export CSV…* and *Export PDF…* wait for the analysis to end. Pressed before, they saved only the
+  photos analysed so far without saying so.
+- Statistics, PDF: long names (Chinese and Japanese ones above all) and long error messages no longer run over the
+  figures or off the page; the advice on the rendering intent goes on a second line when it needs one.
+- **Figures and dates** in the interface and in the Statistics PDF follow the language of the app: *4,5* and *4.5*
+  stood side by side in Italian, German, French and Spanish, and some dates were in the language of the Mac.
+- Validation assistant: the sheets are found, and printed, also after the folder that holds the exported files was
+  moved or renamed; it said they were not there.
+- Validation assistant: with several scans of one sheet in the folder (*P05.tif* and *P05 old.tif*), the one named by
+  the code alone is taken; it could be either.
+- Validation report: the profile's prediction is compared only with sheets made with that same profile. After another
+  one was chosen in Settings, the measurements were compared with its prediction; now the report leaves it out and
+  says why.
+- Validation assistant: the line with the mean, median and largest deviation of a scan is translated.
 
 ## [2.1.1 for macOS 14-26] - 2026-12-29
 

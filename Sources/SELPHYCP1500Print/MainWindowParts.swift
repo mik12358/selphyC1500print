@@ -228,10 +228,10 @@ struct PhotoAnalysisView: View {
         let stats = preview.stats
         VStack(alignment: .leading, spacing: Design.s) {
             Grid(alignment: .leading, horizontalSpacing: Design.m, verticalSpacing: Design.xs) {
-                metric(tr("Mean deviation"), String(format: "%.1f", stats.meanDeltaE))
-                metric(tr("95th percentile"), String(format: "%.1f", stats.p95DeltaE))
-                metric(tr("Not reproducible (ΔE00 > 3)"), String(format: "%.0f%%", stats.shareNotReproducible * 100))
-                metric(tr("Below the darkest tone"), String(format: "%.0f%%", stats.shareBelowDarkestTone * 100))
+                metric(tr("Mean deviation"), localized("%.1f", stats.meanDeltaE))
+                metric(tr("95th percentile"), localized("%.1f", stats.p95DeltaE))
+                metric(tr("Not reproducible (ΔE00 > 3)"), localized("%.0f%%", stats.shareNotReproducible * 100))
+                metric(tr("Below the darkest tone"), localized("%.0f%%", stats.shareBelowDarkestTone * 100))
             }
             Text(trf("Shadows darker than the darkest reproduced tone (L* %.0f): %.0f%% of pixels — they are merged or compressed.", stats.darkestToneL, stats.shareBelowDarkestTone * 100))
                 .font(.caption)

@@ -214,6 +214,8 @@ enum GermanStrings {
         "% of pixels": "% der Pixel",
         "%@ · %@ · rendering intent: %@": "%@ · %@ · Renderpriorität: %@",
         "95th pct": "95. Perz.",
+        "ΔE00 mean %.2f · median %.2f · 95th pct %.2f · max %.2f": "ΔE00 Mittelwert %.2f · Median %.2f · 95. Perz. %.2f · Maximum %.2f",
+        "The profile's own prediction is not shown: the printer profile the sheets were made with is no longer the one chosen in Settings, or cannot be read. Choose it again to see it.": "Die Vorhersage des Profils wird nicht gezeigt: Das Druckerprofil, mit dem die Blätter erstellt wurden, ist nicht mehr das in den Einstellungen gewählte oder kann nicht gelesen werden. Wähle es wieder, um sie zu sehen.",
         "99th pct": "99. Perz.",
         "All loaded photos": "Alle geladenen Fotos",
         "Colour deviation statistics": "Statistik der Farbabweichung",

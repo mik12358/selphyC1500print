@@ -8,6 +8,20 @@ final class LocalizationTests: XCTestCase {
         super.tearDown()
     }
 
+    /// Figures and dates follow the language of the app, not that of the Mac, like the texts beside them.
+    func testFiguresAndDatesFollowTheLanguage() {
+        let date = Date(timeIntervalSince1970: 1_798_000_000)   // December 2026
+        for (language, figure, month) in [(AppLanguage.english, "4.5", "December"), (.italian, "4,5", "dicembre"), (.german, "4,5", "Dezember"),
+                                          (.french, "4,5", "décembre"), (.spanish, "4,5", "diciembre")] {
+            Localizer.shared.language = language
+            XCTAssertEqual(localized("%.1f", 4.5), figure)
+            XCTAssertEqual(trf("%@ mm", localized("%.1f", 4.5)), "\(figure) mm")
+            XCTAssertTrue(date.localized(date: .long, time: .omitted).contains(month), language.rawValue)
+        }
+        XCTAssertEqual(twoDecimals(nil), "–")
+        XCTAssertEqual(twoDecimals(1), "1,00")
+    }
+
     private var sourcesDirectory: URL {
         URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()

@@ -1,3 +1,4 @@
+import AppKit
 import XCTest
 @testable import SELPHYCP1500Print
 
@@ -124,6 +125,23 @@ final class StatisticsTests: XCTestCase {
         XCTAssertEqual(lines[0].split(separator: ",").count, AnalysisExport.csvHeader.count)
         XCTAssertEqual(lines[1], "\"a,b.jpg\",perceptual,yes,4.50,4.00,9.00,9.00,25.0,10.0,5.0,12.3")
         XCTAssertEqual(lines[2].components(separatedBy: ",").count, AnalysisExport.csvHeader.count, "a failed photo keeps the column count")
+    }
+
+    func testTheTextsOfThePDFStayInTheirPlace() {
+        let font = NSFont.systemFont(ofSize: 9)
+        func width(_ text: String) -> CGFloat { (text as NSString).size(withAttributes: [.font: font]).width }
+        XCTAssertEqual(AnalysisExport.fitted("a.jpg", width: 168, font: font), "a.jpg")
+        for name in [String(repeating: "写真", count: 40), String(repeating: "W", count: 60), String(repeating: "i", count: 200)] {
+            let cut = AnalysisExport.fitted(name, width: 168, font: font)
+            XCTAssertTrue(cut.hasSuffix("…"))
+            XCTAssertLessThanOrEqual(width(cut), 168)
+            XCTAssertGreaterThan(width(cut), 140, "no shorter than needed")
+        }
+        let text = (1...60).map { "word\($0)" }.joined(separator: " ")
+        let lines = AnalysisExport.wrapped(text, width: 300, font: font)
+        XCTAssertGreaterThan(lines.count, 1)
+        XCTAssertTrue(lines.allSatisfy { width($0) <= 300 })
+        XCTAssertEqual(lines.joined(separator: " "), text)
     }
 
     func testPDFReportIsAValidPDF() throws {

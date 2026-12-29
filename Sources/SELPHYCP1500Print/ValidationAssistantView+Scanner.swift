@@ -157,7 +157,7 @@ extension ValidationAssistantView {
     func scannerCheckResult(_ check: ScannerCheckResult) -> some View {
         let names = model.data.reference.patches.map(\.name)
         VStack(alignment: .leading, spacing: 6) {
-            Text(String(format: "ΔE00 mean %.2f · median %.2f · 95th pct %.2f · max %.2f", check.summary.mean, check.summary.median,
+            Text(trf("ΔE00 mean %.2f · median %.2f · 95th pct %.2f · max %.2f", check.summary.mean, check.summary.median,
                         check.summary.p95, check.summary.max))
                 .font(.body.monospacedDigit())
             Text(trf("Profile used: %@. Reference: %@.", ScannerCheckResult.profileTitle(check.profileUsed), check.referenceTitle)).font(.caption).foregroundStyle(.secondary)
@@ -173,7 +173,7 @@ extension ValidationAssistantView {
                      + (mean + 2 < check.summary.mean ? " " + tr("That is much lower: the scan was probably already converted, so do not apply the scanner profile again.") : ""))
             }
             let worst = check.de00.enumerated().sorted { $0.element > $1.element }.prefix(3)
-            Text(trf("Worst patches: %@", worst.map { "\(names.indices.contains($0.offset) ? names[$0.offset] : "\($0.offset + 1)") (\(String(format: "%.1f", $0.element)))" }.joined(separator: ", ")))
+            Text(trf("Worst patches: %@", worst.map { "\(names.indices.contains($0.offset) ? names[$0.offset] : "\($0.offset + 1)") (\(localized("%.1f", $0.element)))" }.joined(separator: ", ")))
                 .font(.caption).foregroundStyle(.secondary)
             ForEach(Array(check.diagnosis(patchNames: names).enumerated()), id: \.offset) { _, finding in
                 Label(finding.text, systemImage: finding.isProblem ? "exclamationmark.triangle" : "checkmark.circle")
@@ -194,7 +194,7 @@ extension ValidationAssistantView {
                             Text(names.indices.contains(i) ? names[i] : "\(i + 1)")
                             Text(Self.labText(check.measuredLab[i]))
                             Text(Self.labText(check.referenceLab[i]))
-                            Text(String(format: "%.1f", check.de00[i]))
+                            Text(localized("%.1f", check.de00[i]))
                         }
                     }
                 }
@@ -205,7 +205,7 @@ extension ValidationAssistantView {
     }
 
     static func labText(_ lab: [Double]) -> String {
-        lab.count == 3 ? String(format: "%5.1f %+6.1f %+6.1f", lab[0], lab[1], lab[2]) : ""
+        lab.count == 3 ? localized("%5.1f %+6.1f %+6.1f", lab[0], lab[1], lab[2]) : ""
     }
 
     var scannerHelp: some View {

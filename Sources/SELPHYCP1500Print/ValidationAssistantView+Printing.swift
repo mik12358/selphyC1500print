@@ -39,7 +39,7 @@ extension ValidationAssistantView {
                     }
                     if let exported = model.data.exportedAt {
                         note(trf("Exported on %@ to %@. Go on with Next: the sheets are printed in the next step.",
-                                 exported.formatted(date: .abbreviated, time: .shortened), model.data.exportFolderName ?? ""))
+                                 exported.localized(date: .abbreviated, time: .shortened), model.data.exportFolderName ?? ""))
                             .padding(.leading, 30)
                     }
                 }
@@ -285,7 +285,7 @@ extension ValidationAssistantView {
                 if !model.printingSheets && !model.data.printed.isEmpty { reprintPanel }
                 if let rest = model.restUntil, rest > Date() {
                     Label(trf("Let the prints rest until %@ before scanning: the colours of a dye-sublimation print settle during the first day.",
-                              rest.formatted(date: .abbreviated, time: .shortened)), systemImage: "clock")
+                              rest.localized(date: .abbreviated, time: .shortened)), systemImage: "clock")
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }

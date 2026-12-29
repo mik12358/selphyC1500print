@@ -338,8 +338,8 @@ struct StatisticsView: View {
                     .font(.caption.monospacedDigit())
                     .foregroundStyle(.secondary)
             }
-            Button(tr("Export CSV…")) { export(csv: true) }.disabled(model.rows.isEmpty)
-            Button(tr("Export PDF…")) { export(csv: false) }.disabled(model.rows.isEmpty)
+            Button(tr("Export CSV…")) { export(csv: true) }.disabled(model.rows.isEmpty || model.isWorking)
+            Button(tr("Export PDF…")) { export(csv: false) }.disabled(model.rows.isEmpty || model.isWorking)
         }
     }
 
@@ -390,7 +390,7 @@ struct StatisticsView: View {
                         .lineLimit(1)
                         .truncationMode(.middle)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                    Text(statistics.map { String(format: "%.1f", $0.median) } ?? "—")
+                    Text(statistics.map { localized("%.1f", $0.median) } ?? "—")
                         .font(.callout.monospacedDigit().weight(.semibold))
                 }
                 DeviationBoxPlot(statistics: statistics, scale: scale)
@@ -455,12 +455,12 @@ struct StatisticsView: View {
         if let row = selectedRow, let s = row.statistics {
             VStack(alignment: .leading, spacing: 12) {
                 HStack(spacing: 10) {
-                    metric(tr("Mean"), String(format: "%.1f", s.mean), help: tr("Average predicted ΔE00 over the pixels of the photo."))
-                    metric(tr("Median"), String(format: "%.1f", s.median), help: tr("Half of the pixels deviate less than this."))
-                    metric(tr("95th pct"), String(format: "%.1f", s.p95), help: tr("95% of the pixels deviate less than this: it describes the worst areas."))
-                    metric(tr("99th pct"), String(format: "%.1f", s.p99), help: tr("99% of the pixels deviate less than this."))
-                    metric(tr("Max"), String(format: "%.1f", s.max), help: tr("The largest deviation of a single pixel, often an isolated saturated colour."))
-                    metric(tr("ΔE > 3"), String(format: "%.0f%%", row.shareNotReproducible * 100),
+                    metric(tr("Mean"), localized("%.1f", s.mean), help: tr("Average predicted ΔE00 over the pixels of the photo."))
+                    metric(tr("Median"), localized("%.1f", s.median), help: tr("Half of the pixels deviate less than this."))
+                    metric(tr("95th pct"), localized("%.1f", s.p95), help: tr("95% of the pixels deviate less than this: it describes the worst areas."))
+                    metric(tr("99th pct"), localized("%.1f", s.p99), help: tr("99% of the pixels deviate less than this."))
+                    metric(tr("Max"), localized("%.1f", s.max), help: tr("The largest deviation of a single pixel, often an isolated saturated colour."))
+                    metric(tr("ΔE > 3"), localized("%.0f%%", row.shareNotReproducible * 100),
                            help: zip(s.thresholds, s.shareAbove).map { trf("ΔE00 above %.0f: %.0f%%", Double($0), $1 * 100) }.joined(separator: "\n"))
                 }
                 GroupBox {
@@ -551,10 +551,10 @@ struct StatisticsView: View {
             ForEach(s.zones, id: \.zone) { zone in
                 GridRow {
                     Text(zone.zone.title)
-                    Text(String(format: "%.0f%%", zone.share * 100))
-                    Text(String(format: "%.1f", zone.mean))
-                    Text(String(format: "%.1f", zone.p95))
-                    Text(String(format: "%.0f%%", zone.shareAbove * 100))
+                    Text(localized("%.0f%%", zone.share * 100))
+                    Text(localized("%.1f", zone.mean))
+                    Text(localized("%.1f", zone.p95))
+                    Text(localized("%.0f%%", zone.shareAbove * 100))
                 }
             }
         }
@@ -656,11 +656,11 @@ struct StatisticsView: View {
                                         Text(tr("in use")).foregroundStyle(.secondary)
                                     }
                                 }
-                                Text(String(format: "%.1f", result.meanDeltaE)).fontWeight(weight)
-                                Text(String(format: "%.1f", result.p95DeltaE)).fontWeight(weight)
-                                Text(String(format: "%.0f%%", result.shareNotReproducible * 100)).fontWeight(weight)
-                                Text(String(format: "%.0f%%", result.shareBelowDarkest * 100)).fontWeight(weight)
-                                Text(String(format: "%.0f%%", result.gamutLossShare * 100)).fontWeight(weight)
+                                Text(localized("%.1f", result.meanDeltaE)).fontWeight(weight)
+                                Text(localized("%.1f", result.p95DeltaE)).fontWeight(weight)
+                                Text(localized("%.0f%%", result.shareNotReproducible * 100)).fontWeight(weight)
+                                Text(localized("%.0f%%", result.shareBelowDarkest * 100)).fontWeight(weight)
+                                Text(localized("%.0f%%", result.gamutLossShare * 100)).fontWeight(weight)
                             }
                         }
                     }
@@ -691,19 +691,19 @@ struct StatisticsView: View {
             Table(sortedRows, selection: Bindable(selection).selected, sortOrder: $sortOrder) {
                 TableColumn(tr("Photo"), value: \.name) { Text($0.name).lineLimit(1).truncationMode(.middle) }
                     .width(min: 120, ideal: 200)
-                TableColumn(tr("Mean"), value: \.sortMean) { number($0.statistics.map { String(format: "%.1f", $0.mean) }) }
+                TableColumn(tr("Mean"), value: \.sortMean) { number($0.statistics.map { localized("%.1f", $0.mean) }) }
                     .width(min: 44, ideal: 60)
-                TableColumn(tr("Median"), value: \.sortMedian) { number($0.statistics.map { String(format: "%.1f", $0.median) }) }
+                TableColumn(tr("Median"), value: \.sortMedian) { number($0.statistics.map { localized("%.1f", $0.median) }) }
                     .width(min: 44, ideal: 60)
-                TableColumn(tr("95th pct"), value: \.sortP95) { number($0.statistics.map { String(format: "%.1f", $0.p95) }) }
+                TableColumn(tr("95th pct"), value: \.sortP95) { number($0.statistics.map { localized("%.1f", $0.p95) }) }
                     .width(min: 44, ideal: 64)
-                TableColumn(tr("Max"), value: \.sortMax) { number($0.statistics.map { String(format: "%.1f", $0.max) }) }
+                TableColumn(tr("Max"), value: \.sortMax) { number($0.statistics.map { localized("%.1f", $0.max) }) }
                     .width(min: 44, ideal: 56)
-                TableColumn(tr("ΔE > 3"), value: \.sortNotReproducible) { number($0.statistics == nil ? nil : String(format: "%.0f%%", $0.shareNotReproducible * 100)) }
+                TableColumn(tr("ΔE > 3"), value: \.sortNotReproducible) { number($0.statistics == nil ? nil : localized("%.0f%%", $0.shareNotReproducible * 100)) }
                     .width(min: 50, ideal: 64)
-                TableColumn(tr("Shadows lost"), value: \.sortShadowsLost) { number($0.statistics == nil ? nil : String(format: "%.0f%%", $0.shareBelowDarkest * 100)) }
+                TableColumn(tr("Shadows lost"), value: \.sortShadowsLost) { number($0.statistics == nil ? nil : localized("%.0f%%", $0.shareBelowDarkest * 100)) }
                     .width(min: 60, ideal: 90)
-                TableColumn(tr("Dull colours"), value: \.sortDullColours) { number($0.statistics == nil ? nil : String(format: "%.0f%%", $0.gamutLossShare * 100)) }
+                TableColumn(tr("Dull colours"), value: \.sortDullColours) { number($0.statistics == nil ? nil : localized("%.0f%%", $0.gamutLossShare * 100)) }
                     .width(min: 60, ideal: 90)
             }
             .alternatingRowBackgrounds(.disabled)
