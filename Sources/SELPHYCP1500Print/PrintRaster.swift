@@ -121,6 +121,21 @@ enum PrintRaster {
         width != height && area.width != area.height && (width > height) != (area.width > area.height)
     }
 
+    /// Where one photo goes in the printable area, and whether it is turned to lie like it: centred, or
+    /// with `.fill` where `position` (on the photo's own axes) puts the crop; with a margin, whole and
+    /// centred in what the margin leaves.
+    static func placement(width: Int, height: Int, area: PixelRect, fit: PrintFit, position: CropPosition = .centre,
+                          margin: PhotoMargin? = nil) -> (turned: Bool, rect: PixelRect) {
+        let turn = needsTurn(width: width, height: height, area: area)
+        let window = margin?.window(in: area, turned: turn) ?? PixelRect(x: 0, y: 0, width: area.width, height: area.height)
+        let size = placedSize(width: turn ? height : width, height: turn ? width : height, area: window, fit: margin == nil ? fit : .fit)
+        let p = fit == .fill && margin == nil ? (turn ? position.turned : position) : .centre
+        // A negative offset (fill) crops the overflow.
+        return (turn, PixelRect(x: window.x + CropPosition.offset(area: window.width, placed: size.width, fraction: p.x),
+                                y: window.y + CropPosition.offset(area: window.height, placed: size.height, fraction: p.y),
+                                width: size.width, height: size.height))
+    }
+
     // MARK: Pixels
 
     /// The picture as 8-bit sRGB values. A picture already holding sRGB values is read without any
@@ -192,15 +207,23 @@ enum PrintRaster {
         return Bitmap(width: h, height: w, pixels: out)
     }
 
-    private static let toLinear: [Float] = (0..<256).map { value in
+    static let toLinear: [Float] = (0..<256).map { value in
         let c = Float(value) / 255
         return c <= 0.04045 ? c / 12.92 : powf((c + 0.055) / 1.055, 2.4)
     }
 
-    private static func toSRGB8(_ linear: Float) -> UInt8 {
+    static func toSRGB8(_ linear: Float) -> UInt8 {
         let c = min(max(linear, 0), 1)
         let encoded = c <= 0.0031308 ? c * 12.92 : 1.055 * powf(c, 1 / 2.4) - 0.055
         return UInt8((encoded * 255).rounded())
+    }
+
+    /// Runs `work` on parts of `0..<count` at the same time, one per processor. For loops whose steps do not depend on each
+    /// other: the result is the same, to the bit, however the count is divided.
+    static func inParallel(_ count: Int, parts requested: Int? = nil, _ work: @Sendable (Range<Int>) -> Void) {
+        let parts = max(1, min(requested ?? ProcessInfo.processInfo.activeProcessorCount, count))
+        guard parts > 1 else { return work(0..<count) }
+        DispatchQueue.concurrentPerform(iterations: parts) { part in work(count * part / parts..<count * (part + 1) / parts) }
     }
 
     /// Resamples to `width` x `height` with Lanczos (vImage high-quality resampling) in linear
@@ -224,15 +247,19 @@ enum PrintRaster {
         for channel in 0..<3 {
             bitmap.pixels.withUnsafeBufferPointer { src in
                 table.withUnsafeBufferPointer { lut in
-                    plane.withUnsafeMutableBufferPointer { dst in
+                    plane.withUnsafeMutableBufferPointer { target in
+                        // Each part writes only its own values, and the buffers outlive the parts.
+                        nonisolated(unsafe) let src = src, lut = lut, dst = target
                         if turn {
-                            // As `turned`: (x, y) goes to (y, w - 1 - x) on the turned picture, h wide.
+                            // As `turned`: (x, y) goes to (y, w - 1 - x) on the turned picture, h wide; a row of it is a column here.
                             let w = bitmap.width, h = bitmap.height
-                            for y in 0..<h {
-                                for x in 0..<w { dst[(w - 1 - x) * h + y] = lut[Int(src[(y * w + x) * 4 + channel])] }
+                            inParallel(w) { columns in
+                                for y in 0..<h {
+                                    for x in columns { dst[(w - 1 - x) * h + y] = lut[Int(src[(y * w + x) * 4 + channel])] }
+                                }
                             }
                         } else {
-                            for index in 0..<sourceCount { dst[index] = lut[Int(src[index * 4 + channel])] }
+                            inParallel(sourceCount) { for index in $0 { dst[index] = lut[Int(src[index * 4 + channel])] } }
                         }
                     }
                 }
@@ -248,8 +275,9 @@ enum PrintRaster {
             }
             guard status == kvImageNoError else { throw ColorCorrectionService.CorrectionError.bitmapContext }
             scaled.withUnsafeBufferPointer { src in
-                out.withUnsafeMutableBufferPointer { dst in
-                    for index in 0..<targetCount { dst[index * 4 + channel] = toSRGB8(src[index]) }
+                out.withUnsafeMutableBufferPointer { target in
+                    nonisolated(unsafe) let src = src, dst = target
+                    inParallel(targetCount) { for index in $0 { dst[index * 4 + channel] = toSRGB8(src[index]) } }
                 }
             }
         }
@@ -257,20 +285,13 @@ enum PrintRaster {
     }
 
     /// The printable area filled with the picture: turned if it lies the other way, resampled to
-    /// the placed size only if that differs from its own, on whole dots; white elsewhere. Centred,
-    /// or with `.fill` where `position` (on the photo's own axes) puts the crop.
+    /// the placed size only if that differs from its own, on whole dots; white elsewhere.
     ///
     /// With `borderless`, the printer's own raster of a borderless sheet: the same on the paper, its
     /// edges continued past it (BorderlessRaster).
     static func render(_ source: Bitmap, area: PixelRect, fit: PrintFit, position: CropPosition = .centre,
-                       borderless: BorderlessRaster? = nil) throws -> Bitmap {
-        let turn = needsTurn(width: source.width, height: source.height, area: area)
-        let size = placedSize(width: turn ? source.height : source.width, height: turn ? source.width : source.height, area: area, fit: fit)
-        let p = fit == .fill ? (turn ? position.turned : position) : .centre
-        // A negative offset (fill) crops the overflow.
-        let onPaper = PixelRect(x: CropPosition.offset(area: area.width, placed: size.width, fraction: p.x),
-                                y: CropPosition.offset(area: area.height, placed: size.height, fraction: p.y),
-                                width: size.width, height: size.height)
+                       margin: PhotoMargin? = nil, borderless: BorderlessRaster? = nil) throws -> Bitmap {
+        let (turn, onPaper) = placement(width: source.width, height: source.height, area: area, fit: fit, position: position, margin: margin)
         let rect = borderless?.placed(onPaper) ?? onPaper
         // Turned while it is resampled: no full-size turned copy of a large photo.
         let placed = try resampled(source, turningFirst: turn, width: rect.width, height: rect.height)
@@ -291,10 +312,12 @@ enum PrintRaster {
     static let sheetGap = 24
 
     /// The white border of a sheet of several photos, in dots: between the photos and at the
-    /// edge of the sheet (owner's choice, 2026-12-09: two values; 2 mm each by default).
+    /// edge of the sheet (owner's choice, 2026-12-09: two values; 2 mm each by default). With one
+    /// photo per sheet and no frame, the margin around it, if one was chosen.
     struct Spacing: Equatable, Sendable {
         var between: Int = sheetGap
         var edge: Int = sheetGap
+        var margin: PhotoMargin? = nil
 
         static let standard = Spacing()
         /// Between the photos: 0 to 10 mm; at the edge: 2 to 10 mm (a borderless print loses a

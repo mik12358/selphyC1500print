@@ -127,7 +127,7 @@ extension PrintRaster {
                                 decoration: SheetDecoration, borderless: BorderlessRaster? = nil) throws -> Bitmap {
         if decoration.isPlain {
             if layout == .one, let first = sources.first, let make = first {
-                return try render(make(), area: area, fit: fit, borderless: borderless)
+                return try render(make(), area: area, fit: fit, margin: decoration.spacing.margin, borderless: borderless)
             }
             return try renderSheet(lazy: sources, layout: layout, area: area, spacing: decoration.spacing, borderless: borderless)
         }
@@ -1090,6 +1090,8 @@ struct SheetPainter {
     func numericDate(_ date: Date?) -> String {
         guard let date else { return "" }
         let f = DateFormatter()
+        // The digits and the year of the calendar everyone reads on a photo, whatever the Mac is set to.
+        f.locale = Locale(identifier: "en_US_POSIX")
         f.dateFormat = "dd.MM.yyyy"
         return f.string(from: date)
     }

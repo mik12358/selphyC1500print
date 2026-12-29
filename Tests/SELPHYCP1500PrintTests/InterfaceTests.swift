@@ -406,6 +406,32 @@ final class InterfaceTests: XCTestCase {
         XCTAssertEqual(shared.selected, photos[0])
     }
 
+    /// The main window closed while another one stays open, and opened again from the Window menu: the list
+    /// is there, and the work kept on disk was not replaced by the empty list of the new window.
+    func testTheMainWindowOpenedAgainHasItsList() throws {
+        let settings = try interfaceSettings(profile: false)
+        let photos = try interfacePhotos(2)
+        let folder = photos[0].deletingLastPathComponent()
+        let file = folder.appendingPathComponent("Work in progress.json")
+        let work = WorkInProgress(settings: settings, file: file, receivedFolder: folder.appendingPathComponent("Received"),
+                                  downloadFolder: folder.appendingPathComponent("Originals"))
+        let first = HostedView(ContentView(work: work).environment(settings).environment(PhotoSelection()))
+        XCTAssertTrue(first.waitUntil { work.isRestored })
+        first.close()
+        work.note(WorkSnapshot(photos: photos.map { WorkSnapshot.Photo(url: $0) }, selected: photos[1]))
+        work.writeNow()
+        XCTAssertTrue(FileManager.default.fileExists(atPath: file.path))
+        for _ in 0..<2 {
+            let selection = PhotoSelection()
+            let window = HostedView(ContentView(work: work).environment(settings).environment(selection))
+            XCTAssertTrue(window.waitUntil { selection.photos == photos && selection.selected == photos[1] }, "\(selection.photos)")
+            window.close()
+            XCTAssertEqual(work.current.photos.map(\.url), photos)
+        }
+        work.writeNow()
+        XCTAssertTrue(FileManager.default.fileExists(atPath: file.path))
+    }
+
     func testGeneratingTheCopiesShowsThemAndThePrintActionsAndClearingRemovesThem() throws {
         let settings = try interfaceSettings(profile: true)
         let selection = PhotoSelection()
@@ -489,19 +515,23 @@ final class InterfaceTests: XCTestCase {
             window.pump(0.3)
             let nodes = window.nodes()
             let staticText = NSAccessibility.Role.staticText.rawValue
-            func segmentedControls(in view: NSView) -> [NSSegmentedControl] {
-                ((view as? NSSegmentedControl).map { [$0] } ?? []) + view.subviews.flatMap(segmentedControls)
-            }
-            let control = try XCTUnwrap(segmentedControls(in: window.host).first { control in
-                (0..<control.segmentCount).contains { control.label(forSegment: $0) == PrintFit.fill.title }
-            }, window.dump())
-            let segments = window.window.convertToScreen(control.convert(control.bounds, to: nil))
             let text = try XCTUnwrap(window.frame(of: try XCTUnwrap(nodes.first { $0.role == staticText && $0.matches(caption) })))
-            // A squeezed segmented control still draws all of its segments, past its frame.
-            XCTAssertGreaterThanOrEqual(control.frame.width + 1, control.intrinsicContentSize.width, "\(language): not squeezed")
-            XCTAssertLessThanOrEqual(segments.minX + control.intrinsicContentSize.width, text.minX + 1,
-                                     "\(language): the caption starts after the drawn segments")
+            // The menu of the preview's bar: the inspector, further right, has the same one.
+            let menus = window.popUpMenus().filter { $0.value == PhotoPlacement.fit.title }.compactMap(window.frame(of:))
+            let menu = try XCTUnwrap(menus.min { $0.minX < $1.minX }, window.dump())
+            XCTAssertLessThanOrEqual(menu.maxX, text.minX + 1, "\(language): the caption starts after the menu")
         }
+        settings.language = .english
+
+        // The margin: chosen in one menu, its width asked for in the inspector.
+        window.choose(PhotoPlacement.margin.title)
+        XCTAssertEqual(settings.photoPlacement, .margin)
+        XCTAssertTrue(window.waitUntil { window.shows(tr("The whole photo with a white margin: its width is in the panel on the right.")) }, window.dump())
+        XCTAssertTrue(window.shows(tr("Measured from the edge of the paper. The photo stays whole, so where its shape differs from the paper's two sides are wider.")),
+                      window.dump())
+        window.choose(PhotoPlacement.fill.title)
+        XCTAssertEqual(settings.printFit, .fill)
+        XCTAssertFalse(settings.hasPhotoMargin)
     }
 
     func testTheLanguageChangesTheOpenWindowsAtOnce() throws {
@@ -666,7 +696,7 @@ final class InterfaceTests: XCTestCase {
         defer { window.close() }
         XCTAssertTrue(window.shows(settings.profileDisplayName), window.dump())
         // The scanner profile sits with the other colour profiles (owner, 2026-12-09).
-        XCTAssertTrue(window.shows(tr("Scanner profile (print validation)")), window.dump())
+        XCTAssertTrue(window.shows(tr("Scanner settings to remember")), window.dump())
 
         let bpc = settings.blackPointCompensation
         window.press(tr("Black point compensation (BPC)"))

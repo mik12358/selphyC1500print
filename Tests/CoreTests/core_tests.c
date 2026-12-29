@@ -686,6 +686,197 @@ static void test_analysis_lab_outputs(const uint8_t *prn, size_t prn_n) {
     CHECK(worst_de < 1e-3, "dE00 from the Lab outputs matches the map (%.5f)", worst_de);
 }
 
+/* ---- A printed sheet checked with the scanner ------------------------------------------- */
+
+#define SHEET_W 300
+#define SHEET_H 440
+
+/* A made-up photo with a white margin of 30 pixels: flat blocks, and a strip of fine stripes. */
+static uint8_t *make_check_sheet(void) {
+    uint8_t *rgb = malloc(SHEET_W * SHEET_H * 3);
+    for (int y = 0; y < SHEET_H; y++) {
+        for (int x = 0; x < SHEET_W; x++) {
+            uint8_t *p = rgb + (y * SHEET_W + x) * 3;
+            if (x < 30 || y < 30 || x >= SHEET_W - 30 || y >= SHEET_H - 30) { p[0] = p[1] = p[2] = 255; continue; }
+            int block = ((y - 30) / 48) * 5 + (x - 30) / 48;
+            for (int c = 0; c < 3; c++) p[c] = (uint8_t)(30 + (block * (37 + 22 * c) + 50 * c) % 200);
+            if (y >= 222 && y < 270) p[0] = p[1] = p[2] = (x % 4 < 2) ? 40 : 200;
+        }
+    }
+    return rgb;
+}
+
+/* The sheet lying in a scan under h (sheet to scan), with the scanner's own tone curve. */
+static uint16_t *make_check_scan(const uint8_t *sheet, const double a[6], int w, int h, double glass) {
+    uint16_t *scan = malloc((size_t)w * (size_t)h * 3 * sizeof *scan);
+    double det = a[0] * a[4] - a[1] * a[3];
+    for (int y = 0; y < h; y++) {
+        for (int x = 0; x < w; x++) {
+            double u = x - a[2], v = y - a[5];
+            int sx = (int)floor((a[4] * u - a[1] * v) / det + 0.5), sy = (int)floor((a[0] * v - a[3] * u) / det + 0.5);
+            for (int c = 0; c < 3; c++) {
+                double value = glass;
+                if (sx >= 0 && sy >= 0 && sx < SHEET_W && sy < SHEET_H) value = sheet[(sy * SHEET_W + sx) * 3 + c] / 255.0 * 0.93;
+                scan[(y * w + x) * 3 + c] = (uint16_t)(pow(value, 0.8) * 65535 + 0.5);
+            }
+        }
+    }
+    return scan;
+}
+
+static double check_misplacement(const double h[9], const double a[6]) {
+    double worst = 0;
+    for (int k = 0; k < 4; k++) {
+        double x = (k & 1) ? SHEET_W - 30 : 30, y = (k & 2) ? SHEET_H - 30 : 30;
+        selphy_point from = { x, y }, to = selphy_homography_apply(h, from);
+        double d = hypot(to.x - (a[0] * x + a[1] * y + a[2]), to.y - (a[3] * x + a[4] * y + a[5]));
+        if (d > worst) worst = d;
+    }
+    return worst;
+}
+
+static void test_check_areas(const uint8_t *prn, size_t prn_n) {
+    uint8_t *sheet = make_check_sheet();
+    selphy_check_area areas[16], white;
+    int count = 0;
+    CHECK(selphy_check_choose_areas(prn, prn_n, sheet, SHEET_W, SHEET_H, 24, 20, 16, 12, 6, areas, &count, &white) == SELPHY_OK, "choice failed");
+    CHECK(count == 16, "%d areas instead of 16", count);
+    int dark = 0;
+    for (int i = 0; i < count; i++) {
+        const selphy_check_area *a = &areas[i];
+        CHECK(a->x >= 20 && a->y >= 20 && a->x + a->size <= SHEET_W - 20 && a->y + a->size <= SHEET_H - 20, "area %d too near the border", i);
+        CHECK(a->spread <= 12, "area %d is not even: %.1f", i, a->spread);
+        CHECK(a->y + a->size <= 222 || a->y >= 270, "area %d is on the stripes", i);
+        if (a->lab[0] < 25) dark++;
+        for (int j = 0; j < i; j++)
+            CHECK(abs(a->x - areas[j].x) >= a->size || abs(a->y - areas[j].y) >= a->size, "areas %d and %d overlap", i, j);
+        /* The expected colour is the profile's own prediction for the middle of a flat area. */
+        if (a->spread < 0.01) {
+            const uint8_t *p = sheet + ((a->y + a->size / 2) * SHEET_W + a->x + a->size / 2) * 3;
+            uint16_t rgb[3] = { (uint16_t)(p[0] * 257), (uint16_t)(p[1] * 257), (uint16_t)(p[2] * 257) };
+            double lab[3];
+            selphy_printer_predict_lab(prn, prn_n, SELPHY_INTENT_RELATIVE_COLORIMETRIC, rgb, lab, 1);
+            CHECK(selphy_delta_e2000(lab, a->lab) < 0.01, "area %d: wrong prediction", i);
+        }
+    }
+    CHECK(dark <= 2, "%d dark areas", dark);
+    CHECK(white.size == 12 && (white.x + 12 <= 30 || white.y + 12 <= 30 || white.x >= SHEET_W - 30 || white.y >= SHEET_H - 30), "no bare paper found");
+
+    /* Nothing even, and nothing but paper: no areas, and no error. */
+    for (int i = 0; i < SHEET_W * SHEET_H; i++) memset(sheet + i * 3, (i % SHEET_W + i / SHEET_W) % 2 ? 250 : 5, 3);
+    CHECK(selphy_check_choose_areas(prn, prn_n, sheet, SHEET_W, SHEET_H, 24, 20, 16, 12, 6, areas, &count, &white) == SELPHY_OK
+          && count == 0 && white.size == 0, "areas on a chequered sheet: %d", count);
+    memset(sheet, 255, SHEET_W * SHEET_H * 3);
+    CHECK(selphy_check_choose_areas(prn, prn_n, sheet, SHEET_W, SHEET_H, 24, 20, 16, 12, 6, areas, &count, &white) == SELPHY_OK
+          && count == 0 && white.size == 12, "areas on a blank sheet: %d", count);
+    CHECK(selphy_check_choose_areas(prn, prn_n, sheet, SHEET_W, SHEET_H, 24, 20, 99, 12, 6, areas, &count, &white) == SELPHY_ERR_ARGUMENT, "too many areas accepted");
+    free(sheet);
+}
+
+/* On a blue sheet with a grey, a skin-coloured and a small red patch, all three are found, the grey and the skin first. */
+static void test_check_area_colours(const uint8_t *prn, size_t prn_n) {
+    const int w = 300, h = 400;
+    const struct { int x, y, size; uint8_t rgb[3]; } patches[3] = {
+        { 40, 40, 60, { 130, 130, 130 } }, { 200, 60, 60, { 205, 150, 120 } }, { 150, 300, 20, { 190, 40, 35 } } };
+    uint8_t *sheet = malloc((size_t)w * (size_t)h * 3);
+    for (int i = 0; i < w * h; i++) { sheet[i * 3] = 60; sheet[i * 3 + 1] = 90; sheet[i * 3 + 2] = 160; }
+    for (int n = 0; n < 3; n++)
+        for (int y = 0; y < patches[n].size; y++)
+            for (int x = 0; x < patches[n].size; x++) memcpy(sheet + ((patches[n].y + y) * w + patches[n].x + x) * 3, patches[n].rgb, 3);
+    selphy_check_area areas[4], white;
+    int count = 0;
+    CHECK(selphy_check_choose_areas(prn, prn_n, sheet, (size_t)w, (size_t)h, 32, 10, 4, 12, 6, areas, &count, &white) == SELPHY_OK && count == 4, "%d areas", count);
+    CHECK(hypot(areas[0].lab[1], areas[0].lab[2]) < 6, "the first area is not the grey");
+    CHECK(areas[1].lab[1] > 8 && areas[1].lab[2] > 8 && areas[1].size == 32, "the second area is not the skin");
+    CHECK(areas[2].lab[1] > 30 || areas[3].lab[1] > 30, "the red is not among the areas");
+    CHECK(areas[2].size == 16 || areas[3].size == 16, "the small patch is not a small area");
+    free(sheet);
+}
+
+static void test_printer_from_lab(const uint8_t *prn, size_t prn_n) {
+    const double lab[12] = { 50, 0, 0, 65, 18, 18, 50, -5, -22, 52, 90, 70 };
+    uint16_t rgb[12];
+    double printed[12];
+    CHECK(selphy_printer_from_lab(prn, prn_n, lab, rgb, 4) == SELPHY_OK, "Lab to printer failed");
+    CHECK(selphy_printer_predict_lab(prn, prn_n, SELPHY_INTENT_RELATIVE_COLORIMETRIC, rgb, printed, 4) == SELPHY_OK, "prediction failed");
+    for (int i = 0; i < 3; i++) CHECK(selphy_delta_e2000(lab + i * 3, printed + i * 3) < 1, "colour %d printed %.2f dE00 off", i, selphy_delta_e2000(lab + i * 3, printed + i * 3));
+    CHECK(selphy_delta_e2000(lab + 9, printed + 9) > 3, "a red out of reach passes for printable");
+    CHECK(selphy_printer_from_lab(prn, prn_n, NULL, rgb, 1) == SELPHY_ERR_ARGUMENT, "NULL accepted");
+    CHECK(selphy_printer_from_lab(prn, 40, lab, rgb, 1) == SELPHY_ERR_PRINTER_PROFILE, "a cut profile accepted");
+}
+
+static void test_check_align(void) {
+    uint8_t *sheet = make_check_sheet();
+    const int w = 420, h = 560;
+    const double degrees[] = { 1.5, 92, 183, -87 };
+    double out[9], match;
+    for (int i = 0; i < 4; i++) {
+        double t = degrees[i] * 3.14159265358979 / 180, k = 1.1, c = cos(t) * k, s = sin(t) * k;
+        double a[6] = { c, -s, w / 2.0 - c * SHEET_W / 2 + s * SHEET_H / 2, s, c, h / 2.0 - s * SHEET_W / 2 - c * SHEET_H / 2 };
+        uint16_t *scan = make_check_scan(sheet, a, w, h, i % 2 ? 0.05 : 0.97);
+        CHECK(selphy_check_align(sheet, SHEET_W, SHEET_H, scan, w, h, NULL, out, &match) == SELPHY_OK, "alignment failed");
+        CHECK(match > 0.97 && check_misplacement(out, a) < 1.5, "%.0f degrees: match %.3f, off by %.2f pixels", degrees[i], match, check_misplacement(out, a));
+        /* The corners marked roughly by hand lead to the same place. */
+        selphy_point corners[4];
+        const double cx[4] = { 0, SHEET_W, SHEET_W, 0 }, cy[4] = { 0, 0, SHEET_H, SHEET_H };
+        for (int n = 0; n < 4; n++) {
+            corners[n].x = a[0] * cx[n] + a[1] * cy[n] + a[2] + (n % 2 ? 4 : -3);
+            corners[n].y = a[3] * cx[n] + a[4] * cy[n] + a[5] + (n > 1 ? 4 : -2);
+        }
+        CHECK(selphy_check_align(sheet, SHEET_W, SHEET_H, scan, w, h, corners, out, &match) == SELPHY_OK
+              && match > 0.97 && check_misplacement(out, a) < 1.5, "by hand: match %.3f, off by %.2f pixels", match, check_misplacement(out, a));
+        free(scan);
+    }
+    /* Another photo, and an empty scanner: no match. */
+    uint16_t *scan = malloc((size_t)w * (size_t)h * 3 * sizeof *scan);
+    for (int i = 0; i < w * h; i++) for (int c = 0; c < 3; c++) scan[i * 3 + c] = (uint16_t)(30000 + 20000 * sin(i % w / 40.0 + c) * cos(i / w / 55.0));
+    CHECK(selphy_check_align(sheet, SHEET_W, SHEET_H, scan, w, h, NULL, out, &match) == SELPHY_OK && match < SELPHY_CHECK_MATCH, "another photo matches: %.3f", match);
+    for (int i = 0; i < w * h * 3; i++) scan[i] = 60000;
+    CHECK(selphy_check_align(sheet, SHEET_W, SHEET_H, scan, w, h, NULL, out, &match) == SELPHY_OK && match == 0, "an empty scan matches: %.3f", match);
+    CHECK(selphy_check_align(sheet, SHEET_W, SHEET_H, scan, 10, 10, NULL, out, &match) == SELPHY_ERR_ARGUMENT, "a tiny scan accepted");
+    free(scan);
+    free(sheet);
+}
+
+/* Two photos of the same shape in the same wide margin: the white around them must not make one pass for the other. */
+static void test_check_align_wide_margin(void) {
+    const int w = 420, h = 560;
+    uint8_t *sheets[2];
+    for (int n = 0; n < 2; n++) {
+        sheets[n] = malloc(SHEET_W * SHEET_H * 3);
+        memset(sheets[n], 255, SHEET_W * SHEET_H * 3);
+        for (int y = 80; y < SHEET_H - 80; y++)
+            for (int x = 75; x < SHEET_W - 75; x++)
+                for (int c = 0; c < 3; c++)
+                    sheets[n][(y * SHEET_W + x) * 3 + c] = (uint8_t)(n ? 90 + 40 * sin(y / 13.0 + c) : 90 + 40 * cos(x / 11.0) * sin(y / 31.0 + c));
+    }
+    const double a[6] = { 1.1, 0, w / 2.0 - 1.1 * SHEET_W / 2, 0, 1.1, h / 2.0 - 1.1 * SHEET_H / 2 };
+    uint16_t *scan = make_check_scan(sheets[0], a, w, h, 0.9);
+    const selphy_point corners[4] = { { a[2], a[5] }, { a[2] + 1.1 * SHEET_W, a[5] }, { a[2] + 1.1 * SHEET_W, a[5] + 1.1 * SHEET_H }, { a[2], a[5] + 1.1 * SHEET_H } };
+    double out[9], match;
+    CHECK(selphy_check_align(sheets[0], SHEET_W, SHEET_H, scan, w, h, NULL, out, &match) == SELPHY_OK
+          && match > 0.97 && check_misplacement(out, a) < 1.5, "the right photo: match %.3f, off by %.2f pixels", match, check_misplacement(out, a));
+    CHECK(selphy_check_align(sheets[1], SHEET_W, SHEET_H, scan, w, h, NULL, out, &match) == SELPHY_OK && match < 0.8, "another photo in the same margin matches: %.3f", match);
+    CHECK(selphy_check_align(sheets[1], SHEET_W, SHEET_H, scan, w, h, corners, out, &match) == SELPHY_OK && match < 0.8, "the same by hand: %.3f", match);
+    free(scan);
+    free(sheets[0]);
+    free(sheets[1]);
+}
+
+/* A homography that sends points nowhere (0/0) must not read outside the scan. */
+static void test_chart_sample_degenerate(void) {
+    enum { W = 8, H = 6 };
+    uint16_t scan[W * H * 3], out[3] = { 1, 1, 1 };
+    for (int i = 0; i < W * H * 3; i++) scan[i] = (uint16_t)(1000 + i);
+    const double rect[4] = { 0, 0, 4, 4 };
+    const double nowhere[9] = { 0 };
+    CHECK(selphy_chart_sample(scan, W, H, nowhere, rect, 1, 0.6, 5, out) == SELPHY_OK, "degenerate homography");
+    for (int c = 0; c < 3; c++) CHECK(out[c] == scan[c], "degenerate: channel %d is %u", c, out[c]);
+    const double identity[9] = { 1, 0, 0, 0, 1, 0, 0, 0, 1 };
+    CHECK(selphy_chart_sample(scan, W, H, identity, rect, 1, 0, 1, out) == SELPHY_OK, "identity");
+    for (int c = 0; c < 3; c++) CHECK(out[c] == scan[(2 * W + 2) * 3 + c], "identity: channel %d is %u", c, out[c]);
+}
+
 int main(int argc, char **argv) {
     if (argc < 2) {
         fprintf(stderr, "usage: %s <printer-profile.icc>\n", argv[0]);
@@ -717,6 +908,12 @@ int main(int argc, char **argv) {
     test_analysis_neutral_ramp(prn, prn_n);
     test_analysis_primaries_and_map(prn, prn_n);
     test_analysis_lab_outputs(prn, prn_n);
+    test_check_areas(prn, prn_n);
+    test_check_area_colours(prn, prn_n);
+    test_printer_from_lab(prn, prn_n);
+    test_chart_sample_degenerate();
+    test_check_align();
+    test_check_align_wide_margin();
 
     free(prn);
     printf("%d checks, %d failures\n", checks, failures);

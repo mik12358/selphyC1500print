@@ -52,7 +52,7 @@ final class PrintServiceTests: XCTestCase {
         XCTAssertEqual(PrinterSetup.paper(for: "Canon SELPHY CP1500", remembered: none), "Postcard.Fullbleed")
         XCTAssertNil(PrinterSetup.paper(for: "Office Laser", remembered: none), "another printer keeps its own paper")
         let card = PrintChoice(printer: "Canon SELPHY CP1500", paper: "54x86mm.Fullbleed")
-        XCTAssertEqual(PrinterSetup.paper(for: "Canon SELPHY CP1500", remembered: card), "54x86mm.Fullbleed", "the paper chosen last time")
+        XCTAssertEqual(PrinterSetup.paper(for: "Canon SELPHY CP1500", remembered: card), "Postcard.Fullbleed", "Card and L are not laid out by the app yet")
         // The Postcard with a border is not proposed again on the SELPHY (owner's report, 2026-12-13:
         // remembered from an earlier print, unseen in the dialog, it led to an off-centre sheet).
         let bordered = PrintChoice(printer: "Canon SELPHY CP1500", paper: "Postcard")
@@ -70,7 +70,7 @@ final class PrintServiceTests: XCTestCase {
         for remembered in [none, bordered, PrintChoice(printer: "Canon SELPHY CP1500", paper: "Postcard.Fullbleed")] {
             XCTAssertEqual(PrinterSetup.paper(for: "Canon SELPHY CP1500", remembered: remembered, withBorder: true), "Postcard")
         }
-        XCTAssertEqual(PrinterSetup.paper(for: "Canon SELPHY CP1500", remembered: card, withBorder: true), "54x86mm.Fullbleed")
+        XCTAssertEqual(PrinterSetup.paper(for: "Canon SELPHY CP1500", remembered: card, withBorder: true), "Postcard")
         XCTAssertNil(PrinterSetup.paper(for: "Office Laser", remembered: none, withBorder: true))
         // Another paper chosen in the dialog: the sheet is not one of the Postcard with a border.
         XCTAssertTrue(PrinterSetup.keepsBorder(asked: true, paper: "Postcard"))
@@ -104,7 +104,7 @@ final class PrintServiceTests: XCTestCase {
         chosen.paper = PrinterSetup.borderlessPostcard
         XCTAssertEqual(PrintService.Outcome.sent([chosen]).paperWarning, PrintService.otherPaperWarning(PrinterSetup.borderlessPostcard))
         chosen.paper = "54x86mm"
-        XCTAssertNil(PrintService.Outcome.sent([chosen]).paperWarning, "not a Postcard: chosen in the dialog")
+        XCTAssertEqual(PrintService.Outcome.sent([chosen]).paperWarning, PrintService.otherPaperWarning("54x86mm"), "a Card chosen in the dialog")
         var office = bordered
         office.printer = "Office Laser"
         XCTAssertNil(PrintService.Outcome.sent([office]).paperWarning, "another printer: its own Postcard")
@@ -175,11 +175,13 @@ final class PrintServiceTests: XCTestCase {
     /// The pages that go on the SELPHY's papers: those of its AirPrint description, no larger ones.
     func testOnlyPagesOfTheSELPHYsSizeFitIt() {
         for size in [CGSize(width: 283.46, height: 419.53), CGSize(width: 419.53, height: 283.46), CGSize(width: 252.28, height: 337.32),
-                     CGSize(width: 153.07, height: 243.78), CGSize(width: 289, height: 434)] {
-            XCTAssertTrue(PrinterSetup.fitsSELPHY(size), "\(size)")
+                     CGSize(width: 153.07, height: 243.78), CGSize(width: 283, height: 420)] {
+            XCTAssertTrue(PrinterSetup.isSizeOfSELPHYPaper(size), "\(size)")
         }
-        for size in [CGSize(width: 595, height: 842), CGSize(width: 612, height: 792), CGSize(width: 297.6, height: 419.5), CGSize(width: 842, height: 595)] {
-            XCTAssertFalse(PrinterSetup.fitsSELPHY(size), "\(size)")
+        // The last three are the 4 x 6 in and 10 x 15 cm papers of other printers, and the largest the SELPHY takes.
+        for size in [CGSize(width: 288, height: 432), CGSize(width: 283.46, height: 425.2), CGSize(width: 289, height: 434),
+                     CGSize(width: 595, height: 842), CGSize(width: 612, height: 792), CGSize(width: 297.6, height: 419.5), CGSize(width: 842, height: 595)] {
+            XCTAssertFalse(PrinterSetup.isSizeOfSELPHYPaper(size), "\(size)")
         }
     }
 
@@ -199,7 +201,7 @@ final class PrintServiceTests: XCTestCase {
             PrinterSetup.apply(PrintChoice(printer: "Office_Generic", paper: ""), to: info)
             XCTAssertEqual(info.printer.name, "Office_Generic")
             let large = PrinterSetup.choice(in: info).paper
-            XCTAssertFalse(PrinterSetup.fitsSELPHY(info.paperSize), "\(large) \(info.paperSize)")
+            XCTAssertFalse(PrinterSetup.isSizeOfSELPHYPaper(info.paperSize), "\(large) \(info.paperSize)")
             // Another printer keeps its paper; a SELPHY's queue without the Postcard is refused.
             XCTAssertTrue(PrinterSetup.keepToItsPapers(info, withBorder: withBorder))
             XCTAssertEqual(PrinterSetup.choice(in: info).paper, large)
@@ -209,14 +211,110 @@ final class PrintServiceTests: XCTestCase {
             info.printer = printer
             diagnostic("Format check (paper after changing printer): \(large) -> \(PrinterSetup.choice(in: info).paper) \(info.paperSize)")
             XCTAssertTrue(PrinterSetup.keepToItsPapers(info, withBorder: withBorder))
-            XCTAssertTrue(PrinterSetup.fitsSELPHY(info.paperSize))
+            XCTAssertTrue(PrinterSetup.isSizeOfSELPHYPaper(info.paperSize))
             PrinterSetup.proposePostcard(withBorder: withBorder, in: info)
             XCTAssertEqual(PrinterSetup.choice(in: info).paper, postcard)
         }
+        // The photo papers of other printers, a little larger than the Postcard: they passed for one of the SELPHY's.
+        for (width, height) in [(288.0, 432.0), (283.0, 425.0)] {
+            let info = PrintService.defaultPrintInfo()
+            PrinterSetup.apply(PrintChoice(printer: "Office_Generic", paper: ""), to: info)
+            info.paperSize = CGSize(width: width, height: height)
+            info.printer = printer
+            XCTAssertTrue(PrinterSetup.keepToItsPapers(info, withBorder: false), "\(width) x \(height)")
+            XCTAssertEqual(PrinterSetup.choice(in: info).paper, PrinterSetup.borderlessPostcard, "\(width) x \(height)")
+        }
+        // A Card or L chosen in the dialog holds for that print (with a warning); the next proposes the Postcard.
+        let small = PrintService.defaultPrintInfo()
+        PrinterSetup.apply(PrintChoice(printer: selphy, paper: "89x119mm.Fullbleed"), to: small)
+        XCTAssertEqual(PrinterSetup.choice(in: small).paper, PrinterSetup.borderlessPostcard, "not remembered")
+        XCTAssertTrue(PrinterSetup.select(paper: "89x119mm.Fullbleed", in: small))
+        XCTAssertTrue(PrinterSetup.keepToItsPapers(small, withBorder: false))
+        XCTAssertEqual(PrinterSetup.choice(in: small).paper, "89x119mm.Fullbleed")
+        PrinterSetup.proposePostcard(in: small)
+        XCTAssertEqual(PrinterSetup.choice(in: small).paper, PrinterSetup.borderlessPostcard)
         // A large paper remembered with the SELPHY by an earlier version is forgotten.
         let info = PrintService.defaultPrintInfo()
         PrinterSetup.apply(PrintChoice(printer: selphy, paper: "iso-a4"), to: info)
         XCTAssertEqual(PrinterSetup.choice(in: info).paper, PrinterSetup.borderlessPostcard)
+    }
+
+    /// Copies and black and white hold between the sheets of one print, not in the next.
+    func testCopiesAndBlackAndWhiteAreForgottenByTheNextPrint() throws {
+        let info = PrintService.defaultPrintInfo()
+        if let name = NSPrinter.printerNames.first(where: PrinterSetup.isSELPHY) {
+            PrinterSetup.apply(PrintChoice(printer: name, paper: ""), to: info)
+        }
+        let settings = OpaquePointer(info.pmPrintSettings())
+        XCTAssertEqual(PMSetCopies(settings, 3, false), noErr)
+        XCTAssertEqual(PMPrintSettingsSetValue(settings, "ColorModel" as CFString, "Gray" as CFString, false), noErr)
+        info.updateFromPMPrintSettings()
+        PrintService.removeMargins(info)
+        XCTAssertEqual(PrintService.copies(in: info), 3)
+        XCTAssertTrue(PrintService.isGrayscale(info))
+        PrintService.forgetOptions(info)
+        let next = try XCTUnwrap(info.copy() as? NSPrintInfo)
+        XCTAssertEqual(PrintService.copies(in: next), 1)
+        XCTAssertFalse(PrintService.isGrayscale(next))
+    }
+
+    /// A page range and several pages per sheet, left by the dialog or a preset, do not reach the sheet.
+    func testASheetIsAlwaysOneWholePage() throws {
+        let info = PrintService.defaultPrintInfo()
+        let settings = OpaquePointer(info.pmPrintSettings())
+        for key in PrintService.pageLayoutKeys {
+            XCTAssertEqual(PMPrintSettingsSetValue(settings, key as CFString, 2 as CFNumber, false), noErr)
+        }
+        info.updateFromPMPrintSettings()
+        let options = info.dictionary()
+        options[NSPrintInfo.AttributeKey.allPages] = false
+        options[NSPrintInfo.AttributeKey.firstPage] = 2
+        options[NSPrintInfo.AttributeKey.lastPage] = 3
+        PrintService.forgetOptions(info)
+        let next = try XCTUnwrap(info.copy() as? NSPrintInfo)
+        for key in PrintService.pageLayoutKeys {
+            var value: Unmanaged<CFTypeRef>?
+            let status = PMPrintSettingsGetValue(OpaquePointer(next.pmPrintSettings()), key as CFString, &value)
+            XCTAssertTrue(status != noErr || value == nil, key)
+        }
+        XCTAssertEqual(next.dictionary()[NSPrintInfo.AttributeKey.allPages] as? Bool, true)
+        XCTAssertEqual(next.dictionary()[NSPrintInfo.AttributeKey.firstPage] as? Int, 1)
+        let operation = try PrintService.makeOperation(stored: PrintRaster.Bitmap(white: 20, 30), title: "a", printInfo: next, showsPanel: false)
+        XCTAssertFalse(operation.printPanel.options.contains(.showsPageRange))
+    }
+
+    /// A raster made ahead is used only on the paper it was made for.
+    func testARasterMadeAheadForAnotherPaperIsMadeAgain() throws {
+        let info = PrintService.defaultPrintInfo()
+        info.paperSize = CGSize(width: 283.46, height: 419.53)
+        let sheet = PrintRaster.Bitmap(white: 1181, 1748)
+        let plain = try PrintService.makeOperation(stored: sheet, title: "a", printInfo: info, showsPanel: false)
+        let made = try XCTUnwrap((plain.view as? PrintImageView)?.raster)
+        var marked = made.bitmap
+        marked.pixels[0] = 7
+        let image = try PrintRaster.image(from: marked)
+        func raster(paper: CGSize) throws -> PrintRaster.Bitmap? {
+            let ready = PrintImageView.ReadyRaster(bitmap: marked, image: image, area: made.area, paper: paper, borderless: made.borderless)
+            let operation = try PrintService.makeOperation(stored: sheet, title: "a", printInfo: info, showsPanel: false, ready: ready)
+            return (operation.view as? PrintImageView)?.raster?.bitmap
+        }
+        XCTAssertTrue(try raster(paper: made.paper) == marked, "taken as it is")
+        XCTAssertTrue(try raster(paper: CGSize(width: 200, height: 300)) == made.bitmap, "made for the paper of the print")
+    }
+
+    /// The copies chosen in the dialog are checked against the ink and paper left.
+    func testTheCopiesOfTheDialogAreCheckedAgainstTheSupplies() async {
+        var supplies = Supplies()
+        supplies.loadInk(prints: 36)
+        supplies.loadPaper(sheets: 5)
+        func problem(copies: Int) async -> String? {
+            await PrintAlerts.problemsOfTheDialog(asked: "SELPHY", printer: "SELPHY", sheets: 2, copies: copies, supplies: supplies)
+        }
+        let one = await problem(copies: 1), two = await problem(copies: 2), three = await problem(copies: 3)
+        XCTAssertNil(one)
+        XCTAssertNil(two)
+        XCTAssertEqual(three, supplies.shortage(for: 6))
+        XCTAssertNotNil(three)
     }
 
     /// *Postcard (with border)* (2026-12-24): that paper is really selected on the SELPHY's
@@ -478,6 +576,11 @@ final class PrintServiceTests: XCTestCase {
         XCTAssertEqual(PrintQueue.explanation(of: ["paused", "paused"]), PrintQueue.explanation(of: ["paused"]), "each sentence once")
         XCTAssertEqual(PrintQueue.explanation(of: ["offline-report"]), PrintQueue.explanation(of: ["connecting-to-device"]))
         XCTAssertNotNil(PrintQueue.explanation(of: ["marker-supply-empty-error"]))
+        // An error not known here still stops the printer; the print system's own are no use to the user.
+        XCTAssertEqual(PrintQueue.explanation(of: ["other-error"]), "The printer reports a problem: look at its screen.")
+        XCTAssertEqual(PrintQueue.explanation(of: ["other-error", "media-empty-error"]), tr("No paper: put paper in the cassette."))
+        XCTAssertNil(PrintQueue.explanation(of: ["other-report", "other-warning", "cups-missing-filter-error"]))
+        XCTAssertEqual(PrintQueue.explanation(of: ["input-tray-missing"]), tr("The paper cassette is missing: put it back."))
     }
 
     func testTheAssistantGoesOnFromTheFirstSheetNotPrinted() throws {

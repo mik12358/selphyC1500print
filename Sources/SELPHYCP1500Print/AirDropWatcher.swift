@@ -23,7 +23,7 @@ struct AirDropWatcher {
     /// Whether a file was delivered by AirDrop (tests replace it).
     private let deliveredByAirDrop: (URL) -> Bool
 
-    /// Every entry seen so far (those present at the start included), by path.
+    /// Every entry seen so far (those present at the start included) and still there, by path.
     private var seen: Set<String> = []
     /// New files not decided yet: their size at the last scan and since when it has not changed.
     private var pending: [String: (size: Int, since: Date)] = [:]
@@ -76,6 +76,9 @@ struct AirDropWatcher {
             let present = Set(listed.map(\.path))
             pending = pending.filter { present.contains($0.key) }
             bornEmpty = bornEmpty.filter { present.contains($0) }
+            // One that was deleted or moved away is forgotten: a photo received later under the same
+            // name is new. (A folder not changed lately is not listed, but its files are still there.)
+            seen = seen.filter { present.contains($0) || FileManager.default.fileExists(atPath: $0) }
         }
         for url in listed ?? [] where !seen.contains(url.path) {
             let path = url.path

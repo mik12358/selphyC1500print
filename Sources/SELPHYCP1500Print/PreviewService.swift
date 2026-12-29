@@ -280,9 +280,11 @@ enum PreviewService {
         let maps: PixelMaps
     }
 
-    /// Runs the core checks on a reduced copy (see `analysisDimension`).
+    /// Runs the core checks on a reduced copy (see `analysisDimension`). `includeUncorrected`: also the
+    /// colours the photo would print in without the correction, which only the gamut slice shows.
     static func analyse(
-        printerICC: Data, srgbRGBX: Data, deviceRGBX: Data, width: Int, height: Int, correctedBlack: [UInt8]
+        printerICC: Data, srgbRGBX: Data, deviceRGBX: Data, width: Int, height: Int, correctedBlack: [UInt8],
+        includeUncorrected: Bool = false
     ) throws -> Analysis {
         let factor = max(1, (max(width, height) + analysisDimension - 1) / analysisDimension)
         let source = sampledRGB(srgbRGBX, width: width, height: height, factor: factor)
@@ -302,14 +304,6 @@ enum PreviewService {
         guard status == SELPHY_OK else {
             throw ColorCorrectionService.CorrectionError.transformCreation(String(cString: selphy_status_message(status)))
         }
-        // The print of the same sRGB numbers sent without the correction (the gamut plots show
-        // where each colour goes, with and without it).
-        var uncorrectedRGB = source.rgb.map { UInt16($0) * 257 }
-        var uncorrectedLab = [Double](repeating: 0, count: pixelCount * 3)
-        let uncorrectedStatus = printerICC.withUnsafeBytes { printerBytes in
-            selphy_printer_predict_lab(printerBytes.bindMemory(to: UInt8.self).baseAddress, printerBytes.count,
-                                       SELPHY_INTENT_RELATIVE_COLORIMETRIC, &uncorrectedRGB, &uncorrectedLab, pixelCount)
-        }
         return Analysis(
             stats: PhotoStats(
                 meanDeltaE: raw.mean_de, p95DeltaE: raw.p95_de, maxDeltaE: raw.max_de,
@@ -322,9 +316,21 @@ enum PreviewService {
             maps: PixelMaps(
                 width: source.width, height: source.height, deltaE: map,
                 intendedLab: intended, predictedLab: predicted,
-                uncorrectedLab: uncorrectedStatus == SELPHY_OK ? uncorrectedLab.map { Float($0) } : []
+                uncorrectedLab: includeUncorrected ? uncorrectedLab(printerICC: printerICC, rgb: source.rgb) : []
             )
         )
+    }
+
+    /// The print of the same sRGB numbers sent without the correction (the gamut slice shows where each
+    /// colour goes, with and without it); empty if it cannot be computed.
+    private static func uncorrectedLab(printerICC: Data, rgb: [UInt8]) -> [Float] {
+        var rgb16 = rgb.map { UInt16($0) * 257 }
+        var lab = [Double](repeating: 0, count: rgb.count)
+        let status = printerICC.withUnsafeBytes { printerBytes in
+            selphy_printer_predict_lab(printerBytes.bindMemory(to: UInt8.self).baseAddress, printerBytes.count,
+                                       SELPHY_INTENT_RELATIVE_COLORIMETRIC, &rgb16, &lab, rgb.count / 3)
+        }
+        return status == SELPHY_OK ? lab.map { Float($0) } : []
     }
 
     static func describe(_ loaded: ColorCorrectionService.LoadedSource) -> String {

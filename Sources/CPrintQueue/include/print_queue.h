@@ -20,6 +20,8 @@ typedef struct {
     char queue[256];
     char reasons[1024];
     char make_and_model[256];
+    /* Where the queue sends its jobs (device-uri): an address, or the printer's Bonjour name. */
+    char device_uri[1024];
     /* marker-names and marker-levels (comma-separated), as the queue reports its supplies; empty
        when it reports none. Levels are percentages; -1, -2 and -3 are IPP's "no level",
        "unknown" and "some left". */
@@ -52,6 +54,22 @@ int selphy_queue_active_jobs(const char *queue, selphy_job_info *out, int max);
    with the reason in `problem`. */
 int selphy_queue_print_jpeg(const char *name, const void *data, size_t length, const char *title, const char *paper,
                             int copies, int grayscale, char *problem, size_t problem_size);
+
+/* Looks up on the local network the computer or printer behind a Bonjour service (`name` as people
+   read it, `type` such as "_ipp._tcp"), waiting at most `timeout_ms`. Returns 1 with its host name in
+   `host` and its port in `port` (unless NULL), 0 when nobody answered in time, -1 when the lookup failed. */
+int selphy_resolve_service(const char *name, const char *type, const char *domain, int timeout_ms,
+                           char *host, size_t host_size, int *port);
+
+/* Asks the printer itself, over IPP, how a job it was given ended: the newest finished one named `title`,
+   except those in `excluded`. The queue's own word is not enough: it calls "completed" also a job cancelled on
+   the printer, or lost when it was switched off. Jobs known to have finished more than `longest_ago` seconds
+   ago are left out: they are of an earlier print of the same photo. `ago` is how long ago the job finished, -1 when
+   the printer does not say. Returns 1 with the printer's `job` id and `state` (7 canceled,
+   8 aborted, 9 completed), 0 when it lists none, -1 when it does not answer. Prints and changes nothing. */
+int selphy_printer_finished_job(const char *host, int port, int encrypted, const char *resource, const char *title,
+                                const int *excluded, int excluded_count, int longest_ago, int timeout_ms,
+                                int *job, int *state, int *ago);
 
 #ifdef __cplusplus
 }

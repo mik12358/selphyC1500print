@@ -5,16 +5,33 @@ It answers the IPP requests of macOS's print system as the printer does (the att
 firmware 1.0.7.0), prints nothing, and keeps what it receives in a folder, one pair of files per document:
 `<n>.json` (the attributes of the job, as sent) and `<n>.bin` (the document, byte for byte).
 
-    python3 scripts/fake-selphy.py <folder> [port]
+    python3 scripts/fake-selphy.py <folder> [port] [address]
+
+A job whose title starts with "cancelled" or "stopped" ends as if it had been cancelled, or stopped, on the
+printer; of those with the same title starting with "first only", all but the first are cancelled; one that starts
+with "forgotten" is missing from the printer's list of jobs, as after it was
+switched off. Anywhere in a title:
+
+- "slow": the sheet takes 8 seconds to print;
+- "late list": the job is in the printer's list only 4 seconds after it has ended;
+- "old namesake": the job is not in the list, but one with the same title cancelled an hour ago is;
+- "network gap": 3 seconds in, the printer cannot be reached for 20 seconds, and prints on (25 seconds);
+- "power cut": 3 seconds in, the printer goes off for 25 seconds and forgets its jobs.
+
+With an address of its own (127.0.0.2) it also answers Canon's CPNP on UDP port 8609, as the printer does: Image
+Optimize is on if the folder holds a file "image-optimize". The paths /ipp/silent, /ipp/broken, /ipp/garbage,
+/ipp/refused, /ipp/empty, /ipp/untimed, /ipp/old and /ipp/recent answer every question the same odd way.
 
 then set up a queue with the SELPHY's PPD (Tests/Fixtures) on ipp://127.0.0.1:<port>/ipp/print.
 """
 import http.server
 import json
 import pathlib
+import socket
 import struct
 import sys
 import threading
+import time
 
 INTEGER, BOOLEAN, ENUM, RESOLUTION, RANGE = 0x21, 0x22, 0x23, 0x32, 0x33
 COLLECTION, END_COLLECTION, MEMBER = 0x34, 0x37, 0x4A
@@ -163,7 +180,13 @@ class Printer(http.server.BaseHTTPRequestHandler):
     folder = pathlib.Path(".")
     lock = threading.Lock()
     jobs = {}
+    started = {}
+    interrupted = set()
+    number = 0
     documents = 0
+    server = None
+    away = 0
+    switched_on = time.monotonic() - 100000
 
     def body(self):
         if self.headers.get("Expect", "").lower() == "100-continue":
@@ -178,26 +201,109 @@ class Printer(http.server.BaseHTTPRequestHandler):
         self.rfile.readline()
         return data
 
+    @staticmethod
+    def title(number):
+        return Printer.jobs.get(number, {}).get("operation", {}).get("job-name", "")
+
+    @staticmethod
+    def ended(number):
+        """When the job is, or will be, finished."""
+        title = Printer.title(number)
+        lasts = 25 if "network gap" in title or "power cut" in title else 8 if "slow" in title else 0
+        return Printer.started.get(number, 0) + lasts
+
+    @staticmethod
+    def listed(number):
+        title = Printer.title(number)
+        return not title.startswith("forgotten") and "old namesake" not in title \
+            and time.monotonic() >= Printer.ended(number) + (4 if "late list" in title else 0)
+
+    @staticmethod
+    def times(ago):
+        up = int(time.monotonic() - Printer.switched_on)
+        return attribute(INTEGER, "time-at-completed", up - ago) + attribute(INTEGER, "job-printer-up-time", up)
+
+    @staticmethod
+    def leave(seconds, forget):
+        """The printer goes off, or out of reach: nobody listens until it is back."""
+        with Printer.lock:
+            Printer.away = seconds
+            if forget:
+                Printer.jobs.clear()
+                Printer.switched_on = time.monotonic() + seconds
+        Printer.server.shutdown()
+
     def job(self, number):
+        title = self.title(number)
+        again = title.startswith("first only") and any(self.title(earlier) == title for earlier in Printer.jobs if earlier < number)
+        state, reason = (7, "job-canceled-by-user") if title.startswith("cancelled") or again else \
+            (8, "aborted-by-system") if title.startswith("stopped") else (9, "job-completed-successfully")
+        left = self.ended(number) - time.monotonic()
+        if left > 0:
+            state, reason = 5, "job-printing"
         uri = f"ipp://{self.headers.get('Host', 'localhost')}/ipp/print/{number}"
         return b"\x02" + b"".join([
             attribute(INTEGER, "job-id", number), attribute(URI, "job-uri", uri),
-            attribute(ENUM, "job-state", 9), attribute(KEYWORD, "job-state-reasons", "job-completed-successfully"),
-            attribute(INTEGER, "job-impressions-completed", 1), attribute(INTEGER, "job-media-sheets-completed", 1)])
+            attribute(NAME, "job-name", title),
+            attribute(ENUM, "job-state", state), attribute(KEYWORD, "job-state-reasons", reason),
+            attribute(INTEGER, "job-impressions-completed", 1), attribute(INTEGER, "job-media-sheets-completed", 1),
+            self.times(int(-left)) if left <= 0 else b""])
+
+    @staticmethod
+    def namesake(title, number, times=b""):
+        return b"\x02" + attribute(INTEGER, "job-id", number) + attribute(NAME, "job-name", title) + attribute(ENUM, "job-state", 7) + times
+
+    def odd(self, kind):
+        """The answers no test should hang or be misled by; None: nothing is said at all."""
+        if kind == "silent":
+            time.sleep(30)
+            return None
+        if kind == "broken":
+            return None
+        if kind == "garbage":
+            return b"<html>not a printer</html>"
+        head, end = b"\x02\x00%s\x00\x00\x00\x01\x01" % (b"\x05\x01" if kind == "refused" else b"\x00\x00"), b"\x03"
+        head += attribute(CHARSET, "attributes-charset", "utf-8") + attribute(LANGUAGE, "attributes-natural-language", "en-us")
+        return head + {"untimed": self.namesake("sheet", 7), "old": self.namesake("sheet", 7, self.times(3600)),
+                       "recent": self.namesake("sheet", 7, self.times(1))}.get(kind, b"") + end
 
     def do_POST(self):
         data = self.body()
+        if Printer.away:
+            self.close_connection = True
+            return
+        kind = self.path.rsplit("/", 1)[-1]
+        if kind in ("silent", "broken", "garbage", "refused", "empty", "untimed", "old", "recent"):
+            answer = self.odd(kind)
+            self.close_connection = True
+            if answer is not None:
+                self.send_response(200)
+                self.send_header("Content-Type", "application/ipp")
+                self.send_header("Content-Length", str(len(answer)))
+                self.end_headers()
+                self.wfile.write(answer)
+            return
+        status = b"\x00\x00"
         operation, request = struct.unpack_from(">Hi", data, 2)
         groups, start = parse(data)
         answer = b""
         with Printer.lock:
             if operation in (2, 5):     # Print-Job, Create-Job
-                number = len(Printer.jobs) + 1
+                Printer.number += 1
+                number = Printer.number
                 Printer.jobs[number] = groups
+                Printer.started[number] = time.monotonic()
                 answer = self.job(number)
             elif operation in (6, 8, 9):  # Send-Document, Cancel-Job, Get-Job-Attributes
-                number = groups["operation"].get("job-id", len(Printer.jobs))
-                answer = self.job(number)
+                number = groups["operation"].get("job-id", Printer.number)
+                answer = self.job(number) if number in Printer.jobs else b""
+                if not answer:
+                    status = b"\x04\x06"     # client-error-not-found
+            elif operation == 10:       # Get-Jobs
+                answer = b"".join(self.job(number) for number in sorted(Printer.jobs, reverse=True)
+                                  if self.listed(number))
+                answer += b"".join(self.namesake(self.title(number), number - 1, self.times(3600)) for number in Printer.jobs
+                                   if "old namesake" in self.title(number))
             elif operation == 11:       # Get-Printer-Attributes
                 answer = b"\x04" + printer_attributes(f"ipp://{self.headers.get('Host', 'localhost')}/ipp/print")
             if operation in (2, 6) and len(data) > start:
@@ -208,7 +314,15 @@ class Printer(http.server.BaseHTTPRequestHandler):
                 draft = Printer.folder / f"{Printer.documents}.tmp"
                 draft.write_text(json.dumps(kept, indent=1))
                 draft.rename(Printer.folder / f"{Printer.documents}.json")
-        response = data[:2] + b"\x00\x00" + struct.pack(">i", request) + b"\x01" \
+                # From the document on, however long it took to arrive.
+                Printer.started[number] = time.monotonic()
+                title = self.title(number)
+                if ("network gap" in title or "power cut" in title) and title not in Printer.interrupted:
+                    Printer.interrupted.add(title)
+                    leave = threading.Timer(3, Printer.leave, (25, True) if "power cut" in title else (20, False))
+                    leave.daemon = True
+                    leave.start()
+        response = data[:2] + status + struct.pack(">i", request) + b"\x01" \
             + attribute(CHARSET, "attributes-charset", "utf-8") + attribute(LANGUAGE, "attributes-natural-language", "en-us") + answer + b"\x03"
         self.send_response(200)
         self.send_header("Content-Type", "application/ipp")
@@ -220,10 +334,32 @@ class Printer(http.server.BaseHTTPRequestHandler):
         pass
 
 
+def answer_cpnp(address):
+    """Canon's status, as far as the app reads it: the print finish (satin) and Image Optimize."""
+    questions = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    questions.bind((address, 8609))
+    while True:
+        question, sender = questions.recvfrom(256)
+        if Printer.away or len(question) != 16 or question[:4] != b"CPNP":
+            continue
+        state = bytearray(512)
+        state[43] = 4
+        state[44] = 2 if (Printer.folder / "image-optimize").exists() else 1
+        questions.sendto(b"CPNP\x81\x20\x00\x00" + question[8:10] + b"\x00\x00" + struct.pack(">I", len(state)) + state, sender)
+
+
 if __name__ == "__main__":
     if len(sys.argv) < 2:
         sys.exit(__doc__)
     Printer.folder = pathlib.Path(sys.argv[1])
     Printer.folder.mkdir(parents=True, exist_ok=True)
     port = int(sys.argv[2]) if len(sys.argv) > 2 else 8632
-    http.server.ThreadingHTTPServer(("127.0.0.1", port), Printer).serve_forever()
+    address = sys.argv[3] if len(sys.argv) > 3 else "127.0.0.1"
+    if len(sys.argv) > 3:
+        threading.Thread(target=answer_cpnp, args=(address,), daemon=True).start()
+    while True:
+        Printer.server = http.server.ThreadingHTTPServer((address, port), Printer)
+        Printer.server.serve_forever()
+        Printer.server.server_close()
+        time.sleep(Printer.away)
+        Printer.away = 0

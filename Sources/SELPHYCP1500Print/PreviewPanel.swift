@@ -326,19 +326,18 @@ struct PreviewPanel: View {
         case .layout:
             VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 10) {
-                Picker(tr("Image placement"), selection: Bindable(settings).printFit) {
-                    ForEach(PrintFit.allCases) { fit in
-                        Text(fit.title).tag(fit)
-                    }
+                Picker(tr("Image placement"), selection: Bindable(settings).photoPlacement) {
+                    ForEach(PhotoPlacement.allCases) { Text($0.title).tag($0) }
                 }
-                .pickerStyle(.segmented)
+                // A menu: three titles side by side would not leave room for the text.
+                .pickerStyle(.menu)
                 .labelsHidden()
-                // Its own width: a narrower slot does not shrink a segmented control, it spills
-                // out of it, over the text beside it and past the leading edge.
                 .fixedSize()
                 .disabled(photoStyle != .plain)
                 Text(photoStyle != .plain
                      ? tr("With a frame the whole photo is always printed, made smaller.")
+                     : settings.hasPhotoMargin
+                     ? tr("The whole photo with a white margin: its width is in the panel on the right.")
                      : settings.printFit == .fill
                      ? tr("Drag the photo to choose which part stays on the sheet; the dimmed part is cut off.")
                      : tr("The whole photo is printed; the rest of the paper stays white."))
@@ -523,10 +522,12 @@ struct PreviewPanel: View {
             )
             options.simulatePaperWhite = settings.simulatePaperWhite
             options.previewBlackPointCompensation = settings.previewMonitorBlack
-            let session = session
-            let result = try await Task.detached(priority: .userInitiated) {
-                try session.makePreview(sourceURL: photo, printerICC: printerICC, display: display, options: options)
-            }.value
+            let session = session, chosen = options
+            // Going quickly through the list, the previews of the photos left behind stop at their next stage.
+            let result = try await Background.run(priority: .userInitiated) { stop in
+                Result { try session.makePreview(sourceURL: photo, printerICC: printerICC, display: display, options: chosen,
+                                                 isCancelled: { stop.isRaised }) }
+            }.get()
             if Task.isCancelled { return }
             preview = result
             analysis?.preview = result
@@ -582,7 +583,7 @@ struct PostcardLayoutView: View {
     var layout: SheetLayout = .one
     /// With `.fill` and one photo per sheet: where the crop lies; the photo can be dragged to move it.
     var position: Binding<CropPosition>? = nil
-    /// The white border of a sheet of several photos.
+    /// The white border of a sheet of several photos, or the margin around one.
     var spacing: PrintRaster.Spacing = .standard
     /// Borderless, or with the white border the printer leaves.
     var paper: SheetPaper = .borderless
@@ -674,9 +675,18 @@ struct PostcardLayoutView: View {
             let border = CGSize(width: CGFloat(landscape ? paper.area.y : paper.area.x) * dot,
                                 height: CGFloat(landscape ? paper.area.x : paper.area.y) * dot)
             let printed = sheet.insetBy(dx: border.width, dy: border.height)
+            // With a margin, the photo whole in what it leaves; a landscape photo is shown upright,
+            // while on the sheet it is turned (its top at the sheet's left).
+            let window = spacing.margin.map { margin -> CGRect in
+                let area = paper.area, left = margin.window(in: area, turned: landscape)
+                let x = landscape ? PrintRaster.postcardHeight - area.y - left.y - left.height : area.x + left.x
+                let y = landscape ? area.x + left.x : area.y + left.y
+                return CGRect(x: sheet.minX + CGFloat(x) * dot, y: sheet.minY + CGFloat(y) * dot,
+                              width: CGFloat(landscape ? left.height : left.width) * dot, height: CGFloat(landscape ? left.width : left.height) * dot)
+            }
             let rect = PrintLayout.imageRect(
-                imageSize: CGSize(width: image.width, height: image.height), in: printed, fit: fit, position: current)
-            let movable = fit == .fill && position != nil
+                imageSize: CGSize(width: image.width, height: image.height), in: window ?? printed, fit: window == nil ? fit : .fit, position: current)
+            let movable = fit == .fill && window == nil && position != nil
             ZStack(alignment: .topLeading) {
                 Image(decorative: image, scale: 1)
                     .resizable()

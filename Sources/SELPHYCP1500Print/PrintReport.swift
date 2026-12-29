@@ -45,6 +45,23 @@ struct PrintReport: Equatable {
         if case .failed = outcome { sent = note ?? line } else { sent = Self.adding(note, to: line) }
     }
 
+    /// What to say about sheet `index` while it is followed; nil for what is no news of a print going on.
+    func following(_ index: Int, _ progress: PrintMonitor.Progress) -> Message? {
+        switch progress {
+        case .connecting: connecting(index)
+        case .printing(let explanation): printing(index, explanation: explanation)
+        case .completed, .failed, .unconfirmed, .unknown: nil
+        }
+    }
+
+    /// While the printer does not answer yet for sheet `index`.
+    func connecting(_ index: Int) -> Message {
+        let (first, last) = numbers(index)
+        let line = first == last ? trf("Connecting to the printer… (sheet %d of %d)", first, total)
+            : trf("Connecting to the printer… (sheets %d–%d of %d)", first, last, total)
+        return Message(text: Self.joined(line, note?.text ?? ""), kind: .progress)
+    }
+
     /// While sheet `index` prints, with what the printer needs, if anything.
     func printing(_ index: Int, explanation: String?) -> Message {
         let (first, last) = numbers(index)
@@ -61,10 +78,18 @@ struct PrintReport: Equatable {
     }
 
     /// Once every sheet was followed: `notPrinted` holds the lines of those that did not print,
-    /// `unfollowed` how many could not be followed (what is known is then only that they were sent).
-    func finished(notPrinted: [String], unfollowed: Int) -> Message {
+    /// `unfollowed` how many could not be followed (what is known is then only that they were sent),
+    /// `unconfirmed` the entries the printer did not confirm: the user has to look.
+    func finished(notPrinted: [String], unfollowed: Int, unconfirmed: [Int] = []) -> Message {
+        let doubtful = unconfirmed.reduce(0) { $0 + copies[$1] }
+        let doubt = doubtful == 0 ? "" : trn(doubtful, one: "The printer did not confirm 1 sheet: check whether it came out.",
+                                             other: "The printer did not confirm %d sheets: check whether they came out.")
         if !notPrinted.isEmpty {
-            return Message(text: Self.joined(notPrinted.joined(separator: " "), note?.text ?? ""), kind: .error)
+            return Message(text: Self.joined(Self.joined(notPrinted.joined(separator: " "), doubt), note?.text ?? ""), kind: .error)
+        }
+        if doubtful > 0 {
+            let line = trn(total, one: "Sent 1 sheet to the printer.", other: "Sent %d sheets to the printer.")
+            return Self.adding(note, to: Message(text: Self.joined(line, doubt), kind: .warning))
         }
         if unfollowed > 0 { return sent }
         return Self.adding(note, to: Message(text: trn(total, one: "1 sheet printed.", other: "%d sheets printed."), kind: .success))

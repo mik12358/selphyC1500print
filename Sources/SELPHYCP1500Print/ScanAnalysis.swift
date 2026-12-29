@@ -448,26 +448,54 @@ struct ScannerCheckResult: Codable, Equatable, Sendable {
     }
 }
 
+extension ScannerCheckResult {
+    /// Up to 2.0.4 the patches of an SG were read along the rows, while the reference values go down the
+    /// columns: the colours measured were right, in the wrong places. Such a result, kept in a session, is put in
+    /// order, so that a scan made today can be compared with it. Told by the figures: in the right order an SG
+    /// is many times closer to its reference.
+    var inReferenceOrder: ScannerCheckResult {
+        let model = ColourTargetModel.sg140
+        guard measuredLab.count == model.patchCount, referenceLab.count == model.patchCount else { return self }
+        func old(_ index: Int) -> Int { let place = model.place(of: index); return place.row * model.columns + place.column }
+        var result = self
+        result.measuredLab = measuredLab.indices.map { measuredLab[old($0)] }
+        let differences = zip(result.measuredLab, referenceLab).map { LabMath.deltaE00($0, $1) }
+        result.summary = DeltaStats(differences)
+        guard result.summary.mean < summary.mean / 2 else { return self }
+        result.de00 = differences.map(DeltaStats.round3)
+        result.clippedPatches = clippedPatches.map { clipped in measuredLab.indices.filter { clipped.contains(old($0)) } }
+        // The other profile's figure cannot be put right without the scan.
+        result.alternativeProfile = nil
+        result.alternativeMean = nil
+        return result
+    }
+}
+
 enum ScannerCheck {
-    /// Patch centres from the four corner patches (tl, tr, bl, br), row-major.
-    static func patchCentres(corners: [CGPoint], columns: Int, rows: Int) -> [CGPoint] {
+    /// Patch centres from the four corner patches (tl, tr, bl, br), in the order of the reference values.
+    static func patchCentres(corners: [CGPoint], model: ColourTargetModel) -> [CGPoint] {
         let tl = corners[0], tr = corners[1], bl = corners[2], br = corners[3]
-        var centres: [CGPoint] = []
-        for r in 0..<rows {
-            let v = Double(r) / Double(rows - 1)
+        return (0..<model.patchCount).map { index in
+            let place = model.place(of: index)
+            let u = Double(place.column) / Double(model.columns - 1), v = Double(place.row) / Double(model.rows - 1)
             let left = CGPoint(x: tl.x + (bl.x - tl.x) * v, y: tl.y + (bl.y - tl.y) * v)
             let right = CGPoint(x: tr.x + (br.x - tr.x) * v, y: tr.y + (br.y - tr.y) * v)
-            for c in 0..<columns {
-                let u = Double(c) / Double(columns - 1)
-                centres.append(CGPoint(x: left.x + (right.x - left.x) * u, y: left.y + (right.y - left.y) * u))
-            }
+            return CGPoint(x: left.x + (right.x - left.x) * u, y: left.y + (right.y - left.y) * u)
         }
-        return centres
+    }
+
+    /// The middle value; the mean of the two middle ones, truncated, for an even count.
+    static func median(_ values: inout [UInt16]) -> UInt16 {
+        guard !values.isEmpty else { return 0 }
+        values.sort()
+        let upper = values.count / 2
+        if values.count % 2 == 1 { return values[upper] }
+        return UInt16((UInt32(values[upper - 1]) + UInt32(values[upper])) / 2)
     }
 
     /// Median of the square window around each centre (radius 22% of the patch pitch).
     static func samples(_ scan: ScanImage, corners: [CGPoint], model: ColourTargetModel) throws -> [UInt16] {
-        let centres = patchCentres(corners: corners, columns: model.columns, rows: model.rows)
+        let centres = patchCentres(corners: corners, model: model)
         let pitch = hypot(corners[1].x - corners[0].x, corners[1].y - corners[0].y) / Double(model.columns - 1)
         let radius = max(2, Int(pitch * 0.22))
         var out: [UInt16] = []
@@ -476,10 +504,10 @@ enum ScannerCheck {
             let y0 = Int(centre.y) - radius, y1 = Int(centre.y) + radius + 1
             guard x0 >= 0, y0 >= 0, x1 <= scan.width, y1 <= scan.height else { throw ScanAnalysisError.patchOutside }
             for channel in 0..<3 {
-                var values: [Double] = []
+                var values: [UInt16] = []
                 values.reserveCapacity((x1 - x0) * (y1 - y0))
-                for y in y0..<y1 { for x in x0..<x1 { values.append(Double(scan.rgb16[(y * scan.width + x) * 3 + channel])) } }
-                out.append(UInt16(DeltaStats.percentile(values, 50)))
+                for y in y0..<y1 { for x in x0..<x1 { values.append(scan.rgb16[(y * scan.width + x) * 3 + channel]) } }
+                out.append(median(&values))
             }
         }
         return out
@@ -487,7 +515,7 @@ enum ScannerCheck {
 
     /// Patches where more than 2% of the sampled pixels have a channel at 0 or at the maximum.
     static func clippedPatches(_ scan: ScanImage, corners: [CGPoint], model: ColourTargetModel) -> [Int] {
-        let centres = patchCentres(corners: corners, columns: model.columns, rows: model.rows)
+        let centres = patchCentres(corners: corners, model: model)
         let pitch = hypot(corners[1].x - corners[0].x, corners[1].y - corners[0].y) / Double(model.columns - 1)
         let radius = max(2, Int(pitch * 0.22))
         var out: [Int] = []

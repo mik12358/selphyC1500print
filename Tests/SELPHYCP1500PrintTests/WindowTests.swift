@@ -2,6 +2,7 @@ import AppKit
 import ImageIO
 import SwiftUI
 import UniformTypeIdentifiers
+import PDFKit
 import XCTest
 @testable import SELPHYCP1500Print
 
@@ -208,6 +209,19 @@ final class WindowTests: XCTestCase {
         try main("05-photos-dark", theme: .dark)
         try main("06-sidebar-hidden-grey", theme: .neutralGrey, sidebar: false)
         settings.theme = .neutralGrey
+        // The settings of the printer's own menu, under the paper: Image Optimize on, off, no answer.
+        let printerStates: [(String, AppLanguage, PrinterSettingsReader.State)] = [
+            ("on", .english, .read(.init(imageOptimize: true, finish: .satin), printer: "Canon SELPHY CP1500")),
+            ("off", .italian, .read(.init(imageOptimize: false, finish: .glossy), printer: "Canon SELPHY CP1500")),
+            ("no-answer", .german, .unavailable(.noAnswer)),
+        ]
+        for (name, language, state) in printerStates {
+            settings.language = language
+            let reader = PrinterSettingsReader(settings: settings, printers: { ["Canon SELPHY CP1500"] }, ask: { _ in state }, isOnScreen: { true })
+            try snapshot(MainInspector(analysis: PreviewAnalysis(), openSettings: {}).themed(.neutralGrey).environment(settings).environment(reader),
+                         size: CGSize(width: 280, height: 660), name: "06e-printer-settings-\(name)", dark: true, wait: 1, to: out)
+        }
+        settings.language = .english
         UserDefaults.standard.set(true, forKey: "sidebarVisible")
         try snapshot(ContentView(initialPhotos: files, copiesReady: true).environment(settings).environment(selection), size: size,
                      name: "06b-copies-ready-grey", dark: true, wait: 5, to: out)
@@ -231,6 +245,19 @@ final class WindowTests: XCTestCase {
                             .background(ThemePalette.middleGrey),
                          size: CGSize(width: 520, height: 640), name: "06e-sheet-\(layout.rawValue)-photos", dark: true, wait: 1, to: out)
         }
+        // One photo with a white margin, taller below: on the sheet (landscape and portrait) and in the inspector.
+        var spacing = PrintRaster.Spacing.standard
+        spacing.margin = PhotoMargin(millimetres: 10, extraBelow: 8)
+        for (name, picture) in [("landscape", layoutImage), ("portrait", try PrintRaster.image(from: PrintRaster.turned(try PrintRaster.bitmap(from: layoutImage))))] {
+            try snapshot(PostcardLayoutView(image: picture, fit: .fit, spacing: spacing).environment(settings).background(ThemePalette.middleGrey),
+                         size: CGSize(width: 640, height: 560), name: "06g-margin-\(name)", dark: true, wait: 1, to: out)
+        }
+        settings.photoPlacement = .margin
+        settings.photoMarginBelow = 8
+        settings.checksWithScanner = true
+        try main("06h-margin-grey", theme: .neutralGrey)
+        settings.checksWithScanner = false
+        settings.photoPlacement = .fit
         settings.language = .italian
         try main("07-photos-it-grey", theme: .neutralGrey)
         try snapshot(SettingsView().environment(settings), size: CGSize(width: 540, height: 680), name: "08-settings-it-grey", dark: true, wait: 1, to: out)
@@ -240,10 +267,13 @@ final class WindowTests: XCTestCase {
             try main("07-photos-\(language.rawValue)-grey", theme: .neutralGrey)
         }
         settings.language = .german
+        // The owner's scanner profile, whose settings are already noted.
+        settings.rememberScannerProfile(bookmark: Data([0]), name: AppSettings.ownersScannerProfile)
         for (tab, name) in [(SettingsView.Tab.colour, "colour"), (.files, "files"), (.general, "general")] {
             try snapshot(SettingsView(tab: tab).environment(settings), size: CGSize(width: 540, height: 680), name: "08-settings-\(name)-de-grey",
                          dark: true, wait: 1, to: out)
         }
+        settings.clearScannerProfile()
         settings.language = .english
         // PhotoPrism off (the default), then on.
         for on in [false, true] {
@@ -323,6 +353,83 @@ final class WindowTests: XCTestCase {
         try snapshot(PrintQueueView(model: queueModel).environment(settings), size: CGSize(width: 760, height: 720),
                      name: "11d-print-queue-it-grey", dark: true, wait: 2, to: out)
         settings.language = .english
+
+        // The check of a print with the scanner: nothing yet, the areas chosen, measured and compared with an earlier print.
+        try snapshot(ScanCheckView(model: ScanCheckModel(store: records)).environment(settings), size: CGSize(width: 1000, height: 640),
+                     name: "11e-scan-check-empty", dark: true, wait: 1, to: out)
+        if let profile = try settings.readProfile(), let url = BuiltInTestPhotos.url(for: .portraitFlowers), let photo = Thumbnail.make(url: url, maxPixel: 1800) {
+            var decoration = SheetDecoration()
+            decoration.spacing.margin = PhotoMargin(millimetres: 8, extraBelow: 0)
+            let original = try PrintImageView.makeRaster(places: [photo], layout: .one, fit: .fit, position: .centre, decoration: decoration, area: area)
+            var sheet = original
+            try FrameColours.make(printerICC: profile, intent: .perceptual, blackPointCompensation: true, purpose: .print).convert(&sheet)
+            func entry(_ days: Double) -> PrintRecord {
+                PrintRecord(title: "Ritratto_Anna", photos: ["Ritratto_Anna.png"], intent: RenderingIntent.perceptual.rawValue, blackPointCompensation: true,
+                            profile: "ICC-Profile165-CP1500.icc", layout: 1, fit: PrintFit.fit.rawValue, printer: "Canon SELPHY CP1500",
+                            paper: PrinterSetup.borderlessPostcard, area: area, created: Date(timeIntervalSinceNow: -days * 86400), state: .sent,
+                            sent: Date(timeIntervalSinceNow: -days * 86400))
+            }
+            var check = try ScanCheckAnalysis.prepare(sheet, original: original, printerICC: profile)
+            var recent = entry(0.2)
+            recent.scanCheck = check
+            try records.add(recent, sheet: sheet)
+            let scanCheck = ScanCheckModel(store: records)
+            try snapshot(ScanCheckView(model: scanCheck).environment(settings), size: CGSize(width: 1000, height: 720),
+                         name: "11f-scan-check-areas", dark: true, wait: 3, to: out)
+            func scanned(_ days: Double, _ shift: Double) -> ScanCheck.Measurement {
+                .init(date: Date(timeIntervalSinceNow: -days * 86400), scan: "scan.tif", profile: "scanner.icc",
+                      printed: check.areas.enumerated().map { [$1.expected[0] - shift, $1.expected[1] + Double($0 % 3), $1.expected[2] + shift] },
+                      whiteMeasured: true, resolution: 300)
+            }
+            check.measurements = [scanned(60, 1)]
+            var old = entry(62)
+            old.scanCheck = check
+            try records.add(old, sheet: sheet)
+            records.addScanMeasurement(scanned(0, 4), to: recent.id)
+            for language in [AppLanguage.english, .italian, .german] {
+                settings.language = language
+                try snapshot(ScanCheckView(model: scanCheck).environment(settings), size: CGSize(width: 1000, height: 720),
+                             name: "11g-scan-check-measured-\(language.rawValue)", dark: true, wait: 3, to: out)
+            }
+            // The report of the same check, page by page, and a ColorChecker to print and printed.
+            settings.language = .italian
+            let measured = try XCTUnwrap(scanCheck.current), measuredCheck = try XCTUnwrap(measured.scanCheck)
+            let latest = try XCTUnwrap(scanCheck.measurements(of: measured).first), earlier = scanCheck.earlier(than: latest, of: measured).first
+            func pages(_ report: ScanReport, _ sheet: PrintRaster.Bitmap, _ name: String) throws {
+                let document = try XCTUnwrap(PDFDocument(data: try report.pdf(sheet: try PrintRaster.image(from: sheet))))
+                for index in 0..<document.pageCount {
+                    let picture = try XCTUnwrap(document.page(at: index)).thumbnail(of: CGSize(width: 1190, height: 1684), for: .mediaBox)
+                    let png = try XCTUnwrap(picture.tiffRepresentation.flatMap(NSBitmapImageRep.init(data:))?.representation(using: .png, properties: [:]))
+                    try png.write(to: out.appendingPathComponent("\(name)-\(index + 1).png"))
+                }
+            }
+            var noted = latest
+            noted.notes = AppSettings.ownersScannerNotes
+            try pages(ScanReport(record: measured, check: measuredCheck, measurement: noted, compared: earlier,
+                                 change: earlier.map { measuredCheck.change(from: $0.measurement, to: latest) }), sheet, "11h-scan-report-it")
+            try snapshot(CheckerPrintView(model: scanCheck, queue: queueModel).environment(settings), size: CGSize(width: 540, height: 400),
+                         name: "11i-checker-print-it", dark: true, wait: 1, to: out)
+            settings.language = .english
+            for reference in [ReferenceSet.default, CheckerSheet.offered(id: "sg-before-2014")] {
+                let (chart, chartCheck) = try CheckerSheet.make(reference, printerICC: profile, caption: CheckerSheet.title(reference) + " · SELPHY CP1500 Print")
+                var printed = entry(3)
+                printed.title = CheckerSheet.title(reference)
+                printed.photos = []
+                printed.scanCheck = chartCheck
+                printed.scanCheck?.measurements = [.init(date: Date(), scan: "scan.tif", profile: "scanner.icc",
+                                                        printed: chartCheck.areas.map { [$0.expected[0] - 2, $0.expected[1] + 1, $0.expected[2] + 2] },
+                                                        whiteMeasured: true, resolution: 300)]
+                try records.add(printed, sheet: chart)
+                scanCheck.chosen = printed.id
+                try snapshot(ScanCheckView(model: scanCheck, queue: queueModel).environment(settings), size: CGSize(width: 1000, height: 720),
+                             name: "11j-checker-\(reference.model.rawValue)", dark: true, wait: 3, to: out)
+                if reference.model == .sg140 {
+                    try pages(ScanReport(record: printed, check: try XCTUnwrap(printed.scanCheck), measurement: try XCTUnwrap(printed.scanCheck?.measurements.first)),
+                              chart, "11k-checker-report")
+                }
+            }
+            settings.language = .english
+        }
 
         // Full-screen view (darktable middle grey), with the indications and thumbnails, then side by side.
         let full = FullScreenModel(photos: files, current: files[0], settings: settings, selection: nil)
@@ -528,6 +635,12 @@ final class WindowTests: XCTestCase {
             try snapshot(SheetPromptView(prompt: prompt, print: {}, stop: {}).themed(.neutralGrey).environment(settings)
                             .background(ThemePalette.neutralGrey.windowBackground),
                          size: CGSize(width: 380, height: 560), name: "19-sheet-prompt-\(on ? "on" : "off")", dark: true, wait: 1, to: out)
+            // The same with the printer read: set as needed, then still as for the sheet before.
+            let reader = PrinterSettingsReader(settings: settings, printers: { ["Canon SELPHY CP1500"] },
+                                               ask: { .read(.init(imageOptimize: false, finish: .glossy), printer: $0) }, isOnScreen: { true })
+            try snapshot(SheetPromptView(prompt: prompt, print: {}, stop: {}).themed(.neutralGrey).environment(settings).environment(reader)
+                            .background(ThemePalette.neutralGrey.windowBackground),
+                         size: CGSize(width: 380, height: 600), name: "19b-sheet-prompt-read-\(on ? "on" : "off")", dark: true, wait: 1, to: out)
         }
         try? FileManager.default.removeItem(at: store)
 

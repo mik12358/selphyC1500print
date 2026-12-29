@@ -32,6 +32,11 @@ class _Options(ctypes.Structure):
     _fields_ = [("intent", ctypes.c_int), ("black_point_compensation", ctypes.c_int), ("exact", ctypes.c_int)]
 
 
+class _CheckArea(ctypes.Structure):
+    _fields_ = [("x", ctypes.c_int), ("y", ctypes.c_int), ("size", ctypes.c_int),
+                ("lab", ctypes.c_double * 3), ("spread", ctypes.c_double)]
+
+
 _lib = None
 
 
@@ -43,6 +48,7 @@ def lib():
         f64 = np.ctypeslib.ndpointer(np.float64, flags="C_CONTIGUOUS")
         _lib.selphy_source_to_lab.argtypes = [ctypes.c_char_p, ctypes.c_size_t, u16, f64, ctypes.c_size_t]
         _lib.selphy_printer_predict_lab.argtypes = [ctypes.c_char_p, ctypes.c_size_t, ctypes.c_int, u16, f64, ctypes.c_size_t]
+        _lib.selphy_printer_from_lab.argtypes = [ctypes.c_char_p, ctypes.c_size_t, f64, u16, ctypes.c_size_t]
         _lib.selphy_transform_create.argtypes = [
             ctypes.c_char_p, ctypes.c_size_t, ctypes.c_char_p, ctypes.c_size_t,
             ctypes.POINTER(_Options), ctypes.POINTER(ctypes.c_void_p)]
@@ -55,6 +61,13 @@ def lib():
                                                  ctypes.c_size_t, ctypes.c_double, f64]
         _lib.selphy_chart_sample.argtypes = [u16, ctypes.c_size_t, ctypes.c_size_t, f64, f64, ctypes.c_size_t,
                                              ctypes.c_double, ctypes.c_uint, u16]
+        u8 = np.ctypeslib.ndpointer(np.uint8, flags="C_CONTIGUOUS")
+        _lib.selphy_check_choose_areas.argtypes = [
+            ctypes.c_char_p, ctypes.c_size_t, u8, ctypes.c_size_t, ctypes.c_size_t, ctypes.c_int, ctypes.c_int,
+            ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.POINTER(_CheckArea), ctypes.POINTER(ctypes.c_int),
+            ctypes.POINTER(_CheckArea)]
+        _lib.selphy_check_align.argtypes = [u8, ctypes.c_size_t, ctypes.c_size_t, u16, ctypes.c_size_t,
+                                            ctypes.c_size_t, ctypes.c_void_p, f64, ctypes.POINTER(ctypes.c_double)]
         _lib.selphy_status_message.restype = ctypes.c_char_p
         _lib.selphy_status_message.argtypes = [ctypes.c_int]
     return _lib
@@ -100,6 +113,14 @@ def correct(printer_icc, rgb16, intent=INTENT_PERCEPTUAL, black_point_compensati
         return out
     finally:
         lib().selphy_transform_free(handle)
+
+
+def printer_from_lab(printer_icc, lab):
+    """Lab D50 (relative to the paper white) -> device RGB (uint16) that prints it, relative colorimetric."""
+    values = np.ascontiguousarray(np.asarray(lab, dtype=np.float64).reshape(-1, 3))
+    out = np.zeros((len(values), 3), dtype=np.uint16)
+    _check(lib().selphy_printer_from_lab(printer_icc, len(printer_icc), values, out, len(values)))
+    return out
 
 
 def delta_e2000(lab1, lab2):
@@ -174,3 +195,29 @@ def core_sample(rgb, h, rects, inner=0.6, n=14):
                                      np.ascontiguousarray(h, dtype=np.float64).reshape(9), r, len(r) // 4,
                                      float(inner), int(n), out))
     return out
+
+
+# ---- A printed sheet checked with the scanner (C core only: the app has no Python reference for it) ----
+
+def check_areas(printer_icc, sheet, size=59, edge=48, most=16, white_size=30, white_edge=12):
+    """Even areas of a sheet (uint8, H x W x 3) as dicts, and the area of bare paper (None without one)."""
+    data = np.ascontiguousarray(sheet, dtype=np.uint8)
+    areas, count, white = (_CheckArea * most)(), ctypes.c_int(), _CheckArea()
+    _check(lib().selphy_check_choose_areas(
+        printer_icc, len(printer_icc), data, data.shape[1], data.shape[0], size, edge, most, white_size, white_edge,
+        areas, ctypes.byref(count), ctypes.byref(white)))
+
+    def plain(a):
+        return {"x": a.x, "y": a.y, "size": a.size, "lab": list(a.lab), "spread": a.spread}
+    return [plain(a) for a in areas[:count.value]], plain(white) if white.size else None
+
+
+def check_align(sheet, scan, corners=None):
+    """(3x3 matrix from sheet to scan pixels, match 0...1) of a printed sheet found in its scan."""
+    data = np.ascontiguousarray(sheet, dtype=np.uint8)
+    pixels = np.ascontiguousarray(scan, dtype=np.uint16)
+    h, match = np.zeros(9, dtype=np.float64), ctypes.c_double()
+    start = None if corners is None else (ctypes.c_double * 8)(*np.asarray(corners, dtype=np.float64).reshape(-1))
+    _check(lib().selphy_check_align(data, data.shape[1], data.shape[0], pixels, pixels.shape[1], pixels.shape[0],
+                                    start, h, ctypes.byref(match)))
+    return h.reshape(3, 3), match.value

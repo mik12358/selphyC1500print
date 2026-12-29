@@ -126,5 +126,18 @@ final class AppSettingsTests: XCTestCase {
         XCTAssertEqual(reloaded.printFit, .fill)
         XCTAssertTrue(reloaded.hidePrintNotice)
         XCTAssertTrue(reloaded.repeatEachPhoto)
+        XCTAssertEqual(reloaded.photoPlacement, .fill)
+        XCTAssertNil(reloaded.sheetSpacing.margin, "no margin until it is chosen")
+
+        reloaded.photoPlacement = .margin
+        reloaded.photoMargin = 12.5
+        reloaded.photoMarginBelow = 4
+        let again = AppSettings(defaults: defaults)
+        XCTAssertEqual(again.photoPlacement, .margin)
+        XCTAssertEqual(again.printFit, .fit, "with a margin the photo is never cropped")
+        XCTAssertEqual(again.sheetSpacing.margin, PhotoMargin(millimetres: 12.5, extraBelow: 4))
+        again.photoPlacement = .fit
+        XCTAssertNil(again.sheetSpacing.margin)
+        XCTAssertEqual(AppSettings(defaults: defaults).photoMargin, 12.5, "kept for the next time")
     }
 }

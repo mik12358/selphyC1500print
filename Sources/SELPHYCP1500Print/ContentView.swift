@@ -29,6 +29,8 @@ struct ContentView: View {
     @Environment(PrintRecordStore.self) private var records: PrintRecordStore?
     /// The PhotoPrism and Immich libraries (absent where the window is shown on its own, in the tests).
     @Environment(PhotoServers.self) private var servers: PhotoServers?
+    /// What the printer's own menu is set to (absent where the window is shown on its own, in the tests).
+    @Environment(PrinterSettingsReader.self) private var printerSettings: PrinterSettingsReader?
     /// The work in progress kept between launches (absent where the window is shown on its own).
     private let work: WorkInProgress?
     @AppStorage("sidebarVisible") private var sidebarVisible = true
@@ -68,6 +70,8 @@ struct ContentView: View {
     @State private var generatedSummary = ""
     @State private var showingSaveFolderPicker = false
     @State private var savedFolder: URL?
+    /// Copies are being written to the folder chosen.
+    @State private var isSaving = false
     @State private var isPreparing = false
     @State private var progress = ConversionProgress()
     @State private var conversionWork: Task<ColorCorrectionService.Result, Error>?
@@ -201,7 +205,7 @@ struct ContentView: View {
                 if inspectorVisible && !showsWelcome && library == nil {
                     Divider()
                     MainInspector(analysis: analysis, openSettings: showSettings,
-                                  resolution: currentPhoto.flatMap(resolution(of:)),
+                                  resolution: currentPhoto.flatMap(resolution(of:)), photoSize: currentPhoto.flatMap { photoSizes[$0] },
                                   hasFrame: PhotoFrames.shared.style(for: currentPhoto, default: settings.sheetStyle) != .plain)
                         .frame(width: Design.inspectorWidth.ideal)
                         .transition(.move(edge: .trailing))
@@ -272,7 +276,7 @@ struct ContentView: View {
         MainWindowActions(
             addPhotos: { showingPhotoPicker = true },
             generate: generateUnavailableReason == nil && !isPreparing && !isQueueing ? { prepareCopies() } : nil,
-            save: generatedCopies.isEmpty || copiesOutdated ? nil : { saveCopies() },
+            save: generatedCopies.isEmpty || copiesOutdated || isSaving ? nil : { saveCopies() },
             print: generatedCopies.isEmpty || isPrinting || isQueueing || copiesOutdated ? nil : { printCopies() },
             addToQueue: generatedCopies.isEmpty || isPrinting || isQueueing || copiesOutdated || records == nil ? nil : { addToQueue() }
         )
@@ -340,7 +344,7 @@ struct ContentView: View {
         Button { saveCopies() } label: {
             Label(tr("Save"), systemImage: "square.and.arrow.down")
         }
-        .disabled(generatedCopies.isEmpty || copiesOutdated)
+        .disabled(generatedCopies.isEmpty || copiesOutdated || isSaving)
         .help(settings.saveFolderBookmark != nil
               ? trf("Save the copies to %@ (Command-S).", settings.saveFolderDisplayName)
               : tr("Save the copies to a folder (Command-S). Existing files are never overwritten or deleted."))
@@ -467,7 +471,7 @@ struct ContentView: View {
                     Button(settings.saveFolderBookmark != nil ? tr("Save to another folder…") : tr("Save to a folder…")) {
                         showingSaveFolderPicker = true
                     }
-                    .disabled(copiesOutdated)
+                    .disabled(copiesOutdated || isSaving)
                     if settings.saveFolderBookmark != nil {
                         Button(trf("Forget %@", settings.saveFolderDisplayName)) { settings.clearSaveFolder() }
                     }
@@ -482,9 +486,8 @@ struct ContentView: View {
         switch result {
         case .success(let urls):
             guard let folder = urls.first else { return }
-            save(to: folder)
             // Remember the folder only once it has been used successfully.
-            if savedFolder == folder { try? settings.chooseSaveFolder(at: folder) }
+            save(to: folder) { try? settings.chooseSaveFolder(at: folder) }
         case .failure(let error):
             statusMessage = trf("Folder selection failed: %@", error.localizedDescription)
             statusKind = .error
@@ -573,34 +576,49 @@ struct ContentView: View {
     }
 
     /// Reads the dates the frames write, off the main thread, before the sheets are made.
-    private func loadDates(of sheets: [[URL?]], from copies: CopiesOnHand) async {
-        let framed = settings.sheetStyle != .plain || PhotoFrames.shared.hasOwnFrames
-        guard framed else { return }
+    private func loadDates(of sheets: [[URL?]], from copies: CopiesOnHand, look: SheetLook) async {
+        guard look.style != .plain || !look.own.isEmpty else { return }
         await PhotoCaptions.shared.loadDates(for: sheets.flatMap { $0 }.compactMap { $0.flatMap(copies.original(of:)) })
+    }
+
+    /// How the sheets are to look, as chosen when *Print* or *Add to Print Queue* was clicked: a frame or a margin
+    /// changed while the printer is asked goes on the next ones, and the history says what was printed.
+    private struct SheetLook {
+        var style: SheetStyle
+        var own: [URL: SheetStyle]
+        var calendarYear: Int, calendarMonth: Int
+        var language: AppLanguage
+        var spacing: PrintRaster.Spacing
+    }
+
+    private func look(of copies: CopiesOnHand) -> SheetLook {
+        let own = copies.originals.values.map { ($0, PhotoFrames.shared.ownStyle(for: $0)) }
+        return SheetLook(style: settings.sheetStyle, own: Dictionary(own.compactMap { url, style in style.map { (url, $0) } }, uniquingKeysWith: { first, _ in first }),
+                         calendarYear: settings.calendarYear, calendarMonth: settings.calendarMonth, language: settings.language,
+                         spacing: settings.sheetSpacing)
     }
 
     /// The frame, caption and date of each sheet, from the chosen style and each original photo's
     /// texts, and the white border of sheets of several photos.
-    private func decorations(for sheets: [[URL?]], from copies: CopiesOnHand) throws -> [SheetDecoration] {
-        let style = settings.sheetStyle
+    private func decorations(for sheets: [[URL?]], from copies: CopiesOnHand, look: SheetLook) throws -> [SheetDecoration] {
+        let style = look.style
         let year = Calendar(identifier: .gregorian).component(.year, from: Date())
-        let frames = PhotoFrames.shared
         // The frame's colours converted as the copies were (they match the settings, or they
         // could not be printed).
         var colours: FrameColours?
-        if style != .plain || frames.hasOwnFrames, let profile = try settings.readProfile() {
+        if style != .plain || !look.own.isEmpty, let profile = try settings.readProfile() {
             colours = try FrameColours.make(printerICC: profile, intent: copies.settings.intent,
                                             blackPointCompensation: copies.settings.blackPointCompensation,
                                             purpose: .print)
         }
         return sheets.map { places in
             let originals = places.map { $0.flatMap(copies.original(of:)) }
-            let own = originals.map { frames.ownStyle(for: $0) }
+            let own = originals.map { $0.flatMap { look.own[$0] } }
             let plain = style == .plain && own.allSatisfy { ($0 ?? .plain) == .plain }
             return SheetDecoration(style: style, styles: own.contains { $0 != nil } ? own : [],
                             texts: plain ? [] : originals.map { PhotoCaptions.shared.texts(for: $0) },
-                            calendarYear: settings.calendarYear, calendarMonth: settings.calendarMonth,
-                            greetingYear: year, language: settings.language, spacing: settings.sheetSpacing,
+                            calendarYear: look.calendarYear, calendarMonth: look.calendarMonth,
+                            greetingYear: year, language: look.language, spacing: look.spacing,
                             colours: plain ? nil : colours)
         }
     }
@@ -621,7 +639,9 @@ struct ContentView: View {
                     printer: printer, paper: paper, area: area, created: sent ?? Date(), state: state, sent: sent,
                     frame: settings.sheetStyle.rawValue, gapBetween: settings.sheetGapBetween, gapEdge: settings.sheetGapEdge,
                     frames: ownFrames(of: files, from: copies), photoPrism: serverUIDs(of: files, from: copies, in: .photoPrism),
-                    immich: serverUIDs(of: files, from: copies, in: .immich), withBorder: withBorder ? true : nil)
+                    immich: serverUIDs(of: files, from: copies, in: .immich), withBorder: withBorder ? true : nil,
+                    margin: settings.hasPhotoMargin ? settings.photoMargin : nil,
+                    marginBelow: settings.hasPhotoMargin ? settings.photoMarginBelow : nil)
     }
 
     /// The server's photo of each photo of a sheet, when some came from it (nil otherwise).
@@ -631,19 +651,44 @@ struct ContentView: View {
         return uids.contains { $0 != nil } ? uids : nil
     }
 
+    /// The areas to measure with the scanner on a sheet of the copies on hand, from its raster.
+    private func scanCheck(of places: [URL?], raster: PrintRaster.Bitmap, area: PrintRaster.PixelRect, from copies: CopiesOnHand,
+                           fit: PrintFit, layout: SheetLayout, position: CropPosition, decoration: SheetDecoration) async throws -> ScanCheck {
+        guard let profile = try settings.readProfile() else { throw ScanCheckAnalysis.Problem.noPrinterProfile }
+        let originals = places.map { $0.flatMap(copies.original(of:)) }
+        return try await Task.detached(priority: .userInitiated) {
+            try ScanCheckAnalysis.prepare(raster: raster, area: area, originals: originals, layout: layout, fit: fit, position: position,
+                                          decoration: decoration, printerICC: profile)
+        }.value
+    }
+
+    /// Before printing or queueing sheets to be checked with the scanner: says when one of them has few
+    /// even areas, and asks whether to go on.
+    private func confirmScanCheck(_ sheets: [[URL?]], from copies: CopiesOnHand, fit: PrintFit, layout: SheetLayout,
+                                  positions: [URL: CropPosition], decorations: [SheetDecoration], target: PrintService.SheetTarget) async throws -> Bool {
+        var fewest = ScanCheck.most
+        for (index, places) in sheets.enumerated() {
+            let position = places.compactMap { $0 }.first.flatMap { positions[$0] } ?? .centre
+            guard let sheet = try await PrintService.prepareSheet(places, fit: fit, layout: layout, position: position,
+                                                                  decoration: decorations[index], target: target) else { continue }
+            let check = try await scanCheck(of: places, raster: sheet.raster, area: sheet.area, from: copies, fit: fit, layout: layout,
+                                            position: position, decoration: decorations[index])
+            fewest = min(fewest, check.areas.count)
+        }
+        return ScanCheckModel.suitability(fewest).map(PrintAlerts.confirmScanCheck(despite:)) ?? true
+    }
+
     /// Prints the generated copies after the macOS print dialog (PrintService), keeps each sheet sent in the history, then follows them until they are printed.
     private func printCopies() {
         guard !generatedCopies.isEmpty, !isPrinting, !isQueueing else { return }
-        if !PrintAlerts.confirmNotice(settings: settings) { return }
+        // From here on, also while the questions are asked: a second print cannot start.
         isPrinting = true
-        printRun += 1
-        let run = printRun
         let fit = settings.printFit
         let layout = settings.photosPerSheet
         let sheets = copySheets.filter { $0.contains { $0 != nil } }
         let positions = copyCropPositions
         let withBorder = settings.printsWithBorder
-        let copies = copiesOnHand
+        let copies = copiesOnHand, look = self.look(of: copies)
         // The line of each sheet in the history, but for what the print dialog decides (filled in below).
         let made = sheets.map { places in
             record(title: "", files: places.compactMap { $0 }, from: copies, printer: "", paper: "", withBorder: withBorder,
@@ -651,33 +696,80 @@ struct ContentView: View {
         }
         Task {
             let printer = printService.proposedPrinter(remembered: settings.printChoice)
-            if let problem = await PrintAlerts.problems(printer: printer, sheets: sheets.count, supplies: records?.supplies),
-               !PrintAlerts.confirmPrinting(despite: problem) {
-                statusMessage = tr("Printing cancelled.")
+            // A printer that does not answer is waited for: not in silence.
+            let asks = !settings.hidePrintNotice
+            if asks { show(.init(text: tr("Reading the printer's setting…"), kind: .progress)) }
+            guard await PrintAlerts.confirmNotice(settings: settings, printer: printer, reader: printerSettings) else {
+                show(.init(text: tr("Printing cancelled."), kind: .info))
                 isPrinting = false
                 return
             }
-            await loadDates(of: sheets, from: copies)
+            if asks { showDefaultStatus() }
+            printRun += 1
+            let run = printRun
+            if let problem = await PrintAlerts.problems(printer: printer, sheets: sheets.count, supplies: records?.supplies),
+               !PrintAlerts.confirmPrinting(despite: problem) {
+                show(.init(text: tr("Printing cancelled."), kind: .info))
+                isPrinting = false
+                return
+            }
+            await loadDates(of: sheets, from: copies, look: look)
             let sheetDecorations: [SheetDecoration]
             do {
-                sheetDecorations = try decorations(for: sheets, from: copies)
+                sheetDecorations = try decorations(for: sheets, from: copies, look: look)
             } catch {
                 statusMessage = trf("Printing failed: %@", error.localizedDescription)
                 statusKind = .error
                 isPrinting = false
                 return
             }
-            let outcome = await printService.print(sheets: sheets, fit: fit, layout: layout, remembered: settings.printChoice, withBorder: withBorder,
-                                                   positions: positions, decorations: sheetDecorations,
-                                                   in: NSApp.keyWindow)
-            if let last = outcome.sent.last { settings.printChoice = PrintChoice(printer: last.printer, paper: last.paper) }
-            // Every sheet sent goes in the history, as the printer received it.
-            var recorded: [PrintRecord.ID?] = []
-            var historyProblem: String?
-            for (template, sheet) in zip(made, outcome.sent) where !sheet.isPDF {
-                guard let records, let raster = sheet.raster, let area = sheet.area else { recorded.append(nil); continue }
+            let checks = settings.checksWithScanner && records != nil
+            if checks {
+                statusMessage = tr("Choosing the areas to check with the scanner…")
+                statusKind = .progress
                 do {
-                    var entry = template
+                    let target = printService.sheetTarget(remembered: settings.printChoice, withBorder: withBorder)
+                    guard try await confirmScanCheck(sheets, from: copies, fit: fit, layout: layout, positions: positions,
+                                                     decorations: sheetDecorations, target: target) else {
+                        show(.init(text: tr("Printing cancelled."), kind: .info))
+                        isPrinting = false
+                        return
+                    }
+                } catch {
+                    show(.init(text: trf("Printing failed: %@", error.localizedDescription), kind: .error))
+                    isPrinting = false
+                    return
+                }
+                showDefaultStatus()
+            }
+            // Every sheet sent goes in the history, as the printer received it, before the next one is made: an app closed half
+            // way knows what it has printed.
+            let log = SentLog()
+            let keep: PrintService.OnSent = { index, sheet in
+                guard !sheet.isPDF else { return }
+                var kept: PrintRecord.ID?
+                defer {
+                    var light = sheet
+                    light.raster = nil
+                    log.sheets.append((kept, light))
+                }
+                guard let records, let raster = sheet.raster, let area = sheet.area else { return }
+                var scanned: ScanCheck?
+                if checks, sheet.isGrayscale {
+                    log.checkNote = PrintAlerts.noColoursToCheck
+                } else if checks {
+                    do {
+                        let position = sheets[index].compactMap { $0 }.first.flatMap { positions[$0] } ?? .centre
+                        let check = try await scanCheck(of: sheets[index], raster: raster, area: area, from: copies, fit: fit, layout: layout,
+                                                        position: position, decoration: sheetDecorations[index])
+                        scanned = check.areas.isEmpty ? nil : check
+                        settings.checksWithScanner = false
+                    } catch {
+                        log.checkProblem = error.localizedDescription
+                    }
+                }
+                do {
+                    var entry = made[index]
                     entry.title = sheet.title
                     entry.printer = sheet.printer
                     entry.paper = sheet.paper
@@ -686,19 +778,26 @@ struct ContentView: View {
                     entry.created = sheet.sentAt
                     entry.sent = sheet.sentAt
                     entry.copies = sheet.copies > 1 ? sheet.copies : nil
-                    recorded.append(try await records.add(entry, writing: raster).id)
+                    entry.scanCheck = scanned
+                    entry.job = sheet.job
+                    kept = try await records.add(entry, writing: raster).id
                 } catch {
-                    recorded.append(nil)
-                    historyProblem = error.localizedDescription
+                    log.historyProblem = error.localizedDescription
                 }
             }
+            let outcome = await printService.print(sheets: sheets, fit: fit, layout: layout, remembered: settings.printChoice, withBorder: withBorder,
+                                                   positions: positions, decorations: sheetDecorations,
+                                                   recheck: PrintAlerts.recheck(asked: printer, sheets: sheets.count, records: records),
+                                                   onSent: keep, in: NSApp.keyWindow)
+            if let last = outcome.sent.last { settings.printChoice = PrintChoice(printer: last.printer, paper: last.paper) }
             let messages = PrintReport(outcome, warnings: [
-                outcome.scalingWarning, outcome.paperWarning, historyProblem.map { trf("Not kept in the history: %@", $0) },
+                outcome.scalingWarning, outcome.paperWarning, log.historyProblem.map { trf("Not kept in the history: %@", $0) },
+                log.checkProblem.map { trf("The areas to check with the scanner were not chosen: %@", $0) }, log.checkNote,
             ])
             show(messages.sent)
             isPrinting = false
-            let sent = outcome.printed
-            if !sent.isEmpty { Task { await follow(sent, records: recorded, run: run, reporting: messages) } }
+            let sent = log.sheets
+            if !sent.isEmpty { Task { await follow(sent.map(\.sheet), records: sent.map(\.id), run: run, reporting: messages) } }
         }
     }
 
@@ -715,17 +814,28 @@ struct ContentView: View {
         let withBorder = settings.printsWithBorder
         let target = printService.sheetTarget(remembered: settings.printChoice, withBorder: withBorder)
         // The record of each sheet is made now, with the settings of the copies on hand.
-        let copies = copiesOnHand
+        let copies = copiesOnHand, look = self.look(of: copies)
         let made = sheets.map { places in
             record(title: "", files: places.compactMap { $0 }, from: copies, printer: target.printer, paper: target.paper,
                    withBorder: target.withBorder, area: target.area, state: .queued, sent: nil)
         }
         isQueueing = true
         Task {
-            await loadDates(of: sheets, from: copies)
+            await loadDates(of: sheets, from: copies, look: look)
             var added = 0
             do {
-                let sheetDecorations = try decorations(for: sheets, from: copies)
+                let sheetDecorations = try decorations(for: sheets, from: copies, look: look)
+                let checks = settings.checksWithScanner
+                if checks {
+                    statusMessage = tr("Choosing the areas to check with the scanner…")
+                    statusKind = .progress
+                    guard try await confirmScanCheck(sheets, from: copies, fit: fit, layout: layout, positions: positions,
+                                                     decorations: sheetDecorations, target: target) else {
+                        showDefaultStatus()
+                        isQueueing = false
+                        return
+                    }
+                }
                 for (index, places) in sheets.enumerated() {
                     statusMessage = trf("Adding sheet %d of %d to the print queue…", index + 1, sheets.count)
                     statusKind = .progress
@@ -735,9 +845,15 @@ struct ContentView: View {
                     else { continue }
                     var entry = made[index]
                     entry.title = sheet.title
+                    if checks {
+                        let check = try await scanCheck(of: places, raster: sheet.raster, area: sheet.area, from: copies, fit: fit, layout: layout,
+                                                        position: position, decoration: sheetDecorations[index])
+                        entry.scanCheck = check.areas.isEmpty ? nil : check
+                    }
                     try await records.add(entry, writing: sheet.raster)
                     added += 1
                 }
+                if checks { settings.checksWithScanner = false }
                 statusMessage = trn(added, one: "Added 1 sheet to the print queue (Window > Print Queue and History).",
                                     other: "Added %d sheets to the print queue (Window > Print Queue and History).")
                 statusKind = .success
@@ -760,25 +876,28 @@ struct ContentView: View {
                         reporting messages: PrintReport) async {
         var notPrinted: [String] = []
         var unfollowed = 0
+        var unconfirmed: [Int] = []
         for (index, sheet) in sheets.enumerated() {
             let id = index < ids.count ? ids[index] : nil
-            let result = await PrintMonitor.follow(sheet) { progress in
-                guard case .printing(let explanation) = progress, printRun == run else { return }
-                show(messages.printing(index, explanation: explanation))
+            let result = await PrintMonitor.follow(sheet, found: { job in if let id { records?.setJob(job, for: id) } }) { progress in
+                guard printRun == run, let message = messages.following(index, progress) else { return }
+                show(message)
             }
+            if let id { records?.markEnded(id, result) }
             switch result {
             case .completed:
-                if let id { records?.markFinished(id, printed: true) }
+                break
+            case .unconfirmed:
+                unconfirmed.append(index)
             case .failed(let reason):
-                if let id { records?.markFinished(id, printed: false, problem: reason) }
                 notPrinted.append(messages.notPrinted(index, reason: reason))
-            case .printing, .unknown:
+            case .connecting, .printing, .unknown:
                 // Cannot be followed: the status line goes back to "sent"; the next sheets are still followed.
                 unfollowed += 1
             }
         }
         guard printRun == run else { return }
-        show(messages.finished(notPrinted: notPrinted, unfollowed: unfollowed))
+        show(messages.finished(notPrinted: notPrinted, unfollowed: unfollowed, unconfirmed: unconfirmed))
     }
 
     private func saveToRememberedFolder() {
@@ -797,15 +916,29 @@ struct ContentView: View {
         }
     }
 
-    private func save(to folder: URL) {
-        do {
-            let saved = try ExportService.save(copies: generatedCopies, to: folder, as: settings.outputFormat)
-            savedFolder = folder
-            statusMessage = trn(saved.count, one: "Saved 1 copy to %@. Originals and existing files were not modified.", other: "Saved %d copies to %@. Originals and existing files were not modified.", folder.lastPathComponent)
-            statusKind = .success
-        } catch {
-            statusMessage = trf("Saving failed: %@", error.localizedDescription)
-            statusKind = .error
+    /// Writes the copies on hand to `folder`, off the main thread (many copies, or a slow disk, take
+    /// a while); `onSaved` is called once all of them are there.
+    private func save(to folder: URL, onSaved: @escaping () -> Void = {}) {
+        guard !isSaving, !generatedCopies.isEmpty else { return }
+        isSaving = true
+        let copies = generatedCopies, format = settings.outputFormat
+        // What a print or a conversion says meanwhile is newer than this.
+        let progress = tr("Saving the copies…")
+        statusMessage = progress
+        statusKind = .progress
+        Task {
+            defer { isSaving = false }
+            do {
+                let saved = try await Task.detached(priority: .userInitiated) { try ExportService.save(copies: copies, to: folder, as: format) }.value
+                if generatedCopies == copies { savedFolder = folder }
+                onSaved()
+                guard statusOverride == progress else { return }
+                statusMessage = trn(saved.count, one: "Saved 1 copy to %@. Originals and existing files were not modified.", other: "Saved %d copies to %@. Originals and existing files were not modified.", folder.lastPathComponent)
+                statusKind = .success
+            } catch {
+                statusMessage = trf("Saving failed: %@", error.localizedDescription)
+                statusKind = .error
+            }
         }
     }
 
@@ -849,8 +982,9 @@ struct ContentView: View {
     /// Brings back the list of the last session, before the photos added meanwhile (opened with
     /// the app, or dropped while a slow disk was answering).
     private func reopenWork() async {
-        guard let work, !work.isRestored else { return }
-        let restored = await work.restore()
+        guard let work, !workRestored else { return }
+        // The window closed and opened again: the list it had.
+        let restored = work.isRestored ? WorkInProgress.Restored(snapshot: work.current) : await work.restore()
         let already = Set(selectedPhotos)
         let photos = restored.snapshot.photos.filter { !already.contains($0.url) }
         for photo in photos {
@@ -950,6 +1084,8 @@ struct ContentView: View {
         showDefaultStatus()
         selectedPhotos.removeAll()
         cropPositions.removeAll()
+        // A new list starts with its photos in their order, not in the places left by the old one.
+        sheetArrangement = SheetArrangement()
         access.releaseAll()
         previewPhoto = nil
         resetGeneratedCopies()

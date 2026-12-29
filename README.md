@@ -46,6 +46,8 @@ The app is free. If it gives you better prints, a coffee helps keep it going. â˜
   albums show up by themselves, and nothing on the server is ever changed.
 - **Borderless, or with a white border.** Both are made in the printer's own
   dots: choose the whole paper, or a slightly smaller photo in a white frame.
+- **A white margin, as wide as you like.** For one photo per sheet, equal all around or taller at the
+  bottom like an exhibition print: the photo stays whole, only smaller.
 - **One, two or four photos per sheet.** Drag them to the place you want; empty places stay white,
   and the white border between them is yours to choose.
 - **Repeat each photo.** One switch, and every photo gets a sheet of its own with two or four
@@ -65,7 +67,8 @@ The app is free. If it gives you better prints, a coffee helps keep it going. â˜
   holidays included.
 - **Check it on your own printer.** The *Print validation assistant* prints a test chart and photos
   in a blind order, measures the prints from scanner scans and tells you which settings give the
-  most faithful prints.
+  most faithful prints. *Check a Print with the Scanner* measures one of your own photos, or a
+  ColorChecker printed by the app, mainly to see whether prints change over time, and saves the result as a PDF.
 
 ![Full-screen comparison of a portrait: without correction on the left, with correction on the right](Documentation/images/full-screen-compare.png)
 
@@ -164,7 +167,8 @@ The method is in
 ### In the print dialog and on the printer
 
 - **On the printer**: switch **Image Optimize** off (Setup > Print settings). It returns to on
-  when the printer switches off, so consider setting Auto power off to Off.
+  when the printer switches off, so consider setting Auto power off to Off. Over Wi-Fi the inspector
+  shows whether it is on.
 - **Printer and paper**: keep the **Canon SELPHY CP1500** and the **Postcard (100 Ã— 148 mm)** that
   the app proposes, borderless or with a border as you chose in the inspector. Choose it there and
   not in the dialog: the print dialog of macOS 27 does not show the paper chosen.
@@ -199,6 +203,7 @@ the history.
 - Nothing about you or your photos is sent over the network. Once a day the app asks GitHub
   whether a new version is out (you can turn it off in Settings > General); if there is one it
   shows what changed and downloads the new zip when you ask. Nothing is installed by itself.
+  On your local network the app asks the SELPHY for its own settings (*Image Optimize*, *Print Finish*).
   If you connect a PhotoPrism or Immich server (in Settings), the app also talks to that server,
   on your local network, and only reads from it; its password or key stays in the macOS Keychain.
 - To start with an empty list instead of the last one, hold Shift while opening the app, or turn off

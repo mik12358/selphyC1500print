@@ -34,7 +34,7 @@ struct PrintQueueView: View {
         .confirmationDialog(tr("Clear the history?"), isPresented: $confirmingClear) {
             Button(tr("Clear the history"), role: .destructive) { store.clearHistory() }
         } message: {
-            Text(tr("The printed sheets kept for printing again are deleted. The queue, the originals and the saved copies are not touched."))
+            Text(tr("The printed sheets kept for printing again are deleted, and the checks with the scanner with all their measurements. The queue, the originals and the saved copies are not touched."))
         }
     }
 
@@ -166,7 +166,7 @@ private struct RecordRow<Actions: View>: View {
                     Text(placeLine)
                         .font(.caption).foregroundStyle(.secondary).lineLimit(1)
                     if let problem = record.problem {
-                        Text(problem).font(.caption).foregroundStyle(.red).lineLimit(2)
+                        Text(problem).font(.caption).foregroundStyle(record.state == .failed ? .red : .orange).lineLimit(2)
                     }
                 }
                 Spacer(minLength: Design.s)
@@ -282,17 +282,17 @@ private struct SuppliesSection: View {
                 .foregroundStyle(supplies.inkLeft == 0 ? Color.red : Color.primary)
             Spacer()
             if let left = supplies.inkLeft, let capacity = supplies.inkCapacity {
-                Stepper(tr("Correct"), value: Binding(get: { left }, set: { value in store.updateSupplies { $0.inkLeft = value } }),
+                Stepper(tr("Correct"), value: Binding(get: { left }, set: { value in store.updateSupplies { $0.correctInk(to: value) } }),
                         in: 0...capacity)
                     .labelsHidden()
                     .help(tr("Correct the count of prints left"))
             }
             Menu(tr("New ink cassette")) {
-                Button(tr("36 prints (KP-36IP, KP-108IN)")) { store.updateSupplies { $0.loadInk(prints: 36) } }
-                Button(tr("54 prints (RP-54, RP-108)")) { store.updateSupplies { $0.loadInk(prints: 54) } }
-                Button(tr("18 prints (Card-size label sets)")) { store.updateSupplies { $0.loadInk(prints: 18) } }
+                Button(tr("36 prints (KP-36IP, KP-108IN)")) { store.loadInk(prints: 36) }
+                Button(tr("54 prints (RP-54, RP-108)")) { store.loadInk(prints: 54) }
+                Button(tr("18 prints (Card-size label sets)")) { store.loadInk(prints: 18) }
                 Divider()
-                Button(tr("Do not count the ink")) { store.updateSupplies { $0.inkLeft = nil; $0.inkCapacity = nil } }
+                Button(tr("Do not count the ink")) { store.updateSupplies { $0.correctInk(to: nil) } }
             }
             .fixedSize()
         }
@@ -304,17 +304,17 @@ private struct SuppliesSection: View {
                 .foregroundStyle(supplies.paperLeft == 0 ? Color.red : Color.primary)
             Spacer()
             if let left = supplies.paperLeft {
-                Stepper(tr("Correct"), value: Binding(get: { left }, set: { value in store.updateSupplies { $0.paperLeft = value } }),
+                Stepper(tr("Correct"), value: Binding(get: { left }, set: { value in store.updateSupplies { $0.correctPaper(to: value) } }),
                         in: 0...Supplies.paperCassetteCapacity)
                     .labelsHidden()
                     .help(tr("Correct the count of sheets left"))
             }
             Menu(tr("Paper loaded")) {
                 ForEach([Supplies.paperCassetteCapacity, 10, 5], id: \.self) { sheets in
-                    Button(trn(sheets, one: "1 sheet", other: "%d sheets")) { store.updateSupplies { $0.loadPaper(sheets: sheets) } }
+                    Button(trn(sheets, one: "1 sheet", other: "%d sheets")) { store.loadPaper(sheets: sheets) }
                 }
                 Divider()
-                Button(tr("Do not count the paper")) { store.updateSupplies { $0.paperLeft = nil } }
+                Button(tr("Do not count the paper")) { store.updateSupplies { $0.correctPaper(to: nil) } }
             }
             .fixedSize()
         }

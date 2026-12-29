@@ -318,10 +318,46 @@ final class ValidationTests: XCTestCase {
         // The first patch has a red channel at 0: clipped.
         XCTAssertEqual(result.clippedPatches?.first, 0)
         XCTAssertFalse(result.clippedPatches?.contains(7) ?? true)
-        let interpolated = ScannerCheck.patchCentres(corners: corners, columns: 6, rows: 4)[7]
+        let interpolated = ScannerCheck.patchCentres(corners: corners, model: .classic24)[7]
         XCTAssertEqual(interpolated.x, centre(1, 1).x, accuracy: 1e-9)
         XCTAssertEqual(interpolated.y, centre(1, 1).y, accuracy: 1e-9)
         XCTAssertThrowsError(try ScannerCheck.check(scan, corners: [CGPoint(x: 1, y: 1)] + corners.dropFirst(), reference: reference, scannerICC: nil))
+    }
+
+    /// The reference values of the SG go down the columns (A1 to A10, then B1).
+    func testThePatchesOfAnSGAreReadInTheOrderOfItsReferenceValues() throws {
+        let reference = try XCTUnwrap(ReferenceSet.builtIn(id: "sg-before-2014"))
+        for (index, patch) in reference.patches.enumerated() {
+            let place = ColourTargetModel.sg140.place(of: index)
+            XCTAssertEqual(patch.name, "\(Character(UnicodeScalar(UInt8(65 + place.column))))\(place.row + 1)")
+        }
+        let corners = [CGPoint(x: 0, y: 0), CGPoint(x: 130, y: 0), CGPoint(x: 0, y: 90), CGPoint(x: 130, y: 90)]
+        let centres = ScannerCheck.patchCentres(corners: corners, model: .sg140)
+        XCTAssertEqual(centres[1].y, 10, accuracy: 1e-9, "A2 is below A1")
+        XCTAssertEqual(centres[10].x, 10, accuracy: 1e-9, "B1 is beside A1")
+        XCTAssertEqual(centres[139], CGPoint(x: 130, y: 90))
+    }
+
+    /// A result kept by 2.0.4 or earlier: the SG's patches along the rows against values down the columns.
+    func testAnOldResultOfAnSGIsPutInOrder() throws {
+        let reference = try XCTUnwrap(ReferenceSet.builtIn(id: "sg-before-2014")), model = ColourTargetModel.sg140
+        let labs = reference.patches.map(\.lab)
+        func result(_ measured: [[Double]], clipped: [Int]) -> ScannerCheckResult {
+            let de = zip(measured, labs).map { LabMath.deltaE00($0, $1) }
+            return ScannerCheckResult(referenceID: reference.id, referenceTitle: reference.title, corners: [], measuredLab: measured, referenceLab: labs,
+                                      de00: de, summary: DeltaStats(de), profileUsed: "p", alternativeProfile: "e", alternativeMean: 30, clippedPatches: clipped)
+        }
+        var alongRows = labs
+        for index in labs.indices { let place = model.place(of: index); alongRows[place.row * model.columns + place.column] = labs[index] }
+        var session = ValidationSessionData()
+        session.scannerCheck = result(alongRows, clipped: [1])       // second along the top row: B1
+        session.againCheck = result(labs, clipped: [10])
+        let read = try JSONDecoder().decode(ValidationSessionData.self, from: JSONEncoder().encode(session))
+        XCTAssertEqual(read.scannerCheck?.measuredLab, labs)
+        XCTAssertEqual(read.scannerCheck?.clippedPatches, [10])
+        XCTAssertNil(read.scannerCheck?.alternativeMean)
+        XCTAssertEqual(read.againCheck, session.againCheck, "already in order: left as it is")
+        XCTAssertEqual(try XCTUnwrap(read.recheckComparison).difference.mean, 0, accuracy: 0.001)
     }
 
     // MARK: Report
@@ -544,5 +580,67 @@ final class CGATSTokenTests: XCTestCase {
         XCTAssertEqual(ReferenceImport.cgatsTokens("\"dark skin\" 37.9 13.5\t14.0"), ["dark skin", "37.9", "13.5", "14.0"])
         XCTAssertEqual(ReferenceImport.cgatsTokens("  A1   96.5  "), ["A1", "96.5"])
         XCTAssertEqual(ReferenceImport.cgatsTokens("\"\" 1"), ["", "1"])
+    }
+
+    // MARK: Reference values as other programs write them
+
+    private var sg: [ReferencePatch] { ReferenceSet.builtIn(id: "sg-before-2014")!.patches }
+
+    func testARowThatEndsBeforeItsNameIsNumbered() throws {
+        var text = "BEGIN_DATA_FORMAT\nLAB_L LAB_A LAB_B SAMPLE_NAME\nEND_DATA_FORMAT\nBEGIN_DATA\n"
+        text += (0..<24).map { $0 == 3 ? "50 1 2" : "50 1 2 patch\($0)" }.joined(separator: "\n") + "\nEND_DATA\n"
+        let patches = try ReferenceImport.parse(text, name: "short.txt").patches
+        XCTAssertEqual(patches[2].name, "patch2")
+        XCTAssertEqual(patches[3].name, "4")
+        XCTAssertEqual(patches[3].lab, [50, 1, 2])
+    }
+
+    func testOnlyRealNumbersAreColours() {
+        for bad in ["nan", "inf", "-infinity"] {
+            XCTAssertThrowsError(try ReferenceImport.parse("L,a,b\n50,\(bad),3\n", name: "bad.csv")) {
+                XCTAssertEqual($0 as? ReferenceImport.ImportError, .badValue(2), bad)
+            }
+        }
+    }
+
+    func testFilesFromSpreadsheetsAreRead() throws {
+        let csv = "L;a;b;name\n" + (0..<24).map { "50,5;1;2;café \($0)" }.joined(separator: "\n")
+        let files = [Data(csv.utf8), Data([0xEF, 0xBB, 0xBF]) + Data(csv.utf8), try XCTUnwrap(csv.data(using: .utf16)),
+                     try XCTUnwrap(csv.data(using: .windowsCP1252))]
+        for file in files {
+            let patches = try ReferenceImport.parse(ReferenceImport.text(from: file), name: "excel.csv").patches
+            XCTAssertEqual(patches.count, 24)
+            XCTAssertEqual(patches.first, ReferencePatch(name: "café 0", l: 50.5, a: 1, b: 2))
+        }
+    }
+
+    /// Values listed along the rows (A1, B1, C1…) go to their places when every patch is named by its place.
+    func testAnSGListedAlongTheRowsIsPutInOrder() throws {
+        func text(_ patches: [ReferencePatch]) -> String {
+            "name,L,a,b\n" + patches.map { "\($0.name),\($0.l),\($0.a),\($0.b)" }.joined(separator: "\n")
+        }
+        let model = ColourTargetModel.sg140
+        let rows = (0..<model.rows).flatMap { row in (0..<model.columns).map { sg[$0 * model.rows + row] } }
+        XCTAssertEqual(rows[1].name, "B1")
+        XCTAssertEqual(try ReferenceImport.parse(text(rows), name: "rows.csv").patches, sg)
+        XCTAssertEqual(try ReferenceImport.parse(text(sg), name: "columns.csv").patches, sg)
+        let padded = rows.map { ReferencePatch(name: "\($0.name.first!)" + ($0.name.count == 2 ? "0" : "") + $0.name.dropFirst(), l: $0.l, a: $0.a, b: $0.b) }
+        XCTAssertEqual(try ReferenceImport.parse(text(padded), name: "padded.csv").patches.map(\.lab), sg.map(\.lab))
+        // Without such names the order of the file is the order of the patches, as the app says.
+        let numbered = rows.enumerated().map { ReferencePatch(name: "\($0.offset + 1)", l: $0.element.l, a: $0.element.a, b: $0.element.b) }
+        XCTAssertEqual(try ReferenceImport.parse(text(numbered), name: "numbers.csv").patches, numbered)
+    }
+
+    // MARK: Faster, with the same numbers
+
+    func testTheMedianOfAPatchIsTheOneOfThePercentile() {
+        var generator = SystemRandomNumberGenerator()
+        for count in [1, 2, 3, 4, 25, 26, 441] {
+            for _ in 0..<20 {
+                var values = (0..<count).map { _ in UInt16.random(in: 0...UInt16.max, using: &generator) }
+                let expected = UInt16(DeltaStats.percentile(values.map(Double.init), 50))
+                XCTAssertEqual(ScannerCheck.median(&values), expected)
+            }
+        }
     }
 }

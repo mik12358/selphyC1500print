@@ -1,7 +1,7 @@
 import Foundation
 import SELPHYColorCore
 
-/// A physical colour target the user can own. The patches are in row-major order; four corner
+/// A physical colour target the user can own. The four corner
 /// patches are clicked on the scan and the others are found by interpolation.
 enum ColourTargetModel: String, Codable, CaseIterable, Identifiable, Sendable {
     case classic24
@@ -19,6 +19,12 @@ enum ColourTargetModel: String, Codable, CaseIterable, Identifiable, Sendable {
     var columns: Int { self == .classic24 ? 6 : 14 }
     var rows: Int { self == .classic24 ? 4 : 10 }
     var patchCount: Int { columns * rows }
+
+    /// Where a patch lies in the grid, from its place in the reference values: those of the Classic go
+    /// along the rows, those of the SG down the columns (A1 to A10, then B1).
+    func place(of index: Int) -> (column: Int, row: Int) {
+        self == .classic24 ? (index % columns, index / columns) : (index / rows, index % rows)
+    }
 
     /// The patches whose centres the user clicks, in this order: top-left, top-right,
     /// bottom-left, bottom-right of the grid.
@@ -90,18 +96,47 @@ enum ReferenceImport {
         }
     }
 
+    /// The text of a file: UTF-8, UTF-16 with its mark (as spreadsheets save it), or else the older
+    /// Western encoding of Windows.
+    static func text(from data: Data) -> String {
+        if data.starts(with: [0xFF, 0xFE]) || data.starts(with: [0xFE, 0xFF]), let text = String(data: data, encoding: .utf16) { return text }
+        return String(data: data, encoding: .utf8) ?? String(data: data, encoding: .windowsCP1252)
+            ?? String(data: data, encoding: .isoLatin1) ?? ""
+    }
+
     static func parse(_ text: String, name: String) throws -> ReferenceSet {
-        let lines = text.replacingOccurrences(of: "\r\n", with: "\n").replacingOccurrences(of: "\r", with: "\n")
+        // The mark some programs put at the start of a file is not part of the first heading.
+        let content = text.unicodeScalars.first == "\u{FEFF}" ? String(text.unicodeScalars.dropFirst()) : text
+        let lines = content.replacingOccurrences(of: "\r\n", with: "\n").replacingOccurrences(of: "\r", with: "\n")
             .components(separatedBy: "\n")
         let isCGATS = lines.contains { $0.trimmingCharacters(in: .whitespaces).uppercased() == "BEGIN_DATA_FORMAT" }
-        let patches = try isCGATS ? parseCGATS(lines) : parseCSV(lines)
+        var patches = try isCGATS ? parseCGATS(lines) : parseCSV(lines)
         guard !patches.isEmpty else { throw ImportError.noData }
         guard let model = ColourTargetModel.model(forPatchCount: patches.count) else {
             throw ImportError.wrongCount(patches.count)
         }
+        if model == .sg140, let sorted = byPlace(patches) { patches = sorted }
         return ReferenceSet(
             id: "imported-\(UUID().uuidString)", model: model, edition: trf("imported from %@", name),
             note: tr("Values supplied by the user."), source: name, patches: patches)
+    }
+
+    /// The patches of an SG in the order the app reads them (down the columns: A1 to A10, then B1), when
+    /// all of them are named by their place on the chart; some files list them along the rows.
+    private static func byPlace(_ patches: [ReferencePatch]) -> [ReferencePatch]? {
+        let model = ColourTargetModel.sg140
+        var sorted = [ReferencePatch?](repeating: nil, count: model.patchCount)
+        for patch in patches {
+            let name = patch.name.uppercased()
+            guard let letter = name.unicodeScalars.first?.value, letter >= 65, letter < 65 + UInt32(model.columns),
+                  name.dropFirst().allSatisfy({ ("0"..."9").contains($0) }),
+                  let row = Int(name.dropFirst()), (1...model.rows).contains(row) else { return nil }
+            let index = Int(letter - 65) * model.rows + row - 1
+            guard sorted[index] == nil else { return nil }
+            sorted[index] = patch
+        }
+        let all = sorted.compactMap { $0 }
+        return all.count == model.patchCount ? all : nil
     }
 
     private static func fields(_ line: String) -> [String] {
@@ -150,14 +185,17 @@ enum ReferenceImport {
         }
         func column(_ name: String) -> Int? { format.firstIndex(of: name) }
         let nameIndex = column("SAMPLE_NAME") ?? column("SAMPLE_ID")
+        // A row can end before its name, when the names come after the values.
+        func name(_ row: [String], _ index: Int) -> String {
+            nameIndex.flatMap { row.indices.contains($0) ? row[$0] : nil } ?? "\(index + 1)"
+        }
         var patches: [ReferencePatch] = []
         if let li = column("LAB_L"), let ai = column("LAB_A"), let bi = column("LAB_B") {
             for (index, row) in rows.enumerated() {
                 guard row.count > max(li, ai, bi), let l = number(row[li]), let a = number(row[ai]), let b = number(row[bi]) else {
                     throw ImportError.badValue(index + 1)
                 }
-                patches.append(ReferencePatch(name: nameIndex.map { row[$0] } ?? "\(index + 1)",
-                                              l: l, a: a, b: b))
+                patches.append(ReferencePatch(name: name(row, index), l: l, a: a, b: b))
             }
         } else if let xi = column("XYZ_X"), let yi = column("XYZ_Y"), let zi = column("XYZ_Z") {
             for (index, row) in rows.enumerated() {
@@ -165,7 +203,7 @@ enum ReferenceImport {
                     throw ImportError.badValue(index + 1)
                 }
                 let lab = LabMath.xyzToLab([x / 100, y / 100, z / 100])
-                patches.append(ReferencePatch(name: nameIndex.map { row[$0] } ?? "\(index + 1)", l: lab[0], a: lab[1], b: lab[2]))
+                patches.append(ReferencePatch(name: name(row, index), l: lab[0], a: lab[1], b: lab[2]))
             }
         } else {
             throw ImportError.missingColumns
@@ -197,7 +235,8 @@ enum ReferenceImport {
     }
 
     private static func number(_ text: String) -> Double? {
-        Double(text.replacingOccurrences(of: ",", with: "."))
+        // "nan" and "inf" are read as numbers too, but are no colour.
+        Double(text.replacingOccurrences(of: ",", with: ".")).flatMap { $0.isFinite ? $0 : nil }
     }
 }
 

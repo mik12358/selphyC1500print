@@ -88,6 +88,34 @@ final class AppSettings {
         didSet { defaults.set(printFit.rawValue, forKey: Keys.printFit) }
     }
 
+    /// One photo per sheet with a white margin around it (PhotoMargin); the photo is then always whole.
+    private(set) var hasPhotoMargin: Bool {
+        didSet { defaults.set(hasPhotoMargin, forKey: Keys.hasPhotoMargin) }
+    }
+
+    /// The margin around the photo and what is added below it, in millimetres.
+    var photoMargin: Double {
+        didSet { defaults.set(photoMargin, forKey: Keys.photoMargin) }
+    }
+
+    var photoMarginBelow: Double {
+        didSet { defaults.set(photoMarginBelow, forKey: Keys.photoMarginBelow) }
+    }
+
+    /// The choice of *Image placement*, of which the margin is one.
+    var photoPlacement: PhotoPlacement {
+        get { hasPhotoMargin ? .margin : printFit == .fill ? .fill : .fit }
+        set {
+            if hasPhotoMargin != (newValue == .margin) { hasPhotoMargin = newValue == .margin }
+            let fit: PrintFit = newValue == .fill ? .fill : .fit
+            if printFit != fit { printFit = fit }
+        }
+    }
+
+    /// The next sheets printed or queued get areas to measure with the scanner (ScanCheck). Asked for each
+    /// time: not remembered.
+    var checksWithScanner = false
+
     /// The notice shown before printing (Image Optimize...) can be silenced by the user.
     var hidePrintNotice: Bool {
         didSet { defaults.set(hidePrintNotice, forKey: Keys.hidePrintNotice) }
@@ -207,9 +235,11 @@ final class AppSettings {
         didSet { defaults.set(sheetGapEdge, forKey: Keys.sheetGapEdge) }
     }
 
-    /// The same in printer dots, kept within their ranges.
+    /// The same in printer dots, kept within their ranges, with the margin of one photo per sheet.
     var sheetSpacing: PrintRaster.Spacing {
-        PrintRaster.Spacing(betweenMillimetres: sheetGapBetween, edgeMillimetres: sheetGapEdge)
+        var spacing = PrintRaster.Spacing(betweenMillimetres: sheetGapBetween, edgeMillimetres: sheetGapEdge)
+        if hasPhotoMargin { spacing.margin = PhotoMargin(millimetres: photoMargin, extraBelow: photoMarginBelow) }
+        return spacing
     }
 
     var calendarYear: Int {
@@ -223,6 +253,17 @@ final class AppSettings {
 
     private(set) var scannerProfileName: String {
         didSet { defaults.set(scannerProfileName, forKey: Keys.scannerProfileName) }
+    }
+
+    /// What the user noted of the scanner's settings, for each scanner profile (by file name; "" for the
+    /// scans read with the profile embedded in them).
+    private var notesByScannerProfile: [String: String] {
+        didSet { defaults.set(notesByScannerProfile, forKey: Keys.scannerNotes) }
+    }
+
+    /// The edition of the ColorChecker printed last from the check with the scanner.
+    var checkerEdition: String {
+        didSet { defaults.set(checkerEdition, forKey: Keys.checkerEdition) }
     }
 
     /// Whether the app looks for a newer release on GitHub by itself, at most once a day (on by
@@ -332,6 +373,9 @@ final class AppSettings {
         static let blackPointCompensation = "blackPointCompensation"
         static let outputFormat = "outputFormat"
         static let printFit = "printFit"
+        static let hasPhotoMargin = "hasPhotoMargin"
+        static let photoMargin = "photoMargin"
+        static let photoMarginBelow = "photoMarginBelow"
         static let hidePrintNotice = "hidePrintNotice"
         static let previewNeutralSurround = "previewNeutralSurround"
         static let photosPerSheet = "photosPerSheet"
@@ -354,6 +398,8 @@ final class AppSettings {
         static let sheetGapEdge = "sheetGapEdge"
         static let scannerProfileBookmark = "scannerProfileBookmark"
         static let scannerProfileName = "scannerProfileName"
+        static let scannerNotes = "scannerNotes"
+        static let checkerEdition = "checkerEdition"
         static let checkForUpdates = "checkForUpdates"
         static let lastUpdateCheck = "lastUpdateCheck"
         static let skippedUpdateVersion = "skippedUpdateVersion"
@@ -419,14 +465,19 @@ final class AppSettings {
         self.calendarMonth = (1...12).contains(month) ? month : (today.month ?? 1)
         let year = defaults.integer(forKey: Keys.calendarYear)
         self.calendarYear = year > 1900 ? year : (today.year ?? 2027)
-        func millimetres(_ key: String, _ range: ClosedRange<Double>) -> Double {
-            guard let value = defaults.object(forKey: key) as? Double else { return 2 }
+        func millimetres(_ key: String, _ range: ClosedRange<Double>, standard: Double = 2) -> Double {
+            guard let value = defaults.object(forKey: key) as? Double else { return standard }
             return min(max(value, range.lowerBound), range.upperBound)
         }
         self.sheetGapBetween = millimetres(Keys.sheetGapBetween, PrintRaster.Spacing.betweenRange)
         self.sheetGapEdge = millimetres(Keys.sheetGapEdge, PrintRaster.Spacing.edgeRange)
+        self.hasPhotoMargin = defaults.bool(forKey: Keys.hasPhotoMargin)
+        self.photoMargin = millimetres(Keys.photoMargin, PhotoMargin.widthRange, standard: PhotoMargin.standardWidth)
+        self.photoMarginBelow = millimetres(Keys.photoMarginBelow, PhotoMargin.extraRange, standard: 0)
         self.scannerProfileBookmark = defaults.data(forKey: Keys.scannerProfileBookmark)
         self.scannerProfileName = defaults.string(forKey: Keys.scannerProfileName) ?? ""
+        self.notesByScannerProfile = defaults.dictionary(forKey: Keys.scannerNotes) as? [String: String] ?? [:]
+        self.checkerEdition = defaults.string(forKey: Keys.checkerEdition) ?? ReferenceSet.defaultID
         self.checkForUpdates = defaults.object(forKey: Keys.checkForUpdates) as? Bool ?? true
         self.lastUpdateCheck = defaults.object(forKey: Keys.lastUpdateCheck) as? Date
         self.skippedUpdateVersion = defaults.string(forKey: Keys.skippedUpdateVersion) ?? ""
@@ -676,6 +727,26 @@ final class AppSettings {
     func clearScannerProfile() {
         rememberScannerProfile(bookmark: nil, name: nil)
     }
+
+    /// The settings noted for a scanner profile, to be repeated for every scan read with it.
+    func scannerNotes(for profile: String) -> String {
+        notesByScannerProfile[profile] ?? (profile.lowercased() == Self.ownersScannerProfile ? Self.ownersScannerNotes : "")
+    }
+
+    func setScannerNotes(_ text: String, for profile: String) { notesByScannerProfile[profile] = text }
+
+    /// The owner's own profile starts with the settings it was made with (Documentation/PHYSICAL_VALIDATION.md,
+    /// 2026-11-28), in the words of VueScan; any other starts empty.
+    static let ownersScannerProfile = "cc.icc"
+    static let ownersScannerNotes = """
+        Canon CanoScan 8800F, VueScan 9.8
+        Input: Media Color, 48 bit, 300 dpi, Auto skew off, Rotation None
+        Filter: all off (Infrared clean, Restore colors, Restore fading, Grain reduction, Sharpen)
+        Color: Color balance None, Curve low 0.25, Curve high 0.75, Brightness 1 (red, green and blue 1), \
+        Scanner color space Built-in, Output color space ProPhoto RGB
+        Output: TIFF 48 bit RGB, TIFF profile on, compression Off or Standard
+        Profile: ArgyllCMS from a scan of the ColorChecker with these settings (scanin -v -dipn, colprof -v -qm -as)
+        """
 
     /// The remembered scanner profile's file, or nil.
     func resolveScannerProfileURL() -> URL? {

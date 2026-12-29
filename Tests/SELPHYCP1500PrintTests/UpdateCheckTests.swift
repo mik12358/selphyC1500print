@@ -298,4 +298,19 @@ final class UpdateCheckTests: XCTestCase {
         XCTAssertEqual(tampered.download, .failed(UpdateError.checksumMismatch.localizedDescription))
         XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: folder.path).count, 2)
     }
+
+    /// Given up before it began: no request is made, and nothing is raised.
+    func testADownloadCancelledBeforeItBeginsEnds() async throws {
+        let address = try XCTUnwrap(URL(string: "http://127.0.0.1:9/nothing.zip"))
+        let download = Task { () -> URL in
+            withUnsafeCurrentTask { $0?.cancel() }
+            return try await GitHubNetwork().download(from: address) { _ in }
+        }
+        do {
+            _ = try await download.value
+            XCTFail("it was cancelled")
+        } catch {
+            XCTAssertTrue(error is CancellationError, "\(error)")
+        }
+    }
 }

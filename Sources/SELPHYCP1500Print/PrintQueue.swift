@@ -13,6 +13,8 @@ enum PrintQueue {
         /// IPP printer-state-reasons, without "none".
         var reasons: [String]
         var makeAndModel: String
+        /// Where the queue sends its jobs (see `PrinterAddress`).
+        var deviceURI = ""
         /// The supplies the queue reports (marker-names, marker-levels), if any.
         var markers: [Marker] = []
 
@@ -53,6 +55,7 @@ enum PrintQueue {
         return Status(queue: text(info.queue), state: state,
                       accepting: info.accepting < 0 ? nil : info.accepting == 1,
                       reasons: reasons(text(info.reasons)), makeAndModel: text(info.make_and_model),
+                      deviceURI: text(info.device_uri),
                       markers: markers(names: text(info.marker_names), levels: text(info.marker_levels)))
     }
 
@@ -64,6 +67,8 @@ enum PrintQueue {
                                     grayscale ? 1 : 0, &problem, problem.count)
         }
         guard job > 0 else {
+            // The print system has no error to give for a queue removed since it was chosen.
+            if case .some(.none) = status(of: printer) { throw PrintService.PrintError.noQueue(printer) }
             throw PrintService.PrintError.notSent(String(decoding: problem.prefix { $0 != 0 }.map(UInt8.init(bitPattern:)), as: UTF8.self))
         }
         return Int(job)
@@ -140,21 +145,38 @@ enum PrintQueue {
         text.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty && $0 != "none" }
     }
 
+    /// Whether a reason says that the printer does not answer. Over Wi-Fi these show up for a few
+    /// seconds in most prints, while the print system connects or the SELPHY wakes up.
+    static func isUnreachable(_ reason: String) -> Bool {
+        isConnecting(reason) || ["offline", "timed-out", "shutdown"].contains(base(of: reason))
+    }
+
+    /// Whether a reason says that the print system is making the connection right now.
+    static func isConnecting(_ reason: String) -> Bool { base(of: reason) == "connecting-to-device" }
+
+    /// A reason without the severity IPP adds to it ("media-empty-error").
+    private static func base(of reason: String) -> String {
+        for suffix in ["-error", "-warning", "-report"] where reason.hasSuffix(suffix) { return String(reason.dropLast(suffix.count)) }
+        return reason
+    }
+
     /// A sentence for the reasons a user can act on; nil when none of them matters.
     static func explanation(of reasons: [String]) -> String? {
         var sentences: [String] = []
+        var hasUnknownError = false
         func add(_ sentence: String) { if !sentences.contains(sentence) { sentences.append(sentence) } }
         for reason in reasons {
-            // IPP adds a severity to a reason ("media-empty-error"); "offline-report" is a reason of its own.
-            var base = reason
-            for suffix in ["-error", "-warning", "-report"] where base.hasSuffix(suffix) && base != "offline-report" {
-                base.removeLast(suffix.count)
+            if isUnreachable(reason) {
+                add(tr("The printer cannot be reached: check that it is on, awake and on the same network as the Mac."))
+                continue
             }
-            switch base {
+            switch base(of: reason) {
             case "paused":
                 add(tr("The printer's queue is paused: open it in System Settings > Printers & Scanners and resume it."))
             case "media-empty", "media-needed":
                 add(tr("No paper: put paper in the cassette."))
+            case "input-tray-missing":
+                add(tr("The paper cassette is missing: put it back."))
             case "media-jam":
                 add(tr("Paper jam: follow the instructions on the printer's screen."))
             case "marker-supply-empty", "marker-supply-missing", "toner-empty":
@@ -163,12 +185,12 @@ enum PrintQueue {
                 add(tr("The paper or ink cassette in the printer does not match the paper size chosen."))
             case "door-open", "cover-open", "interlock-open":
                 add(tr("A cover of the printer is open."))
-            case "offline", "offline-report", "connecting-to-device", "timed-out", "shutdown":
-                add(tr("The printer cannot be reached: check that it is on, awake and on the same network as the Mac."))
             default:
-                continue
+                // Not one known here, but it stops the printer ("other-error"). Those of the print system itself are no use to the user.
+                if reason.hasSuffix("-error"), !reason.hasPrefix("cups-"), !reason.hasPrefix("com.apple.") { hasUnknownError = true }
             }
         }
+        if hasUnknownError, sentences.isEmpty { add(tr("The printer reports a problem: look at its screen.")) }
         return sentences.isEmpty ? nil : sentences.joined(separator: " ")
     }
 

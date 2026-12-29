@@ -332,10 +332,13 @@ final class FullScreenModel {
         let fullSession = fullSession
         let loadID = UUID()
         currentLoad = loadID
+        let cancelled = CancellationFlag()
+        cancelFlag = cancelled
 
         loadTask = Task { [weak self] in
             let quick = try? await Task.detached(priority: .userInitiated) {
-                try PreviewSession.shared.makePreview(sourceURL: url, printerICC: printerICC, display: display, options: options)
+                try PreviewSession.shared.makePreview(sourceURL: url, printerICC: printerICC, display: display, options: options,
+                                                      isCancelled: { cancelled.isSet })
             }.value
             guard let self, !Task.isCancelled else { return }
             if let quick { self.preview = quick }
@@ -343,8 +346,6 @@ final class FullScreenModel {
             try? await Task.sleep(for: .milliseconds(300))
             guard !Task.isCancelled else { return }
             let order = self.layerOrder()
-            let cancelled = CancellationFlag()
-            self.cancelFlag = cancelled
             do {
                 try await Task.detached(priority: .userInitiated) {
                     try fullSession.fullResolutionLayers(

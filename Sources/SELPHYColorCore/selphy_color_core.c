@@ -242,6 +242,31 @@ selphy_status selphy_printer_predict_lab(
     return status;
 }
 
+selphy_status selphy_printer_from_lab(
+    const uint8_t *printer_icc, size_t printer_icc_size,
+    const double *lab, uint16_t *rgb16_out, size_t count) {
+    if (lab == NULL || rgb16_out == NULL || count > 0xffffffffu) return SELPHY_ERR_ARGUMENT;
+    cmsContext ctx = cmsCreateContext(NULL, NULL);
+    if (ctx == NULL) return SELPHY_ERR_MEMORY;
+    cmsHPROFILE printer = NULL;
+    selphy_status status = open_printer(ctx, printer_icc, printer_icc_size, SELPHY_INTENT_RELATIVE_COLORIMETRIC, &printer);
+    if (status == SELPHY_OK) {
+        cmsHPROFILE source = cmsCreateLab2ProfileTHR(ctx, NULL);
+        cmsHTRANSFORM transform = source == NULL ? NULL : cmsCreateTransformTHR(
+            ctx, source, TYPE_Lab_DBL, printer, TYPE_RGB_16, INTENT_RELATIVE_COLORIMETRIC, cmsFLAGS_NOOPTIMIZE | cmsFLAGS_NOCACHE);
+        if (transform == NULL) {
+            status = source == NULL ? SELPHY_ERR_MEMORY : SELPHY_ERR_TRANSFORM;
+        } else {
+            cmsDoTransform(transform, lab, rgb16_out, (cmsUInt32Number)count);
+            cmsDeleteTransform(transform);
+        }
+        if (source != NULL) cmsCloseProfile(source);
+        cmsCloseProfile(printer);
+    }
+    cmsDeleteContext(ctx);
+    return status;
+}
+
 selphy_status selphy_source_to_lab(
     const uint8_t *source_icc, size_t source_icc_size,
     const uint16_t *rgb16, double *lab_out, size_t pixel_count) {

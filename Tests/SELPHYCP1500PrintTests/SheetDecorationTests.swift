@@ -221,4 +221,17 @@ final class SheetDecorationTests: XCTestCase {
         XCTAssertEqual(painter.longDate(date), "14 aprile 2024")
         XCTAssertEqual(painter.longDate(nil), "")
     }
+
+    /// The clocks went from 2 to 3 on 31 March 2024 in Rome: a camera left on winter time wrote 02:30.
+    func testATimeSkippedByTheClocksIsStillADate() throws {
+        let rome = try XCTUnwrap(TimeZone(identifier: "Europe/Rome"))
+        let date = try XCTUnwrap(PhotoMetadata.parse("2024:03:31 02:30:00", in: rome))
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = rome
+        XCTAssertEqual(calendar.dateComponents([.year, .month, .day, .hour, .minute], from: date),
+                       DateComponents(year: 2024, month: 3, day: 31, hour: 3, minute: 30))
+        for wrong in ["2024:02:31 10:00:00", "2024:13:01 10:00:00", "0000:00:00 00:00:00", "    :  :     :  :  "] {
+            XCTAssertNil(PhotoMetadata.parse(wrong, in: rome), wrong)
+        }
+    }
 }

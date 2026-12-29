@@ -82,15 +82,20 @@ extension ValidationAssistantView {
                         Button(tr("Choose…")) { chooseScannerProfile() }
                     }
                     if model.data.scannerProfileName != nil, let check = model.scannerProfileCheck { profileFindings(check) }
-                    note(tr("The profile chosen here is remembered for the next sessions (Settings > Files)."))
+                    ScannerNotes(profile: model.data.scannerProfileName ?? "")
+                    note(tr("The profile chosen here is remembered for the next sessions (Settings > Colour)."))
                 }
                 .padding(.vertical, 4)
             }
+            note(tr("The prints are made by dye sublimation, and the scanner profile on a target with other colorants: the colours read on the prints may not be exact. Comparing one sheet with another is more reliable than the figures of a single one."))
             colorCheckerPanel(.first)
         }
         .task(id: model.data.colorCheckerScanBookmark) {
-            colorCheckerScan = await model.loadColorCheckerScan(slot: .first)
-            colorCheckerThumbnail = colorCheckerScan?.thumbnail(maxDimension: 1400)
+            let (scan, thumbnail) = await loadedScan(.first)
+            // A scan chosen before this one may be read later: the corners would go on the wrong picture.
+            guard !Task.isCancelled else { return }
+            colorCheckerScan = scan
+            colorCheckerThumbnail = thumbnail
         }
         .task(id: model.data.scannerProfileBookmark) { await model.inspectScannerProfile() }
     }
@@ -257,6 +262,7 @@ extension ValidationAssistantView {
         VStack(alignment: .leading, spacing: 12) {
             paragraph(tr("Before scanning the prints, scan the ColorChecker again with the settings you will use for them. Compared with the scan of the scanner check, it shows whether a setting of the scanning software, or the scanner itself, has changed since."))
             restNotice
+            ScannerNotes(profile: model.data.scannerProfileName ?? "")
             if model.data.scannerCheck == nil {
                 note(tr("Do the scanner check first: this scan is compared with it."))
             }
@@ -264,9 +270,18 @@ extension ValidationAssistantView {
             if let comparison = model.data.recheckComparison { recheckResult(comparison) }
         }
         .task(id: model.data.againScanBookmark) {
-            againScan = await model.loadColorCheckerScan(slot: .again)
-            againThumbnail = againScan?.thumbnail(maxDimension: 1400)
+            let (scan, thumbnail) = await loadedScan(.again)
+            guard !Task.isCancelled else { return }
+            againScan = scan
+            againThumbnail = thumbnail
         }
+    }
+
+    /// The scan of a ColorChecker and its reduced copy for the screen, both made off the main thread.
+    private func loadedScan(_ slot: ColorCheckerSlot) async -> (ScanImage?, CGImage?) {
+        guard let scan = await model.loadColorCheckerScan(slot: slot) else { return (nil, nil) }
+        let thumbnail = await Task.detached(priority: .userInitiated) { scan.thumbnail(maxDimension: 1400) }.value
+        return (scan, thumbnail)
     }
 
     @ViewBuilder

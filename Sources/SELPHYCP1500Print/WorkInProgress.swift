@@ -96,6 +96,8 @@ final class WorkInProgress {
     /// Nothing is written before the work of the last session is back.
     private(set) var isRestored = false
     private var latest: WorkSnapshot?
+    /// The work as last known, for a main window opened again while the app is running.
+    private(set) var current = WorkSnapshot()
     private var bookmarks: [URL: Data] = [:]
     private var writing: Task<Void, Never>?
     private var quitting: NotificationObserver?
@@ -137,6 +139,9 @@ final class WorkInProgress {
         guard !isRestored else { return Restored() }
         defer { isRestored = true; saved = nil }
         guard let saved, !saved.photos.isEmpty else { return Restored() }
+        // The window may be closed meanwhile, which cancels this task: the wait goes on all the same (a
+        // cancelled sleep returns at once), and the list is there for the next window.
+        let pause: @Sendable () async -> Void = { await Task.detached { try? await Task.sleep(for: .milliseconds(20)) }.value }
         let found = FoundPhotos()
         let photos = saved.photos, received = receivedFolder, downloads = downloadFolder, immich = immichFolder
         // On a thread of its own: a disk that does not answer must not hold one of Swift's.
@@ -147,8 +152,10 @@ final class WorkInProgress {
             found.finish()
         }
         let end = ContinuousClock.now + limit
-        while !found.isFinished, ContinuousClock.now < end { try? await Task.sleep(for: .milliseconds(20)) }
-        return assemble(saved, found: found.places)
+        while !found.isFinished, ContinuousClock.now < end { await pause() }
+        let restored = assemble(saved, found: found.places)
+        current = restored.snapshot
+        return restored
     }
 
     /// Where a photo is now, if it can be read (a file in the Trash counts as deleted).
@@ -195,12 +202,13 @@ final class WorkInProgress {
     func note(_ snapshot: WorkSnapshot) {
         guard isRestored else { return }
         latest = snapshot
+        current = snapshot
         writing?.cancel()
         writing = Task {
             try? await Task.sleep(for: .milliseconds(600))
             guard !Task.isCancelled else { return }
             // The bookmarks of the photos just added are made off the main thread.
-            let missing = settings.reopenWork ? snapshot.photos.map(\.url).filter { bookmarks[$0] == nil && ownCopy($0) == nil } : []
+            let missing = settings.reopenWork ? withoutBookmark(snapshot) : []
             if !missing.isEmpty {
                 let made = await Task.detached(priority: .utility) { missing.map { ($0, Self.bookmark(of: $0)) } }.value
                 for (url, data) in made { bookmarks[url] = data }
@@ -216,9 +224,7 @@ final class WorkInProgress {
         writing?.cancel()
         guard isRestored, let snapshot = latest else { return }
         if settings.reopenWork {
-            for photo in snapshot.photos where bookmarks[photo.url] == nil && ownCopy(photo.url) == nil {
-                bookmarks[photo.url] = Self.bookmark(of: photo.url)
-            }
+            for url in withoutBookmark(snapshot) { bookmarks[url] = Self.bookmark(of: url) }
         }
         write(snapshot)
         latest = nil
@@ -237,10 +243,11 @@ final class WorkInProgress {
 
     private func savedForm(of snapshot: WorkSnapshot) -> SavedWork {
         var work = SavedWork()
+        var own = ownFolders
         var numbers: [URL: Int] = [:]
         for photo in snapshot.photos {
             var entry = SavedWork.Photo()
-            switch ownCopy(photo.url) {
+            switch own.copy(photo.url) {
             case .received(let name): entry.received = name
             case .downloaded(let name): entry.downloaded = name
             case .immich(let name): entry.downloadedImmich = name
@@ -265,17 +272,42 @@ final class WorkInProgress {
         return work
     }
 
+    private func withoutBookmark(_ snapshot: WorkSnapshot) -> [URL] {
+        var own = ownFolders
+        return snapshot.photos.map(\.url).filter { bookmarks[$0] == nil && own.copy($0) == nil }
+    }
+
     private enum OwnCopy { case received(String), downloaded(String), immich(String) }
 
-    /// A photo that is a copy in one of the app's own folders.
-    private func ownCopy(_ url: URL) -> OwnCopy? {
-        func folderPath(_ folder: URL) -> String { folder.standardizedFileURL.resolvingSymlinksInPath().path }
-        let parent = folderPath(url.deletingLastPathComponent())
-        if parent == folderPath(receivedFolder) { return .received(url.lastPathComponent) }
-        if parent == folderPath(downloadFolder) { return .downloaded(url.lastPathComponent) }
-        if let immichFolder, parent == folderPath(immichFolder) { return .immich(url.lastPathComponent) }
-        return nil
+    /// Tells the copies in the app's own folders from the user's files. Each folder is looked up on
+    /// disk once for the whole list, not once per photo.
+    private struct OwnFolders {
+        let received: String
+        let downloads: String
+        let immich: String?
+        private var known: [String: String] = [:]
+
+        init(received: URL, downloads: URL, immich: URL?) {
+            self.received = Self.path(received)
+            self.downloads = Self.path(downloads)
+            self.immich = immich.map(Self.path)
+        }
+
+        private static func path(_ folder: URL) -> String { folder.standardizedFileURL.resolvingSymlinksInPath().path }
+
+        /// A photo that is a copy in one of the app's own folders.
+        mutating func copy(_ url: URL) -> OwnCopy? {
+            let folder = url.deletingLastPathComponent()
+            let parent = known[folder.path] ?? Self.path(folder)
+            known[folder.path] = parent
+            if parent == received { return .received(url.lastPathComponent) }
+            if parent == downloads { return .downloaded(url.lastPathComponent) }
+            if let immich, parent == immich { return .immich(url.lastPathComponent) }
+            return nil
+        }
     }
+
+    private var ownFolders: OwnFolders { OwnFolders(received: receivedFolder, downloads: downloadFolder, immich: immichFolder) }
 
     /// Read-only access to the photo at the next launch.
     nonisolated private static func bookmark(of url: URL) -> Data? {
@@ -330,7 +362,10 @@ struct WorkKeeper: View {
     var body: some View {
         let snapshot = self.snapshot
         Color.clear
-            .onChange(of: Change(snapshot: snapshot, keeps: settings.reopenWork, isReady: isReady), initial: true) { work.note(snapshot) }
+            .onChange(of: Change(snapshot: snapshot, keeps: settings.reopenWork, isReady: isReady), initial: true) {
+                // The empty list of a window just opened must not replace the one being brought back.
+                if isReady { work.note(snapshot) }
+            }
             .accessibilityHidden(true)
     }
 }

@@ -143,14 +143,14 @@ struct SettingsView: View {
                             .foregroundStyle(.secondary)
                     }
 
-                    Section(tr("Scanner profile (print validation)")) {
+                    Section(tr("Scanner profile")) {
                         HStack(spacing: Design.s) {
                             VStack(alignment: .leading, spacing: Design.xxs) {
                                 Text(settings.scannerProfileName.isEmpty ? tr("None: the profile embedded in the scans is used") : settings.scannerProfileName)
                                     .lineLimit(1)
                                     .truncationMode(.middle)
                                     .foregroundStyle(settings.scannerProfileName.isEmpty ? .secondary : .primary)
-                                Text(tr("The print validation assistant uses it to measure the scanned prints. New sessions start with it; a session already started keeps its own."))
+                                Text(tr("Used to measure scanned prints, in the print validation assistant and in Check a Print with the Scanner. New validation sessions start with it; a session already started keeps its own."))
                                     .font(.caption)
                                     .foregroundStyle(.secondary)
                                     .fixedSize(horizontal: false, vertical: true)
@@ -160,6 +160,21 @@ struct SettingsView: View {
                                 Button(tr("Remove"), role: .destructive) { settings.clearScannerProfile() }
                             }
                             Button(tr("Choose…")) { chooseScannerProfile() }
+                        }
+                        VStack(alignment: .leading, spacing: Design.xs) {
+                            Text(tr("Scanner settings to remember"))
+                            TextEditor(text: Binding(get: { settings.scannerNotes(for: settings.scannerProfileName) },
+                                                     set: { settings.setScannerNotes($0, for: settings.scannerProfileName) }))
+                                .font(.callout)
+                                .scrollContentBackground(.hidden)
+                                .padding(Design.xs)
+                                .frame(height: 112)
+                                .background(Color.secondary.opacity(0.12), in: RoundedRectangle(cornerRadius: 6))
+                                .accessibilityLabel(tr("Scanner settings to remember"))
+                            Text(tr("Those the profile was made with, for example the scanning software, resolution, colour space and corrections off. They are shown wherever the app asks for a scan, and kept with each measurement. Every profile has its own."))
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
                         }
                         if let scannerProfileMessage {
                             Label(scannerProfileMessage, systemImage: "exclamationmark.triangle")

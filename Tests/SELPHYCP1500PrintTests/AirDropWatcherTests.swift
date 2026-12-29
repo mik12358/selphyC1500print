@@ -217,4 +217,37 @@ final class AirDropWatcherTests: XCTestCase {
         XCTAssertNil(settings.airDropFolderBookmark)
         XCTAssertNil(AppSettings(defaults: defaults).airDropFolderBookmark)
     }
+
+    /// Deleted and sent again: the photo has the same name, and is new.
+    func testAPhotoDeletedAndReceivedAgainIsHandedOverAgain() throws {
+        let downloads = try folder()
+        let photo = try write("air-IMG_1.heic", in: downloads)
+        var watch = watcher(downloads)
+        XCTAssertEqual(watch.scan(), [], "there before")
+        for _ in 0..<2 {
+            try FileManager.default.removeItem(at: photo)
+            XCTAssertEqual(watch.scan(), [])
+            XCTAssertEqual(watch.seenCount, 0)
+            try write("air-IMG_1.heic", in: downloads)
+            XCTAssertEqual(watch.scan(), [])
+            XCTAssertEqual(watch.scan().map(\.lastPathComponent), ["air-IMG_1.heic"])
+            XCTAssertEqual(watch.scan(), [], "once each time")
+        }
+    }
+
+    /// A folder not changed lately is not listed: its photos are still there, and not new when it changes.
+    func testPhotosInAFolderNoLongerListedAreNotNewLater() throws {
+        let downloads = try folder()
+        let group = downloads.appendingPathComponent("AirDrop items", isDirectory: true)
+        try FileManager.default.createDirectory(at: group, withIntermediateDirectories: true)
+        try write("air-1.jpg", in: group)
+        var watch = watcher(downloads)
+        XCTAssertEqual(watch.seenCount, 1)
+        try FileManager.default.setAttributes([.modificationDate: Date(timeIntervalSinceNow: -3600)], ofItemAtPath: group.path)
+        XCTAssertEqual(watch.scan(), [])
+        XCTAssertEqual(watch.seenCount, 1)
+        try FileManager.default.setAttributes([.modificationDate: Date()], ofItemAtPath: group.path)
+        XCTAssertEqual(watch.scan(), [])
+        XCTAssertEqual(watch.scan(), [])
+    }
 }

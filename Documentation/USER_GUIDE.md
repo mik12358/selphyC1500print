@@ -210,6 +210,8 @@ the paper* and the places on the sheets. The corrected copies are not kept: gene
 - A photo moved or renamed on the same disk is found again. One that was deleted, is in the Trash
   or is on a disk not connected is left out of the list, and the status line says how many.
 - To start with an empty list, press **Clear**, or hold **Shift** while opening the app.
+- If you close the main window while another one stays open, **Window > Main Window** (⌘0) opens it again
+  with its list.
 - To turn it off: *Settings > General > Reopen the photos of the last session*.
 
 ## 3. Full-screen view
@@ -275,6 +277,22 @@ printer, switch **Image Optimize** off (Setup > Print settings): it is on by def
 on when the printer switches off**, so consider setting Auto power off to Off. Measured on the
 owner's printer, it does act on the photos the app sends, and makes their colours slightly worse.
 
+### On the printer: Image Optimize and Print Finish
+
+Under *Paper on the SELPHY*, the inspector shows two settings of the printer's own menu:
+
+- **Image Optimize**: *Off* is right. *On* is shown in orange, because it changes the corrected colours.
+- **Print Finish**: Glossy, Semi-gloss or Satin. It is not verified yet whether the finish chosen there
+  also applies to prints from the Mac.
+
+The app only reads them; change them on the printer (Setup > Print settings). They are read again every
+ten seconds, and when you come back to the app. The first time, macOS asks whether the app may find
+devices on the local network: allow it. **Not available** means that the printer is off, asleep or
+connected by USB, or that the permission was refused; printing works all the same.
+
+When the setting can be read, the notice before printing speaks of Image Optimize only if it is on. If
+you turned that notice off, only the inspector tells you.
+
 ### Borderless or with a border
 
 Choose under **Printing > Paper on the SELPHY** in the inspector. The paper in the cassette is the
@@ -301,10 +319,10 @@ another way. **Save as PDF** sends nothing to the printer: the sheet is not coun
 several sheets the dialog comes back for each of them, one file at a time.
 
 Choose the paper in the inspector, not in the print dialog, which in macOS 27 does not show the paper
-chosen. If a sheet still goes to the SELPHY on the other Postcard than the one in the inspector, the app
+chosen. The app proposes the Postcard of the inspector at every print. If a sheet still goes to the SELPHY on another paper, the app
 says so until printing ends: its borders and sizes are not those of the preview. Set the same paper in both and print it again.
-A paper the SELPHY does not have, such as an A4 left from another printer, is never used on it: the app
-goes back to the Postcard of the inspector.
+A paper the SELPHY does not have, such as an A4 or a 4 × 6 in left from another printer, is never used on it: the app
+goes back to the Postcard of the inspector. Copies and black and white hold for one print: the next starts from one copy in colour.
 
 Sheets kept in the queue or the history by earlier versions were made for the printer to enlarge: the
 app now enlarges them, once, and they come out at the same place and size as before. For the full
@@ -331,6 +349,16 @@ With *Fill the paper*, drag the photo in the **Postcard layout** view to choose 
 on the sheet (the dimmed part is cut off); **Centre** puts the crop back in the middle. Only the
 crop moves: the photo keeps its size and proportions. The position is kept for each photo until
 it is removed from the list, and the print uses it.
+
+**White margin around the photo**, the third choice of *Image placement*, prints one photo per sheet
+as for an exhibition: whole, on white paper. Two values appear under it in the inspector: **Margin** (2 to
+30 mm, 10 at first) and **More below the photo** (0 to 20 mm, 0 at first), for a margin taller at the
+bottom, as mounts have it. The margin is measured from the edge of the paper, also on the Postcard with
+a border, where the white the printer leaves is part of it. The photo keeps its proportions, so the
+margin is the least white there is: with 10 mm a 2:3 photo comes out at 80 × 120 mm, with 10 mm at the
+sides and 14 above and below. The inspector says what comes out for the photo on screen. A landscape photo
+has its taller margin below it as you look at it, not at the short side of the sheet. The
+margin goes with *No frame* only, and the paper can still shift by about 1 mm in the printer.
 
 **Photos per sheet** (inspector): 1, 2 or 4. With two or four, the photos of the list go on the
 sheets in order (a last sheet with fewer photos leaves its other places white). The **Postcard
@@ -388,11 +416,16 @@ the preview shows them as they are expected to print; the frame pictures and the
 four photos show the frame's own colours.
 
 Before printing, the app looks at the printer's queue: a paused queue, no paper, an empty ink
-cassette or a printer that cannot be reached are reported, and you can still print anyway. After
+cassette or a printer that cannot be reached are reported, and you can still print anyway. If you ask for more
+copies in the dialog than the ink or paper left, it asks again. While it prints,
+a printer that does not answer yet is *Connecting to the printer…*: over Wi-Fi that lasts a few seconds and
+is nothing to worry about; only after half a minute does the app say that it cannot be reached. After
 sending, the status line follows each sheet until it has come out, or says why it stopped; it counts sheets
 of paper, so three copies chosen in the print dialog are three sheets. A new
 print does not stop the app from following the earlier one: the history still records how each of
-its sheets ended. If the state of the queue cannot be read, printing works as before, without
+its sheets ended, also when the app was closed before the end. macOS calls a job completed even when it was cancelled on the printer or the printer was switched off, so
+over the network the app also asks the SELPHY. When the printer does not confirm a sheet, the app says to check whether it came
+out: the sheet stays *Sent* in the history. If the state of the queue cannot be read, printing works as before, without
 these checks.
 
 ### Print queue, history, ink and paper
@@ -420,7 +453,7 @@ print and what you want to print later.
 - **Ink and paper left.** Tell the app when you load a **new ink cassette** (36 prints for
   KP-36IP and KP-108IN, 54 for RP-54 and RP-108, 18 for the Card-size label sets) and how many
   sheets you put in the **paper cassette** (up to 18). The app then counts one print and one sheet
-  for every sheet it sends (for each copy, when you ask for several in the print dialog), gives them back when the print system reports that a sheet did not
+  for every sheet it sends (for each copy, when you ask for several in the print dialog), gives them back when a sheet did not
   print, and warns before printing more sheets than are left. Sheets printed from other apps or
   from the printer itself are not counted: correct the count with the small arrows. Validation
   sheets printed by the assistant are counted too.
@@ -456,7 +489,8 @@ and the assistant says so.
 
 2. **Reference chart** — the edition of your physical ColorChecker: Classic made before November
    2014 (default), from November 2014, the 2005 and 1976 data, the BabelColor average, ColorChecker
-   SG before / from November 2014, or your own values (CSV or CGATS).
+   SG before / from November 2014, or your own values (CSV or CGATS; those of an SG named A1 to N10 can be
+   in any order).
 3. **Scanner check** — scan the ColorChecker, click its four corner patches. The error of the
    scanner chain sets how small a difference between prints can be trusted. The assistant also
    says what the patches tell about the settings (a cast in the greys, white and black too light
@@ -482,7 +516,8 @@ and the assistant says so.
    blind codes (P01, P02, …) in random order, plus the print order and a sealed key.
 5. **Print session** — **Print the sheets…** prints them from the assistant one at a time, P01
    first, each prepared exactly as the Print button of the main window prints a photo. Before each
-   sheet a prompt says how to set Image Optimize on the printer (and when it changes); before the
+   sheet a prompt says how to set Image Optimize on the printer (and when it changes) and, when the
+   printer can be read over Wi-Fi, whether it is already set like that; before the
    first one it also asks to set Auto power off to Off and to use one paper and ink pack; after
    each one it tells you to write its code, and nothing else, on its back. It goes on only once
    the sheet has come out; an interrupted session continues from the first sheet not printed.
@@ -540,6 +575,55 @@ route checked on the owner's scanner (Canon 8800F, VueScan 9.8): VueScan with Sc
 made with ArgyllCMS from such a scan (`colprof -as`) and chosen in the assistant (ColorChecker
 check 2.8 ΔE00). A profile applied inside VueScan works only if VueScan made it (Profile scanner).
 Let prints rest 24 hours before scanning.
+The prints are made by dye sublimation and the scanner profile on a target with other colorants, so the
+colours read on them may not be exact: comparing one sheet with another is more reliable than the figures of
+a single one.
+
+### Check a print with the scanner (Advanced menu)
+
+For one of your own photos instead of a test chart, and mainly to **see whether your prints change over
+time**, for example after a new ink cassette. It is optional and needs a flatbed scanner, with its profile
+if you have one (*Settings > Colour*), or with a scanning program that embeds a profile in the scan.
+
+1. Before printing (or adding to the queue), turn on **I will check it with the scanner** in the inspector,
+   under Printing. The app chooses up to 16 even squares on the sheet with **colours as different as
+   possible**, always with a grey and a skin tone when the photo has them (told by the colour alone: wood or
+   sand can pass for skin). They are 5 mm wide, down to 2.5 mm for a colour found only in small
+   surfaces. It keeps them with the sheet in the history. If the photo has few of them (much detail,
+   few plain surfaces) it says so, and you can print anyway or cancel. It turns itself off after that print.
+2. Let the print rest **at least 24 hours**, then scan it whole with the settings above. Those you noted
+   beside the scanner profile (*Settings > Colour*) are shown in the window. It may lie turned
+   or a little crooked.
+3. Open **Advanced > Check a Print with the Scanner**, choose the print and then the scan. The app finds
+   the sheet in the scan by the photo itself; if it cannot, it asks you to click the four corners of the sheet.
+4. For each area you see the colour expected and the colour printed side by side, with the difference
+   (ΔE00), then the mean and what it means. *Expected* is what the printer's profile predicts, not the
+   photo: where the two differ, because the SELPHY cannot reach the colour or the rendering intent moves it, the area says so. Very dark areas are shown
+   but left out of the mean, because a flatbed hardly tells them apart.
+
+**Save as PDF…** keeps the check: the sheet with its numbered areas, the result, the colours expected and
+printed side by side with their values, the settings of the print and of the scan, and what to keep in mind.
+
+**Print a ColorChecker…**, in the same window, prints the published colours of a ColorChecker on one
+Postcard, to check the printer by itself instead of a photo: its even patches are read more reliably. You
+can choose the edition: the Classic (before November 2014, the default; from November 2014; the 2005 data;
+the BabelColor average) or the SG with 140 smaller patches (before or from November 2014). The edition is written on the sheet and
+matters only if you put the print beside a real ColorChecker. Each colour is printed as near as the SELPHY
+gets to it, always in the same way whatever intent is chosen for the photos; those of the SG it cannot reach
+are marked. Once printed, the sheet is scanned, measured and compared over time like a photo.
+
+Scan the same print again, or print the same sheet again from the history (*Print again…*) and scan that: the
+new scan is **compared with the earlier ones** of that sheet, area by area. With the same scanner and
+settings most of the scanner's error cancels out, so this says more than the difference from the expected
+colours. The app reports a change from 1.5 ΔE00 on average, or 3 in one area.
+
+What to keep in mind: the scan is of a dye-sublimation print, so the colours read may not be exact; up to
+about 6 ΔE00 may come from the scanner or the profile as much as from the print. On a sheet with no bare paper the
+white cannot be measured and is taken from the printer's profile: a print with a white margin is measured
+better. The check never changes a photo or a print. A sheet of the history not marked before printing can be
+checked too, as long as it is still kept (*Check another sheet of the history*); without the original photo, the app
+cannot say where even a perfect print differs from it. The sheets to check are kept beyond the number set in *Settings > Files*,
+until you choose *Forget this check…*, which asks first: all its measurements are deleted.
 
 ## 7. Settings
 
@@ -547,7 +631,10 @@ Five tabs:
 
 - **Colour**: the printer profile (the included Farbenwerk one, or another you choose), rendering
   intent and black point compensation (BPC is always on for Perceptual and Saturation with a v4
-  profile, as the ICC specification requires), and the scanner profile of the validation assistant.
+  profile, as the ICC specification requires), and the scanner profile of the validation assistant
+  and of *Check a Print with the Scanner*. Under it, **Scanner settings to remember** is free text for
+  the settings the profile was made with: the app shows it wherever it asks for a scan, and
+  writes it in the PDF of a check. Each profile has its own text.
 - **Files**: the folder for the temporary copies (the system one by default; a chosen folder gets
   a subfolder "SELPHY CP1500 Print temporary", and only the app's own sessions older than 24 hours
   are ever removed from it), the folder of the print queue and history and how many printed sheets
@@ -607,8 +694,12 @@ off in Settings > General.
 | photos missing from the list when the app opens | they were moved to another disk, deleted, or are on a disk not connected: connect it and add them again |
 | borderless: a white border is thinner on one side, or the edge of the photo is cut a little | up to about 1 mm is the paper shifting in the printer; if it is more, check *Scale to fit paper size* in the dialog, and that the sheet was not made with version 1.4 or earlier |
 | "The print system did not take the sheet" | nothing was printed: check in System Settings > Printers & Scanners that the printer is there and not paused, then print again |
+| *On the printer* says "Not available" | wake the printer and check that it is on the same Wi-Fi network; allow the app in System Settings > Privacy & Security > Local Network. Over USB these settings cannot be read |
 | the print shows only a corner of the photo, much enlarged | update to version 2.0.4 or later: earlier ones could keep the paper of another printer, such as A4 |
-| "… is not set up with the SELPHY's papers" | nothing was printed: in System Settings > Printers & Scanners remove the printer and add it again, choosing AirPrint under *Use* |
+| "… is not set up with the SELPHY's papers" | nothing was printed: in System Settings > Printers & Scanners remove the printer and add it again, choosing AirPrint under *Use*; then quit the app and open it again |
+| "The printer did not confirm…" | the printer needed something, or stopped answering, before the end: look whether the sheet came out, and use *Print again…* in the history if it did not |
 | prints look washed out or too contrasty | check Image Optimize on the printer (it turns itself back on) |
 | scanner check far above 5 ΔE00 | read the findings under the result: profile applied twice / not at all, a profile that misses its own patches, wrong chart edition, an automatic scan correction on |
+| *Connecting to the printer…* for more than a few seconds | wake the printer; after half a minute the app says that it cannot be reached |
+| Check a Print with the Scanner: the sheet is not recognised | check that it is the right print, whole and in focus, at 150 dpi or more; then click its four corners as asked |
 | "ColorChecker again" differs from the scanner check | a setting of the scanning software changed: compare it with the help in the scanner check before scanning the prints |

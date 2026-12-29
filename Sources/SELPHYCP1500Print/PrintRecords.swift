@@ -65,6 +65,18 @@ struct PrintRecord: Codable, Identifiable, Equatable, Sendable {
     var withBorder: Bool? = nil
     /// How many copies of the sheet were asked for in the print dialog (nil: one).
     var copies: Int? = nil
+    /// One photo per sheet with a white margin: its width and what was added below the photo, in millimetres.
+    var margin: Double? = nil
+    var marginBelow: Double? = nil
+    /// The areas to measure on a scan of the print, and what was measured, when it is to be checked with
+    /// the scanner; its sheet is then always kept.
+    var scanCheck: ScanCheck? = nil
+    /// The number of its job in the print system: with it the sheet is followed again when the app was
+    /// closed while it printed.
+    var job: Int? = nil
+
+    /// Sent, and how it ended is not known yet. One that could not be followed to the end is `sent` too, with a `finished` date.
+    var isOnTheWay: Bool { state == .sent && finished == nil }
 
     /// Whether the sheet goes on `area` as it was made; if not, it is fitted into it.
     func isMade(for area: PrintRaster.PixelRect) -> Bool {
@@ -96,13 +108,18 @@ struct PrintRecord: Codable, Identifiable, Equatable, Sendable {
         let intentTitle = RenderingIntent(rawValue: intent)?.title ?? intent
         let sheet = SheetLayout(rawValue: layout)?.title ?? ""
         let bpc = appliedBlackPointCompensation ? tr("yes") : tr("no")
+        if scanCheck?.chart != nil { return trf("%@ · BPC %@", intentTitle, bpc) }
         var parts = [trf("%@ · BPC %@", intentTitle, bpc), sheet]
         if layout == 1, fit == PrintFit.fill.rawValue, frameStyles.isEmpty {
             parts.append(PrintFit.fill.title)
         }
+        let locale = Localizer.shared.language.locale
+        func mm(_ value: Double) -> String { value.formatted(.number.precision(.fractionLength(1)).locale(locale)) }
+        if layout == 1, let margin, frameStyles.isEmpty {
+            let below = marginBelow ?? 0
+            parts.append(below > 0 ? trf("white margin %@ mm, %@ mm more below", mm(margin), mm(below)) : trf("white margin %@ mm", mm(margin)))
+        }
         if layout > 1, let gapBetween, let gapEdge {
-            let locale = Localizer.shared.language.locale
-            func mm(_ value: Double) -> String { value.formatted(.number.precision(.fractionLength(1)).locale(locale)) }
             parts.append(trf("border %@ / %@ mm", mm(gapBetween), mm(gapEdge)))
         }
         parts.append(contentsOf: frameStyles.map(\.title))
@@ -122,6 +139,10 @@ struct Supplies: Codable, Equatable, Sendable {
     var inkCapacity: Int?
     /// Sheets left in the paper cassette.
     var paperLeft: Int?
+    /// Sheets sent beyond what was left (nil: none): they wait for a new cassette, or do not print. Without them, more would
+    /// be given back than was taken.
+    var inkOwed: Int?
+    var paperOwed: Int?
     /// Sheets counted since the last reset (for the user's own bookkeeping).
     var printedSinceReset = 0
     var resetDate: Date?
@@ -132,27 +153,57 @@ struct Supplies: Codable, Equatable, Sendable {
     /// The paper cassette takes up to 18 sheets.
     static let paperCassetteCapacity = 18
 
-    mutating func loadInk(prints: Int) {
+    /// `onTheWay`: the sheets already sent that have not come out yet, which will use the new cassette.
+    mutating func loadInk(prints: Int, onTheWay: Int = 0) {
         inkCapacity = max(1, prints)
         inkLeft = max(1, prints)
+        inkOwed = nil
+        Self.take(onTheWay, from: &inkLeft, owed: &inkOwed)
     }
 
-    mutating func loadPaper(sheets: Int) {
+    mutating func loadPaper(sheets: Int, onTheWay: Int = 0) {
         paperLeft = min(max(0, sheets), Self.paperCassetteCapacity)
+        paperOwed = nil
+        Self.take(onTheWay, from: &paperLeft, owed: &paperOwed)
+    }
+
+    /// The user's own count takes the place of the app's.
+    mutating func correctInk(to prints: Int?) {
+        inkLeft = prints
+        inkOwed = nil
+        if prints == nil { inkCapacity = nil }
+    }
+
+    mutating func correctPaper(to sheets: Int?) {
+        paperLeft = sheets
+        paperOwed = nil
     }
 
     mutating func consume(_ sheets: Int = 1) {
         guard sheets > 0 else { return }
-        inkLeft = inkLeft.map { max(0, $0 - sheets) }
-        paperLeft = paperLeft.map { max(0, $0 - sheets) }
+        Self.take(sheets, from: &inkLeft, owed: &inkOwed)
+        Self.take(sheets, from: &paperLeft, owed: &paperOwed)
         printedSinceReset += sheets
+    }
+
+    private static func take(_ sheets: Int, from left: inout Int?, owed: inout Int?) {
+        guard let before = left, sheets > 0 else { return }
+        left = max(0, before - sheets)
+        if sheets > before { owed = (owed ?? 0) + sheets - before }
+    }
+
+    private static func putBack(_ sheets: Int, to left: inout Int?, owed: inout Int?, atMost capacity: Int) {
+        guard let before = left else { return }
+        let settled = min(sheets, owed ?? 0)
+        if let debt = owed { owed = debt > settled ? debt - settled : nil }
+        left = max(before, min(capacity, before + sheets - settled))
     }
 
     /// A sheet counted when it was sent did not print.
     mutating func giveBack(_ sheets: Int = 1) {
         guard sheets > 0 else { return }
-        inkLeft = inkLeft.map { min(inkCapacity ?? Int.max, $0 + sheets) }
-        paperLeft = paperLeft.map { min(Self.paperCassetteCapacity, $0 + sheets) }
+        Self.putBack(sheets, to: &inkLeft, owed: &inkOwed, atMost: inkCapacity ?? Int.max)
+        Self.putBack(sheets, to: &paperLeft, owed: &paperOwed, atMost: Self.paperCassetteCapacity)
         printedSinceReset = max(0, printedSinceReset - sheets)
     }
 
@@ -251,6 +302,8 @@ final class PrintRecordStore {
         return parts.isEmpty ? nil : parts.joined(separator: " ")
     }
     private var notice: String?
+    /// The sheets being printed again now.
+    @ObservationIgnored private var held: Set<PrintRecord.ID> = []
     private var saveProblem: String?
     /// The list on disk could neither be read nor set aside: it is never written over.
     private var saveBlocked = false
@@ -473,7 +526,7 @@ final class PrintRecordStore {
     /// A sheet already stored, as a new record (a reprint, or the same sheet queued again).
     @discardableResult
     func duplicate(_ id: PrintRecord.ID, as state: PrintRecord.State, printer: String? = nil, paper: String? = nil,
-                   copies: Int = 1, at date: Date = Date()) throws -> PrintRecord {
+                   copies: Int = 1, job: Int? = nil, at date: Date = Date()) throws -> PrintRecord {
         guard let original = record(id) else { throw StoreError.missingSheet("") }
         guard original.hasSheet, let source = sheetURL(id), FileManager.default.fileExists(atPath: source.path) else {
             throw StoreError.missingSheet(original.title)
@@ -486,6 +539,9 @@ final class PrintRecordStore {
         copy.finished = nil
         copy.problem = nil
         copy.copies = copies > 1 ? copies : nil
+        copy.job = job
+        // The same areas on another print: measured on its own, and compared with this one.
+        copy.scanCheck?.measurements = []
         if let printer { copy.printer = printer }
         if let paper { copy.paper = paper }
         guard let target = sheetURL(copy.id) else { throw StoreError.noFolder }
@@ -504,13 +560,14 @@ final class PrintRecordStore {
     // MARK: State
 
     /// A queued sheet was handed to the print system.
-    func markSent(_ id: PrintRecord.ID, printer: String, paper: String, copies: Int = 1, at date: Date = Date()) {
+    func markSent(_ id: PrintRecord.ID, printer: String, paper: String, copies: Int = 1, job: Int? = nil, at date: Date = Date()) {
         guard let index = records.firstIndex(where: { $0.id == id }) else { return }
         let wasCounted = records[index].state != .queued && records[index].state != .failed
         records[index].state = .sent
         records[index].sent = date
         records[index].printer = printer
         records[index].paper = paper
+        records[index].job = job
         records[index].finished = nil
         records[index].problem = nil
         if !wasCounted {
@@ -528,6 +585,55 @@ final class PrintRecordStore {
         records[index].finished = date
         records[index].problem = printed ? nil : problem
         if !printed { supplies.giveBack(records[index].sheetsUsed) }
+        save()
+    }
+
+    /// How following a sheet ended.
+    func markEnded(_ id: PrintRecord.ID, _ result: PrintMonitor.Progress) {
+        switch result {
+        case .completed: markFinished(id, printed: true)
+        case .failed(let reason): markFinished(id, printed: false, problem: reason)
+        case .unconfirmed: settle(id, problem: tr("The printer did not confirm this print: check whether the sheet came out."))
+        case .connecting, .printing, .unknown: settle(id)
+        }
+    }
+
+    /// A sent sheet that is not followed any longer: it stays "sent", as nobody can say how it ended.
+    private func settle(_ id: PrintRecord.ID, problem: String? = nil) {
+        guard let index = records.firstIndex(where: { $0.id == id }), records[index].isOnTheWay else { return }
+        records[index].finished = Date()
+        records[index].problem = problem
+        save()
+    }
+
+    /// The job of a sheet sent through the print dialog's own way, known only once it is followed.
+    func setJob(_ job: Int, for id: PrintRecord.ID) {
+        guard let index = records.firstIndex(where: { $0.id == id }), records[index].isOnTheWay else { return }
+        records[index].job = job
+        save()
+    }
+
+    // MARK: The check with the scanner
+
+    /// Gives a sheet its areas to measure, or (nil) takes them away with their measurements.
+    func setScanCheck(_ check: ScanCheck?, for id: PrintRecord.ID) {
+        guard let index = records.firstIndex(where: { $0.id == id }) else { return }
+        records[index].scanCheck = check
+        prune()
+        save()
+    }
+
+    /// After a sheet with areas to measure was printed: in black and white there are no colours to compare, and on
+    /// another paper than its own (`refitted`) the white around it is gone.
+    func adaptScanCheck(of id: PrintRecord.ID, refitted: Bool, isGrayscale: Bool) {
+        guard let record = record(id), var check = record.scanCheck, refitted || isGrayscale else { return }
+        check.forgetWhite(outside: record.area)
+        setScanCheck(isGrayscale ? nil : check, for: id)
+    }
+
+    func addScanMeasurement(_ measurement: ScanCheck.Measurement, to id: PrintRecord.ID) {
+        guard let index = records.firstIndex(where: { $0.id == id }) else { return }
+        records[index].scanCheck?.measurements.append(measurement)
         save()
     }
 
@@ -557,6 +663,13 @@ final class PrintRecordStore {
     }
 
     // MARK: Supplies
+
+    /// The sheets sent that have not come out yet.
+    private var sheetsOnTheWay: Int { records.filter(\.isOnTheWay).reduce(0) { $0 + $1.sheetsUsed } }
+
+    func loadInk(prints: Int) { updateSupplies { $0.loadInk(prints: prints, onTheWay: sheetsOnTheWay) } }
+
+    func loadPaper(sheets: Int) { updateSupplies { $0.loadPaper(sheets: sheets, onTheWay: sheetsOnTheWay) } }
 
     func updateSupplies(_ change: (inout Supplies) -> Void) {
         change(&supplies)
@@ -605,15 +718,26 @@ final class PrintRecordStore {
 
     // MARK: Keeping
 
+    /// Keeps a sheet while it is printed again: other prints made meanwhile (the dialog can stay open for long)
+    /// would let go of it, and its new line could not be made.
+    func hold(_ id: PrintRecord.ID) { held.insert(id) }
+
+    func release(_ id: PrintRecord.ID) {
+        guard held.remove(id) != nil else { return }
+        prune()
+        save()
+    }
+
     /// Lets go of the oldest printed sheets' rasters beyond `keptSheets`, and of the oldest
-    /// records beyond `keptRecords`. Queued sheets are always kept.
+    /// records beyond `keptRecords`. Queued sheets are always kept, and so are those to check with the scanner,
+    /// with their rasters: a scan is looked for with them, weeks later too. One being printed again waits (`hold`).
     private func prune() {
         let done = history
-        for record in done.dropFirst(max(1, keptSheets)) where record.hasSheet {
+        for record in done.filter({ $0.scanCheck == nil }).dropFirst(max(1, keptSheets)) where record.hasSheet && !held.contains(record.id) {
             if let url = sheetURL(record.id) { try? FileManager.default.removeItem(at: url) }
             if let index = records.firstIndex(where: { $0.id == record.id }) { records[index].hasSheet = false }
         }
-        let dropped = Set(done.dropFirst(keptRecords).map(\.id))
+        let dropped = Set(done.filter { $0.scanCheck == nil }.dropFirst(keptRecords).map(\.id)).subtracting(held)
         if !dropped.isEmpty {
             for id in dropped { if let url = sheetURL(id) { try? FileManager.default.removeItem(at: url) } }
             records.removeAll { dropped.contains($0.id) }

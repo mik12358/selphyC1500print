@@ -6,7 +6,7 @@ import Foundation
 /// The SELPHY prints 300 dots per inch. A photo with fewer pixels than its place on the sheet is
 /// enlarged (Lanczos, PrintRaster) and prints softer; the app shows its resolution on the sheet
 /// and marks the photos below `lowPPI`. The place is the one the print makes: the layout, the
-/// white border of several photos per sheet, *Fit* or *Fill*, and the photo's frame.
+/// white border of several photos per sheet, *Fit* or *Fill*, the margin, and the photo's frame.
 enum PrintResolution {
     /// Below this many pixels per inch a photo is marked (an enlargement of more than 1.5 times).
     static let lowPPI = 200.0
@@ -26,9 +26,10 @@ enum PrintResolution {
             return painter.framedPhotoRect(photo: CGSize(width: w, height: h), cell: cell).width
         }
         // Without a frame: Fill applies to one photo per sheet only; several are always fitted.
-        let turn = PrintRaster.needsTurn(width: w, height: h, area: cell)
-        let size = PrintRaster.placedSize(width: turn ? h : w, height: turn ? w : h, area: cell, fit: layout == .one ? fit : .fit)
-        return turn ? size.height : size.width
+        // The margin is measured from the edge of the paper, so on the area itself.
+        let placed = layout == .one ? PrintRaster.placement(width: w, height: h, area: area, fit: fit, margin: spacing.margin)
+            : PrintRaster.placement(width: w, height: h, area: cell, fit: .fit)
+        return placed.turned ? placed.rect.height : placed.rect.width
     }
 
     /// The photo's pixels per inch on the sheet: 300 when it is printed dot for dot, more when it

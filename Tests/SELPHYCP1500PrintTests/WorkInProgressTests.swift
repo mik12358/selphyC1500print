@@ -208,4 +208,31 @@ final class WorkInProgressTests: XCTestCase {
         let restored = await place.open().restore()
         XCTAssertEqual(place.names(restored), ["b.jpg"], "written without quitting")
     }
+
+    func testTheListIsKnownForAWindowOpenedAgain() async throws {
+        let place = try makePlace()
+        let a = try place.photo("a.jpg"), b = try place.photo("b.jpg")
+        await leave(WorkSnapshot(photos: [WorkSnapshot.Photo(url: a, caption: "Estate")]), in: place)
+        let work = place.open()
+        XCTAssertEqual(work.current, WorkSnapshot())
+        let restored = await work.restore()
+        XCTAssertEqual(work.current, restored.snapshot)
+        let changed = WorkSnapshot(photos: [WorkSnapshot.Photo(url: b)], selected: b)
+        work.note(changed)
+        XCTAssertEqual(work.current, changed, "at once, before it is written")
+    }
+
+    /// The window closed while the photos are being looked for: they are not given up.
+    func testTheListComesBackAlsoWhenTheWindowIsClosedMeanwhile() async throws {
+        let place = try makePlace()
+        let photos = try (0..<30).map { WorkSnapshot.Photo(url: try place.photo("\($0).jpg")) }
+        await leave(WorkSnapshot(photos: photos), in: place)
+        let work = place.open()
+        let opening = Task { await work.restore() }
+        opening.cancel()
+        let restored = await opening.value
+        XCTAssertEqual(restored.snapshot.photos.count, 30)
+        XCTAssertEqual(work.current.photos.count, 30)
+        XCTAssertTrue(work.isRestored)
+    }
 }

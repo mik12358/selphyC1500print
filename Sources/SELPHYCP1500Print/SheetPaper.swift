@@ -21,6 +21,14 @@ enum SheetPaper: Equatable, Sendable {
         }
     }
 
+    /// The white the printer leaves at the sides (x) and above and below (y) of a printable area, in
+    /// dots: as measured for the sheet sent to the Postcard with a border, else what the paper declares.
+    static func border(around area: PrintRaster.PixelRect) -> (x: Int, y: Int) {
+        let sent = area.width == sentWithBorder.width && area.height == sentWithBorder.height
+        let place = sent ? withBorder.area : area
+        return (max(0, place.x), max(0, place.y))
+    }
+
     /// What macOS declares printable on the Postcard with a border.
     static let printableWithBorder = PrintRaster.PixelRect(x: 30, y: 44, width: 1121, height: 1660)
     /// Where the sheet goes in the page sent, for the printer to put it in the middle of the paper:

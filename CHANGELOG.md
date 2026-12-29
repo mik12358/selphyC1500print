@@ -3,6 +3,93 @@
 Versioning: `0.0.x` pre-releases while verification is incomplete; `1.0.0` only once the
 checklist in `Documentation/RELEASE.md` is fully ticked.
 
+## [Unreleased]
+
+### Added
+- **On the printer**, in the inspector under *Paper on the SELPHY*: whether **Image Optimize** is on in the
+  printer's own menu, with where to switch it off, and which **Print Finish** is set. Read over Wi-Fi, never
+  changed by the app; "Not available" when the printer does not answer or is on USB, and printing works as
+  before. macOS asks once for access to the local network. Not verified yet: whether the finish also applies to
+  prints from the Mac.
+- **White margin around the photo**, for one photo per sheet (*Image placement*): 2 to 30 mm from the edge of
+  the paper, equal all around or taller below the photo (up to 20 mm more). The photo stays whole, with its
+  proportions; the inspector says its size and the white on each side. Kept with the sheet in the history.
+- **Check a Print with the Scanner** (*Advanced* menu, optional): turn on *I will check it with the scanner* before
+  printing, and the app chooses even areas on the photo, with colours as different as possible; a day later it finds the sheet in your scan, compares
+  the colours printed with those expected and, above all, with earlier scans of the same sheet. The app and the
+  guide say that scans of dye-sublimation prints may not be exact in colour. Photos and prints are never changed.
+  Tested on simulated scans, not yet on a real one.
+- **Print a ColorChecker** from the same window, to check the printer by itself: Classic or SG, in the edition you
+  choose. Its patches are measured and compared over time like the areas of a photo.
+- **Save as PDF…** for a check: the sheet with its areas, the colours expected and printed, the differences and the
+  settings of the print and of the scan.
+- **Scanner settings to remember** (*Settings > Colour*): free text beside the scanner profile, shown wherever the
+  app asks for a scan and written in the PDF.
+
+### Changed
+- The notice before printing speaks of *Image Optimize* only when it is on, or when it cannot be read; the prompts
+  of the validation assistant say whether the printer is set as the sheet needs.
+- While a sheet prints, a printer that does not answer yet is *Connecting to the printer…* instead of "The printer
+  cannot be reached", in the main window, the print queue and the validation assistant. The warning comes
+  only after half a minute. Paper, ink and covers are still reported at once.
+- *Image placement* above the Postcard layout view is a menu, as in the inspector.
+- Lighter previews: the predictions only the gamut slice of the Statistics window shows are no longer made for
+  every photo, and going quickly through the list stops the previews of the photos left behind. The images
+  and the numbers are the same as before.
+
+### Fixed
+- The main window closed while another one stays open can be opened again (**Window > Main Window**, ⌘0), with its list.
+- Reference values for the ColorChecker: a CGATS file with a row shorter than the others made the app quit; files saved
+  by a spreadsheet are read; "nan" is refused; an SG listed along the rows (A1, B1…) is put in its order.
+- **AirDrop**: a photo deleted from the folder and received again joins the list again.
+- A thumbnail, or a scan of the ColorChecker, that takes longer to read no longer appears in the place of the one chosen after it.
+- *Check a Print with the Scanner*: a sheet printed while a scan waits for its corners no longer takes its place.
+- Emptying the list also forgets the places on the sheets, so a new list starts in its own order.
+- Saving many copies no longer blocks the window.
+- The date on a photo taken in the hour skipped by daylight saving time is read, and the typewriter date uses the
+  usual calendar and digits whatever the Mac is set to.
+- A print stopped because the **paper cassette is missing** now says so.
+- The scanner check of the validation assistant compared the patches of a **ColorChecker SG** with the reference
+  values in the wrong order, so the result was far too bad. The Classic was not affected. A result kept in a
+  session already begun is put right by itself.
+- **A sheet that did not come out was called "printed"**: macOS reports as completed also a job cancelled on the
+  printer, or lost when it was switched off half way. On a SELPHY reached over the network the app now asks the
+  printer too. A sheet cancelled or stopped there is *Not printed*; when the printer needed something or stopped answering and does not confirm the
+  sheet, the app says to check whether it came out. A printer switched off while it prints is reported.
+  Tried with a simulated printer, not yet on a real one.
+- **Papers of about the same size left from another printer**, such as 4 × 6 in or 10 × 15 cm, passed for a paper of the SELPHY.
+  The Postcard now takes their place.
+- A **Card or L paper** chosen once stayed for the next prints without a word. The app now proposes the Postcard at every print,
+  and warns when a sheet goes out on another paper.
+- **Copies and black and white** chosen in the print dialog came back in the next print. They now hold for one print.
+- The **ink and paper count** gave back more than it had taken when sheets sent beyond what was left did not
+  print, and forgot the sheets still to come out when a new cassette was loaded.
+- The warning about too little ink or paper takes in the copies chosen in the print dialog.
+- Sheets still printing when the app was closed stayed *Sent* for ever: they are followed again at the next launch.
+- *Stop* in the validation assistant while a sheet prints: that sheet is now followed to its end, and no longer printed
+  a second time.
+- A problem of the printer that the app does not know is now reported ("look at its screen").
+- Each sheet leaves the print queue as soon as it is sent, so an app closed half way does not print it twice.
+- *Print again* no longer loses the line in the history when other prints are made while its dialog is open.
+- The message about a printer without the SELPHY's papers now says to reopen the app after adding the printer again.
+- A print of several sheets from the main window goes in the history **sheet by sheet**, not all at the end: an app
+  closed half way knows what it has printed, and the ink and paper count stays right.
+- Two sheets with the same title still printing when the app was closed no longer swap how they ended.
+- A single question lost on the Wi-Fi at the end of a sheet no longer makes it *not confirmed* when the printer says it
+  is printed.
+- A sheet that printed well was said to be cancelled if one with the same title had been cancelled earlier and the
+  printer did not list the new one, and *not confirmed* after a short loss of the network. The app now looks at when
+  each job finished, asks again for a moment, and waits up to 45 seconds for a printer out of reach.
+- A **page range** or **several pages per sheet**, left in the print dialog or in a preset, no longer reaches the
+  sheets: a sheet is always one whole page, and the dialog no longer offers the range.
+- A printer removed from System Settings while the app is open is now named in the message.
+
+### Faster, with the same dots
+- The sheets of a print are made while the windows stay responsive, and the resampling uses all the processors. The
+  automatic tests compare the dots with those made as before. A long print no longer keeps every sheet in memory.
+
+The colour correction is unchanged.
+
 ## [2.0.4 for macOS 14-26] - 2026-12-28
 
 Experimental: SELPHY CP1500 Print for Macs that do not have macOS 27. If your Mac has macOS 27, use the normal 2.0.4.

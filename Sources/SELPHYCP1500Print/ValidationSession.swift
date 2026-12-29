@@ -288,11 +288,11 @@ struct ValidationSessionData: Codable, Equatable {
         colorCheckerScanName = try container.decodeIfPresent(String.self, forKey: .colorCheckerScanName)
         colorCheckerScanBookmark = try container.decodeIfPresent(Data.self, forKey: .colorCheckerScanBookmark)
         corners = try value(.corners, defaults.corners)
-        scannerCheck = try container.decodeIfPresent(ScannerCheckResult.self, forKey: .scannerCheck)
+        scannerCheck = try container.decodeIfPresent(ScannerCheckResult.self, forKey: .scannerCheck)?.inReferenceOrder
         againScanName = try container.decodeIfPresent(String.self, forKey: .againScanName)
         againScanBookmark = try container.decodeIfPresent(Data.self, forKey: .againScanBookmark)
         againCorners = try value(.againCorners, defaults.againCorners)
-        againCheck = try container.decodeIfPresent(ScannerCheckResult.self, forKey: .againCheck)
+        againCheck = try container.decodeIfPresent(ScannerCheckResult.self, forKey: .againCheck)?.inReferenceOrder
         scans = try value(.scans, defaults.scans)
         visual = try value(.visual, defaults.visual)
         printerProfileDigest = try container.decodeIfPresent(Data.self, forKey: .printerProfileDigest)
