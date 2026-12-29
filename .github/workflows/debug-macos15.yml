@@ -5,6 +5,10 @@ on:
     paths: ['.github/workflows/debug-macos15.yml']
 jobs:
   crash:
+    strategy:
+      fail-fast: false
+      matrix:
+        classes: ['PrintRecordsTests ScanCheckTests', 'PrintServiceTests BorderlessJobTests']
     runs-on: macos-15
     timeout-minutes: 20
     permissions: { contents: read, actions: read }
@@ -35,7 +39,7 @@ jobs:
           p="$(xcode-select -p)/Platforms/MacOSX.platform/Developer"
           export DYLD_FRAMEWORK_PATH="$p/Library/Frameworks:$p/Library/PrivateFrameworks" DYLD_LIBRARY_PATH="$p/usr/lib"
           x="$(xcrun --find xctest)"
-          for t in PrintRecordsTests ScanCheckTests PrintServiceTests BorderlessJobTests; do
+          for t in ${{ matrix.classes }}; do
             echo "=== $t"
             xcrun lldb --batch -o "settings set target.env-vars DYLD_FRAMEWORK_PATH=$DYLD_FRAMEWORK_PATH DYLD_LIBRARY_PATH=$DYLD_LIBRARY_PATH SELPHY_TEST_PRINTER_PROFILE=$SELPHY_TEST_PRINTER_PROFILE SELPHY_LARGE_IMAGES=reduced SELPHY_TEST_PRINT_QUEUE=1 SELPHY_TEST_PRINTED=$SELPHY_TEST_PRINTED SELPHY_TEST_REALISTIC=$SELPHY_TEST_REALISTIC" -o run -k "bt 45" -k "image lookup -v -a \$pc" -k "register read" -k quit -- "$x" -XCTest "SELPHYCP1500PrintTests.$t" "$RUNNER_TEMP/SELPHYCP1500PrintTests.xctest" 2>&1 | tail -75
           done
