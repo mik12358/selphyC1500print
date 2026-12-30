@@ -388,7 +388,8 @@ only the sheet of the photo on screen: with more photos in the print, choose **A
 - A sheet whose photos are all removed from the list, or all left out of the print, goes away with its number, and the other sheets stay
   as they are. If the photos were only left out, sheet and number come back with them.
 - A sheet with its own number always keeps its own photos, also when you remove or leave out some of those of another sheet. The
-  other sheets close up only as far as the next sheet with its own number, so one of them can keep an empty place.
+  other sheets close up only as far as the next sheet with its own number, so one of them can keep an empty
+  place: **Back to the list order** fills it.
 - **Same number on every sheet** goes back to the number in the inspector for all of them.
 - The white borders are one choice for all the sheets with two or four photos; *Image placement*, with its white margin,
   is one for all the sheets with one photo.
