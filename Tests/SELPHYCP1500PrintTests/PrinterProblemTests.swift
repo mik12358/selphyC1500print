@@ -65,6 +65,8 @@ final class PrinterProblemTests: XCTestCase {
         XCTAssertEqual(PrintQueue.explanation(of: ["input-tray-missing"], problem: .paperCassetteMissing), CPNP.Problem.paperCassetteMissing.explanation)
         XCTAssertEqual(PrintQueue.explanation(of: [], problem: .batteryFlat), CPNP.Problem.batteryFlat.explanation, "the print system is silent")
         XCTAssertEqual(PrintQueue.explanation(of: ["media-jam-error"], problem: .other), CPNP.Problem.paperJam.explanation)
+        XCTAssertEqual(PrintQueue.explanation(of: ["paused"], problem: .other),
+                       CPNP.Problem.other.explanation + " " + (PrintQueue.explanation(of: ["paused"]) ?? ""), "a paused queue does not hide the printer's problem")
         XCTAssertEqual(PrintQueue.explanation(of: ["media-jam-error"], problem: nil), CPNP.Problem.paperJam.explanation)
         XCTAssertNil(PrintQueue.explanation(of: [], problem: nil))
 
@@ -72,6 +74,18 @@ final class PrinterProblemTests: XCTestCase {
         XCTAssertEqual(watch.progress(for: ["connecting-to-device"], answers: true, problem: .outOfPaper, at: .now),
                        .printing(CPNP.Problem.outOfPaper.explanation))
         XCTAssertEqual(watch.progress(for: ["connecting-to-device"], answers: true, at: .now), .connecting)
+    }
+
+    func testAnEarlierPictureIsNotThisOne() {
+        var watch = PrintMonitor.ProblemWatch()
+        watch.note(.pictureUnreadable)
+        XCTAssertNil(watch.problem, "left from an earlier print")
+        watch.note(nil)
+        watch.note(.pictureUnreadable)
+        XCTAssertEqual(watch.problem, .pictureUnreadable)
+        var other = PrintMonitor.ProblemWatch()
+        other.note(.outOfPaper)
+        XCTAssertEqual(other.problem, .outOfPaper)
     }
 
     /// A printer not ready is asked once more before anything is said; one that is silent is not waited for twice.
@@ -134,6 +148,9 @@ final class PrinterProblemTests: XCTestCase {
         XCTAssertFalse(reload.isAsking, "asked once")
         reload.note(out, of: selphy)
         reload.note(there, of: selphy)
+        settings.asksSheetsLoaded = false
+        XCTAssertFalse(reload.isAsking, "turned off in Settings: the question goes too")
+        settings.asksSheetsLoaded = true
         reload.neverAskAgain()
         XCTAssertFalse(AppSettings(defaults: try XCTUnwrap(UserDefaults(suiteName: suite))).asksSheetsLoaded)
         reload.note(out, of: selphy)

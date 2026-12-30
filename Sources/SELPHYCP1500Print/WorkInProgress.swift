@@ -205,6 +205,15 @@ final class WorkInProgress {
         result.snapshot.selected = saved.selected.flatMap { urls[$0] }
         result.snapshot.arrangement = SheetArrangement(places: saved.places.map { $0.flatMap { urls[$0] } }, perSheet: saved.perSheet,
                                                        ownCounts: saved.ownCounts ?? [])
+        if saved.places.isEmpty, result.snapshot.arrangement.hasOwnCounts {
+            // The numbers belong to the sheets of the whole list: those of the photos not found go with them.
+            var list = saved.photos.indices.map { urls[$0] ?? URL(fileURLWithPath: "/not found/\($0)") }
+            for index in saved.photos.indices where urls[index] == nil {
+                let gone = URL(fileURLWithPath: "/not found/\(index)")
+                result.snapshot.arrangement = result.snapshot.arrangement.removing(gone, from: list, layout: .one)
+                list.removeAll { $0 == gone }
+            }
+        }
         return result
     }
 

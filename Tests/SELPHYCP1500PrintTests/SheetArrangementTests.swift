@@ -53,20 +53,20 @@ final class SheetArrangementTests: XCTestCase {
         var arrangement = SheetArrangement.listOrder([a, b, c, d], layout: .two)
         arrangement.swapPlaces(0, 2)                                                    // [c b] [a d]
         let shown = arrangement.leavingOut([b])                                         // [c a] [d -]
-        let kept = arrangement.removing(leftOut: b, from: [a, b, c, d], layout: .two)
+        let kept = arrangement.removing(b, from: [a, b, c, d], leavingOut: [b], layout: .two)
         XCTAssertEqual(kept.reconciled(with: [a, c, d], layout: .two), shown, "the sheets stay as they were shown")
         // Another one left out keeps its place, and an empty place of the user's stays.
-        let other = arrangement.removing(leftOut: b, from: [a, b, c, d], layout: .two).reconciled(with: [a, c, d], layout: .two)
+        let other = arrangement.removing(b, from: [a, b, c, d], leavingOut: [b], layout: .two).reconciled(with: [a, c, d], layout: .two)
         XCTAssertEqual(other.leavingOut([a]), arrangement.leavingOut([a, b]))
         var gap = SheetArrangement.listOrder([a, b, c], layout: .four)
         gap.swapPlaces(0, 3)                                                            // [- b c a]
-        XCTAssertEqual(gap.removing(leftOut: c, from: [a, b, c], layout: .four).sheets, [[nil, b, a, nil]])
+        XCTAssertEqual(gap.removing(c, from: [a, b, c], leavingOut: [c], layout: .four).sheets, [[nil, b, a, nil]])
         // A photo added since the places were chosen, and places chosen for another number per sheet.
-        let added = gap.removing(leftOut: b, from: [a, b, c, e], layout: .four).reconciled(with: [a, c, e], layout: .four)
+        let added = gap.removing(b, from: [a, b, c, e], leavingOut: [b], layout: .four).reconciled(with: [a, c, e], layout: .four)
         XCTAssertEqual(added, gap.reconciled(with: [a, b, c, e], layout: .four).leavingOut([b]))
-        XCTAssertEqual(arrangement.removing(leftOut: b, from: [a, b, c, d], layout: .one).sheets, shown.sheets)
+        XCTAssertEqual(arrangement.removing(b, from: [a, b, c, d], leavingOut: [b], layout: .one).sheets, shown.sheets)
         // The plain list order follows the list by itself.
-        XCTAssertEqual(SheetArrangement().removing(leftOut: a, from: [a, b], layout: .two), SheetArrangement())
+        XCTAssertEqual(SheetArrangement().removing(a, from: [a, b], leavingOut: [a], layout: .two), SheetArrangement())
     }
 
     func testTheChosenPlacesFollowTheList() {
@@ -164,10 +164,51 @@ final class SheetArrangementTests: XCTestCase {
         XCTAssertEqual(numbers.reconciled(with: [a, c, d, e, f], layout: .four).sheets, [[a], [c, d, e, f]], "a photo removed leaves no empty place")
         XCTAssertEqual(numbers.reconciled(with: all, layout: .four).countsOnly, numbers)
         // A sheet that is gone takes its number with it: one made later has the common one.
-        let fewer = numbers.forgettingSheets(beyond: [a, b], layout: .four)
+        let fewer = numbers.removing(f, from: [a, b, f], layout: .four).removing(c, from: [a, b, c], layout: .four)
         XCTAssertEqual(fewer.ownCounts, [1])
         XCTAssertEqual(fewer.places, [])
+        // The first sheet gone: the second does not take its number.
+        XCTAssertEqual(numbers.removing(a, from: all, layout: .four).reconciled(with: [b, c, d, e, f], layout: .four).sheets, [[b, c, d, e], [f, nil]])
+        XCTAssertEqual(numbers.removing(c, from: all, layout: .four).reconciled(with: [a, b, d, e, f], layout: .four).sheets, [[a], [b, d, e, f]])
         XCTAssertEqual(SheetArrangement(places: [], perSheet: 4, ownCounts: [3, 0, 1]).ownCounts, [nil, nil, 1], "only numbers there are")
+    }
+
+    func testANumberStaysWithItsPhotosWhenTheCommonOneChanges() {
+        var sheets = SheetArrangement.listOrder(all, layout: .two)
+        sheets.setCount(.one, ofSheet: 2)                                                // [a b] [c d] [e] [f -]
+        let kept = SheetArrangement().reconciled(with: all, layout: .two).changed(to: sheets, of: all, leavingOut: [])
+        XCTAssertEqual(kept.places, [], "in list order: only the numbers are kept")
+        XCTAssertEqual(kept.reconciled(with: all, layout: .one).sheets, [[a], [b], [c], [d], [e], [f]])
+        XCTAssertEqual(kept.reconciled(with: all, layout: .four).sheets, [[a, b, c, d], [e], [f, nil, nil, nil]])
+        XCTAssertEqual(kept.reconciled(with: all, layout: .two), sheets, "and back")
+    }
+
+    func testASheetLeftOutAltogetherGoesWithItsNumber() {
+        var whole = SheetArrangement.listOrder(all, layout: .four)
+        whole.setCount(.one, ofSheet: 0)                                                 // [a] [b c d e] [f - - -]
+        var shown = whole.leavingOut([a])
+        XCTAssertEqual(shown.sheets, [[b, c, d, e], [f, nil, nil, nil]], "the others print as before")
+        XCTAssertEqual(shown.layouts, [.four, .four])
+        XCTAssertFalse(whole.leavingOut([b, c, d, e, f, a]).hasOwnCounts)
+        // Another sheet changed meanwhile: the first comes back with its number.
+        shown.setCount(.two, ofSheet: 1)                                                 // [b c d e] [f -]
+        let kept = whole.changed(to: shown, of: all, leavingOut: [a])
+        XCTAssertEqual(kept.reconciled(with: all, layout: .four).sheets, [[a], [b, c, d, e], [f, nil]])
+        XCTAssertEqual(kept.places, [], "still the list in order")
+        // The last sheet, the one with a number, left out: nothing says that some sheet has its own.
+        var last = SheetArrangement.listOrder([a, b, c], layout: .two)
+        last.setCount(.one, ofSheet: 1)
+        XCTAssertFalse(last.leavingOut([c]).hasOwnCounts)
+    }
+
+    /// A photo moved away empties its sheet; what is left is the list in order, and follows it.
+    func testAnEmptiedSheetLeavesTheListInOrder() {
+        var sheets = SheetArrangement.listOrder([a, b, c], layout: .one)
+        sheets.setCount(.two, ofSheet: 1)                                                // [a] [b -] [c]
+        sheets.swapPlaces(2, 3)                                                          // [a] [b c] [-]
+        let kept = SheetArrangement.listOrder([a, b, c], layout: .one).changed(to: sheets, of: [a, b, c], leavingOut: [])
+        XCTAssertEqual(kept.places, [])
+        XCTAssertEqual(kept.reconciled(with: [a, c, d], layout: .one).sheets, [[a], [c, d]])
     }
 
     func testPhotosLeftOutWithSheetsOfDifferentNumbers() {
@@ -211,19 +252,23 @@ final class SheetArrangementTests: XCTestCase {
                 case 0: layout = SheetLayout.allCases.randomElement(using: &random)!
                 case 1:
                     guard let index = list.indices.randomElement(using: &random) else { continue }
+                    kept = kept.removing(list[index], from: list, leavingOut: leftOut, layout: layout)
+                    let wasLeftOut = leftOut.contains(list[index]), isCurrent = kept.perSheet == layout.rawValue
                     list.remove(at: index)
                     leftOut.formIntersection(list)
+                    if wasLeftOut, isCurrent { XCTAssertEqual(kept.reconciled(with: list, layout: layout).leavingOut(leftOut), shown) }
                 case 2: if let new = photos.first(where: { !list.contains($0) }) { list.append(new) }
                 case 3: if let photo = list.randomElement(using: &random) { leftOut.formSymmetricDifference([photo]) }
                 case 4, 5:
                     guard let sheet = shown.sheets.indices.randomElement(using: &random) else { continue }
                     shown.setCount(SheetLayout.allCases.randomElement(using: &random)!, ofSheet: sheet)
-                    kept = whole.merging(shown, leavingOut: leftOut)
-                    XCTAssertEqual(kept.reconciled(with: list, layout: layout).leavingOut(leftOut).photos, shown.photos)
+                    kept = whole.changed(to: shown, of: list, leavingOut: leftOut)
+                    XCTAssertEqual(kept.reconciled(with: list, layout: layout).leavingOut(leftOut), shown, "what was chosen is what is shown")
                 default:
                     guard let one = shown.places.indices.randomElement(using: &random), let other = shown.places.indices.randomElement(using: &random) else { continue }
                     shown.swapPlaces(one, other)
-                    kept = whole.merging(shown, leavingOut: leftOut)
+                    kept = whole.changed(to: shown, of: list, leavingOut: leftOut)
+                    XCTAssertEqual(kept.reconciled(with: list, layout: layout).leavingOut(leftOut), shown.withoutEmptySheets())
                 }
             }
         }

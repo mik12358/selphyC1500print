@@ -8,7 +8,8 @@ import SwiftUI
 @Observable
 final class PaperReload {
     /// The question is on screen, in the windows that show it.
-    private(set) var isAsking = false
+    var isAsking: Bool { isPending && settings.asksSheetsLoaded }
+    private var isPending = false
     /// The answer being given.
     var sheets = Supplies.paperCassetteCapacity
 
@@ -26,23 +27,23 @@ final class PaperReload {
         case .missing?:
             withoutCassette = printer
             // Taken out again: the question comes back with it.
-            isAsking = false
+            isPending = false
         case .card?, .large?, .postcard?:
             guard withoutCassette == printer else { return }
             withoutCassette = nil
             guard settings.asksSheetsLoaded else { return }
             sheets = Supplies.paperCassetteCapacity
-            isAsking = true
+            isPending = true
         case nil:
             break
         }
     }
 
-    func dismiss() { isAsking = false }
+    func dismiss() { isPending = false }
 
     func neverAskAgain() {
         settings.asksSheetsLoaded = false
-        isAsking = false
+        isPending = false
     }
 }
 

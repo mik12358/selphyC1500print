@@ -25,6 +25,8 @@ struct MainInspector: View {
     var photoSize: CGSize? = nil
     /// Whether the photo on screen prints with a frame: it is then always printed whole.
     var hasFrame = false
+    /// Whether the photo on screen has its sheet for itself: only there is it placed with the margin.
+    var isAlone = true
     /// The numbers of photos per sheet in the print (nil: the one chosen for all), whether some sheet has its own, and
     /// whether there is more than one photo to share out.
     var layouts: Set<SheetLayout>? = nil
@@ -164,7 +166,7 @@ struct MainInspector: View {
                               label: tr("White added to the margin below the photo"))
         }
         caption(tr("Measured from the edge of the paper. The photo stays whole, so where its shape differs from the paper's two sides are wider."))
-        if let photoSize, let margin = settings.sheetSpacing.margin {
+        if isAlone, let photoSize, let margin = settings.sheetSpacing.margin {
             let made = margin.result(photo: photoSize, on: settings.sheetPaper.area)
             caption(trf("This photo: %@ × %@ mm. White: %@ mm at the sides, %@ mm above, %@ mm below.",
                         millimetres(made.width), millimetres(made.height), millimetres(made.sides), millimetres(made.above), millimetres(made.below)))

@@ -93,6 +93,15 @@ final class WorkInProgressTests: XCTestCase {
         XCTAssertEqual(restored.snapshot.arrangement.sheets.map { $0.map { $0?.lastPathComponent } }, [["a.jpg", nil], ["b.jpg"], ["c.jpg"]])
         XCTAssertEqual(restored.snapshot.arrangement.ownCounts, [nil, 1, 1])
         XCTAssertEqual(restored.snapshot.photos.map(\.copiesPerSheet), [nil, .four, nil])
+        // In list order only the numbers are kept: that of a photo deleted since does not pass to the next one.
+        snapshot.arrangement = SheetArrangement(places: [], perSheet: 2, ownCounts: [1])
+        await leave(snapshot, in: place)
+        let same = await place.open().restore()
+        XCTAssertEqual(same.snapshot.arrangement.ownCounts, [1])
+        try FileManager.default.removeItem(at: a)
+        let fewer = await place.open().restore()
+        XCTAssertEqual(fewer.missing, 1)
+        XCTAssertFalse(fewer.snapshot.arrangement.hasOwnCounts)
         XCTAssertFalse(SheetArrangement(places: [a, b], perSheet: 2, ownCounts: [3]).hasOwnCounts)
     }
 

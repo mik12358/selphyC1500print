@@ -133,6 +133,18 @@ enum PrintMonitor {
         }
     }
 
+    /// What the printer says stops the sheet being followed. A picture it could not read, already said at the first
+    /// answer, was an earlier one: it counts only once the printer has said something else.
+    struct ProblemWatch: Equatable {
+        private(set) var problem: CPNP.Problem?
+        private var isEarlier = true
+
+        mutating func note(_ said: CPNP.Problem?) {
+            if said != .pictureUnreadable { isEarlier = false }
+            problem = isEarlier ? nil : said
+        }
+    }
+
     /// Asks the printer again and again whether it is there, and what stops it, while a sheet prints.
     @MainActor
     private final class Presence {
@@ -140,8 +152,8 @@ enum PrintMonitor {
         /// The print system reports something the user must do.
         var isNeedy = false
         /// What stops the printer, by its own last word; nil also when it no longer answers.
-        var problem: CPNP.Problem? { evidence.isAnswering ? lastProblem : nil }
-        private var lastProblem: CPNP.Problem?
+        var problem: CPNP.Problem? { evidence.isAnswering ? said.problem : nil }
+        private var said = ProblemWatch()
         private var task: Task<Void, Never>?
 
         /// While something is wrong the user is at the printer: it is asked more often, so that the message goes as soon as it is
@@ -156,7 +168,7 @@ enum PrintMonitor {
                         guard !Task.isCancelled, let self else { return }
                         if state != nil || isRegular { self.evidence.note(answered: state != nil) }
                         if let state {
-                            self.lastProblem = state.problem
+                            self.said.note(state.problem)
                             PrintMonitor.heard?(state, printer)
                         }
                         if isRegular { regular = .now + interval }

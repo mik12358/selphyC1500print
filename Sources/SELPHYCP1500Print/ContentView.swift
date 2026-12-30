@@ -235,6 +235,7 @@ struct ContentView: View {
                     MainInspector(analysis: analysis, openSettings: showSettings,
                                   resolution: currentPhoto.flatMap { resolution(of: $0, layouts: photoLayouts) }, photoSize: currentPhoto.flatMap { photoSizes[$0] },
                                   hasFrame: PhotoFrames.shared.style(for: currentPhoto, default: settings.sheetStyle) != .plain,
+                                  isAlone: (currentPhoto.flatMap { photoLayouts[$0] } ?? settings.photosPerSheet) == .one,
                                   layouts: Set(arrangement.layouts).union(arrangement.hasOwnCounts ? [] : [settings.photosPerSheet]),
                                   hasOwnCounts: arrangement.hasOwnCounts, hasSeveralPhotos: printedPhotos.count > 1)
                         .frame(width: Design.inspectorWidth.ideal)
@@ -299,6 +300,8 @@ struct ContentView: View {
         .onChange(of: IncomingPhotos.shared.deliveries) { takeIncomingPhotos() }
         .onChange(of: currentPhoto) { publishSelection() }
         .onChange(of: selection.selected) { followSelection() }
+        // Also while a photo server is shown: the question waits for the photos to print to be back.
+        .modifier(PaperReloadWatch(reader: printerSettings))
     }
 
     /// What the menus can do in this window now (nil = not available).
@@ -456,7 +459,6 @@ struct ContentView: View {
         // Explicit, appearance-aware background: without it the pane showed white under light-coloured
         // text in dark mode when the view was not drawn inside a window (and never depends on the host).
         .background(settings.theme.palette.windowBackground)
-        .modifier(PaperReloadWatch(reader: printerSettings))
     }
 
     /// The corrected copies on hand: how they were made, where they are, whether they still match.
@@ -601,11 +603,7 @@ struct ContentView: View {
 
     /// The sheets changed in the Postcard layout view.
     private func rearrange(_ shown: SheetArrangement) {
-        // Back to the list order: the photos left out too, and from here on the sheets follow the list as before
-        // any photo was moved (a photo removed leaves no empty place); each keeps its number of photos.
-        sheetArrangement = shown.isListOrder(of: printedPhotos)
-            ? shown.countsOnly
-            : wholeArrangement.merging(shown, leavingOut: leftOut)
+        sheetArrangement = wholeArrangement.changed(to: shown, of: selectedPhotos, leavingOut: leftOut)
     }
 
     /// A sheet of the copies on hand: its places and how many photos it is made for.
@@ -1084,7 +1082,7 @@ struct ContentView: View {
             if let uid = photo.immich { servers?.immich.adopt(photo.url, uid: uid) }
         }
         if !photos.isEmpty {
-            if sheetArrangement == SheetArrangement() { sheetArrangement = restored.snapshot.arrangement }
+            if sheetArrangement.places.isEmpty, !sheetArrangement.hasOwnCounts { sheetArrangement = restored.snapshot.arrangement }
             selectedPhotos = photos.map(\.url) + selectedPhotos
             if previewPhoto == nil { previewPhoto = restored.snapshot.selected ?? selectedPhotos.first }
             resetGeneratedCopies()
@@ -1154,13 +1152,10 @@ struct ContentView: View {
     private func removePhoto(_ url: URL) {
         // The next photo takes its place on screen (the one before, for the last).
         if currentPhoto == url { previewPhoto = Self.neighbour(of: url, in: selectedPhotos) }
-        if leftOut.contains(url) {
-            sheetArrangement = sheetArrangement.removing(leftOut: url, from: selectedPhotos, layout: settings.photosPerSheet)
-        }
+        sheetArrangement = sheetArrangement.removing(url, from: selectedPhotos, leavingOut: leftOut, layout: settings.photosPerSheet)
         selectedPhotos.removeAll { $0 == url }
-        // The numbers of the sheets that are gone go too; the last photo removed leaves a new list, as Clear does.
-        sheetArrangement = selectedPhotos.isEmpty ? SheetArrangement()
-            : sheetArrangement.forgettingSheets(beyond: selectedPhotos, layout: settings.photosPerSheet)
+        // The last photo removed leaves a new list, as Clear does.
+        if selectedPhotos.isEmpty { sheetArrangement = SheetArrangement() }
         cropPositions[url] = nil
         copiesPerSheet[url] = nil
         access.release(url)

@@ -10,7 +10,8 @@ checklist in `Documentation/RELEASE.md` is fully ticked.
   4), for example one photo on the first sheet and four on the second. The number in the inspector is for all the sheets
   that have none of their own, and for new ones. When a sheet takes fewer photos, those left out move on to the next sheet; when it takes more, the
   free places stay empty until they are filled (by dragging, or with *Back to the list order*, which keeps each sheet's
-  number). *Same number on every sheet* goes back to one number for all. With *Repeat each photo* the number is that of the
+  number). *Same number on every sheet* goes back to one number for all. A number stays with its sheet's photos when the
+  inspector's changes, or when all the photos of another sheet are removed or left out. With *Repeat each photo* the number is that of the
   copies of each photo. *Repeat each photo*, the white borders and the white margin around the photo stay one choice for all the sheets of their kind.
 - In the *Postcard layout* view, *This sheet* or *All the sheets*, also with one photo per sheet.
 - **Exact messages from the printer** (over Wi-Fi): the SELPHY itself is asked what it needs. Before printing the app says that the
@@ -20,6 +21,9 @@ checklist in `Documentation/RELEASE.md` is fully ticked.
 - **How many sheets are loaded**: when the paper cassette is taken out and put back, the app asks how many sheets are in it now, for
   its count in *Print Queue and History*. Over Wi-Fi, while the app is open; printing does not wait for the answer. It can be turned off
   (*Don't ask again*, or Settings > General).
+
+### Fixed
+- With a photo left out of the print, an empty place chosen for another could leave a whole empty sheet among those shown (never printed).
 
 ### Changed
 - Before printing, what the Mac remembers of paper, ink and covers from the last print no longer counts when the SELPHY itself answers.

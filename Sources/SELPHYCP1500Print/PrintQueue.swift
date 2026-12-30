@@ -165,7 +165,7 @@ enum PrintQueue {
     static func explanation(of reasons: [String], problem: CPNP.Problem?) -> String? {
         guard let problem else { return explanation(of: reasons) }
         // A code not known here says less than the print system may.
-        if problem == .other, let known = explanation(of: reasons) { return known }
+        if problem == .other, explanation(of: reasons.filter { !isUnreachable($0) && $0 != "paused" }) != nil { return explanation(of: reasons) }
         let rest = explanation(of: reasons.filter { isUnreachable($0) || $0 == "paused" })
         return [problem.explanation, rest].compactMap { $0 }.joined(separator: " ")
     }
