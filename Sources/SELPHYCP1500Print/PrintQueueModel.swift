@@ -54,9 +54,11 @@ enum PrintAlerts {
         return alert.runModal() == .alertFirstButtonReturn
     }
 
-    /// What the printer reports and what the supplies count says about printing `sheets` sheets.
-    static func problems(printer: String, sheets: Int, supplies: Supplies?) async -> String? {
-        let reported = await PrintMonitor.problemBeforePrinting(printer)
+    /// What the printer reports and what the supplies count says about printing `sheets` sheets. `paper`: the one used last;
+    /// after a Card or L, chosen in the print dialog, their cassettes raise no alarm.
+    static func problems(printer: String, paper: String, sheets: Int, supplies: Supplies?, reader: PrinterSettingsReader?) async -> String? {
+        let reported = await PrintMonitor.problemBeforePrinting(printer, onPostcard: PrinterSetup.isForPostcard(paper),
+                                                                isSilent: reader?.isKnownSilent ?? false)
         let parts = [reported, supplies?.shortage(for: sheets)].compactMap { $0 }
         return parts.isEmpty ? nil : parts.joined(separator: " ")
     }
@@ -288,11 +290,14 @@ final class PrintQueueModel {
             report(tr("Printing cancelled."), .info)
             return false
         }
-        if let problem = await PrintAlerts.problems(printer: printer, sheets: sheets, supplies: store.supplies),
+        report(tr("Checking the printer…"), .progress)
+        if let problem = await PrintAlerts.problems(printer: printer, paper: settings.printChoice.paper, sheets: sheets,
+                                                    supplies: store.supplies, reader: printerSettings),
            !PrintAlerts.confirmPrinting(despite: problem) {
             report(tr("Printing cancelled."), .info)
             return false
         }
+        clearStatus()
         return true
     }
 

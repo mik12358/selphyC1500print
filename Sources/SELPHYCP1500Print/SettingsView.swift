@@ -329,6 +329,8 @@ struct SettingsView: View {
                             get: { !settings.hidePrintNotice },
                             set: { settings.hidePrintNotice = !$0 }
                         ))
+                        Toggle(tr("Ask how many sheets are loaded when the paper cassette is put back"), isOn: Bindable(settings).asksSheetsLoaded)
+                            .help(tr("Over Wi-Fi only, while the app is open: for the count of sheets left in Print Queue and History."))
                     }
 
                     Section(tr("Updates")) {

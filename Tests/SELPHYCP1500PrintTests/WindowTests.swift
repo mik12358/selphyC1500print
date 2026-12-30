@@ -235,9 +235,21 @@ final class WindowTests: XCTestCase {
                      size: CGSize(width: 240, height: 420), name: "06d-sidebar-alone-grey", dark: true, wait: 2, to: out)
         // Several photos per sheet: every sheet, the photos moved from the list order (one place left empty).
         let arranged = SheetArrangement(places: [files[2], nil, files[0], files[1], files[3], nil], perSheet: 2)
-        try snapshot(SheetsLayoutView(arrangement: arranged, layout: .two, listPhotos: files, current: files[1], onChange: { _ in })
+        try snapshot(SheetsLayoutView(arrangement: arranged, listPhotos: files, current: files[1], onChange: { _ in })
                         .environment(settings).background(ThemePalette.middleGrey),
                      size: CGSize(width: 760, height: 560), name: "06f-sheets-arranged", dark: true, wait: 2, to: out)
+        // Sheets with their own number of photos (2.2): two, one and four.
+        let mixed = SheetArrangement(places: [files[2], files[0], files[1], files[3], nil, nil, nil], perSheet: 2, ownCounts: [nil, 1, 4])
+        for language in [AppLanguage.english, .german] {
+            settings.language = language
+            try snapshot(SheetsLayoutView(arrangement: mixed, listPhotos: files, current: files[1], onChange: { _ in })
+                            .environment(settings).background(ThemePalette.middleGrey),
+                         size: CGSize(width: 860, height: 560), name: "06i-sheets-mixed-\(language.rawValue)", dark: true, wait: 2, to: out)
+        }
+        settings.language = .english
+        try snapshot(MainInspector(analysis: PreviewAnalysis(), openSettings: {}, layouts: [.one, .two, .four], hasOwnCounts: true, hasSeveralPhotos: true)
+                        .themed(.neutralGrey).environment(settings),
+                     size: CGSize(width: 280, height: 760), name: "06j-inspector-mixed", dark: true, wait: 1, to: out)
         // Several photos per sheet: the layout view with the photo on screen in the first place.
         let layoutImage = try XCTUnwrap(CGImageSourceCreateImageAtIndex(try XCTUnwrap(CGImageSourceCreateWithURL(files[0] as CFURL, nil)), 0, nil))
         for layout in [SheetLayout.two, .four] {
@@ -343,6 +355,15 @@ final class WindowTests: XCTestCase {
             if state == .failed { records.markFinished(entry.id, printed: false, problem: "No paper: put paper in the cassette.") }
         }
         let queueModel = PrintQueueModel(store: records)
+        // The paper cassette taken out and put back: the question about the sheets, in the queue's window.
+        let reload = PaperReload(settings: settings)
+        reload.note(CPNP.Status(paper: .missing), of: "Canon SELPHY CP1500")
+        reload.note(CPNP.Status(paper: .postcard), of: "Canon SELPHY CP1500")
+        XCTAssertTrue(reload.isAsking)
+        try snapshot(PrintQueueView(model: queueModel).environment(settings).environment(reload), size: CGSize(width: 760, height: 720),
+                     name: "11e-print-queue-paper-back", dark: true, wait: 2, to: out)
+        try snapshot(ContentView(initialPhotos: files, copiesReady: true).environment(settings).environment(PhotoSelection()).environment(records).environment(reload),
+                     size: CGSize(width: 1240, height: 780), name: "11f-main-paper-back", dark: true, wait: 4, to: out)
         try snapshot(PrintQueueView(model: queueModel).environment(settings), size: CGSize(width: 760, height: 720),
                      name: "11b-print-queue-grey", dark: true, wait: 2, to: out)
         settings.theme = .light
@@ -462,9 +483,13 @@ final class WindowTests: XCTestCase {
                          name: "readme-2-fullscreen-compare", dark: true, wait: 10, to: out)
             readmeFull.stop()
             let readmeSheets = SheetArrangement(places: [examples[1], examples[2], examples[0], nil], perSheet: 2)
-            try snapshot(SheetsLayoutView(arrangement: readmeSheets, layout: .two, listPhotos: examples, current: examples[0], onChange: { _ in })
+            try snapshot(SheetsLayoutView(arrangement: readmeSheets, listPhotos: examples, current: examples[0], onChange: { _ in })
                             .environment(settings).background(ThemePalette.middleGrey),
                          size: CGSize(width: 760, height: 560), name: "readme-3-sheets", dark: true, wait: 4, to: out)
+            let readmeMixed = SheetArrangement(places: [examples[0], examples[1], examples[2]], perSheet: 1, ownCounts: [nil, 2])
+            try snapshot(SheetsLayoutView(arrangement: readmeMixed, listPhotos: examples, current: examples[0], onChange: { _ in })
+                            .environment(settings).background(ThemePalette.middleGrey),
+                         size: CGSize(width: 760, height: 560), name: "readme-7-sheets-own-number", dark: true, wait: 4, to: out)
             let readmeStatistics = PhotoSelection()
             readmeStatistics.photos = examples
             readmeStatistics.selected = examples[0]

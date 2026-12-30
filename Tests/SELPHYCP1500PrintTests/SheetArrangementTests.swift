@@ -100,4 +100,132 @@ final class SheetArrangementTests: XCTestCase {
         XCTAssertEqual(SheetArrangement.repeating([a], layout: .two).mapped([a: copyA]), [[copyA, copyA]],
                        "every place prints the photo's corrected copy")
     }
+
+    // MARK: A number of photos for each sheet
+
+    private var all: [URL] { [a, b, c, d, e, f] }
+
+    func testASheetTakesItsOwnNumberAndTheOthersMoveOn() {
+        var sheets = SheetArrangement.listOrder([a, b, c, d, e], layout: .four)          // [a b c d] [e - - -]
+        sheets.setCount(.one, ofSheet: 0)
+        XCTAssertEqual(sheets.sheets, [[a], [b, c, d, e]], "those left out go on the next sheet, before the photos there")
+        XCTAssertEqual(sheets.layouts, [.one, .four])
+        XCTAssertEqual(sheets.layoutByPhoto, [a: .one, b: .four, c: .four, d: .four, e: .four])
+        XCTAssertTrue(sheets.isListOrder(of: [a, b, c, d, e]))
+        // Through full sheets, up to a new one.
+        var full = SheetArrangement.listOrder(all, layout: .two)                         // [a b] [c d] [e f]
+        full.setCount(.one, ofSheet: 0)
+        XCTAssertEqual(full.sheets, [[a], [b, c], [d, e], [f, nil]])
+        // The common number again: nothing of its own is left, and the photos do not come back by themselves.
+        full.setCount(.two, ofSheet: 0)
+        XCTAssertFalse(full.hasOwnCounts)
+        XCTAssertEqual(full.sheets, [[a, nil], [b, c], [d, e], [f, nil]])
+        full.setCount(.four, ofSheet: 9)
+        XCTAssertEqual(full.layouts, [.two, .two, .two, .two], "a sheet that does not exist changes nothing")
+    }
+
+    func testThePlacesAddedStayEmptyUntilTheyAreFilled() {
+        var sheets = SheetArrangement.listOrder([a, b, c, d], layout: .one)
+        sheets.setCount(.four, ofSheet: 1)
+        XCTAssertEqual(sheets.sheets, [[a], [b, nil, nil, nil], [c], [d]])
+        XCTAssertFalse(sheets.isListOrder(of: [a, b, c, d]))
+        XCTAssertEqual(sheets.inListOrder([a, b, c, d]).sheets, [[a], [b, c, d, nil]], "Back to the list order fills them")
+        // A photo moved there leaves its sheet empty: the sheet goes.
+        sheets.swapPlaces(2, 5)
+        XCTAssertEqual(sheets.sheets, [[a], [b, c, nil, nil], [nil], [d]])
+        let kept = sheets.reconciled(with: [a, b, c, d], layout: .one)
+        XCTAssertEqual(kept.sheets, [[a], [b, c, nil, nil], [d]])
+        XCTAssertEqual(kept.layouts, [.one, .four, .one])
+        // A photo added fills the first empty place; then come new sheets, of the common number.
+        XCTAssertEqual(kept.reconciled(with: all, layout: .one).sheets, [[a], [b, c, e, f], [d]])
+        // An empty place in the middle does not push a photo out when they all fit.
+        var gap = SheetArrangement(places: [a, nil, b, nil], perSheet: 4)
+        gap.setCount(.two, ofSheet: 0)
+        XCTAssertEqual(gap.sheets, [[a, b]])
+        var tail = SheetArrangement(places: [nil, a, nil, nil], perSheet: 4)
+        tail.setCount(.two, ofSheet: 0)
+        XCTAssertEqual(tail.sheets, [[nil, a]], "it stays where it was put")
+    }
+
+    func testAnotherCommonNumberLeavesTheSheetsWithTheirOwn() {
+        var sheets = SheetArrangement.listOrder(all, layout: .one)
+        sheets.setCount(.four, ofSheet: 1)                                               // [a] [b - - -] [c] [d] [e] [f]
+        let two = sheets.reconciled(with: all, layout: .two)
+        XCTAssertEqual(two.sheets, [[a, nil], [b, nil, nil, nil], [c, d], [e, f]])
+        XCTAssertEqual(two.layouts, [.two, .four, .two, .two])
+        XCTAssertEqual(two.alike().sheets, [[a, b], [c, d], [e, f]])
+        XCTAssertFalse(two.alike().hasOwnCounts)
+    }
+
+    func testTheNumbersAloneFollowTheList() {
+        let numbers = SheetArrangement(places: [], perSheet: 4, ownCounts: [1, nil, 2, nil])
+        XCTAssertEqual(numbers.ownCounts, [1, nil, 2])
+        XCTAssertEqual(numbers.reconciled(with: all, layout: .four).sheets, [[a], [b, c, d, e], [f, nil]])
+        XCTAssertEqual(numbers.reconciled(with: [a, c, d, e, f], layout: .four).sheets, [[a], [c, d, e, f]], "a photo removed leaves no empty place")
+        XCTAssertEqual(numbers.reconciled(with: all, layout: .four).countsOnly, numbers)
+        // A sheet that is gone takes its number with it: one made later has the common one.
+        let fewer = numbers.forgettingSheets(beyond: [a, b], layout: .four)
+        XCTAssertEqual(fewer.ownCounts, [1])
+        XCTAssertEqual(fewer.places, [])
+        XCTAssertEqual(SheetArrangement(places: [], perSheet: 4, ownCounts: [3, 0, 1]).ownCounts, [nil, nil, 1], "only numbers there are")
+    }
+
+    func testPhotosLeftOutWithSheetsOfDifferentNumbers() {
+        var whole = SheetArrangement.listOrder(all, layout: .four)
+        whole.setCount(.one, ofSheet: 0)                                                 // [a] [b c d e] [f - - -]
+        let shown = whole.leavingOut([c])
+        XCTAssertEqual(shown.sheets, [[a], [b, d, e, f]])
+        XCTAssertEqual(whole.merging(shown, leavingOut: [c]), whole)
+        var changed = shown
+        changed.setCount(.two, ofSheet: 1)                                               // [a] [b d] [e f - -]
+        let merged = whole.merging(changed, leavingOut: [c])
+        XCTAssertEqual(merged.leavingOut([c]), changed)
+        XCTAssertEqual(Set(merged.photos), Set(all))
+        XCTAssertEqual(whole.leavingOut([a, b, c, d, e, f]).sheets, [])
+    }
+
+    func testRepeatedPhotosWithTheirOwnNumberOfCopies() {
+        let sheets = SheetArrangement.repeating([a, b, c], layout: .four, own: [b: .one, c: .two, d: .one])
+        XCTAssertEqual(sheets.sheets, [[a, a, a, a], [b], [c, c]])
+        XCTAssertEqual(sheets.layouts, [.four, .one, .two])
+        XCTAssertTrue(sheets.repeatsEachPhoto)
+    }
+
+    /// Whatever is chosen, in any order: no photo is lost or printed twice, every sheet is whole and has a photo.
+    func testNoPhotoIsEverLost() {
+        var random = SystemRandomNumberGenerator()
+        let photos = (0..<12).map { URL(fileURLWithPath: "/p/\($0).jpg") }
+        for _ in 0..<400 {
+            var list = Array(photos.prefix(Int.random(in: 1...12, using: &random)))
+            var leftOut = Set<URL>(), kept = SheetArrangement(), layout = SheetLayout.allCases.randomElement(using: &random)!
+            for _ in 0..<25 {
+                let whole = kept.reconciled(with: list, layout: layout)
+                var shown = whole.leavingOut(leftOut)
+                XCTAssertEqual(whole.photos.count, list.count)
+                XCTAssertEqual(Set(whole.photos), Set(list))
+                XCTAssertEqual(shown.photos.count, list.filter { !leftOut.contains($0) }.count)
+                XCTAssertTrue(whole.sheets.allSatisfy { $0.contains { $0 != nil } })
+                XCTAssertEqual(whole.sheets.map(\.count), whole.layouts.map(\.rawValue))
+                XCTAssertEqual(shown.sheets.map(\.count), shown.layouts.map(\.rawValue))
+                switch Int.random(in: 0..<7, using: &random) {
+                case 0: layout = SheetLayout.allCases.randomElement(using: &random)!
+                case 1:
+                    guard let index = list.indices.randomElement(using: &random) else { continue }
+                    list.remove(at: index)
+                    leftOut.formIntersection(list)
+                case 2: if let new = photos.first(where: { !list.contains($0) }) { list.append(new) }
+                case 3: if let photo = list.randomElement(using: &random) { leftOut.formSymmetricDifference([photo]) }
+                case 4, 5:
+                    guard let sheet = shown.sheets.indices.randomElement(using: &random) else { continue }
+                    shown.setCount(SheetLayout.allCases.randomElement(using: &random)!, ofSheet: sheet)
+                    kept = whole.merging(shown, leavingOut: leftOut)
+                    XCTAssertEqual(kept.reconciled(with: list, layout: layout).leavingOut(leftOut).photos, shown.photos)
+                default:
+                    guard let one = shown.places.indices.randomElement(using: &random), let other = shown.places.indices.randomElement(using: &random) else { continue }
+                    shown.swapPlaces(one, other)
+                    kept = whole.merging(shown, leavingOut: leftOut)
+                }
+            }
+        }
+    }
 }

@@ -121,6 +121,11 @@ final class AppSettings {
         didSet { defaults.set(hidePrintNotice, forKey: Keys.hidePrintNotice) }
     }
 
+    /// When the paper cassette is put back, ask how many sheets are in it (PaperReload).
+    var asksSheetsLoaded: Bool {
+        didSet { defaults.set(asksSheetsLoaded, forKey: Keys.asksSheetsLoaded) }
+    }
+
     var outputFormat: OutputFormat {
         didSet { defaults.set(outputFormat.rawValue, forKey: Keys.outputFormat) }
     }
@@ -141,7 +146,7 @@ final class AppSettings {
         didSet { defaults.set(previewNeutralSurround, forKey: Keys.previewNeutralSurround) }
     }
 
-    /// Photos per sheet when printing the corrected copies: 1, 2 or 4.
+    /// Photos per sheet when printing the corrected copies: 1, 2 or 4, on the sheets without a number of their own.
     var photosPerSheet: SheetLayout {
         didSet { defaults.set(photosPerSheet.rawValue, forKey: Keys.photosPerSheet) }
     }
@@ -160,6 +165,9 @@ final class AppSettings {
     var repeatEachPhoto: Bool {
         didSet { defaults.set(repeatEachPhoto, forKey: Keys.repeatEachPhoto) }
     }
+
+    /// Whether each photo is repeated now: with 1 photo per sheet there is nothing to repeat, and no switch for it.
+    var repeatsPhotos: Bool { repeatEachPhoto && photosPerSheet != .one }
 
     /// Whether the PhotoPrism library is offered at all (1.4): off by default. While off, the app
     /// makes no request to a server and never reads its app password. The address and the
@@ -377,6 +385,7 @@ final class AppSettings {
         static let photoMargin = "photoMargin"
         static let photoMarginBelow = "photoMarginBelow"
         static let hidePrintNotice = "hidePrintNotice"
+        static let asksSheetsLoaded = "asksSheetsLoaded"
         static let previewNeutralSurround = "previewNeutralSurround"
         static let photosPerSheet = "photosPerSheet"
         static let repeatEachPhoto = "repeatEachPhoto"
@@ -433,6 +442,7 @@ final class AppSettings {
         self.outputFormat = OutputFormat(rawValue: defaults.string(forKey: Keys.outputFormat) ?? "") ?? .png
         self.printFit = PrintFit(rawValue: defaults.string(forKey: Keys.printFit) ?? "") ?? .fit
         self.hidePrintNotice = defaults.bool(forKey: Keys.hidePrintNotice)
+        self.asksSheetsLoaded = defaults.object(forKey: Keys.asksSheetsLoaded) as? Bool ?? true
         self.theme = AppTheme(stored: defaults.string(forKey: Keys.theme))
         self.simulatePaperWhite = defaults.bool(forKey: Keys.simulatePaperWhite)
         self.previewMonitorBlack = defaults.bool(forKey: Keys.previewMonitorBlack)

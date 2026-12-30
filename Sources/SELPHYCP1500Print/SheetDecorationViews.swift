@@ -6,6 +6,8 @@ import SwiftUI
 struct FrameControls: View {
     @Environment(AppSettings.self) private var settings
     let photo: URL?
+    /// Beside the sheets of several photos, where a frame can be dragged onto one of them.
+    var onSheets = false
 
     var body: some View {
         @Bindable var settings = settings
@@ -14,7 +16,7 @@ struct FrameControls: View {
         let style = PhotoFrames.shared.style(for: photo, default: settings.sheetStyle)
         VStack(alignment: .leading, spacing: 6) {
             FrameStrip(photo: photo)
-            Text(settings.photosPerSheet == .one
+            Text(!onSheets
                  ? tr("Click a frame to choose it. The photo is made smaller to leave room for it, never cropped.")
                  : tr("Click a frame for all the photos, or drag it onto one photo for that photo only (right-click the photo to go back). The photos are made smaller, never cropped."))
                 .font(.caption)

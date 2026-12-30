@@ -169,7 +169,8 @@ extension ValidationModel {
             // The paper of the session (the borderless Postcard unless the user chose to go on with
             // another), whatever paper was used last in the main window.
             let remembered = PrintChoice(printer: settings.printChoice.printer, paper: sessionPaper)
-            if first, let problem = await PrintMonitor.problemBeforePrinting(printService.proposedPrinter(remembered: remembered)) {
+            if first, let problem = await PrintMonitor.problemBeforePrinting(printService.proposedPrinter(remembered: remembered),
+                                                                                     onPostcard: PrinterSetup.isForPostcard(sessionPaper)) {
                 let alert = NSAlert()
                 alert.messageText = tr("Check the printer before printing")
                 alert.informativeText = problem

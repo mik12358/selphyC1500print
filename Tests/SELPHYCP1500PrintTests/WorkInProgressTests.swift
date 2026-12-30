@@ -78,6 +78,22 @@ final class WorkInProgressTests: XCTestCase {
         XCTAssertEqual(restored.snapshot.selected?.lastPathComponent, "b.jpg")
         XCTAssertEqual(restored.snapshot.arrangement.places.map { $0?.lastPathComponent }, ["c.jpg", nil, "a.jpg", "b.jpg"], "empty places too")
         XCTAssertEqual(restored.snapshot.arrangement.perSheet, 2)
+        XCTAssertFalse(restored.snapshot.arrangement.hasOwnCounts)
+    }
+
+    /// The number of photos chosen for one sheet, of copies for one photo; an unreasonable one in the file is dropped.
+    func testTheNumbersOfTheSheetsComeBack() async throws {
+        let place = try makePlace()
+        let a = try place.photo("a.jpg"), b = try place.photo("b.jpg"), c = try place.photo("c.jpg")
+        var snapshot = WorkSnapshot()
+        snapshot.photos = [WorkSnapshot.Photo(url: a), WorkSnapshot.Photo(url: b, copiesPerSheet: .four), WorkSnapshot.Photo(url: c)]
+        snapshot.arrangement = SheetArrangement(places: [a, nil, b, c], perSheet: 2, ownCounts: [nil, 1, 1])
+        await leave(snapshot, in: place)
+        let restored = await place.open().restore()
+        XCTAssertEqual(restored.snapshot.arrangement.sheets.map { $0.map { $0?.lastPathComponent } }, [["a.jpg", nil], ["b.jpg"], ["c.jpg"]])
+        XCTAssertEqual(restored.snapshot.arrangement.ownCounts, [nil, 1, 1])
+        XCTAssertEqual(restored.snapshot.photos.map(\.copiesPerSheet), [nil, .four, nil])
+        XCTAssertFalse(SheetArrangement(places: [a, b], perSheet: 2, ownCounts: [3]).hasOwnCounts)
     }
 
     func testAMovedPhotoIsFollowedAndADeletedOneIsLeftOut() async throws {

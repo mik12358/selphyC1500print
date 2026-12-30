@@ -21,12 +21,12 @@ final class PrinterSettingsTests: XCTestCase {
     // MARK: The protocol
 
     func testTheMenuSettingsAreReadFromTheStatus() {
-        XCTAssertEqual(CPNP.MenuSettings(status: status()), .init(imageOptimize: false, finish: .glossy))
-        XCTAssertEqual(CPNP.MenuSettings(status: status(finish: 3, imageOptimize: 2)), .init(imageOptimize: true, finish: .semiGloss))
-        XCTAssertEqual(CPNP.MenuSettings(status: status(finish: 4)), .init(imageOptimize: false, finish: .satin))
-        XCTAssertEqual(CPNP.MenuSettings(status: status(finish: 2, imageOptimize: 0)), .init(imageOptimize: nil, finish: nil),
+        XCTAssertEqual(CPNP.Status(bytes: status()), .init(imageOptimize: false, finish: .glossy, paper: .postcard, ink: .postcard))
+        XCTAssertEqual(CPNP.Status(bytes: status(finish: 3, imageOptimize: 2)), .init(imageOptimize: true, finish: .semiGloss, paper: .postcard, ink: .postcard))
+        XCTAssertEqual(CPNP.Status(bytes: status(finish: 4)), .init(imageOptimize: false, finish: .satin, paper: .postcard, ink: .postcard))
+        XCTAssertEqual(CPNP.Status(bytes: status(finish: 2, imageOptimize: 0)), .init(imageOptimize: nil, finish: nil, paper: .postcard, ink: .postcard),
                        "a value never seen is not guessed")
-        XCTAssertNil(CPNP.MenuSettings(status: [1, 0, 4, 4]))
+        XCTAssertNil(CPNP.Status(bytes: [1, 0, 4, 4]))
     }
 
     func testOnlyTheAnswerToTheQuestionIsTaken() {
@@ -97,7 +97,7 @@ final class PrinterSettingsTests: XCTestCase {
 
     func testAQuestionLeftUnansweredIsAskedAgain() throws {
         let asked = try withPrinter(silent: 2) { port in
-            XCTAssertEqual(CPNP.menuSettings(of: "127.0.0.1", port: port, attempts: 4, wait: 0.3), .init(imageOptimize: true, finish: .satin))
+            XCTAssertEqual(CPNP.ask("127.0.0.1", port: port, attempts: 4, wait: 0.3), .init(imageOptimize: true, finish: .satin, paper: .postcard, ink: .postcard))
         }
         XCTAssertEqual(asked, 3)
     }
@@ -105,7 +105,7 @@ final class PrinterSettingsTests: XCTestCase {
     func testAPrinterThatNeverAnswersIsGivenUp() throws {
         let start = ContinuousClock.now
         let asked = try withPrinter(silent: nil) { port in
-            XCTAssertNil(CPNP.menuSettings(of: "127.0.0.1", port: port, attempts: 3, wait: 0.1))
+            XCTAssertNil(CPNP.ask("127.0.0.1", port: port, attempts: 3, wait: 0.1))
         }
         XCTAssertEqual(asked, 3)
         XCTAssertGreaterThanOrEqual(start.duration(to: .now), .milliseconds(290))

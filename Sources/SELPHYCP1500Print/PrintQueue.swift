@@ -160,6 +160,16 @@ enum PrintQueue {
         return reason
     }
 
+    /// The same with what the printer itself says stops it (CPNP). Its word is the exact one, and takes the place of
+    /// every reason about paper, ink and covers: the same problem is never said twice.
+    static func explanation(of reasons: [String], problem: CPNP.Problem?) -> String? {
+        guard let problem else { return explanation(of: reasons) }
+        // A code not known here says less than the print system may.
+        if problem == .other, let known = explanation(of: reasons) { return known }
+        let rest = explanation(of: reasons.filter { isUnreachable($0) || $0 == "paused" })
+        return [problem.explanation, rest].compactMap { $0 }.joined(separator: " ")
+    }
+
     /// A sentence for the reasons a user can act on; nil when none of them matters.
     static func explanation(of reasons: [String]) -> String? {
         var sentences: [String] = []

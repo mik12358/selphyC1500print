@@ -5,6 +5,26 @@ checklist in `Documentation/RELEASE.md` is fully ticked.
 
 ## [Unreleased]
 
+### Added
+- **Photos per sheet chosen sheet by sheet**: in the *Postcard layout* view each sheet has its own number under it (1, 2 or
+  4), for example one photo on the first sheet and four on the second. The number in the inspector is for all the sheets
+  that have none of their own, and for new ones. When a sheet takes fewer photos, those left out move on to the next sheet; when it takes more, the
+  free places stay empty until they are filled (by dragging, or with *Back to the list order*, which keeps each sheet's
+  number). *Same number on every sheet* goes back to one number for all. With *Repeat each photo* the number is that of the
+  copies of each photo. *Repeat each photo*, the white borders and the white margin around the photo stay one choice for all the sheets of their kind.
+- In the *Postcard layout* view, *This sheet* or *All the sheets*, also with one photo per sheet.
+- **Exact messages from the printer** (over Wi-Fi): the SELPHY itself is asked what it needs. Before printing the app says that the
+  paper or ink cassette is missing or is for another paper size (*Print anyway* is still there); while a sheet prints,
+  ink used up, ink missing, paper of another size, paper badly loaded, cover open, finished prints to take out, flat battery
+  and more each have their own sentence, instead of a general one. Over USB, or when the printer does not answer, the messages are those of before.
+- **How many sheets are loaded**: when the paper cassette is taken out and put back, the app asks how many sheets are in it now, for
+  its count in *Print Queue and History*. Over Wi-Fi, while the app is open; printing does not wait for the answer. It can be turned off
+  (*Don't ask again*, or Settings > General).
+
+### Changed
+- Before printing, what the Mac remembers of paper, ink and covers from the last print no longer counts when the SELPHY itself answers.
+- With one photo per sheet the photos print in the order of the list, also after they were moved with 2 or 4 per sheet.
+
 ## [2.1.2 for macOS 14-26] - 2026-12-30
 
 SELPHY CP1500 Print for Macs with Apple silicon and macOS 14, 15 or 26. If your Mac has macOS 27, use the normal 2.1.2. The same news: fixes only, for photos left out of a print, very long file names, the validation assistant and the statistics.
