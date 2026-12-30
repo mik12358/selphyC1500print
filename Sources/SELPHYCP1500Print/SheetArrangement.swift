@@ -154,6 +154,11 @@ struct SheetArrangement: Equatable, Sendable {
             let made = inListOrder(photos)
             return made.perSheet == n || made.places.isEmpty ? .listOrder(photos, layout: layout, ownCounts: ownCounts) : made.reconciled(with: photos, layout: layout)
         }
+        if hasOwnCounts, n != perSheet, let chosen = SheetLayout(rawValue: perSheet) {
+            // The photos added since go first where they were shown, some of them on a sheet that stays as it is.
+            let whole = reconciled(with: photos, layout: chosen)
+            if whole != self { return whole.reconciled(with: photos, layout: layout) }
+        }
         let inList = Set(photos)
         var seen = Set<URL>()
         var result: [URL?] = [], counts: [Int?] = []
@@ -190,17 +195,47 @@ struct SheetArrangement: Equatable, Sendable {
     }
 
     /// Without the photos left out of the print: the others close up, as if those were not in the list; an
-    /// empty place of the user's stays empty. A sheet with nothing else on it goes with its number, so that the sheets
-    /// after it stay as they are.
+    /// empty place of the user's stays empty. A sheet with a number of its own keeps it with its photos: none of them moves to
+    /// another sheet, and the places freed there are filled from the sheets that follow, up to the next one with its own. A
+    /// sheet with nothing else on it goes with its number, so that the sheets after it stay as they are.
     func leavingOut(_ leftOut: Set<URL>) -> SheetArrangement {
         guard !leftOut.isEmpty else { return self }
         var result: [URL?] = [], counts: [Int?] = []
-        for (sheet, range) in ranges.enumerated() where !holdsOnly(leftOut, sheet: places[range]) {
-            result += places[range].filter { place in place.map { !leftOut.contains($0) } ?? true }
-            counts.append(ownCount(ofSheet: sheet))
+        // The last sheet with its own number, and the places of those without one after it.
+        var numbered: (places: [URL?], count: Int)?
+        var run: [URL?] = []
+        func close() {
+            if let sheet = numbered {
+                let filling = run.prefix(sheet.count - sheet.places.count)
+                run.removeFirst(filling.count)
+                result += sheet.places + filling
+                result += Array(repeating: nil, count: sheet.count - sheet.places.count - filling.count)
+                counts.append(sheet.count)
+            }
+            let sheets = Self.sheets(of: run, perSheet: perSheet)
+            result += sheets
+            counts += Array(repeating: nil, count: sheets.count / perSheet)
+            numbered = nil
+            run = []
         }
+        for (sheet, range) in ranges.enumerated() {
+            let own = ownCount(ofSheet: sheet)
+            if own != nil { close() }
+            guard !holdsOnly(leftOut, sheet: places[range]) else { continue }
+            let kept = places[range].filter { place in place.map { !leftOut.contains($0) } ?? true }
+            if let own { numbered = (kept, own) } else { run += kept }
+        }
+        close()
         // The empty places that close up can fill a sheet: it would be shown, and never printed.
         return SheetArrangement(places: result, perSheet: perSheet, ownCounts: counts).withoutEmptySheets()
+    }
+
+    /// Places in a row as whole sheets, without empty ones at the end.
+    private static func sheets(of run: [URL?], perSheet: Int) -> [URL?] {
+        var places = run
+        while let last = places.last, last == nil { places.removeLast() }
+        while places.count % perSheet != 0 { places.append(nil) }
+        return places
     }
 
     /// Whether every photo of a sheet, and there is one, is among `photos`.
@@ -245,6 +280,8 @@ struct SheetArrangement: Equatable, Sendable {
         putSheetsApart(upTo: .max)
         let merged = SheetArrangement(places: result, perSheet: perSheet, ownCounts: counts).withoutEmptySheets()
         if merged.leavingOut(leftOut) == wanted { return merged }
+        let near = nearTheirNeighbours(leftOut, in: wanted)
+        if near.leavingOut(leftOut) == wanted { return near }
         // Their places are no more: they go after the sheets shown, which must not change for them.
         result = wanted.places
         counts = wanted.ranges.indices.map(wanted.ownCount(ofSheet:))
@@ -254,6 +291,79 @@ struct SheetArrangement: Equatable, Sendable {
         }
         result += flow.filter { place in place.map(leftOut.contains) ?? false }
         return SheetArrangement(places: result, perSheet: perSheet, ownCounts: counts).squared()
+    }
+
+    /// `shown` with the photos left out put back each before the photo it had after it here, on a sheet with a number of its
+    /// own if it was on one that is still there. For the caller to check: not every change leaves such places.
+    private func nearTheirNeighbours(_ leftOut: Set<URL>, in shown: SheetArrangement) -> SheetArrangement {
+        // The sheets shown: each with its own number by itself, the others in runs.
+        var parts: [(places: [URL?], own: Int?)] = []
+        for (sheet, range) in shown.ranges.enumerated() {
+            let own = shown.ownCount(ofSheet: sheet)
+            if own == nil, let last = parts.last, last.own == nil {
+                parts[parts.count - 1].places += shown.places[range]
+            } else {
+                parts.append((Array(shown.places[range]), own))
+            }
+        }
+        func part(of photo: URL?) -> Int? { photo.flatMap { photo in parts.firstIndex { $0.places.contains(photo) } } }
+        func trim(_ index: Int) { while let last = parts[index].places.last, last == nil { parts[index].places.removeLast() } }
+        for (sheet, range) in ranges.enumerated() {
+            let own = ownCount(ofSheet: sheet)
+            func next(after index: Int) -> URL? { places[(index + 1)...].lazy.compactMap { $0 }.first { !leftOut.contains($0) } }
+            if own != nil, holdsOnly(leftOut, sheet: places[range]) {
+                // The whole sheet again, before that of the photo after it.
+                let following = next(after: range.upperBound - 1)
+                var at = part(of: following) ?? parts.count
+                if at < parts.count, parts[at].own == nil, let index = parts[at].places.firstIndex(of: following) {
+                    let before = parts[at].places[..<index].count { place in place.map { !leftOut.contains($0) } ?? true }
+                    var toKeep = before / perSheet * perSheet, split = 0
+                    while toKeep > 0 {
+                        if parts[at].places[split].map({ !leftOut.contains($0) }) ?? true { toKeep -= 1 }
+                        split += 1
+                    }
+                    if split > 0 {
+                        let rest = Array(parts[at].places[split...])
+                        parts[at].places.removeSubrange(split...)
+                        at += 1
+                        parts.insert((rest, nil), at: at)
+                    }
+                }
+                parts.insert((Array(places[range]), own), at: at)
+                continue
+            }
+            for index in range {
+                guard let photo = places[index], leftOut.contains(photo) else { continue }
+                let following = next(after: index)
+                if own != nil, let mate = places[range].compactMap({ $0 }).last(where: { !leftOut.contains($0) }),
+                   let at = part(of: mate), let count = parts[at].own {
+                    let place = parts[at].places.firstIndex(of: following) ?? parts[at].places.firstIndex(of: mate)! + 1
+                    if let empty = parts[at].places[place...].firstIndex(of: nil) { parts[at].places.remove(at: empty) }
+                    parts[at].places.insert(photo, at: place)
+                    // One more than fits: it came from the sheets after this one.
+                    if parts[at].places.count > count {
+                        let last = parts[at].places.removeLast()
+                        if at + 1 == parts.count || parts[at + 1].own != nil { parts.insert(([], nil), at: at + 1) }
+                        parts[at + 1].places.insert(last, at: 0)
+                    }
+                } else if let at = part(of: following), parts[at].own == nil {
+                    parts[at].places.insert(photo, at: parts[at].places.firstIndex(of: following)!)
+                } else {
+                    // Before a sheet with its own number, or last: at the end of the sheets before it.
+                    var at = part(of: following) ?? parts.count
+                    if at == 0 || parts[at - 1].own != nil { parts.insert(([], nil), at: at) } else { at -= 1 }
+                    trim(at)
+                    parts[at].places.append(photo)
+                }
+            }
+        }
+        var result: [URL?] = [], counts: [Int?] = []
+        for part in parts {
+            let sheets = part.own == nil ? Self.sheets(of: part.places, perSheet: perSheet) : part.places
+            result += sheets
+            counts += part.own == nil ? Array(repeating: nil, count: sheets.count / perSheet) : [part.own]
+        }
+        return SheetArrangement(places: result, perSheet: perSheet, ownCounts: counts).withoutEmptySheets()
     }
 
     /// What to keep of the sheets of `photos` (this is their arrangement) once those shown, without the ones left out,
@@ -275,30 +385,45 @@ struct SheetArrangement: Equatable, Sendable {
         return SheetArrangement(places: kept.flatMap { places[ranges[$0]] }, perSheet: perSheet, ownCounts: kept.map(ownCount(ofSheet:))).squared()
     }
 
-    /// What to keep of a choice when `photo` leaves the list `photos`: a sheet that is gone takes its number with it, so
-    /// that the other sheets keep theirs and one made later has the common one. A photo that was left out of the print
+    /// What to keep of a choice when `photo` leaves the list `photos`: a sheet that is gone takes its number with it, and the
+    /// others keep theirs with their photos. A photo that was left out of the print
     /// (`leftOut`: all of those) leaves no empty place either: the sheets stay as they are shown.
     func removing(_ photo: URL, from photos: [URL], leavingOut leftOut: Set<URL> = [], layout: SheetLayout) -> SheetArrangement {
+        if hasOwnCounts, layout.rawValue != perSheet {
+            // The common number changed since: the sheets are now these.
+            let current = reconciled(with: photos, layout: layout)
+            return (current.isListOrder(of: photos) ? current.countsOnly : current).removing(photo, from: photos, leavingOut: leftOut, layout: layout)
+        }
+        if places.isEmpty, !hasOwnCounts { return self }
         let remaining = photos.filter { $0 != photo }
         let whole: SheetArrangement
         if places.isEmpty {
-            guard hasOwnCounts else { return self }
+            let kept = without([photo], from: photos)
+            guard leftOut.contains(photo) else { return kept }
             whole = inListOrder(photos)
-            let kept = whole.ranges.indices.filter { whole.places[whole.ranges[$0]].contains { $0 != nil && $0 != photo } }
-            let numbers = SheetArrangement(places: [], perSheet: whole.perSheet, ownCounts: kept.map(whole.ownCount(ofSheet:))).inListOrder(remaining)
-            if !leftOut.contains(photo) || numbers.leavingOut(leftOut) == whole.leavingOut(leftOut) { return numbers.countsOnly }
+            if kept.reconciled(with: remaining, layout: layout).leavingOut(leftOut) == whole.leavingOut(leftOut) { return kept }
         } else {
             // With another number per sheet now, the photos added since are laid out after these: not yet.
             let isCurrent = layout.rawValue == perSheet, placed = Set(self.photos)
             func following(_ list: [URL]) -> SheetArrangement {
                 reconciled(with: isCurrent ? list : list.filter(placed.contains), layout: SheetLayout(rawValue: perSheet) ?? .one)
             }
-            guard leftOut.contains(photo) else { return hasOwnCounts ? following(remaining) : self }
+            if !leftOut.contains(photo), !hasOwnCounts { return self }
             whole = following(photos)
+            // From the sheets as they are, with the photos added since where they are shown.
+            if !leftOut.contains(photo) { return whole.reconciled(with: remaining, layout: layout) }
         }
         let shown = whole.leavingOut(leftOut), others = leftOut.subtracting([photo])
         let result = whole.leavingOut([photo])
         return result.leavingOut(others) == shown ? result : result.merging(shown, leavingOut: others)
+    }
+
+    /// The numbers chosen for the sheets of `photos`, in list order, once some of them are gone: only the numbers as long as the
+    /// sheets are still the list in order, else the places too, so that each number stays with its photos.
+    func without(_ gone: Set<URL>, from photos: [URL]) -> SheetArrangement {
+        guard places.isEmpty, hasOwnCounts, !gone.isEmpty else { return self }
+        let result = inListOrder(photos).leavingOut(gone)
+        return result.isListOrder(of: photos.filter { !gone.contains($0) }) ? result.countsOnly : result
     }
 
     /// What to keep when the sheets are the list in order: only their numbers, so that they go on following the list.

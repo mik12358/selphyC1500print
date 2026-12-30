@@ -169,7 +169,8 @@ final class SheetArrangementTests: XCTestCase {
         XCTAssertEqual(fewer.places, [])
         // The first sheet gone: the second does not take its number.
         XCTAssertEqual(numbers.removing(a, from: all, layout: .four).reconciled(with: [b, c, d, e, f], layout: .four).sheets, [[b, c, d, e], [f, nil]])
-        XCTAssertEqual(numbers.removing(c, from: all, layout: .four).reconciled(with: [a, b, d, e, f], layout: .four).sheets, [[a], [b, d, e, f]])
+        XCTAssertEqual(numbers.removing(c, from: all, layout: .four).reconciled(with: [a, b, d, e, f], layout: .four).sheets, [[a], [b, d, e, nil], [f, nil]],
+                       "the photo on the sheet with its own number stays there")
         XCTAssertEqual(SheetArrangement(places: [], perSheet: 4, ownCounts: [3, 0, 1]).ownCounts, [nil, nil, 1], "only numbers there are")
     }
 
@@ -199,6 +200,50 @@ final class SheetArrangementTests: XCTestCase {
         var last = SheetArrangement.listOrder([a, b, c], layout: .two)
         last.setCount(.one, ofSheet: 1)
         XCTAssertFalse(last.leavingOut([c]).hasOwnCounts)
+    }
+
+    /// Two photos per sheet, one of them alone: it stays alone whatever happens to the others.
+    func testANumberStaysWithItsPhotosWhenPhotosOfOtherSheetsGo() {
+        var sheets = SheetArrangement.listOrder(all, layout: .two)
+        sheets.setCount(.one, ofSheet: 1)                                                // [a b] [c] [d e] [f -]
+        let whole = sheets, numbers = sheets.countsOnly
+        XCTAssertEqual(whole.leavingOut([a]).sheets, [[b, nil], [c], [d, e], [f, nil]])
+        XCTAssertEqual(whole.leavingOut([a]).layoutByPhoto[c], .one)
+        XCTAssertEqual(whole.leavingOut([a, d]).sheets, [[b, nil], [c], [e, f]], "the others close up between them")
+        let kept = numbers.removing(a, from: all, layout: .two).reconciled(with: [b, c, d, e, f], layout: .two)
+        XCTAssertEqual(kept.sheets, [[b, nil], [c], [d, e], [f, nil]])
+        XCTAssertEqual(kept.ownCounts, [nil, 1])
+        // Its places left free are filled from the sheets after it.
+        var four = SheetArrangement.listOrder(all, layout: .one)
+        four.setCount(.four, ofSheet: 0)
+        four = four.inListOrder(all)                                                     // [a b c d] [e] [f]
+        XCTAssertEqual(four.leavingOut([b]).sheets, [[a, c, d, e], [f]])
+        XCTAssertEqual(four.countsOnly.removing(b, from: all, layout: .one).places, [], "still the list in order")
+        // A sheet changed while a photo is left out: that photo comes back where it was.
+        var shown = whole.leavingOut([a])
+        shown.setCount(.one, ofSheet: 2)                                                 // [b -] [c] [d] [e f]
+        let back = whole.changed(to: shown, of: all, leavingOut: [a]).reconciled(with: all, layout: .two)
+        XCTAssertEqual(back.sheets, [[a, b], [c], [d], [e, f]])
+    }
+
+    /// The common number changed since the numbers were chosen, or a photo added: the sheets are those shown now.
+    func testTheSheetsShownNowCount() {
+        let numbers = SheetArrangement(places: [], perSheet: 2, ownCounts: [nil, 4])     // [a b] [c d e f]
+        let one = numbers.removing(a, from: all, layout: .one).reconciled(with: [b, c, d, e, f], layout: .one)
+        XCTAssertEqual(one.sheets, [[b], [c, d, e, f]])
+        let placed = SheetArrangement(places: [a, b, nil, nil, nil, c], perSheet: 1, ownCounts: [nil, 4])   // [a] [b - - -] [c]
+        XCTAssertEqual(placed.reconciled(with: [a, b, c, d], layout: .two).sheets, [[a, nil], [b, d, nil, nil], [c, nil]],
+                       "the photo added stays on the sheet where it was shown")
+        XCTAssertEqual(placed.removing(b, from: [a, b, c, d], layout: .one).reconciled(with: [a, c, d], layout: .one).sheets,
+                       [[a], [nil, d, nil, nil], [c]])
+    }
+
+    func testAllTheSheetsAreShownOnlyWhereThereIsAChoice() {
+        let two = SheetArrangement.listOrder([a, b], layout: .one), last = SheetArrangement.listOrder([a], layout: .one)
+        XCTAssertFalse(PreviewPanel.showsAllSheets(two, isAlone: true, chosen: nil))
+        XCTAssertTrue(PreviewPanel.showsAllSheets(two, isAlone: true, chosen: true))
+        XCTAssertFalse(PreviewPanel.showsAllSheets(last, isAlone: true, chosen: true), "the only photo left: its crop can be moved again")
+        XCTAssertTrue(PreviewPanel.showsAllSheets(last, isAlone: false, chosen: false))
     }
 
     /// A photo moved away empties its sheet; what is left is the list in order, and follows it.
@@ -242,6 +287,11 @@ final class SheetArrangementTests: XCTestCase {
             for _ in 0..<25 {
                 let whole = kept.reconciled(with: list, layout: layout)
                 var shown = whole.leavingOut(leftOut)
+                // Sheets with their own number: their photos never share another sheet because of the others.
+                for (sheet, range) in whole.ranges.enumerated() where whole.ownCounts.indices.contains(sheet) && whole.ownCounts[sheet] != nil {
+                    let there = Set(whole.places[range].compactMap { $0 }.filter { !leftOut.contains($0) })
+                    XCTAssertTrue(there.isEmpty || shown.sheets.contains { $0.count == range.count && there.isSubset(of: Set($0.compactMap { $0 })) })
+                }
                 XCTAssertEqual(whole.photos.count, list.count)
                 XCTAssertEqual(Set(whole.photos), Set(list))
                 XCTAssertEqual(shown.photos.count, list.filter { !leftOut.contains($0) }.count)
@@ -253,7 +303,7 @@ final class SheetArrangementTests: XCTestCase {
                 case 1:
                     guard let index = list.indices.randomElement(using: &random) else { continue }
                     kept = kept.removing(list[index], from: list, leavingOut: leftOut, layout: layout)
-                    let wasLeftOut = leftOut.contains(list[index]), isCurrent = kept.perSheet == layout.rawValue
+                    let wasLeftOut = leftOut.contains(list[index]), isCurrent = kept.perSheet == layout.rawValue || kept.hasOwnCounts
                     list.remove(at: index)
                     leftOut.formIntersection(list)
                     if wasLeftOut, isCurrent { XCTAssertEqual(kept.reconciled(with: list, layout: layout).leavingOut(leftOut), shown) }

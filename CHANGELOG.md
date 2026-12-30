@@ -11,7 +11,7 @@ checklist in `Documentation/RELEASE.md` is fully ticked.
   that have none of their own, and for new ones. When a sheet takes fewer photos, those left out move on to the next sheet; when it takes more, the
   free places stay empty until they are filled (by dragging, or with *Back to the list order*, which keeps each sheet's
   number). *Same number on every sheet* goes back to one number for all. A number stays with its sheet's photos when the
-  inspector's changes, or when all the photos of another sheet are removed or left out. With *Repeat each photo* the number is that of the
+  inspector's changes, or when photos of other sheets are removed or left out. With *Repeat each photo* the number is that of the
   copies of each photo. *Repeat each photo*, the white borders and the white margin around the photo stay one choice for all the sheets of their kind.
 - In the *Postcard layout* view, *This sheet* or *All the sheets*, also with one photo per sheet.
 - **Exact messages from the printer** (over Wi-Fi): the SELPHY itself is asked what it needs. Before printing the app says that the

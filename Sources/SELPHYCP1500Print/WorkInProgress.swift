@@ -207,12 +207,8 @@ final class WorkInProgress {
                                                        ownCounts: saved.ownCounts ?? [])
         if saved.places.isEmpty, result.snapshot.arrangement.hasOwnCounts {
             // The numbers belong to the sheets of the whole list: those of the photos not found go with them.
-            var list = saved.photos.indices.map { urls[$0] ?? URL(fileURLWithPath: "/not found/\($0)") }
-            for index in saved.photos.indices where urls[index] == nil {
-                let gone = URL(fileURLWithPath: "/not found/\(index)")
-                result.snapshot.arrangement = result.snapshot.arrangement.removing(gone, from: list, layout: .one)
-                list.removeAll { $0 == gone }
-            }
+            let list = saved.photos.indices.map { urls[$0] ?? URL(fileURLWithPath: "/not found/\($0)") }
+            result.snapshot.arrangement = result.snapshot.arrangement.without(Set(list).subtracting(urls.values), from: list)
         }
         return result
     }
@@ -290,9 +286,12 @@ final class WorkInProgress {
             work.photos.append(entry)
         }
         work.selected = snapshot.selected.flatMap { numbers[$0] }
-        work.places = snapshot.arrangement.places.map { $0.flatMap { numbers[$0] } }
-        work.perSheet = snapshot.arrangement.perSheet
-        work.ownCounts = snapshot.arrangement.hasOwnCounts ? snapshot.arrangement.ownCounts : nil
+        // A photo that cannot be kept (it has just been deleted, say) does not leave its sheet's number to others.
+        let all = snapshot.photos.map(\.url)
+        let arrangement = snapshot.arrangement.without(Set(all).subtracting(numbers.keys), from: all)
+        work.places = arrangement.places.map { $0.flatMap { numbers[$0] } }
+        work.perSheet = arrangement.perSheet
+        work.ownCounts = arrangement.hasOwnCounts ? arrangement.ownCounts : nil
         return work
     }
 

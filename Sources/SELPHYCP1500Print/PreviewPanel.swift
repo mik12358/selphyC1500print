@@ -437,7 +437,18 @@ struct PreviewPanel: View {
     /// them as soon as one has several photos.
     private var showsAllSheets: Bool {
         guard let sheets else { return false }
-        return !isAlone || (allSheets ?? (sheets.arrangement.hasOwnCounts || sheets.arrangement.layouts.contains { $0 != .one }))
+        return Self.showsAllSheets(sheets.arrangement, isAlone: isAlone, chosen: allSheets)
+    }
+
+    /// `chosen` counts only where the user can choose: the only photo left goes back to its own sheet, where its crop is moved.
+    static func showsAllSheets(_ arrangement: SheetArrangement, isAlone: Bool, chosen: Bool?) -> Bool {
+        if !isAlone { return true }
+        guard hasSheetsToChoose(arrangement) else { return false }
+        return chosen ?? (arrangement.hasOwnCounts || arrangement.layouts.contains { $0 != .one })
+    }
+
+    private static func hasSheetsToChoose(_ arrangement: SheetArrangement) -> Bool {
+        arrangement.distinctPhotos.count > 1 || arrangement.hasOwnCounts
     }
 
     /// The layout of the one sheet shown.
@@ -445,7 +456,7 @@ struct PreviewPanel: View {
 
     /// This sheet or all of them, where there is a choice.
     @ViewBuilder private var sheetsSwitch: some View {
-        if isAlone, let sheets, sheets.photos.count > 1 || sheets.arrangement.hasOwnCounts {
+        if isAlone, let sheets, Self.hasSheetsToChoose(sheets.arrangement) {
             Picker(tr("Sheets shown"), selection: Binding(get: { showsAllSheets }, set: { allSheets = $0 })) {
                 Text(tr("This sheet")).tag(false)
                 Text(tr("All the sheets")).tag(true)

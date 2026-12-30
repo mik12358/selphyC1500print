@@ -30,18 +30,21 @@ enum PrintMonitor {
         guard !isSilent, isSELPHY(status, name: printer), let witness = PrinterWitness(deviceURI: status.deviceURI) else {
             return problem(in: status, of: printer)
         }
-        let answer = await confirmed(witness, onPostcard: onPostcard)
-        if let answer { await heard?(answer, printer) }
+        let answer = await confirmed(witness, onPostcard: onPostcard) { said in await heard?(said, printer) }
         return problem(in: status, of: printer, heard: answer, onPostcard: onPostcard)
     }
 
     /// What the printer says, asked again after a moment when it is not ready: a printer just woken up, or a cassette being
-    /// put in, must not raise a false alarm.
-    static func confirmed(_ witness: PrinterWitness, onPostcard: Bool, after wait: Duration = .seconds(1)) async -> CPNP.Status? {
+    /// put in, must not raise a false alarm. `noting` is told of both answers: a cassette put back in between was out.
+    static func confirmed(_ witness: PrinterWitness, onPostcard: Bool, after wait: Duration = .seconds(1),
+                          noting: @Sendable (CPNP.Status) async -> Void = { _ in }) async -> CPNP.Status? {
         guard let first = await witness.state() else { return nil }
+        await noting(first)
         guard first.problemBeforePrinting(onPostcard: onPostcard) != nil else { return first }
         try? await Task.sleep(for: wait)
-        return await witness.state() ?? first
+        guard let second = await witness.state() else { return first }
+        await noting(second)
+        return second
     }
 
     private static func isSELPHY(_ status: PrintQueue.Status, name: String) -> Bool {

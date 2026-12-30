@@ -325,7 +325,10 @@ private struct SuppliesSection: View {
                     }
                 }
                 Divider()
-                Button(tr("Do not count the paper")) { store.updateSupplies { $0.correctPaper(to: nil) } }
+                Button(tr("Do not count the paper")) {
+                    store.updateSupplies { $0.correctPaper(to: nil) }
+                    paperReload?.dismiss()
+                }
             }
             .fixedSize()
         }

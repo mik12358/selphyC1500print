@@ -113,6 +113,21 @@ final class PrinterProblemTests: XCTestCase {
         XCTAssertEqual(asked, 1)
     }
 
+    /// The cassette put back while the app checks before a print: the sheets are asked for, as at any other time.
+    @MainActor
+    func testACassettePutBackDuringTheCheckIsNoticed() async throws {
+        let left = Guarded([try status(paper: 1), try status()]), told = Guarded([CPNP.Status]())
+        let witness = PrinterWitness(state: { left.withLock { $0.isEmpty ? nil : $0.removeFirst() } }, finished: { _, _, _ in nil })
+        _ = await PrintMonitor.confirmed(witness, onPostcard: true, after: .milliseconds(1)) { said in told.withLock { $0.append(said) } }
+        let answers = told.withLock { $0 }
+        XCTAssertEqual(answers.map(\.paper), [.missing, .postcard])
+        let suite = "selphy-paper-check-\(UUID().uuidString)"
+        defer { UserDefaults().removePersistentDomain(forName: suite) }
+        let reload = PaperReload(settings: AppSettings(defaults: try XCTUnwrap(UserDefaults(suiteName: suite))))
+        for answer in answers { reload.note(answer, of: selphy) }
+        XCTAssertTrue(reload.isAsking)
+    }
+
     func testWhichPaperIsExpected() {
         for paper in ["", "Postcard", "Postcard.Fullbleed", "Postcard-fullbleed", "iso-a4"] { XCTAssertTrue(PrinterSetup.isForPostcard(paper), paper) }
         for paper in ["54x86mm", "89x119mm.Fullbleed", "89x119mm-fullbleed"] { XCTAssertFalse(PrinterSetup.isForPostcard(paper), paper) }
