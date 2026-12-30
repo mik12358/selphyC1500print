@@ -5,6 +5,29 @@ checklist in `Documentation/RELEASE.md` is fully ticked.
 
 ## [Unreleased]
 
+## [2.1.2 for macOS 14-26] - 2026-12-30
+
+SELPHY CP1500 Print for Macs with Apple silicon and macOS 14, 15 or 26. If your Mac has macOS 27, use the normal 2.1.2. The same news: fixes only, for photos left out of a print, very long file names, the validation assistant and the statistics.
+
+### Good to know
+- The sizes and borders of the prints were measured on macOS 27. On an older macOS, print one sheet first and look at
+  its size and borders; if something is off, [say so](https://github.com/mik12358/selphyC1500print/issues) with your
+  macOS version.
+
+### What it is
+- **The same app as 2.1.2**, with everything new in it (see [its notes](https://github.com/mik12358/selphyC1500print/releases/tag/v2.1.2)), made from the same code.
+- **A separate app**, *SELPHY CP1500 Print macOS 14-26*: it can stay beside the normal one, with its own settings, print
+  history and server passwords. Nothing is carried over from the normal app.
+- **Its own updates**: it offers only new versions made for macOS 14 to 26, and the normal app never offers this one.
+
+### First opening
+The app is not notarised by Apple. On macOS 14, right-click it and choose *Open*. On macOS 15 and 26, try to open it
+once, then go to *System Settings > Privacy & Security* and choose *Open Anyway*.
+
+## [2.1.2] - 2026-12-30
+
+Fixes only: photos left out of a print, very long file names, the validation assistant, the statistics, and figures and dates in the language of the app.
+
 ### Fixed
 - **Photos left out of a print** (2 or 4 per sheet, after moving photos between places): removing one of them from
   the list left an empty, white place on the printed sheets. The others now stay where they are shown.
