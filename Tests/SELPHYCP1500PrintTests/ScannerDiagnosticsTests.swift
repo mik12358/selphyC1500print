@@ -267,8 +267,9 @@ final class ScannerFirstSessionTests: XCTestCase {
             data.importedReference = ReferenceSet(id: "imported-x", model: .classic24, edition: trf("imported from %@", "mine.csv"), note: "", source: "",
                                                   patches: ReferenceSet.default.patches)
             data.referenceID = "imported-x"
-            data.scannerCheck = check(info: eight)
-            data.scannerCheck?.referenceTitle = data.reference.title
+            var first = check(info: eight)
+            first.referenceTitle = data.reference.title
+            data.scannerCheck = first
             data.againCheck = check(info: sixteen)
             data.scans["P01"] = ScanEntry(name: "P01.tif", bookmark: Data(), info: eight)
             let findings = ValidationFindings.make(results: [:], models: [:], scannerCheck: data.scannerCheck, visual: [])
