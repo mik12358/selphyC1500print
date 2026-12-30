@@ -46,7 +46,7 @@ The app is free. If it gives you better prints, a coffee helps keep it going. â˜
   albums show up by themselves, and nothing on the server is ever changed.
 - **It works with your printer, not just through it.** Over Wi-Fi the app reads *Image Optimize* and *Print
   Finish* from the SELPHY and warns you when Image Optimize would change the colours. It tells you exactly what the
-  printer needs, a missing paper cassette even before the photo is sent, and at the end asks the printer whether the
+  printer needs, a missing cassette even before the photo is sent, and at the end asks the printer whether the
   sheet really came out
   ([how](#the-app-and-the-printer-talk)).
 - **Check a print with the scanner.** Scan a photo you have printed: the app finds it in the scan, measures up
@@ -68,7 +68,7 @@ The app is free. If it gives you better prints, a coffee helps keep it going. â˜
   Christmas, birthday and Valentine frames: drawn around the whole photo, which is only made
   smaller, never cropped. Their colours are corrected for the printer too, like the photo's.
 - **Pick up where you left off.** Open the app and your list is there again: the photos with their
-  captions, frames and places on the sheets.
+  captions, frames and places, and the number of photos of each sheet.
 - **Print later, print again.** Keep sheets in a print queue, find every sheet printed in the
   history and print it again exactly as it was; the app counts the ink and paper left
   (Window > Print Queue and History), and over Wi-Fi asks how many sheets you loaded when you put the paper
@@ -191,8 +191,8 @@ The method is in
   status line. You do not need it to print borderless: the choice is in the inspector.
 - **Layout**: one page per sheet, border *None*. No colour options: the colours are already
   corrected for the printer.
-- **Photos per sheet**: each sheet can have its own number, one, two or four. The inspector sets it for new sheets,
-  the *Postcard layout* view for a single sheet. <!-- 2.2-check: where it is chosen, labels -->
+- **Photos per sheet**: the number in the inspector is for all the sheets. To give one sheet its own, open the
+  *Postcard layout* view and choose 1, 2 or 4 photos under that sheet. This is done before printing, not in the dialog.
 - **Two or four photos per sheet**: the white border at the edge of the sheet stays at least
   2 mm (the default), because the paper shifts a little from print to print. With a border it is
   added to the white the printer leaves.
@@ -202,18 +202,19 @@ The method is in
 A print does not end when the Mac has sent it. The app follows each sheet until it has come out, and on a
 SELPHY connected by Wi-Fi it also asks the printer itself:
 
-- **Before printing: is it ready?** If the paper cassette is missing, the app says so before it sends the photo,
-  and you can still choose to print. <!-- 2.2-check: which problems are read before printing -->
+- **Before printing: is it ready?** If the paper or the ink cassette is missing, or is for another paper size, the
+  app says so before it sends the photo. You can still choose *Print anyway*.
 - **Before printing: how the printer is set.** The box **On the printer**, in the inspector, shows whether
   *Image Optimize* is on, in orange because it would change the corrected colours, with where to switch it
   off, and which *Print Finish* is set. When the app can read that Image Optimize is off, the notice before
   printing no longer mentions it. The app only reads these settings: you change them on the printer.
 - **While it prints: messages you can trust.** A printer that takes a few seconds to answer is
   *Connecting to the printerâ€¦*, not an error; only after half a minute does the app say that it cannot be
-  reached. What needs you is said at once, and by its name: no paper or no paper cassette, ink used up or no ink
-  cassette, paper and ink of different sizes, a paper jam, the paper cover open. <!-- 2.2-check: list of messages -->
-- **When you reload: how many sheets?** Take the paper cassette out and put it back, and the app asks how many sheets
-  are in it, so that its count of the paper left stays right. The printer itself does not know how many are left. <!-- 2.2-check: when it asks, optional? -->
+  reached. What needs you is said at once, and exactly: *ink used up* is not *ink cassette missing*, and paper of another
+  size, paper badly loaded, a cover open, a paper jam or finished prints to take out each have their own message.
+- **When you reload: how many sheets?** Take the paper cassette out and put it back while the app is open, and it asks
+  how many sheets are in it now, for its count of the paper left: the SELPHY does not tell how many there are. Printing
+  never waits for the answer, and you can turn the question off.
 - **At the end: did the sheet come out?** macOS calls a print "completed" even when it was cancelled on the
   printer, or when the printer was switched off half way. The app asks the SELPHY: a sheet cancelled or stopped there is
   marked *Not printed* in the history, and when the printer does not confirm a sheet, the app tells you to
@@ -264,7 +265,8 @@ Settings > Colour or embedded in the scan. It never changes a photo or a print. 
 - The size and the position of the prints were measured on real prints, borderless and with a border, on one
   CP1500. Another printer may differ a little.
 - What the app asks the printer and the scanner check are recent. They were tested with a simulated SELPHY and
-  simulated scans, not yet on a real printer and a real scan: if something looks wrong,
+  simulated scans, not yet on a real printer and a real scan; of the printer's exact messages, only that of the missing
+  paper cassette has been seen on a real SELPHY. If something looks wrong,
   [say so](https://github.com/mik12358/selphyC1500print/issues).
 - The app for macOS 14 to 26 is made from the same code, with its own settings, print history and updates. A user reports that
   version 2.0.4 works on macOS 14; the prints we measured were made on macOS 27, so print one sheet first and look at its size and borders.

@@ -64,7 +64,7 @@ evidence. Then it has three columns:
   Zoom with the zoom control; the line under the image reads the colour under the pointer.
 - **Inspector** (right; toolbar button or ⌥⌘I): the rendering intent (*Perceptual* by default;
   *Relative colorimetric* keeps in-gamut colours more exactly), the output format of the
-  copies you save (PNG lossless by default, or JPEG; prints are always made from the lossless copies), how many photos go on a new sheet and the placement on the Postcard, the preview
+  copies you save (PNG lossless by default, or JPEG; prints are always made from the lossless copies), how many photos go on a sheet and the placement on the Postcard, the preview
   options and what the model predicts for the photo on screen.
 
 The toolbar holds the work: **Generate corrected copies** (⌘R) converts every photo in the list
@@ -364,7 +364,7 @@ sides and 14 above and below. The inspector says what comes out for the photo on
 has its taller margin below it as you look at it, not at the short side of the sheet. The
 margin goes with *No frame* only, and the paper can still shift by about 1 mm in the printer.
 
-**Photos per sheet** (inspector): 1, 2 or 4, for every new sheet; a single sheet can have a number of its own (see
+**Photos per sheet** (inspector): 1, 2 or 4, for all the sheets; a single sheet can also have a number of its own (see
 *A different number on each sheet* below). With two or four, the photos of the list go on the
 sheets in order (a last sheet with fewer photos leaves its other places white). The **Postcard
 layout** view (shown by itself once the corrected copies are generated) then shows every sheet as it will print; drag a photo onto another place to swap
@@ -377,20 +377,23 @@ sheet only, and not to a photo with a frame. For the sharpest result, give each 
 with two per sheet, 554 × 838 with four, 1181 × 1748 for a whole borderless Postcard (with a border:
 1064 × 787, 520 × 787 and 1112 × 1646).
 
-<!-- 2.2-check: whole paragraph: labels, what moves, Back to the list order, Repeat each photo -->
-**A different number on each sheet.** In the **Postcard layout** view every sheet has its own choice of 1, 2 or 4
-photos: for example the best photo alone on the first sheet, and four small ones on the second.
-- **Fewer photos on a sheet**: those that no longer fit move on to the next sheet. None is lost or left out of the print.
-- **More photos on a sheet**: the new places stay empty, and white, until you drag a photo onto them.
-- The white borders are one choice for all the sheets with two or four photos, and *Image placement*, with its white
-  margin, one for all the sheets with a single photo.
-- The resolution shown for a photo, and *Low resolution* in the list, follow the sheet it is on.
-- The choice of each sheet is there again when the app opens.
+**A different number on each sheet.** For example, the best photo alone on the first sheet and four small ones on the
+second. In the **Postcard layout** view, choose 1, 2 or 4 photos in the menu under a sheet. With one photo per sheet, that view shows
+only the sheet of the photo on screen: choose **All the sheets** at the top to see them all, and **This sheet** to go back.
+- The number in the inspector is for all the sheets without a number of their own, and for new ones.
+- **Fewer photos on a sheet**: those that no longer fit move on to the next sheet, before the photos already there. None is lost.
+- **More photos on a sheet**: the new places stay empty, and white. Drag photos onto them, or press **Back to the list
+  order**, which fills the empty places in the order of the list and keeps the number of each sheet.
+- **Same number on every sheet** goes back to the number in the inspector for all of them.
+- The white borders are one choice for all the sheets with two or four photos; *Image placement*, with its white margin,
+  is one for all the sheets with one photo.
+- The resolution of a photo, and *Low resolution* in the list, follow the sheet it is on.
 
 **Repeat each photo** (inspector, under Photos per sheet, and at the top of the Postcard layout
 view; off by default): with two or four photos per sheet, every sheet holds copies of one photo,
 two or four of the same, with the same white borders, frames and captions: one sheet per photo,
-in the order of the list. While it is on the places cannot be moved; turned off, the arrangement
+in the order of the list. The menu under a sheet then chooses the copies of that photo, and the number stays with the
+photo. While it is on the places cannot be moved; turned off, the arrangement
 you had chosen comes back.
 
 ### Frames, captions and dates
@@ -431,7 +434,7 @@ the preview shows them as they are expected to print; the frame pictures and the
 four photos show the frame's own colours.
 
 Before printing, the app looks at the printer's queue and, over Wi-Fi, asks the SELPHY itself: a paused queue, no
-paper, a missing paper cassette or an empty ink cassette are reported before the photo is sent, and you can still
+paper, no ink or a missing cassette, as far as they are known by then, are reported before the photo is sent, and you can still
 print anyway (see *What the printer needs* below). If you ask for more
 copies in the dialog than the ink or paper left, it asks again. While it prints,
 a printer that does not answer yet is *Connecting to the printer…*: over Wi-Fi that lasts a few seconds and
@@ -446,23 +449,33 @@ these checks.
 
 ### What the printer needs
 
-<!-- 2.2-check: exact sentences, which come over Wi-Fi only -->
-When the SELPHY stops or is not ready, the status line and the Print Queue window say what to do. Over Wi-Fi the
-app reads the exact reason from the printer:
+Over Wi-Fi the app asks the SELPHY itself, before and during a print. **Before the photo is sent** it says if the paper or the ink
+cassette is missing, or is for another paper size; **Print anyway** is always there. The printer finds out other
+problems, such as an empty cassette, only when it starts to print: the app then says them at once in the status line, and
+the message goes a moment after you have put things right.
 
-| What happened | What to do |
+| The app says | What to do |
 |---|---|
-| no paper | put paper in the cassette |
-| the paper cassette is missing | put it back; over Wi-Fi the app says so before it sends the photo |
-| the paper cover is open, or the paper is badly placed | close the cover, or take the cassette out and set the paper right |
-| paper of the wrong size, or paper and ink of different sizes | load the Postcard paper and its ink cassette |
-| the ink cassette is used up | put in a new one, and press **New ink cassette** in the Print Queue window |
-| the ink cassette is missing | put it back |
-| a paper jam | follow the instructions on the printer's screen |
+| No paper: put paper in the cassette. | load paper |
+| The paper cassette is missing: put it back. | put it back in the printer |
+| The paper cassette in the printer is for another paper size. | use the Postcard cassette |
+| The paper in the cassette is of another size. | load Postcard paper |
+| The paper is not loaded properly: take the cassette out and put the paper in again. | as it says |
+| The paper cover is open: close it. | as it says |
+| Paper jam: follow the instructions on the printer's screen. | as it says |
+| The ink cassette is used up: put in a new one. | then choose **New ink cassette** in the *Print Queue and History* window, for the count |
+| The ink cassette is missing: put it in. | as it says |
+| The ink cassette in the printer is for another paper size. | use the ink cassette for Postcard paper |
+| The printer does not recognise the ink cassette: take it out and check it. | as it says |
+| The paper cassette and the ink cassette are missing: put them in. | as it says |
+| The paper cassette and the ink cassette are for different sizes. | use both for Postcard paper |
+| Take the finished prints out of the printer. | as it says |
+| The printer's battery is flat: connect the power supply. | as it says |
+| The printer could not read the picture. | print the sheet again; if it happens again, say so in an [issue](https://github.com/mik12358/selphyC1500print/issues) |
+| The printer reports a problem: look at its screen. | the app does not know this one: the printer's screen says more |
 
-The same problem is said once, whether macOS or the printer reports it. Over USB, or when the SELPHY does not answer over
-the network, the app has only what macOS says: some of these reasons then share one sentence, and a missing
-cassette is known only after the print has started.
+Over USB, or when the SELPHY does not answer over the network, the app has only what macOS says: some of these cases then
+share one sentence, and a missing cassette is known only after the print has started.
 
 ### Print queue, history, ink and paper
 
@@ -488,8 +501,10 @@ print and what you want to print later.
   kept, and the status line says so.
 - **Ink and paper left.** Tell the app when you load a **new ink cassette** (36 prints for
   KP-36IP and KP-108IN, 54 for RP-54 and RP-108, 18 for the Card-size label sets) and how many
-  sheets you put in the **paper cassette** (up to 18). Over Wi-Fi the app notices when the paper cassette is taken out
-  and put back, and asks how many sheets are in it. <!-- 2.2-check: when it asks, can it be turned off --> The app then counts one print and one sheet
+  sheets you put in the **paper cassette** (up to 18). Over Wi-Fi, when you take the paper cassette
+  out and put it back while the app is open, it asks: *The paper cassette is back: how many sheets are in it now?* Set the number (18 is
+  proposed) and press **Count them**, or **Not now**; printing never waits for the answer. **Don't ask again** turns the question
+  off, and *Settings > General* turns it on again. A cassette taken out and put back within a few seconds may not be noticed. The app then counts one print and one sheet
   for every sheet it sends (for each copy, when you ask for several in the print dialog), gives them back when a sheet did not
   print, and warns before printing more sheets than are left. Sheets printed from other apps or
   from the printer itself are not counted: correct the count with the small arrows. Validation
@@ -686,7 +701,8 @@ Five tabs:
   darktable's grey, recommended when judging colours — light or dark), the neutral grey behind the
   photo in the preview, **Frame pictures** (the selected photo in each frame, as it prints, or
   simple drawings of the frames), *Reopen the photos of the last session* (on by default; see *The
-  list is there again*), the reminder shown before printing, and **Updates**: the daily check for a
+  list is there again*), the reminder shown before printing, *Ask how many sheets are loaded when the paper cassette is put
+  back* (on by default), and **Updates**: the daily check for a
   new version (on by default) and *Check Now*.
 
 ### Updates
@@ -709,7 +725,8 @@ off in Settings > General.
 - The size and the position of the prints were measured on the Postcard, borderless and with a border, on one CP1500.
   Another printer may differ a little: if the borders come out clearly uneven, say so in an [issue](https://github.com/mik12358/selphyC1500print/issues).
 - What the app asks the printer over the network (its settings, what it needs, how a sheet ended) and *Check a print with the
-  scanner* were tested with a simulated SELPHY and simulated scans, not yet on a real printer and a real scan. If
+  scanner* were tested with a simulated SELPHY and simulated scans, not yet on a real printer and a real scan. Of the printer's exact messages, only
+  that of the missing paper cassette has been seen on a real SELPHY. If
   something looks wrong, say so in an [issue](https://github.com/mik12358/selphyC1500print/issues).
 - The preview depends on your display's profile; an uncalibrated screen limits what it can show.
 - Copies are 8-bit files (the printer receives 8 bits); conversions run at 16 bits.
