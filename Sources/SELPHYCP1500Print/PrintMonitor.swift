@@ -19,7 +19,7 @@ enum PrintMonitor {
     }
 
     /// Told of everything a printer says of itself while the app checks or follows a print (PaperReload).
-    @MainActor static var heard: ((CPNP.Status, String) -> Void)?
+    @MainActor static var heard: (@MainActor @Sendable (CPNP.Status, String) -> Void)?
 
     /// Before printing: a sentence about what stops `printer` from printing now, nil when nothing
     /// does (or when the print system cannot be asked). A SELPHY on the network is asked itself: `onPostcard`, the print
