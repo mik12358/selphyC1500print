@@ -571,7 +571,7 @@ and the assistant says so.
    compared by eye. Then up to five **photographs**, one sheet each, with the original and the copy
    corrected Perceptual side by side (which half is which is drawn at random and kept in the key):
    each has a role — what it tests — and is either the test picture that comes with the app or
-   one of yours (**Replace…**); **Don't print** leaves a sheet out. The sheets are exported with
+   one of yours (**Replace…**); a new session starts with the test pictures already chosen; **Don't print** leaves a sheet out. The sheets are exported with
    blind codes (P01, P02, …) in random order, plus the print order and a sealed key.
 5. **Print session** — **Print the sheets…** prints them from the assistant one at a time, P01
    first, each prepared exactly as the Print button of the main window prints a photo. Before each
