@@ -157,7 +157,8 @@ enum ColorCorrectionService {
         )
 
         let sessionFolder = try makeSessionFolder(in: temporaryParent)
-        var transformCache: [Data: ColorTransform] = [:]
+        // The same transform serves the photos without a profile of their own.
+        var transformCache: [Data: ColorTransform] = [Data(): validation]
         var outputs: [URL] = []
         var assumedSRGB: [URL] = []
         var converted: [URL] = []

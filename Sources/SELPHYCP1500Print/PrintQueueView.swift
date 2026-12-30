@@ -111,19 +111,21 @@ struct PrintQueueView: View {
     // MARK: History
 
     private var historySection: some View {
-        VStack(alignment: .leading, spacing: Design.s) {
+        // Sorted once per drawing.
+        let history = store.history
+        return VStack(alignment: .leading, spacing: Design.s) {
             HStack {
                 SectionTitle(text: tr("Printed"))
                 Spacer()
                 Button(tr("Clear the history…")) { confirmingClear = true }
-                    .disabled(store.history.isEmpty || model.isPrinting)
+                    .disabled(history.isEmpty || model.isPrinting)
             }
-            if store.history.isEmpty {
+            if history.isEmpty {
                 Text(tr("No sheet printed yet. The sheets you print are listed here with their settings, to print them again exactly as they were."))
                     .font(.callout)
                     .foregroundStyle(.secondary)
             } else {
-                ForEach(store.history) { record in
+                ForEach(history) { record in
                     RecordRow(record: record, sheetURL: record.hasSheet ? store.sheetURL(record.id) : nil) {
                         Button {
                             Task { await model.printAgain(record.id, settings: settings, in: NSApp.keyWindow) }

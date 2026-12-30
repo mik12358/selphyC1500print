@@ -5,6 +5,12 @@ final class SheetArrangementTests: XCTestCase {
     private let a = URL(fileURLWithPath: "/p/a.jpg"), b = URL(fileURLWithPath: "/p/b.jpg"), c = URL(fileURLWithPath: "/p/c.jpg")
     private let d = URL(fileURLWithPath: "/p/d.jpg"), e = URL(fileURLWithPath: "/p/e.jpg"), f = URL(fileURLWithPath: "/p/f.jpg")
 
+    func testPhotosAddedFillTheEmptyPlacesInOrderAndThenGoAtTheEnd() {
+        let gaps = SheetArrangement(places: [a, nil, nil, b], perSheet: 2)
+        XCTAssertEqual(gaps.reconciled(with: [a, b, c, d, e, f], layout: .two).places, [a, c, d, b, e, f])
+        XCTAssertEqual(gaps.reconciled(with: [f, a, b], layout: .two).places, [a, f, nil, b])
+    }
+
     func testByDefaultThePhotosOfTheListInOrder() {
         let arrangement = SheetArrangement.listOrder([a, b, c, d, e], layout: .four)
         XCTAssertEqual(arrangement.sheets, [[a, b, c, d], [e, nil, nil, nil]], "the last sheet filled with empty places")

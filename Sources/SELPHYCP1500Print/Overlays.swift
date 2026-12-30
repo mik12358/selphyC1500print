@@ -85,6 +85,11 @@ enum Overlays {
         return Double(hits) / Double(maps.count)
     }
 
+    /// The mask and the share of these pixels, in one pass over the maps.
+    static func shadows(_ maps: PixelMaps, darkestL: Double, margin: Double) -> (mask: CGImage?, share: Double) {
+        marked(maps, shadowColor) { isTooDark(maps, at: $0, darkestL: darkestL, margin: margin) }
+    }
+
     /// Pixels whose chroma the print loses by more than `minimumLoss` C*: colours more saturated
     /// than the printer can reach (clipped or compressed).
     static func gamutMask(_ maps: PixelMaps, minimumLoss: Float) -> CGImage? {
@@ -98,6 +103,21 @@ enum Overlays {
         var hits = 0
         for i in 0..<maps.count where maps.chromaLoss(at: i) > minimumLoss { hits += 1 }
         return Double(hits) / Double(maps.count)
+    }
+
+    /// The mask and the share of these pixels, in one pass over the maps.
+    static func gamut(_ maps: PixelMaps, minimumLoss: Float) -> (mask: CGImage?, share: Double) {
+        marked(maps, gamutColor) { maps.chromaLoss(at: $0) > minimumLoss }
+    }
+
+    private static func marked(_ maps: PixelMaps, _ color: RGBA, where isMarked: (Int) -> Bool) -> (mask: CGImage?, share: Double) {
+        var hits = 0
+        let mask = image(width: maps.width, height: maps.height) {
+            guard isMarked($0) else { return clear }
+            hits += 1
+            return color
+        }
+        return (mask, maps.count > 0 ? Double(hits) / Double(maps.count) : 0)
     }
 
     // MARK: Original -> corrected by ΔE00
@@ -124,13 +144,7 @@ enum Overlays {
 
     /// The mask and the share of pixels it lets through, in one pass over the maps.
     static func reveal(_ maps: PixelMaps, above threshold: Double) -> (mask: CGImage?, share: Double) {
-        var hits = 0
-        let mask = image(width: maps.width, height: maps.height) {
-            guard showsCorrected(deltaE: maps.deltaE[$0], above: threshold) else { return clear }
-            hits += 1
-            return (255, 255, 255, 255)
-        }
-        return (mask, maps.count > 0 ? Double(hits) / Double(maps.count) : 0)
+        marked(maps, (255, 255, 255, 255)) { showsCorrected(deltaE: maps.deltaE[$0], above: threshold) }
     }
 
     static func revealShare(_ maps: PixelMaps, above threshold: Double) -> Double {

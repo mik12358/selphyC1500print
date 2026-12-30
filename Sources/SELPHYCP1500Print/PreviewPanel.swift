@@ -538,12 +538,13 @@ struct PreviewPanel: View {
             overlay = Overlays.heatMap(preview.maps, scale: deltaEScale)
             overlayShare = nil
         case .shadows:
-            let darkest = preview.stats.darkestToneL
-            overlay = Overlays.shadowMask(preview.maps, darkestL: darkest, margin: shadowMargin)
-            overlayShare = Overlays.shadowShare(preview.maps, darkestL: darkest, margin: shadowMargin)
+            let shadows = Overlays.shadows(preview.maps, darkestL: preview.stats.darkestToneL, margin: shadowMargin)
+            overlay = shadows.mask
+            overlayShare = shadows.share
         case .gamut:
-            overlay = Overlays.gamutMask(preview.maps, minimumLoss: Float(gamutLoss))
-            overlayShare = Overlays.gamutShare(preview.maps, minimumLoss: Float(gamutLoss))
+            let gamut = Overlays.gamut(preview.maps, minimumLoss: Float(gamutLoss))
+            overlay = gamut.mask
+            overlayShare = gamut.share
         case .reveal:
             let reveal = Overlays.reveal(preview.maps, above: revealThreshold)
             overlay = reveal.mask

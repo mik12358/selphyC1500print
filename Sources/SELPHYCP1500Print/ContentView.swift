@@ -190,6 +190,8 @@ struct ContentView: View {
     }
 
     var body: some View {
+        // Worked out once per drawing: the sidebar, the preview and the inspector all show them.
+        let sheets = library == nil ? sheetsShown : SheetsShown()
         NavigationSplitView(columnVisibility: columnVisibility) {
             VStack(spacing: 0) {
                 if sidebarSources.count > 1 {
@@ -209,7 +211,7 @@ struct ContentView: View {
                         photos: selectedPhotos,
                         selection: currentPhoto,
                         states: copyStates,
-                        resolutions: photoResolutions,
+                        resolutions: photoResolutions(on: sheets),
                         leftOut: leftOut,
                         setPrinted: setPrinted,
                         select: { previewPhoto = $0 },
@@ -228,16 +230,16 @@ struct ContentView: View {
                 if let library {
                     PhotoServerBrowser(library: library, addToPrint: { add($0, leftOut: $1, from: library.service) }).id(library.service)
                 } else {
-                    detail
+                    detail(sheets)
                 }
                 if inspectorVisible && !showsWelcome && library == nil {
                     Divider()
                     MainInspector(analysis: analysis, openSettings: showSettings,
-                                  resolution: currentPhoto.flatMap { resolution(of: $0, layouts: photoLayouts) }, photoSize: currentPhoto.flatMap { photoSizes[$0] },
+                                  resolution: currentPhoto.flatMap { resolution(of: $0, layouts: sheets.layoutByPhoto) }, photoSize: currentPhoto.flatMap { photoSizes[$0] },
                                   hasFrame: PhotoFrames.shared.style(for: currentPhoto, default: settings.sheetStyle) != .plain,
-                                  isAlone: (currentPhoto.flatMap { photoLayouts[$0] } ?? settings.photosPerSheet) == .one,
-                                  layouts: Set(arrangement.layouts).union(arrangement.hasOwnCounts ? [] : [settings.photosPerSheet]),
-                                  hasOwnCounts: arrangement.hasOwnCounts, hasSeveralPhotos: printedPhotos.count > 1)
+                                  isAlone: (currentPhoto.flatMap { sheets.layoutByPhoto[$0] } ?? settings.photosPerSheet) == .one,
+                                  layouts: Set(sheets.arrangement.layouts).union(sheets.arrangement.hasOwnCounts ? [] : [settings.photosPerSheet]),
+                                  hasOwnCounts: sheets.arrangement.hasOwnCounts, hasSeveralPhotos: printedPhotos.count > 1)
                         .frame(width: Design.inspectorWidth.ideal)
                         .transition(.move(edge: .trailing))
                 }
@@ -402,7 +404,7 @@ struct ContentView: View {
 
     // MARK: Detail
 
-    private var detail: some View {
+    private func detail(_ sheets: SheetsShown) -> some View {
         VStack(spacing: 0) {
             if showsWelcome {
                 WelcomeView(
@@ -413,7 +415,7 @@ struct ContentView: View {
                     drop: { addPhotos($0) })
             } else {
                 PreviewPanel(photo: currentPhoto, hasPhotos: true, analysis: analysis,
-                             sheets: PreviewPanel.Sheets(arrangement: arrangement, photos: printedPhotos,
+                             sheets: PreviewPanel.Sheets(arrangement: sheets.arrangement, photos: printedPhotos,
                                                          change: { if !settings.repeatsPhotos { rearrange($0) } },
                                                          select: { previewPhoto = $0 },
                                                          setCount: setCount,
@@ -537,19 +539,28 @@ struct ContentView: View {
 
     /// Each photo's pixels per inch on the sheet it would print on now (1.3): the layout, the white
     /// border, Fit or Fill and its frame, on the borderless Postcard.
-    private var photoResolutions: [URL: Double] {
+    private func photoResolutions(on sheets: SheetsShown) -> [URL: Double] {
         var result: [URL: Double] = [:]
-        let layouts = photoLayouts
+        let layouts = sheets.layoutByPhoto
         for url in selectedPhotos {
             if let ppi = resolution(of: url, layouts: layouts) { result[url] = ppi }
         }
         return result
     }
 
-    /// How many photos share the sheet of each photo of the list; those left out where they would print.
-    private var photoLayouts: [URL: SheetLayout] {
-        if settings.repeatsPhotos { return copiesPerSheet }
-        return wholeArrangement.layoutByPhoto.merging(arrangement.layoutByPhoto) { _, shown in shown }
+    /// The sheets as the window shows them now.
+    private struct SheetsShown {
+        var arrangement = SheetArrangement()
+        /// How many photos share the sheet of each photo of the list; those left out where they would print.
+        var layoutByPhoto: [URL: SheetLayout] = [:]
+    }
+
+    private var sheetsShown: SheetsShown {
+        if settings.repeatsPhotos { return SheetsShown(arrangement: arrangement, layoutByPhoto: copiesPerSheet) }
+        let whole = wholeArrangement
+        guard !leftOut.isEmpty else { return SheetsShown(arrangement: whole, layoutByPhoto: whole.layoutByPhoto) }
+        let shown = whole.leavingOut(leftOut)
+        return SheetsShown(arrangement: shown, layoutByPhoto: whole.layoutByPhoto.merging(shown.layoutByPhoto) { _, shown in shown })
     }
 
     /// One photo's pixels per inch on the sheet (the inspector needs only the photo on screen).

@@ -40,6 +40,8 @@ checklist in `Documentation/RELEASE.md` is fully ticked.
 ### Changed
 - Before printing, what the Mac remembers of paper, ink and covers from the last print no longer counts when the SELPHY itself answers.
 - With one photo per sheet the photos print in the order of the list, also after they were moved with 2 or 4 per sheet.
+- With long lists of photos the main window answers faster: the arrangement of the sheets is worked out once each time it is drawn, not
+  up to ten times. The corrected copies and the prints are the same, bit by bit.
 
 ## [2.1.2 for macOS 14-26] - 2026-12-30
 

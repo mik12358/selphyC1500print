@@ -115,6 +115,7 @@ struct SheetArrangement: Equatable, Sendable {
     /// Whole sheets: the last one filled with empty places, those left with no photo at the end dropped.
     private func squared() -> SheetArrangement {
         var result = self
+        let ranges = self.ranges
         if let last = ranges.indices.last {
             let missing = count(ofSheet: last) - ranges[last].count
             result.places += Array(repeating: nil, count: missing)
@@ -188,8 +189,10 @@ struct SheetArrangement: Equatable, Sendable {
             }
         }
         layOutLoose()
+        // Filled in order: the next empty place is always after the last one filled.
+        var next = 0
         for photo in photos where seen.insert(photo).inserted {
-            if let empty = result.firstIndex(where: { $0 == nil }) { result[empty] = photo } else { result.append(photo) }
+            if let empty = result[next...].firstIndex(where: { $0 == nil }) { result[empty] = photo; next = empty + 1 } else { result.append(photo); next = result.count }
         }
         return SheetArrangement(places: result, perSheet: n, ownCounts: counts).squared()
     }
@@ -400,6 +403,7 @@ struct SheetArrangement: Equatable, Sendable {
 
     /// Without the sheets whose last photo was moved away; their numbers go with them.
     func withoutEmptySheets() -> SheetArrangement {
+        let ranges = self.ranges
         let kept = ranges.indices.filter { places[ranges[$0]].contains { $0 != nil } }
         return SheetArrangement(places: kept.flatMap { places[ranges[$0]] }, perSheet: perSheet, ownCounts: kept.map(ownCount(ofSheet:))).squared()
     }
