@@ -83,9 +83,9 @@ The app is free. If it gives you better prints, a coffee helps keep it going. â˜
 
 ![Full-screen comparison of a portrait: without correction on the left, with correction on the right](Documentation/images/full-screen-compare.png)
 
-| Photos on the sheets | Statistics of the colour deviation |
+| Each sheet with its own number of photos | Statistics of the colour deviation |
 |---|---|
-| ![Three photos arranged two per sheet](Documentation/images/sheets.png) | ![Statistics window with the colour deviation of every photo](Documentation/images/statistics.png) |
+| ![Three photos on two sheets: one alone on the first, two on the second, with the number of photos chosen under each sheet](Documentation/images/sheets.png) | ![Statistics window with the colour deviation of every photo](Documentation/images/statistics.png) |
 
 **Your PhotoPrism albums in the sidebar**: pick the photos, then *Add to print*.
 
@@ -215,6 +215,9 @@ SELPHY connected by Wi-Fi it also asks the printer itself:
 - **When you reload: how many sheets?** Take the paper cassette out and put it back while the app is open, and it asks
   how many sheets are in it now, for its count of the paper left: the SELPHY does not tell how many there are. Printing
   never waits for the answer, and you can turn the question off.
+
+  ![The question in the app: The paper cassette is back, how many sheets are in it now? 18 sheets, Count them, Not now, Don't ask again](Documentation/images/sheets-loaded.png)
+
 - **At the end: did the sheet come out?** macOS calls a print "completed" even when it was cancelled on the
   printer, or when the printer was switched off half way. The app asks the SELPHY: a sheet cancelled or stopped there is
   marked *Not printed* in the history, and when the printer does not confirm a sheet, the app tells you to
