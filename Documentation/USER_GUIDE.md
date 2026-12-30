@@ -430,7 +430,8 @@ kept with the list, like the captions. The frames:
 
 For the frames that use them (the frame of the selected photo), write a **caption** and a **place** for the selected photo; the
 **date** is the one the photo was taken (EXIF), shown below them, and is left out when the photo
-has none. The texts are kept with the list. With a frame the photo is always
+has none. A caption or a place too long for its line is written smaller, down to half size, and then cut with an ellipsis (…).
+The texts are kept with the list. With a frame the photo is always
 printed whole, only made smaller (*Fill the paper* does not apply), with its colours and pixels
 exactly as without one; the preview shows every sheet as it prints, each photo in its frame
 (drawn from the thumbnails), and the photos can still be dragged between places and sheets. The
@@ -736,6 +737,7 @@ off in Settings > General.
   something looks wrong, say so in an [issue](https://github.com/mik12358/selphyC1500print/issues).
 - The preview depends on your display's profile; an uncalibrated screen limits what it can show.
 - Copies are 8-bit files (the printer receives 8 bits); conversions run at 16 bits.
+- The app reads photos of up to 100 megapixels: a larger one is refused, with a message. Export it smaller first.
 - Very large photos take a few seconds at full resolution (full-screen view, export).
 - PhotoPrism and Immich are reached only on your local network, not over the internet. Immich is
   experimental: tested with a small test library, not yet with a real one.
