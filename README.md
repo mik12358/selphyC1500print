@@ -45,8 +45,9 @@ The app is free. If it gives you better prints, a coffee helps keep it going. â˜
   and the postmark. A green printer icon shows the photos you have already printed, new photos and
   albums show up by themselves, and nothing on the server is ever changed.
 - **It works with your printer, not just through it.** Over Wi-Fi the app reads *Image Optimize* and *Print
-  Finish* from the SELPHY and warns you when Image Optimize would change the colours, tells you in plain words what the printer
-  needs, and at the end asks the printer whether the sheet really came out
+  Finish* from the SELPHY and warns you when Image Optimize would change the colours. It tells you exactly what the
+  printer needs, a missing paper cassette even before the photo is sent, and at the end asks the printer whether the
+  sheet really came out
   ([how](#the-app-and-the-printer-talk)).
 - **Check a print with the scanner.** Scan a photo you have printed: the app finds it in the scan, measures up
   to 16 of its colours and tells you how close they are to those expected, and whether your prints change
@@ -55,8 +56,9 @@ The app is free. If it gives you better prints, a coffee helps keep it going. â˜
   dots: choose the whole paper, or a slightly smaller photo in a white frame.
 - **A white margin, as wide as you like.** For one photo per sheet, equal all around or taller at the
   bottom like an exhibition print: the photo stays whole, only smaller.
-- **One, two or four photos per sheet.** Drag them to the place you want; empty places stay white,
-  and the white border between them is yours to choose.
+- **One, two or four photos per sheet, sheet by sheet.** One print can start with a photo on a sheet of its own and
+  go on with four on the next. Drag the photos to the place you want; empty places stay white, and the white border
+  between them is yours to choose.
 - **Print only the photos you want.** Untick a photo and it stays in the list for another time, with its caption,
   frame and crop.
 - **Repeat each photo.** One switch, and every photo gets a sheet of its own with two or four
@@ -69,7 +71,8 @@ The app is free. If it gives you better prints, a coffee helps keep it going. â˜
   captions, frames and places on the sheets.
 - **Print later, print again.** Keep sheets in a print queue, find every sheet printed in the
   history and print it again exactly as it was; the app counts the ink and paper left
-  (Window > Print Queue and History).
+  (Window > Print Queue and History), and over Wi-Fi asks how many sheets you loaded when you put the paper
+  cassette back.
 - **Your originals stay untouched.** The app only reads them and writes corrected copies, which
   you can also save as PNG or JPEG.
 - **In your language.** English, Italian, German, French and Spanish, month names and calendar
@@ -112,7 +115,7 @@ stand-in servers whose photos are parts of the same pictures; the frames are dra
    **macOS 27** or later. It is free, signed ad hoc and not notarised, so the first time
    try to open it once, then choose **Open Anyway** in System Settings > Privacy & Security. For macOS 14, 15 or 26 on Apple silicon there is a separate app
    with the same functions,
-   [SELPHY CP1500 Print macOS 14-26](https://github.com/mik12358/selphyC1500print/releases/tag/v2.1.1_macos14-26).
+   [SELPHY CP1500 Print macOS 14-26](https://github.com/mik12358/selphyC1500print/releases/tag/v2.1.2_macos14-26).
 2. **Add the printer** in System Settings > Printers & Scanners. It prints through AirPrint over
    USB or Wi-Fi, with no Canon driver. On the printer, switch **Image Optimize** off
    (Setup > Print settings): it would correct the colours a second time.
@@ -188,6 +191,8 @@ The method is in
   status line. You do not need it to print borderless: the choice is in the inspector.
 - **Layout**: one page per sheet, border *None*. No colour options: the colours are already
   corrected for the printer.
+- **Photos per sheet**: each sheet can have its own number, one, two or four. The inspector sets it for new sheets,
+  the *Postcard layout* view for a single sheet. <!-- 2.2-check: where it is chosen, labels -->
 - **Two or four photos per sheet**: the white border at the edge of the sheet stays at least
   2 mm (the default), because the paper shifts a little from print to print. With a border it is
   added to the white the printer leaves.
@@ -197,20 +202,25 @@ The method is in
 A print does not end when the Mac has sent it. The app follows each sheet until it has come out, and on a
 SELPHY connected by Wi-Fi it also asks the printer itself:
 
+- **Before printing: is it ready?** If the paper cassette is missing, the app says so before it sends the photo,
+  and you can still choose to print. <!-- 2.2-check: which problems are read before printing -->
 - **Before printing: how the printer is set.** The box **On the printer**, in the inspector, shows whether
   *Image Optimize* is on, in orange because it would change the corrected colours, with where to switch it
   off, and which *Print Finish* is set. When the app can read that Image Optimize is off, the notice before
   printing no longer mentions it. The app only reads these settings: you change them on the printer.
 - **While it prints: messages you can trust.** A printer that takes a few seconds to answer is
   *Connecting to the printerâ€¦*, not an error; only after half a minute does the app say that it cannot be
-  reached. What needs you is said at once: no paper, paper cassette missing, ink used up, a paper jam, a
-  cover open.
+  reached. What needs you is said at once, and by its name: no paper or no paper cassette, ink used up or no ink
+  cassette, paper and ink of different sizes, a paper jam, the paper cover open. <!-- 2.2-check: list of messages -->
+- **When you reload: how many sheets?** Take the paper cassette out and put it back, and the app asks how many sheets
+  are in it, so that its count of the paper left stays right. The printer itself does not know how many are left. <!-- 2.2-check: when it asks, optional? -->
 - **At the end: did the sheet come out?** macOS calls a print "completed" even when it was cancelled on the
   printer, or when the printer was switched off half way. The app asks the SELPHY: a sheet cancelled or stopped there is
   marked *Not printed* in the history, and when the printer does not confirm a sheet, the app tells you to
   check.
 
-Over USB these questions cannot be asked: printing works as usual, and the app goes by what macOS says. The first time, macOS asks whether
+Over USB these questions cannot be asked: printing works as usual, and the app goes by what macOS says, which can be less
+exact about what is wrong. The first time, macOS asks whether
 the app may use the local network: allow it.
 
 The [user guide](Documentation/USER_GUIDE.md) (*5. Printing*) has the details, the print queue and
@@ -253,7 +263,7 @@ Settings > Colour or embedded in the scan. It never changes a photo or a print. 
   not a print proof. The evidence is in the [roadmap](Documentation/ROADMAP.md) (track P).
 - The size and the position of the prints were measured on real prints, borderless and with a border, on one
   CP1500. Another printer may differ a little.
-- What the app asks the printer and the scanner check are new. They were tested with a simulated SELPHY and
+- What the app asks the printer and the scanner check are recent. They were tested with a simulated SELPHY and
   simulated scans, not yet on a real printer and a real scan: if something looks wrong,
   [say so](https://github.com/mik12358/selphyC1500print/issues).
 - The app for macOS 14 to 26 is made from the same code, with its own settings, print history and updates. A user reports that
@@ -267,8 +277,8 @@ Settings > Colour or embedded in the scan. It never changes a photo or a print. 
 - Nothing about you or your photos is sent over the network. Once a day the app asks GitHub
   whether a new version is out (you can turn it off in Settings > General); if there is one it
   shows what changed and downloads the new zip when you ask. Nothing is installed by itself.
-  On your local network the app asks the SELPHY for its settings (*Image Optimize*, *Print Finish*) and whether
-  your sheets came out.
+  On your local network the app asks the SELPHY for its settings (*Image Optimize*, *Print Finish*), what it needs
+  (paper, ink, covers) and whether your sheets came out.
   If you connect a PhotoPrism or Immich server (in Settings), the app also talks to that server,
   on your local network, and only reads from it; its password or key stays in the macOS Keychain.
 - To start with an empty list instead of the last one, hold Shift while opening the app, or turn off

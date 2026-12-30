@@ -25,7 +25,7 @@ Requirements: macOS 27.0 or later. The printer is added in System Settings > Pri
 it prints through AirPrint (USB or Wi-Fi), without a Canon driver.
 
 For macOS 14, 15 or 26 (Apple silicon) there is a separate app with the same functions,
-[SELPHY CP1500 Print macOS 14-26](https://github.com/mik12358/selphyC1500print/releases/tag/v2.1.1_macos14-26),
+[SELPHY CP1500 Print macOS 14-26](https://github.com/mik12358/selphyC1500print/releases/tag/v2.1.2_macos14-26),
 with its own settings, print history and updates. A user reports that version 2.0.4 works on macOS 14. The prints we measured
 were made on macOS 27: on an older one, print one sheet first and look at its size and borders. It is opened the
 first time in the same way.
@@ -59,12 +59,12 @@ evidence. Then it has three columns:
   - *ΔE map* — where the corrected print still deviates (adjustable scale);
   - *Dark zones* — shadows darker than the printer's deepest black;
   - *Out of gamut* — colours the print makes duller;
-  - *Postcard layout* — the corrected copy on the 100 × 148 mm sheet; with two or four photos per
-    sheet, the photo on screen in the first place and the places the next photos of the list fill.
+  - *Postcard layout* — the corrected copy on the 100 × 148 mm sheet; with two or four photos on a
+    sheet, every sheet as it will print, each with its own number of photos (see *5. Printing*).
   Zoom with the zoom control; the line under the image reads the colour under the pointer.
 - **Inspector** (right; toolbar button or ⌥⌘I): the rendering intent (*Perceptual* by default;
   *Relative colorimetric* keeps in-gamut colours more exactly), the output format of the
-  copies you save (PNG lossless by default, or JPEG; prints are always made from the lossless copies), how many photos go on a sheet and the placement on the Postcard, the preview
+  copies you save (PNG lossless by default, or JPEG; prints are always made from the lossless copies), how many photos go on a new sheet and the placement on the Postcard, the preview
   options and what the model predicts for the photo on screen.
 
 The toolbar holds the work: **Generate corrected copies** (⌘R) converts every photo in the list
@@ -208,7 +208,7 @@ a place for each.
 
 When the app opens, it finds the list as you left it: the photos in their order, the one on
 screen, captions and places, the frames of single photos, the part of the photo chosen with *Fill
-the paper*, the places on the sheets and the photos left out of the print. The corrected copies are not kept: generate them again.
+the paper*, the number of photos on each sheet, the places on the sheets and the photos left out of the print. The corrected copies are not kept: generate them again.
 
 - The photos downloaded from PhotoPrism or Immich are there too, without asking the server again.
 - A photo moved or renamed on the same disk is found again. One that was deleted, is in the Trash
@@ -364,7 +364,8 @@ sides and 14 above and below. The inspector says what comes out for the photo on
 has its taller margin below it as you look at it, not at the short side of the sheet. The
 margin goes with *No frame* only, and the paper can still shift by about 1 mm in the printer.
 
-**Photos per sheet** (inspector): 1, 2 or 4. With two or four, the photos of the list go on the
+**Photos per sheet** (inspector): 1, 2 or 4, for every new sheet; a single sheet can have a number of its own (see
+*A different number on each sheet* below). With two or four, the photos of the list go on the
 sheets in order (a last sheet with fewer photos leaves its other places white). The **Postcard
 layout** view (shown by itself once the corrected copies are generated) then shows every sheet as it will print; drag a photo onto another place to swap
 them, also between sheets, or onto an empty place to move it there — the sheets print as shown,
@@ -375,6 +376,16 @@ white border between the photos and around them (2 mm each by default: set **Bet
 sheet only, and not to a photo with a frame. For the sharpest result, give each photo at least the dots of its place: 1133 × 838
 with two per sheet, 554 × 838 with four, 1181 × 1748 for a whole borderless Postcard (with a border:
 1064 × 787, 520 × 787 and 1112 × 1646).
+
+<!-- 2.2-check: whole paragraph: labels, what moves, Back to the list order, Repeat each photo -->
+**A different number on each sheet.** In the **Postcard layout** view every sheet has its own choice of 1, 2 or 4
+photos: for example the best photo alone on the first sheet, and four small ones on the second.
+- **Fewer photos on a sheet**: those that no longer fit move on to the next sheet. None is lost or left out of the print.
+- **More photos on a sheet**: the new places stay empty, and white, until you drag a photo onto them.
+- The white borders are one choice for all the sheets with two or four photos, and *Image placement*, with its white
+  margin, one for all the sheets with a single photo.
+- The resolution shown for a photo, and *Low resolution* in the list, follow the sheet it is on.
+- The choice of each sheet is there again when the app opens.
 
 **Repeat each photo** (inspector, under Photos per sheet, and at the top of the Postcard layout
 view; off by default): with two or four photos per sheet, every sheet holds copies of one photo,
@@ -419,8 +430,9 @@ with the same profile and rendering intent, and white stays paper white. With on
 the preview shows them as they are expected to print; the frame pictures and the sheets of two and
 four photos show the frame's own colours.
 
-Before printing, the app looks at the printer's queue: a paused queue, no paper or an empty ink
-cassette are reported, and you can still print anyway. If you ask for more
+Before printing, the app looks at the printer's queue and, over Wi-Fi, asks the SELPHY itself: a paused queue, no
+paper, a missing paper cassette or an empty ink cassette are reported before the photo is sent, and you can still
+print anyway (see *What the printer needs* below). If you ask for more
 copies in the dialog than the ink or paper left, it asks again. While it prints,
 a printer that does not answer yet is *Connecting to the printer…*: over Wi-Fi that lasts a few seconds and
 is nothing to worry about; only after half a minute does the app say that it cannot be reached. After
@@ -431,6 +443,26 @@ its sheets ended, also when the app was closed before the end. macOS calls a job
 over the network the app also asks the SELPHY. When the printer does not confirm a sheet, the app says to check whether it came
 out: the sheet stays *Sent* in the history. If the state of the queue cannot be read, printing works as before, without
 these checks.
+
+### What the printer needs
+
+<!-- 2.2-check: exact sentences, which come over Wi-Fi only -->
+When the SELPHY stops or is not ready, the status line and the Print Queue window say what to do. Over Wi-Fi the
+app reads the exact reason from the printer:
+
+| What happened | What to do |
+|---|---|
+| no paper | put paper in the cassette |
+| the paper cassette is missing | put it back; over Wi-Fi the app says so before it sends the photo |
+| the paper cover is open, or the paper is badly placed | close the cover, or take the cassette out and set the paper right |
+| paper of the wrong size, or paper and ink of different sizes | load the Postcard paper and its ink cassette |
+| the ink cassette is used up | put in a new one, and press **New ink cassette** in the Print Queue window |
+| the ink cassette is missing | put it back |
+| a paper jam | follow the instructions on the printer's screen |
+
+The same problem is said once, whether macOS or the printer reports it. Over USB, or when the SELPHY does not answer over
+the network, the app has only what macOS says: some of these reasons then share one sentence, and a missing
+cassette is known only after the print has started.
 
 ### Print queue, history, ink and paper
 
@@ -456,7 +488,8 @@ print and what you want to print later.
   kept, and the status line says so.
 - **Ink and paper left.** Tell the app when you load a **new ink cassette** (36 prints for
   KP-36IP and KP-108IN, 54 for RP-54 and RP-108, 18 for the Card-size label sets) and how many
-  sheets you put in the **paper cassette** (up to 18). The app then counts one print and one sheet
+  sheets you put in the **paper cassette** (up to 18). Over Wi-Fi the app notices when the paper cassette is taken out
+  and put back, and asks how many sheets are in it. <!-- 2.2-check: when it asks, can it be turned off --> The app then counts one print and one sheet
   for every sheet it sends (for each copy, when you ask for several in the print dialog), gives them back when a sheet did not
   print, and warns before printing more sheets than are left. Sheets printed from other apps or
   from the printer itself are not counted: correct the count with the small arrows. Validation
@@ -675,7 +708,7 @@ off in Settings > General.
   printer unit, ageing). Only the validation tells how close it gets on your printer.
 - The size and the position of the prints were measured on the Postcard, borderless and with a border, on one CP1500.
   Another printer may differ a little: if the borders come out clearly uneven, say so in an [issue](https://github.com/mik12358/selphyC1500print/issues).
-- What the app asks the printer over the network (its settings, how a sheet ended) and *Check a print with the
+- What the app asks the printer over the network (its settings, what it needs, how a sheet ended) and *Check a print with the
   scanner* were tested with a simulated SELPHY and simulated scans, not yet on a real printer and a real scan. If
   something looks wrong, say so in an [issue](https://github.com/mik12358/selphyC1500print/issues).
 - The preview depends on your display's profile; an uncalibrated screen limits what it can show.
@@ -683,8 +716,8 @@ off in Settings > General.
 - Very large photos take a few seconds at full resolution (full-screen view, export).
 - PhotoPrism and Immich are reached only on your local network, not over the internet. Immich is
   experimental: tested with a small test library, not yet with a real one.
-- The ink and paper count is the app's own: it does not know about sheets printed elsewhere,
-  and a sheet that jams may have used its print anyway.
+- The ink and paper count is the app's own: the SELPHY does not say how much is left. It does not know about sheets
+  printed elsewhere, and a sheet that jams may have used its print anyway.
 
 ## 9. Troubleshooting
 

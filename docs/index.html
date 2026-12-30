@@ -333,7 +333,7 @@ footer a { color: var(--text); }
       <a class="button ghost" href="#how">How it works</a>
     </div>
     <p class="facts"><span class="version">Free</span> · macOS 27 or later · English, Italiano, Deutsch, Français, Español</p>
-    <p class="facts older">On macOS 14, 15 or 26? <a class="older-link" href="https://github.com/mik12358/selphyC1500print/releases/tag/v2.1.1_macos14-26">Get the version for your Mac</a> · Apple silicon</p>
+    <p class="facts older">On macOS 14, 15 or 26? <a class="older-link" href="https://github.com/mik12358/selphyC1500print/releases/tag/v2.1.2_macos14-26">Get the version for your Mac</a> · Apple silicon</p>
 
     <div class="compare-box">
       <div class="compare" id="compare">
@@ -461,16 +461,17 @@ footer a { color: var(--text); }
 
     <div class="feature">
       <div class="text">
-        <p class="eyebrow">Layouts</p>
-        <h2>One, two or four per sheet.</h2>
+        <p class="eyebrow">Layouts <span class="pill">New</span></p>
+        <h2>Every sheet its own layout.</h2>
+        <p>One, two or four photos, <strong>chosen sheet by sheet</strong>: your best shot alone on the first, four small ones on the next, all in one print.</p>
         <p>Drag photos to the place you want; empty places stay white, and you choose the white space between them and at the edge.</p>
         <p><strong>Repeat each photo</strong>: one switch, and every photo gets a sheet of its own with two or four copies. Wallet prints for the family, in a single go.</p>
       </div>
       <div>
         <div class="sheets">
-          <figure><div class="sheet one" style="--r:-2deg"><div style="background-image:url(images/proof-portrait-leaves-with.jpg)"></div></div><p class="sheet-label">1 per sheet</p></figure>
-          <figure><div class="sheet two" style="--r:1deg"><div style="background-image:url(images/proof-landscape-with.jpg)"></div><div style="background-image:url(images/proof-market-with.jpg)"></div></div><p class="sheet-label">2 per sheet</p></figure>
-          <figure><div class="sheet four" style="--r:-1deg"><div style="background-image:url(images/proof-portrait-flowers-with.jpg)"></div><div style="background-image:url(images/proof-portrait-flowers-with.jpg)"></div><div style="background-image:url(images/proof-portrait-flowers-with.jpg)"></div><div style="background-image:url(images/proof-portrait-flowers-with.jpg)"></div></div><p class="sheet-label">Repeat each photo</p></figure>
+          <figure><div class="sheet one" style="--r:-2deg"><div style="background-image:url(images/proof-portrait-leaves-with.jpg)"></div></div><p class="sheet-label">Sheet 1</p></figure>
+          <figure><div class="sheet two" style="--r:1deg"><div style="background-image:url(images/proof-landscape-with.jpg)"></div><div style="background-image:url(images/proof-market-with.jpg)"></div></div><p class="sheet-label">Sheet 2</p></figure>
+          <figure><div class="sheet four" style="--r:-1deg"><div style="background-image:url(images/proof-portrait-flowers-with.jpg)"></div><div style="background-image:url(images/proof-portrait-leaves-with.jpg)"></div><div style="background-image:url(images/proof-portrait-leaves-with.jpg)"></div><div style="background-image:url(images/proof-portrait-flowers-with.jpg)"></div></div><p class="sheet-label">Sheet 3</p></figure>
         </div>
       </div>
     </div>
@@ -478,21 +479,24 @@ footer a { color: var(--text); }
   </div>
 </section>
 
+<!-- 2.2-check: messages and question below against the app; picture on-the-printer.png -->
 <section id="printer" style="background: var(--bg-2);">
   <div class="wrap">
     <div class="feature" style="padding: 0;">
       <div class="text">
         <p class="eyebrow">The app and your printer <span class="pill">New</span></p>
         <h2>It listens to your SELPHY.</h2>
-        <p><strong>Before printing</strong>, over Wi-Fi, the app reads the printer's own settings. If <strong>Image Optimize</strong> is on, which would change the corrected colours, you see it in orange, with where to switch it off.</p>
-        <p><strong>While it prints</strong>, the messages say what is really going on: a printer still waking up is not an error, and what needs you is said at once.</p>
+        <p><strong>Before printing</strong>, over Wi-Fi, the app asks the printer whether something is missing and how it is set. No paper cassette? You know before the photo is sent. If <strong>Image Optimize</strong> is on, which would change the corrected colours, you see it in orange, with where to switch it off.</p>
+        <p><strong>While it prints</strong>, the messages say what is really going on: a printer still waking up is not an error, and what needs you is said at once, by its name.</p>
+        <p><strong>When you reload</strong>, the app sees the paper cassette go back in and asks how many sheets it holds, so its count of the paper left stays right.</p>
         <p><strong>At the end</strong>, the app asks the printer how each sheet ended. A sheet cancelled on the printer is marked <em>Not printed</em>, even when macOS calls it completed.</p>
       </div>
       <div class="talk">
         <img class="shot" src="images/on-the-printer.png" alt="The box On the printer in the app: Image Optimize is on, in orange, with where to switch it off; Print Finish is Satin" loading="lazy">
         <ul class="says">
           <li><span class="when">The first seconds</span><strong>Connecting to the printer…</strong>Not "cannot be reached": that comes only after half a minute.</li>
-          <li><span class="when">Something is needed</span><strong>The paper cassette is missing: put it back.</strong>Paper, ink, jams and covers, in plain words.</li>
+          <li><span class="when">Something is needed</span><strong>The paper cassette is missing: put it back.</strong>Paper, ink, jams and covers, each with what to do.</li>
+          <li><span class="when">The cassette is back</span><strong>How many sheets are in it?</strong>The printer does not know. The app keeps the count.</li>
           <li><span class="when">The sheet did not come out</span><strong>The job was cancelled on the printer.</strong>In the history it is <em>Not printed</em>.</li>
         </ul>
       </div>
@@ -534,7 +538,7 @@ footer a { color: var(--text); }
       </div>
     </div>
     <p class="lead center" style="margin: 44px auto 0; max-width: 820px; font-size: 18px;">Comparing prints over time is what it does best: with the same scanner and settings, most of the scanner's own error cancels out. You can also print a ColorChecker to follow the printer by itself, and save every check as a PDF. It needs a scanner profile, yours or the one embedded in the scan.</p>
-    <p class="fine">The printer's answers and the scanner check are new, and tested so far with a simulated printer and simulated scans: <a href="https://github.com/mik12358/selphyC1500print/issues">say how it goes</a>.</p>
+    <p class="fine">The printer's answers and the scanner check are recent, and tested so far with a simulated printer and simulated scans: <a href="https://github.com/mik12358/selphyC1500print/issues">say how it goes</a>.</p>
   </div>
 </section>
 
@@ -621,7 +625,7 @@ footer a { color: var(--text); }
         <p class="eyebrow">Queue and history</p>
         <h2>Print later. Print again.</h2>
         <p>Keep sheets in a print queue, find every sheet you printed in the history and print it again exactly as it was.</p>
-        <p>The app counts the ink and paper left in the cassettes, so you know when to reload.</p>
+        <p>The app counts the ink and paper left in the cassettes, so you know when to reload, and asks how many sheets you put in.</p>
       </div>
       <img class="shot" src="images/print-queue.png" alt="The print queue and history, with ink and paper left" loading="lazy">
     </div>
@@ -673,7 +677,7 @@ footer a { color: var(--text); }
       <li><h3>Add your photos</h3><p>Drag them in, send them from Photos or the iPhone, or pick them from PhotoPrism or Immich. Check the preview, then <strong>Print…</strong></p></li>
     </ol>
     <p class="tip"><strong>One setting on the printer:</strong> switch <strong>Image Optimize</strong> off (Setup &gt; Print settings), or it would correct the colours a second time. It returns to on when the printer switches off. Over Wi-Fi the app shows you whether it is on.</p>
-    <p class="tip"><strong>No macOS 27?</strong> A separate app does the same on Macs with Apple silicon and macOS 14, 15 or 26: <a class="older-link" href="https://github.com/mik12358/selphyC1500print/releases/tag/v2.1.1_macos14-26">SELPHY CP1500 Print macOS 14-26</a>. The prints we measured were made on macOS 27: on an older one, print one sheet first, and <a href="https://github.com/mik12358/selphyC1500print/issues">say how it goes</a>.</p>
+    <p class="tip"><strong>No macOS 27?</strong> A separate app does the same on Macs with Apple silicon and macOS 14, 15 or 26: <a class="older-link" href="https://github.com/mik12358/selphyC1500print/releases/tag/v2.1.2_macos14-26">SELPHY CP1500 Print macOS 14-26</a>. The prints we measured were made on macOS 27: on an older one, print one sheet first, and <a href="https://github.com/mik12358/selphyC1500print/issues">say how it goes</a>.</p>
     <p class="center muted" style="margin-top: 30px;">Everything step by step in the <a href="https://github.com/mik12358/selphyC1500print/blob/main/Documentation/USER_GUIDE.md">user guide</a>.</p>
   </div>
 </section>
@@ -682,7 +686,7 @@ footer a { color: var(--text); }
   <div class="wrap">
     <p class="eyebrow">Private by design</p>
     <h2>Your photos stay yours.</h2>
-    <p class="lead">Your originals are only read, never changed. Nothing about you or your photos is sent anywhere: the app only asks GitHub once a day whether a new version is out (you can turn it off) and, only on your local network, the SELPHY for its settings and whether your sheets came out and, if you turn them on, your PhotoPrism or Immich for your photos.</p>
+    <p class="lead">Your originals are only read, never changed. Nothing about you or your photos is sent anywhere: the app only asks GitHub once a day whether a new version is out (you can turn it off) and, only on your local network, the SELPHY for its settings, what it needs and whether your sheets came out and, if you turn them on, your PhotoPrism or Immich for your photos.</p>
   </div>
 </section>
 
