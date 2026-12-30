@@ -888,6 +888,7 @@ enum GermanStrings {
         "Some sheets are marked as printed another way: the paper they were printed on is not known.": "Einige Blätter sind als anders gedruckt markiert: Das Papier, auf dem sie gedruckt wurden, ist nicht bekannt.",
         "Step %d": "Schritt %d",
         "Step %d, done": "Schritt %d, erledigt",
+        "In the table above, choose the photographs to print: the test pictures of the app, or your own.": "Wähle in der Tabelle oben die zu druckenden Fotos: die Testbilder der App oder deine eigenen.",
         "The test pictures of the app are already in place; replace them with yours, or leave some out, in the table above.": "Die Testbilder der App sind bereits eingesetzt; ersetze sie in der Tabelle oben durch deine eigenen oder lass einige weg.",
         "What to do here": "Was hier zu tun ist",
         "Writes one file per sheet, named only by its code, into a folder you choose, with the key in a separate folder: open it only after scanning.": "Schreibt pro Blatt eine nur mit ihrem Code benannte Datei in einen Ordner deiner Wahl, mit dem Schlüssel in einem eigenen Ordner: Öffne ihn erst nach dem Scannen.",

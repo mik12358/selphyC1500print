@@ -888,6 +888,7 @@ enum SpanishStrings {
         "Some sheets are marked as printed another way: the paper they were printed on is not known.": "Algunas hojas están marcadas como impresas de otro modo: no se sabe en qué papel se imprimieron.",
         "Step %d": "Paso %d",
         "Step %d, done": "Paso %d, hecho",
+        "In the table above, choose the photographs to print: the test pictures of the app, or your own.": "En la tabla de arriba, elige las fotos que se imprimen: las imágenes de prueba de la app o las tuyas.",
         "The test pictures of the app are already in place; replace them with yours, or leave some out, in the table above.": "Las imágenes de prueba de la app ya están en su sitio; sustitúyelas por las tuyas, o deja alguna fuera, en la tabla de arriba.",
         "What to do here": "Qué hacer aquí",
         "Writes one file per sheet, named only by its code, into a folder you choose, with the key in a separate folder: open it only after scanning.": "Escribe un archivo por hoja, nombrado solo con su código, en una carpeta que elijas, con la clave en una carpeta aparte: ábrela solo después de escanear.",

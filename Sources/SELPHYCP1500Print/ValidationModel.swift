@@ -53,7 +53,7 @@ final class ValidationModel {
     init(settings: AppSettings, storeURL: URL? = ValidationModel.defaultStoreURL) {
         self.settings = settings
         self.storeURL = storeURL
-        var loaded = ValidationSessionData()
+        var loaded = Self.newSession()
         var warning: String?
         let fresh = storeURL.map { !FileManager.default.fileExists(atPath: $0.path) } ?? true
         if let storeURL, FileManager.default.fileExists(atPath: storeURL.path) {
@@ -85,6 +85,13 @@ final class ValidationModel {
             useRememberedScannerProfile()
         }
         if renewed || retired { save() }
+    }
+
+    /// A new session: the test pictures of the app are already chosen.
+    private static func newSession() -> ValidationSessionData {
+        var data = ValidationSessionData()
+        data.photos = PhotoSlot.builtInSet
+        return data
     }
 
     /// Starts the session with the scanner profile remembered in the settings, if any.
@@ -137,7 +144,7 @@ final class ValidationModel {
     func reset() {
         guard !isOccupied else { return }
         scannerProfileCheck = nil
-        data = ValidationSessionData()
+        data = Self.newSession()
         data.visual = PhotoRole.allCases.map { VisualVerdict(photoRole: $0.rawValue) }
         useRememberedScannerProfile()
         report = ""
@@ -235,9 +242,7 @@ final class ValidationModel {
     /// Fills the five photographs with the test pictures that come with the app.
     func useBuiltInPhotos() {
         guard BuiltInTestPhotos.available, !isOccupied else { return }
-        data.photos = PhotoRole.allCases.map { role in
-            PhotoSlot(role: role, name: BuiltInTestPhotos.fileName(for: role), bookmark: Data(), builtIn: true)
-        }
+        data.photos = PhotoSlot.builtInSet
         data.plan = []
         data.exportedAt = nil
         data.printed = [:]
@@ -274,8 +279,7 @@ final class ValidationModel {
             data.exportFolderName = target.path
             data.exportFolderBookmark = try? Bookmarks.make(folder)
             data.exportedAt = Date()
-            // The profile the sheets are made with, for the report.
-            data.printerProfileDigest = digest
+            recordPrinterProfile(digest)
             data.printerProfileName = settings.activeProfileName
             // New files: none of them is printed yet.
             data.printed = [:]
@@ -286,6 +290,16 @@ final class ValidationModel {
         } catch {
             errorMessage = error.localizedDescription
         }
+    }
+
+    /// The profile the sheets are made with, for the report. Scans of sheets made with another one are not those of
+    /// the sheets to print now, though the codes are the same.
+    func recordPrinterProfile(_ digest: Data) {
+        if let earlier = data.printerProfileDigest, earlier != digest {
+            data.scans = [:]
+            alignmentImages = [:]
+        }
+        data.printerProfileDigest = digest
     }
 
     // MARK: Scanner check
@@ -494,7 +508,7 @@ final class ValidationModel {
         findings = results.isEmpty ? nil : ValidationFindings.make(results: results, models: modelPatches,
                                                                    scannerCheck: data.againCheck ?? data.scannerCheck, visual: judged)
         report = ValidationReport.markdown(results: results, models: models, scannerCheck: data.scannerCheck,
-                                           againCheck: data.againCheck, scanDifferences: data.scanDifferences,
+                                           againCheck: data.againCheck, scanDifferences: data.scanDifferences(in: .report),
                                            visual: data.visual.filter { $0.choice != .notJudged || !$0.notes.isEmpty },
                                            record: data.record,
                                            scannerProfile: data.scannerProfileName.map { ($0, data.scannerProfileDigest) },

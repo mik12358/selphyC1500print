@@ -279,7 +279,10 @@ extension ValidationModel {
         }
     }
 
-    private func markPrinted(_ code: String, sheet: PrintService.SentSheet) {
+    /// A sheet that came out just now: a scan there was under its code is of the sheet printed before.
+    func markPrinted(_ code: String, sheet: PrintService.SentSheet) {
+        data.scans[code] = nil
+        alignmentImages[code] = nil
         data.printed[code] = PrintedSheet(date: Date(), printer: sheet.printer, paper: sheet.paper)
         sheetPrinted?(max(1, sheet.copies))
     }

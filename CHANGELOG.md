@@ -36,6 +36,10 @@ checklist in `Documentation/RELEASE.md` is fully ticked.
   be read, as at launch; and one unreadable sheet no longer makes one more copy of the list, and the same warning, at every launch until the list next changes.
 - Print queue and history: a chosen folder that could not be remembered for the next launch no longer takes the sheets with it.
 - With no printer at all on the Mac, the message says that the printer is not there, not that the print system does not answer.
+- Validation assistant: a new session starts with the test pictures of the app already chosen, as its text says; clicking the
+  ColorChecker edition already chosen no longer deletes its measurements; a sheet printed again, or sheets made with another printer
+  profile, no longer keep the scan of the earlier ones; the reports are entirely in English in every language of the app, as they
+  were meant to be (the findings on the scanner and the name of the ColorChecker were not).
 
 ### Changed
 - Before printing, what the Mac remembers of paper, ink and covers from the last print no longer counts when the SELPHY itself answers.

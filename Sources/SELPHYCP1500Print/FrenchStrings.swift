@@ -888,6 +888,7 @@ enum FrenchStrings {
         "Some sheets are marked as printed another way: the paper they were printed on is not known.": "Certaines feuilles sont marquées comme imprimées autrement : le papier utilisé n’est pas connu.",
         "Step %d": "Étape %d",
         "Step %d, done": "Étape %d, terminée",
+        "In the table above, choose the photographs to print: the test pictures of the app, or your own.": "Dans le tableau ci-dessus, choisissez les photos à imprimer : les images de test de l’app ou les vôtres.",
         "The test pictures of the app are already in place; replace them with yours, or leave some out, in the table above.": "Les images de test de l’app sont déjà en place ; remplacez-les par les vôtres, ou écartez-en certaines, dans le tableau ci-dessus.",
         "What to do here": "Que faire ici",
         "Writes one file per sheet, named only by its code, into a folder you choose, with the key in a separate folder: open it only after scanning.": "Écrit un fichier par feuille, nommé seulement par son code, dans un dossier de votre choix, avec la clé dans un dossier séparé : ne l’ouvrez qu’après la numérisation.",

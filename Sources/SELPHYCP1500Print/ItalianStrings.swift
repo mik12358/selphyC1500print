@@ -890,6 +890,7 @@ enum ItalianStrings {
         "Some sheets are marked as printed another way: the paper they were printed on is not known.": "Alcuni fogli sono segnati come stampati in un altro modo: la carta su cui sono stati stampati non è nota.",
         "Step %d": "Passo %d",
         "Step %d, done": "Passo %d, fatto",
+        "In the table above, choose the photographs to print: the test pictures of the app, or your own.": "Nella tabella qui sopra scegli le foto da stampare: quelle di prova dell'app oppure le tue.",
         "The test pictures of the app are already in place; replace them with yours, or leave some out, in the table above.": "Le foto di prova dell'app sono già al loro posto; nella tabella qui sopra puoi sostituirle con le tue o escluderne alcune.",
         "What to do here": "Cosa fare qui",
         "Writes one file per sheet, named only by its code, into a folder you choose, with the key in a separate folder: open it only after scanning.": "Scrive un file per foglio, chiamato solo con il suo codice, in una cartella che scegli tu, con la chiave in una cartella a parte: aprila solo dopo le scansioni.",

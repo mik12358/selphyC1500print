@@ -36,6 +36,8 @@ extension ValidationAssistantView {
     func referenceRow(_ set: ReferenceSet) -> some View {
         let selected = model.data.referenceID == set.id
         return Button {
+            // The one already chosen: its measurements stay.
+            guard !selected else { return }
             model.data.referenceID = set.id
             model.data.clearCheckerResults()
         } label: {
