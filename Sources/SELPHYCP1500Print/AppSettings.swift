@@ -602,7 +602,14 @@ final class AppSettings {
     /// folder is chosen but cannot be reached (deleted, disconnected drive).
     func temporaryFolder() throws -> URL? {
         guard let temporaryFolderBookmark else { return nil }
-        if let openTemporaryFolder { return openTemporaryFolder }
+        if let openTemporaryFolder {
+            // Deleted, or its disk disconnected, while the app is open: looked for again below.
+            var isDirectory: ObjCBool = false
+            if FileManager.default.fileExists(atPath: openTemporaryFolder.path, isDirectory: &isDirectory), isDirectory.boolValue {
+                return openTemporaryFolder
+            }
+            closeTemporaryFolder()
+        }
         var isStale = false
         let url = try URL(resolvingBookmarkData: temporaryFolderBookmark, options: [.withSecurityScope],
                           relativeTo: nil, bookmarkDataIsStale: &isStale)
@@ -621,9 +628,18 @@ final class AppSettings {
 
     /// Remembers the folder chosen for the print queue and history.
     func choosePrintRecordsFolder(at url: URL) throws {
+        rememberPrintRecordsFolder(url, bookmark: try Self.folderBookmark(of: url))
+    }
+
+    /// What finds a chosen folder again at the next launch, for reading and writing.
+    static func folderBookmark(of url: URL) throws -> Data {
         let hasAccess = url.startAccessingSecurityScopedResource()
         defer { if hasAccess { url.stopAccessingSecurityScopedResource() } }
-        let bookmark = try url.bookmarkData(options: [.withSecurityScope], includingResourceValuesForKeys: nil, relativeTo: nil)
+        return try url.bookmarkData(options: [.withSecurityScope], includingResourceValuesForKeys: nil, relativeTo: nil)
+    }
+
+    /// The same with its bookmark already made: this cannot fail once the sheets have been moved there.
+    func rememberPrintRecordsFolder(_ url: URL, bookmark: Data) {
         closePrintRecordsFolder()
         printRecordsFolderBookmark = bookmark
         printRecordsFolderDisplayName = url.path

@@ -922,6 +922,7 @@ enum SpanishStrings {
         "“%@” is not set up with the SELPHY's papers: the sheet would come out enlarged and cut off, so it was not printed. In System Settings > Printers & Scanners remove the printer, then add it again choosing AirPrint under “Use”; then quit this app and open it again.": "«%@» no está configurada con los papeles de la SELPHY: la hoja saldría ampliada y cortada, así que no se ha impreso. En Ajustes del Sistema > Impresoras y escáneres elimina la impresora y vuelve a añadirla eligiendo AirPrint en «Usar»; después cierra esta app y vuelve a abrirla.",
         "The print system did not take the sheet: %@": "El sistema de impresión no ha aceptado la hoja: %@",
         "empty": "vacío",
+        "%@ is too large: the app reads photos of up to %d megapixels. Export it smaller first.": "%@ es demasiado grande: la app lee fotos de hasta %d megapíxeles. Expórtala primero más pequeña.",
         "%@ is an HDR image (PQ or HLG): it cannot be printed as it is. Export it as a standard (SDR) image first.": "%@ es una imagen HDR (PQ o HLG): no se puede imprimir tal cual. Expórtala primero como imagen estándar (SDR).",
         "Add photos (JPEG, JPEG XL, HEIC, AVIF, WebP, PNG, TIFF) to see them as they will print.": "Añade fotos (JPEG, JPEG XL, HEIC, AVIF, WebP, PNG, TIFF) para verlas como se imprimirán.",
         "JPEG, JPEG XL, HEIC, AVIF, WebP, PNG or TIFF: drop them here or in the list, or add them with Command-O.": "JPEG, JPEG XL, HEIC, AVIF, WebP, PNG o TIFF: suéltalas aquí o en la lista, o añádelas con Comando-O.",

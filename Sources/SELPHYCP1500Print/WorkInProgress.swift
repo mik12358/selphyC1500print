@@ -65,6 +65,17 @@ struct WorkSnapshot: Equatable, Sendable {
     var photos: [Photo] = []
     var selected: URL?
     var arrangement = SheetArrangement()
+
+    /// The photos of the last session as they come back to a window where some (`opened`) have been opened
+    /// from outside meanwhile: those too with all that belongs to them, but to be printed, as just asked.
+    func photos(returningTo opened: Set<URL>) -> [Photo] {
+        photos.map { photo in
+            guard opened.contains(photo.url) else { return photo }
+            var photo = photo
+            photo.isLeftOut = false
+            return photo
+        }
+    }
 }
 
 /// Runs `action` on the main thread at each notification, for as long as it is kept. (An `isolated

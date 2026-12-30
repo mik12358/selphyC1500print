@@ -82,6 +82,20 @@ final class WorkInProgressTests: XCTestCase {
     }
 
     /// The number of photos chosen for one sheet, of copies for one photo; an unreasonable one in the file is dropped.
+    /// A photo of the last session opened again from the Finder while the list comes back keeps what was typed for it.
+    func testAPhotoOpenedAgainMeanwhileKeepsWhatBelongsToIt() {
+        let a = URL(fileURLWithPath: "/p/a.jpg"), b = URL(fileURLWithPath: "/p/b.jpg")
+        let first = WorkSnapshot.Photo(url: a, caption: "Orcia", place: "Siena", frame: .polaroid, crop: CropPosition(x: 0.2, y: 0.5), isLeftOut: true,
+                                       copiesPerSheet: .four)
+        let second = WorkSnapshot.Photo(url: b, caption: "Pienza", isLeftOut: true)
+        let snapshot = WorkSnapshot(photos: [first, second])
+        XCTAssertEqual(snapshot.photos(returningTo: []), [first, second])
+        var printed = first
+        printed.isLeftOut = false
+        XCTAssertEqual(snapshot.photos(returningTo: [a]), [printed, second], "all of it, and printed: it was just opened")
+        XCTAssertEqual(snapshot.photos(returningTo: [a, b]).map(\.caption), ["Orcia", "Pienza"])
+    }
+
     func testTheNumbersOfTheSheetsComeBack() async throws {
         let place = try makePlace()
         let a = try place.photo("a.jpg"), b = try place.photo("b.jpg"), c = try place.photo("c.jpg")

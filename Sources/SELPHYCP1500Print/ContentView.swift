@@ -1069,19 +1069,22 @@ struct ContentView: View {
         guard let work, !workRestored else { return }
         // The window closed and opened again: the list it had.
         let restored = work.isRestored ? WorkInProgress.Restored(snapshot: work.current) : await work.restore()
+        // A photo of the last session opened again from outside meanwhile is in both lists: it keeps its
+        // place among those just opened, and has back what was typed and chosen for it.
         let already = Set(selectedPhotos)
-        let photos = restored.snapshot.photos.filter { !already.contains($0.url) }
-        for photo in photos {
-            access.retain(photo.url)
+        let returning = restored.snapshot.photos(returningTo: already)
+        let photos = returning.filter { !already.contains($0.url) }
+        photos.forEach { access.retain($0.url) }
+        for photo in returning {
             PhotoCaptions.shared.prefill(photo.url, caption: photo.caption, place: photo.place, date: photo.date)
-            if let frame = photo.frame { PhotoFrames.shared.set(frame, for: photo.url, common: settings.sheetStyle) }
+            if let frame = photo.frame, PhotoFrames.shared.ownStyle(for: photo.url) == nil { PhotoFrames.shared.set(frame, for: photo.url, common: settings.sheetStyle) }
             if let crop = photo.crop, cropPositions[photo.url] == nil { cropPositions[photo.url] = crop }
             if let copies = photo.copiesPerSheet, copiesPerSheet[photo.url] == nil { copiesPerSheet[photo.url] = copies }
             if photo.isLeftOut { leftOut.insert(photo.url) }
             if let uid = photo.photoPrism { servers?.photoPrism.adopt(photo.url, uid: uid) }
             if let uid = photo.immich { servers?.immich.adopt(photo.url, uid: uid) }
         }
-        if !photos.isEmpty {
+        if !returning.isEmpty {
             sheetArrangement = .reopening(restored.snapshot.arrangement, of: restored.snapshot.photos.map(\.url),
                                           before: sheetArrangement, of: selectedPhotos, layout: settings.photosPerSheet)
             selectedPhotos = photos.map(\.url) + selectedPhotos

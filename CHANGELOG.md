@@ -24,6 +24,18 @@ checklist in `Documentation/RELEASE.md` is fully ticked.
 
 ### Fixed
 - With a photo left out of the print, an empty place chosen for another could leave a whole empty sheet among those shown (never printed).
+- **Long captions no longer run off the print**: a caption (or the place in the postmark) too long for its line is written smaller, down
+  to half the size, and only beyond that cut with an ellipsis. On the stamp it no longer runs over the year. Captions that already fitted print as before.
+- A photo of the last session opened again from the Finder, or shared to the app, while the app starts keeps its caption, frame,
+  crop and copies (they were lost), and the arrangement of the sheets comes back also when all the photos were opened that way.
+- A picture dragged from a web page that comes only as an address is no longer added as a photo that cannot be read.
+- A photo of more than 100 megapixels is refused with a message that names it and says the limit.
+- The chosen folder for temporary copies deleted, or its disk disconnected, while the app is open: the copies go to the system's folder, with
+  the message there already was, instead of failing.
+- Print queue and history: when the lists of two folders are brought together, the old file is kept aside if something in it could not
+  be read, as at launch; and one unreadable sheet no longer makes one more copy of the list, and the same warning, at every launch until the list next changes.
+- Print queue and history: a chosen folder that could not be remembered for the next launch no longer takes the sheets with it.
+- With no printer at all on the Mac, the message says that the printer is not there, not that the print system does not answer.
 
 ### Changed
 - Before printing, what the Mac remembers of paper, ink and covers from the last print no longer counts when the SELPHY itself answers.

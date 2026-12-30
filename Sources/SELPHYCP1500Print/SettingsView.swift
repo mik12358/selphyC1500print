@@ -103,7 +103,7 @@ struct SettingsView: View {
                         .background(RoundedRectangle(cornerRadius: 6).stroke(Color.accentColor, lineWidth: 2).opacity(profileDropTargeted ? 1 : 0))
                         // A profile dragged from the Finder is chosen like one picked in the dialog.
                         .dropDestination(for: URL.self) { urls, _ in
-                            guard let url = urls.first(where: { ["icc", "icm"].contains($0.pathExtension.lowercased()) }) else { return false }
+                            guard let url = urls.first(where: { $0.isFileURL && ["icc", "icm"].contains($0.pathExtension.lowercased()) }) else { return false }
                             handleProfileSelection(.success([url]))
                             return true
                         } isTargeted: { profileDropTargeted = $0 }
@@ -445,9 +445,11 @@ struct SettingsView: View {
         panel.prompt = tr("Use this folder")
         guard panel.runModal() == .OK, let url = panel.url else { return }
         do {
-            // The folder picked in the panel stays reachable for this run: move first, then remember.
+            // The folder picked in the panel stays reachable for this run: move first, then remember. What
+            // remembering it needs is made before: a folder that cannot be found again takes no sheets.
+            let bookmark = try AppSettings.folderBookmark(of: url)
             if let records, let target = PrintRecordStore.folder(in: url) { try records.relocate(to: target) }
-            try settings.choosePrintRecordsFolder(at: url)
+            settings.rememberPrintRecordsFolder(url, bookmark: bookmark)
             printRecordsMessage = nil
         } catch {
             printRecordsMessage = trf("The folder cannot be used: %@", error.localizedDescription)

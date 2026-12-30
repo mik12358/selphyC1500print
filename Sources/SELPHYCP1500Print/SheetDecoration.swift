@@ -316,8 +316,10 @@ struct SheetPainter {
             ctx.setStrokeColor(color(0x8A2B2B))
             ctx.setLineWidth(0.35 * m)
             ctx.stroke(p.insetBy(dx: -1.0 * m, dy: -1.0 * m))
-            text(ctx, texts.caption, at: CGPoint(x: p.minX, y: p.maxY + w.band * 0.80), size: 3.6 * m, font: .serif, color: 0x5B2222)
-            text(ctx, year, at: CGPoint(x: p.maxX, y: p.maxY + w.band * 0.82), size: 4.4 * m, font: .serifBold, color: 0x8A2B2B, align: .right)
+            let yearWidth = text(ctx, year, at: CGPoint(x: p.maxX, y: p.maxY + w.band * 0.82), size: 4.4 * m, font: .serifBold, color: 0x8A2B2B,
+                                 align: .right)
+            text(ctx, texts.caption, at: CGPoint(x: p.minX, y: p.maxY + w.band * 0.80), size: 3.6 * m, font: .serif, color: 0x5B2222,
+                 maxWidth: p.width - (year.isEmpty ? 0 : yearWidth + 2 * m))
         }
         if withPostmark {
             // As designed on a whole sheet; smaller in the places of a sheet of two or four photos,
@@ -367,7 +369,8 @@ struct SheetPainter {
         ctx.strokeEllipse(in: circle(c, r))
         ctx.setLineWidth(r * 0.03)
         ctx.strokeEllipse(in: circle(c, r * 0.62))
-        arcText(ctx, top, centre: c, radius: r * 0.70, angle: -.pi / 2, outward: true, size: r * 0.21, color: ink)
+        // The place leaves the year its part of the circle.
+        arcText(ctx, top, centre: c, radius: r * 0.70, angle: -.pi / 2, outward: true, size: r * 0.21, color: ink, maxAngle: 3.8)
         arcText(ctx, bottom, centre: c, radius: r * 0.70 + r * 0.21 * 0.78, angle: .pi / 2, outward: false, size: r * 0.21, color: ink)
         text(ctx, middle, at: CGPoint(x: c.x, y: c.y + r * 0.09), size: r * 0.25, font: .sansBold, colorRef: ink, align: .center)
         ctx.restoreGState()
@@ -375,7 +378,7 @@ struct SheetPainter {
 
     // MARK: Classic frames (G1 to G5)
 
-    func paintMat(_ ctx: CGContext, photo p: CGRect, texts: SheetTexts) {
+    func paintMat(_ ctx: CGContext, bounds b: CGRect, photo p: CGRect, texts: SheetTexts) {
         let m = mm, bev = 1.6 * m
         let (x0, y0, x1, y1) = (p.minX, p.minY, p.maxX, p.maxY)
         let faces: [([CGPoint], Int)] = [
@@ -392,7 +395,8 @@ struct SheetPainter {
         }
         let year = texts.date.map { String(Calendar(identifier: .gregorian).component(.year, from: $0)) }
         let title = [texts.caption, year ?? ""].filter { !$0.isEmpty }.joined(separator: ", ")
-        text(ctx, title, at: CGPoint(x: x1, y: y1 + bev + 7.5 * m), size: 3.6 * m, font: .hand, color: 0x8A8580, align: .right)
+        text(ctx, title, at: CGPoint(x: x1, y: y1 + bev + 7.5 * m), size: 3.6 * m, font: .hand, color: 0x8A8580, align: .right,
+             maxWidth: x1 - b.minX - 3 * m)
     }
 
     func paintFilm(_ ctx: CGContext, bounds b: CGRect, photo p: CGRect, index: Int) {
@@ -501,7 +505,8 @@ struct SheetPainter {
         }
         let date = monthYear(texts.date)
         let line = [texts.caption, date].filter { !$0.isEmpty }.joined(separator: " · ")
-        text(ctx, line, at: CGPoint(x: card.minX, y: card.maxY + 11 * m * 0.72), size: 4.6 * m, font: .hand, color: 0xE9E6DC)
+        text(ctx, line, at: CGPoint(x: card.minX, y: card.maxY + 11 * m * 0.72), size: 4.6 * m, font: .hand, color: 0xE9E6DC,
+             maxWidth: b.maxX - 3 * m - card.minX)
     }
 
     func paintWashi(_ ctx: CGContext, bounds b: CGRect, photo p: CGRect, window w: Window) {
@@ -994,11 +999,42 @@ struct SheetPainter {
 
     enum Align { case left, center, right }
 
+    /// The width of a line of text.
+    static func width(of string: String, size: CGFloat, font: SheetFont, tracking: CGFloat = 0) -> CGFloat {
+        guard !string.isEmpty else { return 0 }
+        let line = CTLineCreateWithAttributedString(NSAttributedString(string: string, attributes: [
+            kCTFontAttributeName as NSAttributedString.Key: font.ctFont(size: size),
+            kCTKernAttributeName as NSAttributedString.Key: tracking,
+        ]))
+        return CGFloat(CTLineGetTypographicBounds(line, nil, nil, nil)) - tracking
+    }
+
+    /// A text made to fit: as it is when there is room; else smaller, down to half its size; and if that is
+    /// not enough, cut with an ellipsis. `measure` gives the width of a text at a size.
+    static func fitted(_ string: String, size: CGFloat, maxWidth: CGFloat, measure: (String, CGFloat) -> CGFloat) -> (string: String, size: CGFloat) {
+        let full = measure(string, size)
+        guard full > maxWidth, maxWidth > 0 else { return (string, size) }
+        let smallest = size / 2
+        // A little under the exact size: the width of a text is not quite in proportion to it.
+        let smaller = size * maxWidth / full * 0.99
+        if smaller >= smallest, measure(string, smaller) <= maxWidth { return (string, smaller) }
+        let characters = Array(string)
+        func cut(_ count: Int) -> String { String(characters.prefix(count)).trimmingCharacters(in: .whitespaces) + "…" }
+        var fits = 0, tooMany = characters.count
+        while tooMany - fits > 1 {
+            let middle = (fits + tooMany) / 2
+            if measure(cut(middle), smallest) <= maxWidth { fits = middle } else { tooMany = middle }
+        }
+        return (cut(fits), smallest)
+    }
+
     /// Draws `string` with its baseline at `point.y`; returns its width. Empty strings draw nothing.
+    /// A text wider than `maxWidth` is made to fit (`fitted`).
     @discardableResult
     func text(_ ctx: CGContext, _ string: String, at point: CGPoint, size: CGFloat, font: SheetFont, color hex: Int,
-              align: Align = .left, tracking: CGFloat = 0) -> CGFloat {
-        text(ctx, string, at: point, size: size, font: font, colorRef: color(hex), align: align, tracking: tracking)
+              align: Align = .left, tracking: CGFloat = 0, maxWidth: CGFloat = .infinity) -> CGFloat {
+        let (string, size) = Self.fitted(string, size: size, maxWidth: maxWidth) { Self.width(of: $0, size: $1, font: font, tracking: tracking) }
+        return text(ctx, string, at: point, size: size, font: font, colorRef: color(hex), align: align, tracking: tracking)
     }
 
     @discardableResult
@@ -1052,9 +1088,14 @@ struct SheetPainter {
         return path
     }
 
-    /// Text along a circle (the postmark): centred on `angle`, reading outwards on top, inwards below.
-    func arcText(_ ctx: CGContext, _ string: String, centre c: CGPoint, radius: CGFloat, angle: CGFloat, outward: Bool, size: CGFloat, color: CGColor) {
+    /// Text along a circle (the postmark): centred on `angle`, reading outwards on top, inwards below. A text
+    /// longer than `maxAngle` (radians) is made to fit (`fitted`).
+    func arcText(_ ctx: CGContext, _ string: String, centre c: CGPoint, radius: CGFloat, angle: CGFloat, outward: Bool, size: CGFloat, color: CGColor,
+                 maxAngle: CGFloat = .infinity) {
         guard !string.isEmpty else { return }
+        let (string, size) = Self.fitted(string, size: size, maxWidth: maxAngle * radius) { string, size in
+            string.reduce(0) { $0 + Self.width(of: String($1), size: size, font: .sansBold) } + size * 0.07 * CGFloat(max(0, string.count - 1))
+        }
         let font = SheetFont.sansBold.ctFont(size: size)
         let characters = string.map { String($0) }
         let widths = characters.map { character -> CGFloat in
