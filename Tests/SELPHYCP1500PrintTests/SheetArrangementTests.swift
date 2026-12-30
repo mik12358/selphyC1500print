@@ -238,6 +238,40 @@ final class SheetArrangementTests: XCTestCase {
                        [[a], [nil, d, nil, nil], [c]])
     }
 
+    /// A sheet with its own number and empty places, left out while another sheet is changed: it comes back as it was.
+    func testASheetLeftOutKeepsItsNumberWhenAnotherIsChanged() {
+        let whole = SheetArrangement(places: [a, nil, b, c], perSheet: 1, ownCounts: [2])       // [a -] [b] [c]
+        var shown = whole.leavingOut([a])                                                       // [b] [c]
+        XCTAssertEqual(whole.changed(to: shown, of: [a, b, c], leavingOut: [a]), whole, "nothing changed")
+        shown.setCount(.two, ofSheet: 1)                                                        // [b] [c -]
+        let back = whole.changed(to: shown, of: [a, b, c], leavingOut: [a]).reconciled(with: [a, b, c], layout: .one)
+        XCTAssertEqual(back.sheets, [[a, nil], [b], [c, nil]])
+        // One of the two photos of a sheet left out removed: the other keeps the sheet.
+        let two = SheetArrangement(places: [], perSheet: 1, ownCounts: [2])                     // [a b] [c]
+        let kept = two.removing(b, from: [a, b, c], leavingOut: [a, b], layout: .one).reconciled(with: [a, c], layout: .one)
+        XCTAssertEqual(kept.sheets, [[a, nil], [c]])
+        XCTAssertEqual(kept.leavingOut([a]).sheets, [[c]])
+    }
+
+    /// The last session's sheets come back while photos were already being added: every number stays with its photos.
+    func testTheNumbersOfTheLastSessionStayWithTheirPhotos() {
+        let saved = SheetArrangement(places: [], perSheet: 1, ownCounts: [nil, 2])              // [a] [b c]
+        let none = SheetArrangement()
+        XCTAssertEqual(SheetArrangement.reopening(saved, of: [a, b, c], before: none, of: [d], layout: .one), saved)
+        // "a" was opened with the app again: it is now last in the list.
+        let twice = SheetArrangement.reopening(saved, of: [a, b, c], before: none, of: [a, d], layout: .one)
+        XCTAssertEqual(twice.reconciled(with: [b, c, a, d], layout: .one).sheets, [[a], [b, c], [d]])
+        // A sheet already changed: its number does not pass to the photos that come before it.
+        let chosen = SheetArrangement(places: [], perSheet: 1, ownCounts: [2])                  // [d e]
+        let both = SheetArrangement.reopening(saved, of: [a, b, c], before: chosen, of: [d, e], layout: .one)
+        XCTAssertEqual(both.reconciled(with: [a, b, c, d, e], layout: .one).sheets, [[a], [b, c], [d, e]])
+        XCTAssertEqual(both.places, [], "still the list in order")
+        XCTAssertEqual(SheetArrangement.reopening(none, of: [a], before: chosen, of: [d, e], layout: .one)
+            .reconciled(with: [a, d, e], layout: .one).sheets, [[a], [d, e]])
+        let moved = SheetArrangement(places: [e, d], perSheet: 2)
+        XCTAssertEqual(SheetArrangement.reopening(none, of: [a], before: moved, of: [d, e], layout: .two), moved, "without numbers, as before")
+    }
+
     func testAllTheSheetsAreShownOnlyWhereThereIsAChoice() {
         let two = SheetArrangement.listOrder([a, b], layout: .one), last = SheetArrangement.listOrder([a], layout: .one)
         XCTAssertFalse(PreviewPanel.showsAllSheets(two, isAlone: true, chosen: nil))
@@ -314,6 +348,15 @@ final class SheetArrangementTests: XCTestCase {
                     shown.setCount(SheetLayout.allCases.randomElement(using: &random)!, ofSheet: sheet)
                     kept = whole.changed(to: shown, of: list, leavingOut: leftOut)
                     XCTAssertEqual(kept.reconciled(with: list, layout: layout).leavingOut(leftOut), shown, "what was chosen is what is shown")
+                    // A sheet left out altogether is not shown: it is not changed either.
+                    let after = kept.reconciled(with: list, layout: layout)
+                    for (sheet, range) in whole.ranges.enumerated() where whole.ownCounts.indices.contains(sheet) && whole.ownCounts[sheet] != nil {
+                        let there = Set(whole.places[range].compactMap { $0 })
+                        guard there.isSubset(of: leftOut) else { continue }
+                        XCTAssertTrue(after.ranges.enumerated().contains { index, places in
+                            after.ownCounts.indices.contains(index) && after.ownCounts[index] == range.count && Set(after.places[places].compactMap { $0 }) == there
+                        })
+                    }
                 default:
                     guard let one = shown.places.indices.randomElement(using: &random), let other = shown.places.indices.randomElement(using: &random) else { continue }
                     shown.swapPlaces(one, other)

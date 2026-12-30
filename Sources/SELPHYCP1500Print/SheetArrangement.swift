@@ -249,6 +249,7 @@ struct SheetArrangement: Equatable, Sendable {
     func merging(_ shown: SheetArrangement, leavingOut leftOut: Set<URL>) -> SheetArrangement {
         guard !leftOut.isEmpty else { return shown }
         let wanted = shown.withoutEmptySheets()
+        if wanted == leavingOut(leftOut) { return self }
         // The places shown with the photos left out in between, and the sheets that have only such photos.
         var next = wanted.places[...]
         var flow: [URL?] = [], apart: [(at: Int, places: [URL?], own: Int?)] = []
@@ -373,10 +374,28 @@ struct SheetArrangement: Equatable, Sendable {
         let shown = shown.withoutEmptySheets()
         let merged = merging(shown, leavingOut: leftOut)
         if merged.isListOrder(of: photos) { return merged.countsOnly }
-        let numbers = shown.countsOnly
-        if shown.isListOrder(of: photos.filter { !leftOut.contains($0) }),
-           numbers.inListOrder(photos).leavingOut(leftOut) == shown { return numbers }
+        // Nothing changed: nor do the photos left out.
+        guard shown != leavingOut(leftOut), shown.isListOrder(of: photos.filter { !leftOut.contains($0) }) else { return merged }
+        for numbers in [merged.countsOnly, shown.countsOnly] {
+            let inOrder = numbers.inListOrder(photos)
+            if inOrder.leavingOut(leftOut) == shown, inOrder.keepsNumbers(of: leftOut, from: merged) { return numbers }
+        }
         return merged
+    }
+
+    /// Whether each photo of `photos` that is on a sheet with a number of its own in `other` is on such a sheet here, with the
+    /// same photos.
+    private func keepsNumbers(of photos: Set<URL>, from other: SheetArrangement) -> Bool {
+        func numbered(_ arrangement: SheetArrangement) -> [Int: Set<Set<URL>>] {
+            var result: [Int: Set<Set<URL>>] = [:]
+            for (sheet, range) in arrangement.ranges.enumerated() {
+                guard let own = arrangement.ownCount(ofSheet: sheet) else { continue }
+                let there = Set(arrangement.places[range].compactMap { $0 })
+                if !there.isDisjoint(with: photos) { result[own, default: []].insert(there) }
+            }
+            return result
+        }
+        return numbered(self) == numbered(other)
     }
 
     /// Without the sheets whose last photo was moved away; their numbers go with them.
@@ -415,7 +434,12 @@ struct SheetArrangement: Equatable, Sendable {
         }
         let shown = whole.leavingOut(leftOut), others = leftOut.subtracting([photo])
         let result = whole.leavingOut([photo])
-        return result.leavingOut(others) == shown ? result : result.merging(shown, leavingOut: others)
+        if result.leavingOut(others) == shown { return result }
+        // Its sheet is left out altogether: the photos still on it keep it, with its number.
+        var vacated = whole
+        for index in vacated.places.indices where vacated.places[index] == photo { vacated.places[index] = nil }
+        vacated = vacated.withoutEmptySheets()
+        return vacated.leavingOut(others) == shown ? vacated : result.merging(shown, leavingOut: others)
     }
 
     /// The numbers chosen for the sheets of `photos`, in list order, once some of them are gone: only the numbers as long as the
@@ -424,6 +448,23 @@ struct SheetArrangement: Equatable, Sendable {
         guard places.isEmpty, hasOwnCounts, !gone.isEmpty else { return self }
         let result = inListOrder(photos).leavingOut(gone)
         return result.isListOrder(of: photos.filter { !gone.contains($0) }) ? result.countsOnly : result
+    }
+
+    /// The sheets of the last session (`saved`, of the photos `savedPhotos`) before those chosen meanwhile (`current`, of
+    /// `currentPhotos`, some of which can be in both and stay on their saved sheet), for the list of the first and then the
+    /// second: each number stays with its photos.
+    static func reopening(_ saved: SheetArrangement, of savedPhotos: [URL], before current: SheetArrangement, of currentPhotos: [URL],
+                          layout: SheetLayout) -> SheetArrangement {
+        let wasChosen = !current.places.isEmpty || current.hasOwnCounts
+        let inBoth = !Set(savedPhotos).isDisjoint(with: currentPhotos)
+        guard wasChosen ? saved.hasOwnCounts || current.hasOwnCounts : saved.hasOwnCounts && inBoth else { return wasChosen ? current : saved }
+        var result = saved.reconciled(with: savedPhotos, layout: layout)
+        // Photos only added are not placed yet: they go where any photo added does.
+        guard wasChosen else { return result }
+        let added = current.reconciled(with: currentPhotos, layout: layout).leavingOut(Set(savedPhotos))
+        result = SheetArrangement(places: result.places + added.places, perSheet: result.perSheet,
+                                  ownCounts: result.ranges.indices.map(result.ownCount(ofSheet:)) + added.ownCounts)
+        return result.isListOrder(of: savedPhotos + currentPhotos.filter { !savedPhotos.contains($0) }) && !inBoth ? result.countsOnly : result
     }
 
     /// What to keep when the sheets are the list in order: only their numbers, so that they go on following the list.

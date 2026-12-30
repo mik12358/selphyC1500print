@@ -1082,7 +1082,8 @@ struct ContentView: View {
             if let uid = photo.immich { servers?.immich.adopt(photo.url, uid: uid) }
         }
         if !photos.isEmpty {
-            if sheetArrangement.places.isEmpty, !sheetArrangement.hasOwnCounts { sheetArrangement = restored.snapshot.arrangement }
+            sheetArrangement = .reopening(restored.snapshot.arrangement, of: restored.snapshot.photos.map(\.url),
+                                          before: sheetArrangement, of: selectedPhotos, layout: settings.photosPerSheet)
             selectedPhotos = photos.map(\.url) + selectedPhotos
             if previewPhoto == nil { previewPhoto = restored.snapshot.selected ?? selectedPhotos.first }
             resetGeneratedCopies()
