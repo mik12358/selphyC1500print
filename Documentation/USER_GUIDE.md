@@ -43,7 +43,7 @@ evidence. Then it has three columns:
   the list, ⌫ removes a photo (the trash button at the foot removes them all). Originals are never
   modified. To print only some of the photos, untick the others: they stay in the list, dimmed, with their
   caption, frame and crop, but are not converted, saved or printed until you tick them again. With 2 or 4
-  photos per sheet the others close up. The button with the ticks at the foot of the list turns all of
+  photos per sheet the others close up (see also *A different number on each sheet*, in *5. Printing*). The button with the ticks at the foot of the list turns all of
   them on or off, and the top of the list says how many are not printed. Once the copies are made, each photo says *Copy ready*, or *Settings
   changed* when the rendering intent, BPC or the profile changed after they were made.
 - **Preview** (centre): choose what to look at in the view menu:
@@ -379,7 +379,7 @@ with two per sheet, 554 × 838 with four, 1181 × 1748 for a whole borderless Po
 
 **A different number on each sheet.** For example, the best photo alone on the first sheet and four small ones on the
 second. In the **Postcard layout** view, choose 1, 2 or 4 photos in the menu under a sheet. With one photo per sheet, that view shows
-only the sheet of the photo on screen: choose **All the sheets** at the top to see them all, and **This sheet** to go back.
+only the sheet of the photo on screen: with more photos in the print, choose **All the sheets** at the top to see them all, and **This sheet** to go back.
 - The number in the inspector is for all the sheets without a number of their own, and for new ones. When you change it, a sheet with
   its own number keeps it, with its photos; only the others are laid out again.
 - **Fewer photos on a sheet**: those that no longer fit move on to the next sheet, before the photos already there. None is lost.
@@ -387,6 +387,8 @@ only the sheet of the photo on screen: choose **All the sheets** at the top to s
   order**, which fills the empty places in the order of the list and keeps the number of each sheet.
 - A sheet whose photos are all removed from the list, or all left out of the print, goes away with its number, and the other sheets stay
   as they are. If the photos were only left out, sheet and number come back with them.
+- A sheet with its own number always keeps its own photos, also when you remove or leave out some of those of another sheet. The
+  other sheets close up only as far as the next sheet with its own number, so one of them can keep an empty place.
 - **Same number on every sheet** goes back to the number in the inspector for all of them.
 - The white borders are one choice for all the sheets with two or four photos; *Image placement*, with its white margin,
   is one for all the sheets with one photo.
