@@ -259,8 +259,9 @@ window remembers the last one):
   the Perceptual intent the colours move a little everywhere, with Relative colorimetric only the
   ones outside. The selected hue — and, if you **drag over the slice**, a region of lightness and
   chroma — stays bright on the photo right of the plots and on the main window's preview while
-  the rest is dimmed; the badge on the preview, **Clear selection** or closing the Statistics
-  window clears it. *How to read these plots* explains them when the pointer rests on it;
+  the rest is dimmed. The main window's preview is dimmed only while the *Gamut* view of the Statistics window can be seen on
+  the screen, and a label over the photo says why; behind the main window, or on another view, the photo is shown normally.
+  The badge on the preview, **Clear selection** or closing the Statistics window clears the selection. *How to read these plots* explains them when the pointer rests on it;
 - **All photos** — a sortable table of every loaded photo over the whole window (click a row to
   preview it).
 
