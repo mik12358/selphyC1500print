@@ -70,7 +70,7 @@ final class StatisticsModel {
                 next += 1
                 group.addTask(priority: .utility) {
                     Self.row(index, url: url, store: store, printerICC: printerICC, profileDigest: profileDigest,
-                             intent: intent, blackPointCompensation: blackPointCompensation, adjustments: adjustments[url] ?? .none)
+                             intent: intent, blackPointCompensation: blackPointCompensation, adjustments: adjustments[url] ?? PhotoAdjustments.none)
                 }
             }
             while let result = await group.next() {
@@ -86,7 +86,7 @@ final class StatisticsModel {
                     next += 1
                     group.addTask(priority: .utility) {
                         Self.row(index, url: url, store: store, printerICC: printerICC, profileDigest: profileDigest,
-                                 intent: intent, blackPointCompensation: blackPointCompensation, adjustments: adjustments[url] ?? .none)
+                                 intent: intent, blackPointCompensation: blackPointCompensation, adjustments: adjustments[url] ?? PhotoAdjustments.none)
                     }
                 }
             }

@@ -223,7 +223,7 @@ enum ColorCorrectionService {
                     printerICC: printerICC,
                     intent: intent,
                     blackPointCompensation: blackPointCompensation,
-                    adjustments: adjustments[sourceURL] ?? .none,
+                    adjustments: adjustments[sourceURL] ?? PhotoAdjustments.none,
                     transformCache: &transformCache
                 )
                 // The previous photo is written by now (one waiting at most).

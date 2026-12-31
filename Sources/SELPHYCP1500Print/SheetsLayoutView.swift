@@ -304,14 +304,14 @@ struct SheetsLayoutView: View {
             await PhotoCaptions.shared.loadDates(for: arrangement.distinctPhotos)
         }
         let alone = photosAlone, adjustments = PhotoEdits.shared.all(of: arrangement.distinctPhotos)
-        func isOld(_ photo: URL) -> Bool { thumbnails[photo] != nil && adjustedWith[photo] ?? .none != adjustments[photo] ?? .none }
+        func isOld(_ photo: URL) -> Bool { thumbnails[photo] != nil && (adjustedWith[photo] ?? PhotoAdjustments.none) != (adjustments[photo] ?? PhotoAdjustments.none) }
         // While a slider moves, only its last value is drawn: each one reads the photo again.
         if arrangement.distinctPhotos.contains(where: isOld) {
             try? await Task.sleep(for: .milliseconds(200))
             if Task.isCancelled { return }
         }
         for photo in arrangement.distinctPhotos where thumbnails[photo] == nil || isOld(photo) || alone.contains(photo) && !largeThumbnails.contains(photo) {
-            let isLarge = alone.contains(photo), adjusted = adjustments[photo] ?? .none
+            let isLarge = alone.contains(photo), adjusted = adjustments[photo] ?? PhotoAdjustments.none
             let made = await Task.detached(priority: .utility) {
                 ThumbnailCache.shared.thumbnail(url: photo, maxPixel: isLarge ? 800 : 400, adjustments: adjusted)
             }.value

@@ -231,7 +231,7 @@ final class WorkInProgress {
                 url: place.url, caption: photo.caption ?? "", place: photo.place ?? "", frame: photo.frame.flatMap(SheetStyle.init(rawValue:)),
                 crop: crop, photoPrism: photo.photoPrism, immich: photo.immich, date: photo.date,
                 isLeftOut: photo.leftOut ?? false, copiesPerSheet: photo.copies.flatMap(SheetLayout.init(rawValue:)),
-                adjustments: photo.adjustments ?? .none, testSheet: photo.testSheet?.value))
+                adjustments: photo.adjustments ?? PhotoAdjustments.none, testSheet: photo.testSheet?.value))
         }
         result.snapshot.selected = saved.selected.flatMap { urls[$0] }
         result.snapshot.arrangement = SheetArrangement(places: saved.places.map { $0.flatMap { urls[$0] } }, perSheet: saved.perSheet,

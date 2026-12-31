@@ -108,7 +108,7 @@ final class PhotoEdits {
     /// What *Copy* took, for *Paste*.
     private(set) var copied: PhotoAdjustments?
 
-    func adjustments(of photo: URL?) -> PhotoAdjustments { photo.flatMap { values[$0] } ?? .none }
+    func adjustments(of photo: URL?) -> PhotoAdjustments { photo.flatMap { values[$0] } ?? PhotoAdjustments.none }
 
     func set(_ adjustments: PhotoAdjustments, for photo: URL) {
         guard self.adjustments(of: photo) != adjustments else { return }

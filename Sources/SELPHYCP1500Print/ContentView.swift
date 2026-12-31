@@ -208,10 +208,47 @@ struct ContentView: View {
                 set: { sidebarVisible = $0 != .detailOnly })
     }
 
+    // In three parts (what follows the photos and the settings, the window, its columns): as one expression the compiler
+    // gives up on it.
     var body: some View {
+        window
+            // Keep the Statistics window in step with the photo list and the previewed photo, and
+            // follow a photo chosen there.
+            .background { workKeeper }
+            .background { copiesWatch }
+            // The server shown turned off in Settings: back to the photos to print.
+            .onChange(of: settings.usePhotoPrism) { leaveServerTurnedOff() }
+            .onChange(of: settings.useImmich) { leaveServerTurnedOff() }
+            .onAppear {
+                leaveServerTurnedOff()   // it may have been turned off while the window was closed
+                publishSelection()
+            }
+            .onChange(of: selectedPhotos) { publishSelection() }
+            // Photos opened from the Finder, AirDrop or another app's Share menu (see IncomingPhotos):
+            // those received while the window was not there yet, then each new delivery.
+            .onAppear { takeIncomingPhotos() }
+            // Settings > AirDrop: the photos AirDrop saves in the chosen folder, while the app is open.
+            .task(id: settings.airDropFolderChanges) { await watchAirDrop() }
+            .task(id: selectedPhotos) { await loadPhotoSizes() }
+            // Connects to a photo server the first time its albums are shown (not at launch: the local
+            // network permission is asked only of those who use it).
+            // While shown, looks for photos added or removed on the server every two minutes and
+            // whenever the app comes to the front (only what changed is read again).
+            .task(id: library?.service) { await followLibrary() }
+            .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+                library?.becameActive()
+            }
+            .onChange(of: IncomingPhotos.shared.deliveries) { takeIncomingPhotos() }
+            .onChange(of: currentPhoto) { publishSelection() }
+            .onChange(of: selection.selected) { followSelection() }
+            // Also while a photo server is shown: the question waits for the photos to print to be back.
+            .modifier(PaperReloadWatch(reader: printerSettings))
+    }
+
+    private var columns: some View {
         // Worked out once per drawing: the sidebar, the preview and the inspector all show them.
         let sheets = library == nil ? sheetsShown : SheetsShown()
-        NavigationSplitView(columnVisibility: columnVisibility) {
+        return NavigationSplitView(columnVisibility: columnVisibility) {
             VStack(spacing: 0) {
                 if sidebarSources.count > 1 {
                     Picker(tr("Sidebar"), selection: $sidebarSource) {
@@ -261,65 +298,38 @@ struct ContentView: View {
             }
             .animation(.easeInOut(duration: 0.18), value: inspectorVisible)
         }
-        // Wide enough for the three columns at their ideal widths: below it the sidebar would be
-        // squeezed under its content.
-        .frame(minWidth: 980, minHeight: 600)
-        .themed(settings.theme)
-        .navigationTitle(AppEdition.current.appName)
-        .navigationSubtitle(currentPhoto?.lastPathComponent ?? "")
-        .toolbar { mainToolbar }
-        .alert(tr("The corrected copies could not be generated"), isPresented: Binding(
-            get: { conversionError != nil },
-            set: { if !$0 { conversionError = nil } })) {
-            Button(tr("OK")) {}
-        } message: {
-            Text(conversionError ?? "")
-        }
-        .fileImporter(
-            isPresented: $showingPhotoPicker,
-            allowedContentTypes: Self.supportedImageTypes,
-            allowsMultipleSelection: true,
-            onCompletion: handlePhotoSelection
-        )
-        .fileImporter(
-            isPresented: $showingSaveFolderPicker,
-            allowedContentTypes: [.folder],
-            allowsMultipleSelection: false,
-            onCompletion: handleSaveFolderSelection
-        )
-        // The File menu acts on this window (Add photos, Generate, Save, Print).
-        .focusedSceneValue(\.mainWindowActions, actions)
-        // Keep the Statistics window in step with the photo list and the previewed photo, and
-        // follow a photo chosen there.
-        .background { workKeeper }
-        .background { copiesWatch }
-        // The server shown turned off in Settings: back to the photos to print.
-        .onChange(of: settings.usePhotoPrism) { leaveServerTurnedOff() }
-        .onChange(of: settings.useImmich) { leaveServerTurnedOff() }
-        .onAppear {
-            leaveServerTurnedOff()   // it may have been turned off while the window was closed
-            publishSelection()
-        }
-        .onChange(of: selectedPhotos) { publishSelection() }
-        // Photos opened from the Finder, AirDrop or another app's Share menu (see IncomingPhotos):
-        // those received while the window was not there yet, then each new delivery.
-        .onAppear { takeIncomingPhotos() }
-        // Settings > AirDrop: the photos AirDrop saves in the chosen folder, while the app is open.
-        .task(id: settings.airDropFolderChanges) { await watchAirDrop() }
-        .task(id: selectedPhotos) { await loadPhotoSizes() }
-        // Connects to a photo server the first time its albums are shown (not at launch: the local
-        // network permission is asked only of those who use it).
-        // While shown, looks for photos added or removed on the server every two minutes and
-        // whenever the app comes to the front (only what changed is read again).
-        .task(id: library?.service) { await followLibrary() }
-        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
-            library?.becameActive()
-        }
-        .onChange(of: IncomingPhotos.shared.deliveries) { takeIncomingPhotos() }
-        .onChange(of: currentPhoto) { publishSelection() }
-        .onChange(of: selection.selected) { followSelection() }
-        // Also while a photo server is shown: the question waits for the photos to print to be back.
-        .modifier(PaperReloadWatch(reader: printerSettings))
+    }
+
+    private var window: some View {
+        columns
+            // Wide enough for the three columns at their ideal widths: below it the sidebar would be
+            // squeezed under its content.
+            .frame(minWidth: 980, minHeight: 600)
+            .themed(settings.theme)
+            .navigationTitle(AppEdition.current.appName)
+            .navigationSubtitle(currentPhoto?.lastPathComponent ?? "")
+            .toolbar { mainToolbar }
+            .alert(tr("The corrected copies could not be generated"), isPresented: Binding(
+                get: { conversionError != nil },
+                set: { if !$0 { conversionError = nil } })) {
+                Button(tr("OK")) {}
+            } message: {
+                Text(conversionError ?? "")
+            }
+            .fileImporter(
+                isPresented: $showingPhotoPicker,
+                allowedContentTypes: Self.supportedImageTypes,
+                allowsMultipleSelection: true,
+                onCompletion: handlePhotoSelection
+            )
+            .fileImporter(
+                isPresented: $showingSaveFolderPicker,
+                allowedContentTypes: [.folder],
+                allowsMultipleSelection: false,
+                onCompletion: handleSaveFolderSelection
+            )
+            // The File menu acts on this window (Add photos, Generate, Save, Print).
+            .focusedSceneValue(\.mainWindowActions, actions)
     }
 
     private func inspector(_ sheets: SheetsShown) -> MainInspector {
@@ -787,7 +797,7 @@ struct ContentView: View {
 
     /// The adjustments of each photo of a sheet, when some has any (nil otherwise).
     private func adjustments(of files: [URL], from copies: CopiesOnHand) -> [PhotoAdjustments]? {
-        let each = files.map { copies.original(of: $0).flatMap { copies.adjustments[$0] } ?? .none }
+        let each = files.map { copies.original(of: $0).flatMap { copies.adjustments[$0] } ?? PhotoAdjustments.none }
         return each.contains { !$0.isNone } ? each : nil
     }
 
@@ -970,7 +980,7 @@ struct ContentView: View {
                    withBorder: target.withBorder, area: target.area, state: .queued, sent: nil)
         }
         let adjustmentsOfSheets = sheets.map { places in
-            Dictionary(places.compactMap { $0.flatMap(copies.original(of:)) }.map { ($0, copies.adjustments[$0] ?? .none) }, uniquingKeysWith: { first, _ in first })
+            Dictionary(places.compactMap { $0.flatMap(copies.original(of:)) }.map { ($0, copies.adjustments[$0] ?? PhotoAdjustments.none) }, uniquingKeysWith: { first, _ in first })
         }
         isQueueing = true
         Task {
@@ -1399,7 +1409,7 @@ struct ContentView: View {
             var good: [URL: URL] = [:]
             if updating, !copiesOutdated, madeSources.count == madeCopies.count {
                 good = Dictionary(zip(madeSources, madeCopies), uniquingKeysWith: { first, _ in first })
-                    .filter { (madeAdjustments[$0.key] ?? .none) == (adjustments[$0.key] ?? .none) }
+                    .filter { (madeAdjustments[$0.key] ?? PhotoAdjustments.none) == (adjustments[$0.key] ?? PhotoAdjustments.none) }
             }
             let ready = good
             isPreparing = true
@@ -1501,7 +1511,7 @@ private struct CopiesWatch: View {
 
     @MainActor
     static func outdated(_ photos: [URL], made: [URL: PhotoAdjustments]) -> Set<URL> {
-        Set(photos.filter { PhotoEdits.shared.adjustments(of: $0) != made[$0] ?? .none })
+        Set(photos.filter { PhotoEdits.shared.adjustments(of: $0) != (made[$0] ?? PhotoAdjustments.none) })
     }
 
     var body: some View {

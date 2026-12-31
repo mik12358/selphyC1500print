@@ -171,7 +171,7 @@ enum ScanCheckAnalysis {
         plain.colours = nil
         // Reduced photos are enough for the mean colour of squares of 5 mm; as adjusted, which is what the print is to match.
         let photos = originals.map { $0.flatMap { url in
-            url.withSecurityScope { Thumbnail.make(url: $0, maxPixel: 1800, adjustments: adjustments[url] ?? .none) }
+            url.withSecurityScope { Thumbnail.make(url: $0, maxPixel: 1800, adjustments: adjustments[url] ?? PhotoAdjustments.none) }
         } }
         let paper = BorderlessRaster.postcard.isRaster(raster) ? SheetPaper.borderless.area : area
         let complete = zip(originals, photos).allSatisfy { ($0 == nil) == ($1 == nil) } && photos.contains { $0 != nil }
