@@ -52,8 +52,8 @@ struct DownloadsView: View {
         .padding()
     }
 
-    private func dayPicker(_ title: String, _ days: [Reading], _ selected: Reading, choose: @escaping (Date) -> Void) -> some View {
-        Picker(title, selection: Binding(get: { selected.date }, set: choose)) {
+    private func dayPicker(_ title: String, _ days: [Reading], _ selected: Reading, choose: @escaping @MainActor @Sendable (Date) -> Void) -> some View {
+        Picker(title, selection: Binding(get: { selected.date }, set: { choose($0) })) {
             ForEach(days.reversed(), id: \.date) { Text(moment($0.date)).tag($0.date) }
         }
         .fixedSize()
