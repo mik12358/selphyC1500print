@@ -329,6 +329,33 @@ final class PhotoAdjustmentsTests: XCTestCase {
         try await wait { live.shown?.request == request(7, other) }
     }
 
+    /// A sheet with a frame takes longer to draw than a slider to move: drawings asked for meanwhile do not stop it, and the last
+    /// one asked for is always drawn.
+    func testDrawingsAskedForFasterThanMadeGoOnToTheLast() async throws {
+        @MainActor final class Log {
+            var drawn: [Int] = []
+            var atOnce = 0
+        }
+        let line = NewestWaiting(), log = Log()
+        for value in 1...40 {
+            line.run {
+                log.atOnce += 1
+                XCTAssertEqual(log.atOnce, 1, "one at a time")
+                try? await Task.sleep(for: .milliseconds(20))
+                log.drawn.append(value)
+                log.atOnce -= 1
+            }
+            try await Task.sleep(for: .milliseconds(3))
+        }
+        for _ in 0..<1000 where log.drawn.last != 40 { try await Task.sleep(for: .milliseconds(5)) }
+        XCTAssertEqual(log.drawn.last, 40)
+        XCTAssertGreaterThan(log.drawn.count, 1, "some while the requests go on")
+        XCTAssertEqual(log.drawn, log.drawn.sorted())
+        line.run { log.drawn.append(41) }
+        for _ in 0..<1000 where log.drawn.last != 41 { try await Task.sleep(for: .milliseconds(5)) }
+        XCTAssertEqual(log.drawn.last, 41, "and starts again")
+    }
+
     // MARK: The test sheet
 
     func testTheVersionsOfATestSheet() {

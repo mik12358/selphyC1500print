@@ -81,7 +81,7 @@ name, an identifier (`it.spinolo.selphycp1500print-macos14-26`), settings and up
   at 2400 × 1600 in `test`: the same full-resolution path for a sixth of the work. At full size,
   6000 × 4000 (24 MP), they run in `large-images` before every release, even when the release
   reuses the app verified on `next`, and on `main` when it is built; their timings are in its
-  annotation. Without `SELPHY_LARGE_IMAGES` (on your Mac) they run at full size.
+  annotation. A run started by hand with `-f large_images=true` runs them too, on any branch. Without `SELPHY_LARGE_IMAGES` (on your Mac) they run at full size.
 - Tests that run in parallel must not share state: each uses its own temporary folders and
   settings suite.
 - The job `photoprism` (Linux, beside the macOS jobs) tests the PhotoPrism client against a fixed

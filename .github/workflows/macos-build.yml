@@ -32,6 +32,10 @@ on:
         description: 'Also render the pictures of the README and the showcase site (to the branch ui-snapshots-review)'
         type: boolean
         default: false
+      large_images:
+        description: 'Also run the very large image tests at 24 MP (always run by a release), to know before the release day'
+        type: boolean
+        default: false
 
 env:
   # The test classes that open windows: run one after another in the job "windows"; every other
@@ -570,7 +574,7 @@ jobs:
     if: >-
       needs.plan.result == 'success' &&
       (startsWith(github.ref, 'refs/tags/v') ||
-       (github.event_name == 'workflow_dispatch' && (inputs.release || inputs.release_macos14_26)) ||
+       (github.event_name == 'workflow_dispatch' && (inputs.release || inputs.release_macos14_26 || inputs.large_images)) ||
        (github.ref == 'refs/heads/main' && needs.plan.outputs.build == 'true'))
     runs-on: xcode-27
     permissions:

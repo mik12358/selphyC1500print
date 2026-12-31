@@ -263,5 +263,17 @@ final class InputMatrixTests: XCTestCase {
         XCTAssertEqual(properties[kCGImagePropertyPixelWidth] as? Int, width)
         XCTAssertEqual(properties[kCGImagePropertyPixelHeight] as? Int, height)
         diagnostic(String(format: "Preview check timing export %dx%d (PNG): %.2f s; %d cores", width, height, elapsed, ProcessInfo.processInfo.activeProcessorCount))
+
+        // The same with every adjustment (2.3): one more pass over the whole photo.
+        let adjustedStart = Date()
+        let every = PhotoAdjustments(Dictionary(uniqueKeysWithValues: PhotoAdjustments.Control.allCases.map { ($0, 5) }))
+        let adjusted = try ColorCorrectionService.prepareCopies(from: [url], printerProfileURL: try profileURL(), intent: .perceptual,
+                                                                blackPointCompensation: false, adjustments: [url: every])
+        defer { try? FileManager.default.removeItem(at: adjusted.folder) }
+        let copy = try XCTUnwrap(CGImageSourceCreateWithURL(try XCTUnwrap(adjusted.files.first) as CFURL, nil))
+        let size = try XCTUnwrap(CGImageSourceCopyPropertiesAtIndex(copy, 0, nil) as? [CFString: Any])
+        XCTAssertEqual(size[kCGImagePropertyPixelWidth] as? Int, width)
+        XCTAssertEqual(size[kCGImagePropertyPixelHeight] as? Int, height)
+        diagnostic(String(format: "Preview check timing export with adjustments %dx%d (PNG): %.2f s", width, height, Date().timeIntervalSince(adjustedStart)))
     }
 }

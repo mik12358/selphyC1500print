@@ -8,7 +8,7 @@ checklist in `Documentation/RELEASE.md` is fully ticked.
 ### Added
 - **Adjustments for each photo**: exposure (in EV, from -1.5 to +1.5), contrast, highlights, midtones, shadows, temperature, tint and
   vibrance, at the top of the inspector. They act on the photo before the conversion for the printer; the file is not changed, and with
-  everything at 0 the copies are the same as before, bit by bit. The preview follows the sliders; the checks, the maps and the statistics
+  everything at 0 the copies are the same as before, bit by bit. The preview follows the sliders, also with a frame; the checks, the maps and the statistics
   are worked out when they stop, and compare the print with the photo as adjusted (*Original* stays the file). Each value can be typed;
   the adjustments can be copied, pasted, applied to all the photos, reset, and are found again when the app is opened.
   Very pure or very dark blues (ProPhoto photos, vibrance at its end) stay blue: they do not turn black. Bright yellows and oranges keep

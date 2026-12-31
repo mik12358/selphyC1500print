@@ -80,6 +80,8 @@ struct DecoratedSheetPreview: View {
     @State private var rendered: CGImage?
     /// What `rendered` shows.
     @State private var drawn: Key?
+    /// The photo as its adjustments change, drawn in the same frame.
+    @State private var photos = NewestWaiting()
 
     private var decoration: SheetDecoration {
         SheetDecoration(style: PhotoFrames.shared.style(for: photo, default: settings.sheetStyle),
@@ -123,6 +125,21 @@ struct DecoratedSheetPreview: View {
                 try? await Task.sleep(for: .milliseconds(250))
                 if Task.isCancelled { return }
             }
+            // Another picture in the same frame, as at each step of a slider of the adjustments: the sheet follows it, and is not
+            // left as it was until the slider stops.
+            if rendered != nil, let drawn, drawn.differsOnlyInImage(from: key) {
+                let image = image, decoration = decoration
+                photos.run {
+                    var decoration = decoration
+                    decoration.colours = await frameColours()
+                    guard let sheet = await Self.render(image: image, layout: layout, paper: paper, decoration: decoration),
+                          // (Another frame, or a caption, drawn meanwhile: this one is old.)
+                          self.drawn?.differsOnlyInImage(from: key) == true else { return }
+                    rendered = sheet
+                    self.drawn = key
+                }
+                return
+            }
             // The photo on screen is the expected print: the frame's colours go the same way.
             decoration.colours = await frameColours()
             if Task.isCancelled { return }
@@ -150,6 +167,10 @@ struct DecoratedSheetPreview: View {
         var layout: SheetLayout
         var paper: SheetPaper
         var image: ObjectIdentifier
+
+        func differsOnlyInImage(from other: Key) -> Bool {
+            image != other.image && layout == other.layout && paper == other.paper && decoration == other.decoration
+        }
     }
 
     /// The whole Postcard, as printing makes it (shown portrait or landscape as it is held).

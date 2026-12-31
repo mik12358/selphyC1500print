@@ -267,5 +267,17 @@ final class FullScreenTests: XCTestCase {
         let layerStages = screen.timings.sorted { $0.key < $1.key }.map { String(format: "%@=%.2f", $0.key, $0.value) }.joined(separator: " ")
         diagnostic(String(format: "Preview check timing full-screen layers %dx%d: corrected after %.2f s, uncorrected %.2f s, original %.2f s; stages %@",
                      width, height, delivered[0].1, delivered[1].1, delivered[2].1, layerStages))
+
+        // The same for a photo with adjustments (2.3).
+        let adjusted = PreviewSession(corrections: 2, transforms: 2, renders: 2)
+        options.adjustments = PhotoAdjustments(Dictionary(uniqueKeysWithValues: PhotoAdjustments.Control.allCases.map { ($0, 5) }))
+        var last = TimeInterval(0)
+        let adjustedStart = Date()
+        try adjusted.fullResolutionLayers(sourceURL: url, printerICC: profile, display: nil, options: options,
+                                          order: [.corrected, .uncorrected, .original]) { _, image in
+            XCTAssertEqual(image.width, width)
+            last = Date().timeIntervalSince(adjustedStart)
+        }
+        diagnostic(String(format: "Preview check timing full-screen layers with adjustments %dx%d: %.2f s", width, height, last))
     }
 }
