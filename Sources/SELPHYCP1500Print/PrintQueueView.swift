@@ -174,6 +174,10 @@ private struct RecordRow<Actions: View>: View {
                         .font(.caption).foregroundStyle(.secondary).lineLimit(1)
                     Text(placeLine)
                         .font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                    if record.state == .queued, PhotoEdits.shared.changed(sinceQueued: record.id) {
+                        Text(tr("The photo was adjusted again after it joined the queue: the sheet prints as it was."))
+                            .font(.caption).foregroundStyle(.orange).lineLimit(2)
+                    }
                     if let problem = record.problem {
                         Text(problem).font(.caption).foregroundStyle(record.state == .failed ? .red : .orange).lineLimit(2)
                     }

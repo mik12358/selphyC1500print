@@ -1310,6 +1310,10 @@ enum FrenchStrings {
         "Under each sheet, its number of photos: those that no longer fit move to the next sheet. Drag a photo onto another place, also of another sheet, to swap them; an empty place stays white. The originals are shown here; the corrected copies are printed.": "Sous chaque feuille, son nombre de photos : celles qui n’y tiennent plus passent à la feuille suivante. Faites glisser une photo sur un autre emplacement, même d’une autre feuille, pour les échanger ; un emplacement vide reste blanc. Les originaux sont montrés ici ; ce sont les copies corrigées qui sont imprimées.",
 
         // Photo adjustments (2.3)
+        "The photo as adjusted: what you explore in the plots is shown on it.": "La photo avec les réglages : ce que vous explorez dans les graphiques y est montré.",
+        "adjusted: %@": "réglée : %@",
+        "adjusted photos": "photos réglées",
+        "The photo was adjusted again after it joined the queue: the sheet prints as it was.": "La photo a été réglée à nouveau après l’ajout à la file : la feuille s’imprime telle qu’elle était.",
         "%d copies to update after your adjustments: Print and Save do it first.": "%d copies à mettre à jour après vos réglages : Imprimer et Enregistrer le font d’abord.",
         "%d other photos have adjustments of their own: they would be lost.": "%d autres photos ont leurs propres réglages : ils seraient perdus.",
         "1 copy to update after your adjustments: Print and Save do it first.": "1 copie à mettre à jour après vos réglages : Imprimer et Enregistrer le font d’abord.",

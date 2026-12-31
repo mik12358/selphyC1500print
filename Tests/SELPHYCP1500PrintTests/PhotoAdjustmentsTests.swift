@@ -272,6 +272,67 @@ final class PhotoAdjustmentsTests: XCTestCase {
         try await wait { live.shown?.request == request(7, other) }
     }
 
+    // MARK: Sheets, queue and history
+
+    func testTheSmallPhotosOfTheSheetsAreAdjusted() throws {
+        let file = try photo("a.png", in: try folder(), space: CGColorSpace.displayP3, width: 900, height: 600)
+        let cache = ThumbnailCache()
+        let plain = try XCTUnwrap(cache.thumbnail(url: file, maxPixel: 400))
+        let adjusted = try XCTUnwrap(cache.thumbnail(url: file, maxPixel: 400, adjustments: some))
+        XCTAssertEqual([adjusted.width, adjusted.height], [plain.width, plain.height])
+        XCTAssertGreaterThan(meanDifference(try pixels(plain), try pixels(adjusted)), 3)
+        XCTAssertTrue(try XCTUnwrap(cache.thumbnail(url: file, maxPixel: 400)) === plain, "each kept under its own name")
+        // A change too small to see: the same picture, the right way up.
+        let nearly = try XCTUnwrap(cache.thumbnail(url: file, maxPixel: 400, adjustments: PhotoAdjustments([.tint: 1])))
+        XCTAssertLessThan(meanDifference(try pixels(plain), try pixels(nearly)), 3)
+    }
+
+    /// The scanner's reference for each area is the photo as adjusted, not the file.
+    func testTheScannerCheckExpectsTheAdjustedPhoto() throws {
+        let folder = try folder(), icc = try Data(contentsOf: try profile())
+        let file = try photo("a.png", in: folder, width: 900, height: 600), dark = PhotoAdjustments([.exposure: -15])
+        var expected: [Double] = []
+        for adjustments in [PhotoAdjustments.none, dark] {
+            let copy = try copies([file], [file: adjustments], in: folder).files[0]
+            let picture = try XCTUnwrap(Thumbnail.make(url: copy, maxPixel: 1800))
+            let area = SheetPaper.borderless.area
+            let raster = try PrintImageView.makeRaster(places: [picture], layout: .one, fit: .fit, position: .centre, decoration: SheetDecoration(), area: area)
+            let check = try ScanCheckAnalysis.prepare(raster: raster, area: area, originals: [file], adjustments: [file: adjustments], layout: .one,
+                                                      fit: .fit, position: .centre, decoration: SheetDecoration(), printerICC: icc)
+            let lightness = check.areas.compactMap { area in area.original.map { abs($0[0] - area.expected[0]) } }
+            XCTAssertFalse(lightness.isEmpty)
+            expected.append(lightness.reduce(0, +) / Double(max(1, lightness.count)))
+        }
+        XCTAssertEqual(expected[1], expected[0], accuracy: 6, "as close to the print as without adjustments")
+    }
+
+    func testTheHistorySaysTheAdjustments() throws {
+        func record(_ adjustments: [PhotoAdjustments]?) -> PrintRecord {
+            PrintRecord(title: "a", photos: ["a.jpg", "b.jpg"], intent: "perceptual", blackPointCompensation: true, profile: "p", layout: 2, fit: "fit",
+                        printer: "", paper: "", area: SheetPaper.borderless.area, created: Date(timeIntervalSince1970: 0), state: .queued,
+                        adjustments: adjustments)
+        }
+        let one = PhotoAdjustments([.exposure: 3, .contrast: -25])
+        XCTAssertTrue(record([one, one]).settingsSummary.hasSuffix("adjusted: Exposure +0.3 EV, Contrast \u{2212}25"), record([one, one]).settingsSummary)
+        XCTAssertTrue(record([one, .none]).settingsSummary.hasSuffix("adjusted photos"))
+        XCTAssertFalse(record(nil).settingsSummary.contains("adjusted"))
+        XCTAssertEqual(try JSONDecoder().decode(PrintRecord.self, from: JSONEncoder().encode(record([one, .none]))), record([one, .none]))
+    }
+
+    func testASheetInTheQueueKnowsThatItsPhotoChanged() {
+        let edits = PhotoEdits(), sheet = UUID(), a = URL(fileURLWithPath: "/p/a.jpg"), b = URL(fileURLWithPath: "/p/b.jpg")
+        edits.set(some, for: a)
+        edits.noteQueued(sheet, [a: some, b: .none])
+        XCTAssertFalse(edits.changed(sinceQueued: sheet))
+        edits.set(5, of: .tint, for: b)
+        XCTAssertTrue(edits.changed(sinceQueued: sheet))
+        edits.set(0, of: .tint, for: b)
+        XCTAssertFalse(edits.changed(sinceQueued: sheet))
+        edits.clear(a)
+        XCTAssertFalse(edits.changed(sinceQueued: sheet), "out of the list is not adjusted again")
+        XCTAssertFalse(edits.changed(sinceQueued: UUID()))
+    }
+
     // MARK: The other windows
 
     func testTheStatisticsAreOfTheAdjustedPhoto() throws {

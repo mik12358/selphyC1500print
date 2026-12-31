@@ -1310,6 +1310,10 @@ enum GermanStrings {
         "Under each sheet, its number of photos: those that no longer fit move to the next sheet. Drag a photo onto another place, also of another sheet, to swap them; an empty place stays white. The originals are shown here; the corrected copies are printed.": "Unter jedem Blatt steht seine Anzahl Fotos: Was nicht mehr passt, kommt auf das nächste Blatt. Ziehe ein Foto auf einen anderen Platz, auch auf einem anderen Blatt, um sie zu tauschen; ein leerer Platz bleibt weiß. Hier siehst du die Originale; gedruckt werden die korrigierten Kopien.",
 
         // Photo adjustments (2.3)
+        "The photo as adjusted: what you explore in the plots is shown on it.": "Das Foto mit den Anpassungen: Was du in den Diagrammen erkundest, wird darauf gezeigt.",
+        "adjusted: %@": "angepasst: %@",
+        "adjusted photos": "angepasste Fotos",
+        "The photo was adjusted again after it joined the queue: the sheet prints as it was.": "Das Foto wurde nach dem Einreihen erneut angepasst: Das Blatt wird gedruckt, wie es war.",
         "%d copies to update after your adjustments: Print and Save do it first.": "%d Kopien nach deinen Anpassungen zu aktualisieren: Drucken und Sichern erledigen das zuerst.",
         "%d other photos have adjustments of their own: they would be lost.": "%d andere Fotos haben eigene Anpassungen: Sie gingen verloren.",
         "1 copy to update after your adjustments: Print and Save do it first.": "1 Kopie nach deinen Anpassungen zu aktualisieren: Drucken und Sichern erledigen das zuerst.",

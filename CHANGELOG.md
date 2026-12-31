@@ -14,6 +14,9 @@ checklist in `Documentation/RELEASE.md` is fully ticked.
 - A photo adjusted after its copy was made has a *Copy to update*: *Print*, *Save* and *Add to print queue* make only those copies again
   first, then go on.
 
+- The sheets of several photos, the pictures of the frames and the check with the scanner use the photo as adjusted; the history says the
+  adjustments of each sheet, and a sheet in the queue says when its photo was adjusted again after it was added.
+
 ### Changed
 - *On the printer*: Image Optimize *Off* is green, with a tick: it is how it should be.
 

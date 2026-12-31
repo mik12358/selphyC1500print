@@ -31,6 +31,8 @@ struct SheetsLayoutView: View {
     @State private var thumbnails: [URL: CGImage] = [:]
     /// Those made large, for a photo alone on its sheet.
     @State private var largeThumbnails: Set<URL> = []
+    /// The adjustments each thumbnail was made with.
+    @State private var adjustedWith: [URL: PhotoAdjustments] = [:]
     @State private var target: Int?
 
     /// What Repeat each photo does, for its switches.
@@ -55,12 +57,14 @@ struct SheetsLayoutView: View {
         }
         // Again when a frame comes into use: its dates are read then (off the main thread).
         .task(id: ThumbnailsKey(photos: arrangement.distinctPhotos, alone: photosAlone,
+                                adjustments: PhotoEdits.shared.all(of: arrangement.distinctPhotos),
                                 framed: decoration.style != .plain || PhotoFrames.shared.hasOwnFrames)) { await loadThumbnails() }
     }
 
     private struct ThumbnailsKey: Equatable {
         var photos: [URL]
         var alone: Set<URL>
+        var adjustments: [URL: PhotoAdjustments]
         var framed: Bool
     }
 
@@ -299,14 +303,21 @@ struct SheetsLayoutView: View {
         if decoration.style != .plain || PhotoFrames.shared.hasOwnFrames {
             await PhotoCaptions.shared.loadDates(for: arrangement.distinctPhotos)
         }
-        let alone = photosAlone
-        for photo in arrangement.distinctPhotos where thumbnails[photo] == nil || alone.contains(photo) && !largeThumbnails.contains(photo) {
-            let isLarge = alone.contains(photo)
+        let alone = photosAlone, adjustments = PhotoEdits.shared.all(of: arrangement.distinctPhotos)
+        func isOld(_ photo: URL) -> Bool { thumbnails[photo] != nil && adjustedWith[photo] ?? .none != adjustments[photo] ?? .none }
+        // While a slider moves, only its last value is drawn: each one reads the photo again.
+        if arrangement.distinctPhotos.contains(where: isOld) {
+            try? await Task.sleep(for: .milliseconds(200))
+            if Task.isCancelled { return }
+        }
+        for photo in arrangement.distinctPhotos where thumbnails[photo] == nil || isOld(photo) || alone.contains(photo) && !largeThumbnails.contains(photo) {
+            let isLarge = alone.contains(photo), adjusted = adjustments[photo] ?? .none
             let made = await Task.detached(priority: .utility) {
-                ThumbnailCache.shared.thumbnail(url: photo, maxPixel: isLarge ? 800 : 400)
+                ThumbnailCache.shared.thumbnail(url: photo, maxPixel: isLarge ? 800 : 400, adjustments: adjusted)
             }.value
             if Task.isCancelled { return }
             if let made { thumbnails[photo] = made }
+            adjustedWith[photo] = adjusted
             if isLarge { largeThumbnails.insert(photo) }
         }
     }

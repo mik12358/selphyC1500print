@@ -68,6 +68,8 @@ struct PrintRecord: Codable, Identifiable, Equatable, Sendable {
     /// One photo per sheet with a white margin: its width and what was added below the photo, in millimetres.
     var margin: Double? = nil
     var marginBelow: Double? = nil
+    /// The adjustments of each photo, in the order of `photos` (2.3); nil: none had any.
+    var adjustments: [PhotoAdjustments]? = nil
     /// The areas to measure on a scan of the print, and what was measured, when it is to be checked with
     /// the scanner; its sheet is then always kept.
     var scanCheck: ScanCheck? = nil
@@ -123,6 +125,10 @@ struct PrintRecord: Codable, Identifiable, Equatable, Sendable {
             parts.append(trf("border %@ / %@ mm", mm(gapBetween), mm(gapEdge)))
         }
         parts.append(contentsOf: frameStyles.map(\.title))
+        if let first = adjustments?.first, let adjustments, adjustments.contains(where: { !$0.isNone }) {
+            // The same for every photo (or one photo, or copies of one): the values; otherwise only that there are some.
+            parts.append(adjustments.allSatisfy { $0 == first } ? trf("adjusted: %@", first.summary) : tr("adjusted photos"))
+        }
         return parts.filter { !$0.isEmpty }.joined(separator: " · ")
     }
 

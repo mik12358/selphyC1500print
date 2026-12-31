@@ -1319,6 +1319,10 @@ enum ItalianStrings {
         "Under each sheet, its number of photos: those that no longer fit move to the next sheet. Drag a photo onto another place, also of another sheet, to swap them; an empty place stays white. The originals are shown here; the corrected copies are printed.": "Sotto ogni foglio, il suo numero di foto: quelle che non ci stanno più passano al foglio dopo. Trascina una foto su un altro posto, anche di un altro foglio, per scambiarle; un posto vuoto resta bianco. Qui vedi gli originali; si stampano le copie corrette.",
 
         // Photo adjustments (2.3)
+        "The photo as adjusted: what you explore in the plots is shown on it.": "La foto con le regolazioni: ciò che esplori nei grafici viene mostrato qui.",
+        "adjusted: %@": "regolata: %@",
+        "adjusted photos": "foto regolate",
+        "The photo was adjusted again after it joined the queue: the sheet prints as it was.": "La foto è stata regolata di nuovo dopo l’aggiunta alla coda: il foglio si stampa com’era.",
         "%d copies to update after your adjustments: Print and Save do it first.": "%d copie da aggiornare dopo le tue regolazioni: Stampa e Salva lo fanno per prima cosa.",
         "%d other photos have adjustments of their own: they would be lost.": "Altre %d foto hanno regolazioni proprie: andrebbero perse.",
         "1 copy to update after your adjustments: Print and Save do it first.": "1 copia da aggiornare dopo le tue regolazioni: Stampa e Salva lo fanno per prima cosa.",

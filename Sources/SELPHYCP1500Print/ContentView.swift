@@ -687,6 +687,8 @@ struct ContentView: View {
     private struct CopiesOnHand {
         /// The original photo of each corrected copy.
         var originals: [URL: URL]
+        /// What the photos were adjusted with when their copies were made.
+        var adjustments: [URL: PhotoAdjustments]
         var settings: CopySettings
         /// Whether black point compensation was applied (an ICC v4 profile may impose it).
         var appliedBlackPointCompensation: Bool
@@ -699,6 +701,7 @@ struct ContentView: View {
         let settings = generatedWith ?? currentCopySettings
         return CopiesOnHand(
             originals: known ? Dictionary(zip(generatedCopies, generatedSources), uniquingKeysWith: { first, _ in first }) : [:],
+            adjustments: madeAdjustments,
             settings: settings,
             appliedBlackPointCompensation: generatedWithBPC ?? settings.blackPointCompensation)
     }
@@ -769,7 +772,14 @@ struct ContentView: View {
                     frames: ownFrames(of: files, from: copies), photoPrism: serverUIDs(of: files, from: copies, in: .photoPrism),
                     immich: serverUIDs(of: files, from: copies, in: .immich), withBorder: withBorder ? true : nil,
                     margin: settings.hasPhotoMargin && layout == .one ? settings.photoMargin : nil,
-                    marginBelow: settings.hasPhotoMargin && layout == .one ? settings.photoMarginBelow : nil)
+                    marginBelow: settings.hasPhotoMargin && layout == .one ? settings.photoMarginBelow : nil,
+                    adjustments: adjustments(of: files, from: copies))
+    }
+
+    /// The adjustments of each photo of a sheet, when some has any (nil otherwise).
+    private func adjustments(of files: [URL], from copies: CopiesOnHand) -> [PhotoAdjustments]? {
+        let each = files.map { copies.original(of: $0).flatMap { copies.adjustments[$0] } ?? .none }
+        return each.contains { !$0.isNone } ? each : nil
     }
 
     /// The server's photo of each photo of a sheet, when some came from it (nil otherwise).
@@ -783,10 +793,10 @@ struct ContentView: View {
     private func scanCheck(of places: [URL?], raster: PrintRaster.Bitmap, area: PrintRaster.PixelRect, from copies: CopiesOnHand,
                            fit: PrintFit, layout: SheetLayout, position: CropPosition, decoration: SheetDecoration) async throws -> ScanCheck {
         guard let profile = try settings.readProfile() else { throw ScanCheckAnalysis.Problem.noPrinterProfile }
-        let originals = places.map { $0.flatMap(copies.original(of:)) }
+        let originals = places.map { $0.flatMap(copies.original(of:)) }, adjustments = copies.adjustments
         return try await Task.detached(priority: .userInitiated) {
-            try ScanCheckAnalysis.prepare(raster: raster, area: area, originals: originals, layout: layout, fit: fit, position: position,
-                                          decoration: decoration, printerICC: profile)
+            try ScanCheckAnalysis.prepare(raster: raster, area: area, originals: originals, adjustments: adjustments, layout: layout, fit: fit,
+                                          position: position, decoration: decoration, printerICC: profile)
         }.value
     }
 
@@ -950,6 +960,9 @@ struct ContentView: View {
             record(title: "", files: sheet.places.compactMap { $0 }, layout: sheet.layout, from: copies, printer: target.printer, paper: target.paper,
                    withBorder: target.withBorder, area: target.area, state: .queued, sent: nil)
         }
+        let adjustmentsOfSheets = sheets.map { places in
+            Dictionary(places.compactMap { $0.flatMap(copies.original(of:)) }.map { ($0, copies.adjustments[$0] ?? .none) }, uniquingKeysWith: { first, _ in first })
+        }
         isQueueing = true
         Task {
             await loadDates(of: sheets, from: copies, look: look)
@@ -982,6 +995,7 @@ struct ContentView: View {
                         entry.scanCheck = check.areas.isEmpty ? nil : check
                     }
                     try await records.add(entry, writing: sheet.raster)
+                    PhotoEdits.shared.noteQueued(entry.id, adjustmentsOfSheets[index])
                     added += 1
                 }
                 if checks { settings.checksWithScanner = false }

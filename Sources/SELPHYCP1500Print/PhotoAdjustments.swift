@@ -139,10 +139,24 @@ final class PhotoEdits {
         for other in photos { set(new, for: other) }
     }
 
+    /// The adjustments of the photos of each sheet added to the queue, as it holds them (since the app was opened).
+    private var queued: [UUID: [URL: PhotoAdjustments]] = [:]
+
+    func noteQueued(_ sheet: UUID, _ adjustments: [URL: PhotoAdjustments]) { queued[sheet] = adjustments }
+
+    /// Whether a photo of a sheet of the queue was adjusted again after it was added.
+    func changed(sinceQueued sheet: UUID) -> Bool {
+        queued[sheet]?.contains { adjustments(of: $0.key) != $0.value } ?? false
+    }
+
     /// The photo leaves the list: put back later, it starts untouched.
-    func clear(_ photo: URL) { set(.none, for: photo) }
+    func clear(_ photo: URL) {
+        set(.none, for: photo)
+        for sheet in queued.keys where queued[sheet]?[photo] != nil { queued[sheet]?[photo] = nil }
+    }
 
     func clearAll() {
+        queued.removeAll()
         guard !values.isEmpty else { return }
         values.removeAll()
         adjusted.removeAll()

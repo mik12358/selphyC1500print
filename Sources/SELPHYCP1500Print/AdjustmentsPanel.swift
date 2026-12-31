@@ -47,7 +47,7 @@ struct AdjustmentsPanel: View {
                 HStack {
                     withoutButton
                     Spacer(minLength: Design.s)
-                    Button(tr("Reset all")) { edits.clear(photo) }
+                    Button(tr("Reset all")) { edits.set(.none, for: photo) }
                         .disabled(adjustments.isNone)
                 }
                 .controlSize(.small)
@@ -179,6 +179,16 @@ private struct AdjustmentRow: View {
     private func commit() {
         guard let typed else { return }
         if let value = control.value(from: typed) { set(value) } else { self.typed = nil }
+    }
+}
+
+extension PhotoAdjustments {
+    /// The controls moved, in words: "Exposure +0.3 EV, Contrast \u{2212}25".
+    var summary: String {
+        let separator = Localizer.shared.language.locale.decimalSeparator ?? "."
+        return Control.allCases.filter { self[$0] != 0 }
+            .map { "\($0.title) \($0.text(self[$0], decimalSeparator: separator))" + ($0 == .exposure ? " EV" : "") }
+            .joined(separator: ", ")
     }
 }
 

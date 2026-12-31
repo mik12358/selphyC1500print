@@ -968,7 +968,21 @@ struct StatisticsPhotoView: View {
     let photo: URL?
     let marks: Marks
     @State private var image: CGImage?
+    /// The photo `image` is of.
+    @State private var shownPhoto: URL?
     @State private var unreadable = false
+
+    private struct PhotoKey: Equatable {
+        var photo: URL?
+        var adjustments: PhotoAdjustments
+    }
+
+    private var adjustments: PhotoAdjustments { PhotoEdits.shared.adjustments(of: photo) }
+
+    private var caption: String {
+        adjustments.isNone ? tr("The original photo: what you explore in the plots is shown on it.")
+            : tr("The photo as adjusted: what you explore in the plots is shown on it.")
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -997,24 +1011,29 @@ struct StatisticsPhotoView: View {
             .aspectRatio(image.map { CGFloat($0.width + 12) / CGFloat(max(1, $0.height + 12)) } ?? 1.5, contentMode: .fit)
             .clipShape(RoundedRectangle(cornerRadius: 6))
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            Text(tr("The original photo: what you explore in the plots is shown on it."))
+            Text(caption)
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
         }
-        .task(id: photo) {
+        .task(id: PhotoKey(photo: photo, adjustments: adjustments)) {
             unreadable = false
             guard let photo else { image = nil; return }
+            let adjustments = adjustments
+            // While a slider of the main window moves, only its last value.
+            if shownPhoto == photo { try? await Task.sleep(for: .milliseconds(300)) }
+            guard !Task.isCancelled else { return }
             let made = await Task.detached(priority: .userInitiated) {
-                ThumbnailCache.shared.thumbnail(url: photo, maxPixel: 1200)
+                ThumbnailCache.shared.thumbnail(url: photo, maxPixel: 1200, adjustments: adjustments)
             }.value
             // The photo chosen before this one may be ready later.
             guard !Task.isCancelled else { return }
             image = made
+            shownPhoto = photo
             unreadable = made == nil
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(tr("The original photo: what you explore in the plots is shown on it."))
+        .accessibilityLabel(caption)
     }
 }
 
