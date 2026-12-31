@@ -11,7 +11,8 @@ checklist in `Documentation/RELEASE.md` is fully ticked.
   everything at 0 the copies are the same as before, bit by bit. The preview follows the sliders; the checks, the maps and the statistics
   are worked out when they stop, and compare the print with the photo as adjusted (*Original* stays the file). Each value can be typed;
   the adjustments can be copied, pasted, applied to all the photos, reset, and are found again when the app is opened.
-  Very pure or very dark blues (ProPhoto photos, vibrance at its end) stay blue: they do not turn black.
+  Very pure or very dark blues (ProPhoto photos, vibrance at its end) stay blue: they do not turn black. Bright yellows and oranges keep
+  their colour with more light, instead of turning pale all at once.
 - A photo adjusted after its copy was made has a *Copy to update*: *Print*, *Save* and *Add to print queue* make only those copies again
   first, then go on.
 

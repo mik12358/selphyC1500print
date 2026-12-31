@@ -1059,6 +1059,44 @@ static void test_adjust_pure_colours(void) {
     free(icc);
 }
 
+/* Bright yellows and oranges (a sunflower, a sunset), almost white by their luminance: more light must not take their colour
+   away at once, which drew a pale patch with a hard edge inside a petal. */
+static void test_adjust_bright_colours(void) {
+    enum { SIDE = 52, N = SIDE * SIDE };   /* red at its end, green and blue in steps of 5 */
+    static uint16_t srgb[N * 3], in[N * 3], out[N * 3];
+    static double lab[16][N * 3];
+    for (int i = 0; i < N; i++) {
+        srgb[i * 3] = 65535;
+        srgb[i * 3 + 1] = (uint16_t)(i / SIDE * 5 * 257);
+        srgb[i * 3 + 2] = (uint16_t)(i % SIDE * 5 * 257);
+    }
+    size_t size = 0;
+    uint8_t *icc = working_icc(&size);
+    selphy_transform *t = NULL;
+    CHECK(selphy_working_transform_create(NULL, 0, &t) == SELPHY_OK, "to the working space");
+    selphy_transform_apply_rgb16(t, srgb, in, N);
+    selphy_transform_free(t);
+    double edge = 0, step = 0, back = 0;
+    for (int e = 0; e < 16; e++) {
+        adjust16((selphy_adjustments){.exposure = e}, 50, in, out, N);
+        CHECK(selphy_source_to_lab(icc, size, out, lab[e], N) == SELPHY_OK, "Lab");
+        for (int i = 0; i < N; i++) {
+            const double *now = lab[e] + i * 3;
+            /* The next green, the same colour one step of the exposure before. */
+            if (i >= SIDE) edge = fmax(edge, sqrt(pow(now[0] - now[-3 * SIDE], 2) + pow(now[1] - now[1 - 3 * SIDE], 2) + pow(now[2] - now[2 - 3 * SIDE], 2)));
+            if (e == 0) continue;
+            const double *was = lab[e - 1] + i * 3;
+            step = fmax(step, sqrt(pow(now[0] - was[0], 2) + pow(now[1] - was[1], 2) + pow(now[2] - was[2], 2)));
+            back = fmax(back, was[0] - now[0]);
+        }
+    }
+    printf("brighter yellows and oranges: at most %.1f between neighbours, %.1f in a step\n", edge, step);
+    CHECK(edge < 14, "neighbouring colours %.1f apart", edge);
+    CHECK(step < 16, "one step of the exposure changes a colour by %.1f", step);
+    CHECK(back < 0.05, "more light darkens a colour by %.2f L*", back);
+    free(icc);
+}
+
 /* The contrast turns around the photo's own lightness: that tone hardly moves. */
 static void test_adjust_contrast_pivot(void) {
     size_t size = 0;
@@ -1122,6 +1160,7 @@ int main(int argc, char **argv) {
     test_adjust_monotonic(prn, prn_n);
     test_adjust_contrast_pivot();
     test_adjust_pure_colours();
+    test_adjust_bright_colours();
 
     free(prn);
     printf("%d checks, %d failures\n", checks, failures);

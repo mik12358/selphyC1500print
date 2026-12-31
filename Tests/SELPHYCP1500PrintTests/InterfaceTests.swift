@@ -465,6 +465,32 @@ final class InterfaceTests: XCTestCase {
         XCTAssertEqual(PhotoEdits.shared.testSheet(of: photo)?.versions.count, 4)
     }
 
+    /// A photo received while the window of the test sheet is open comes on screen behind it: the window stays, with its photo.
+    func testTheTestSheetWindowStaysWhenAnotherPhotoComesOnScreen() throws {
+        let settings = try interfaceSettings(profile: true)
+        let photos = try interfacePhotos(2)
+        let selection = PhotoSelection()
+        selection.photos = photos
+        selection.selected = photos[0]
+        let queue = PrintQueueModel(store: PrintRecordStore(folder: photos[0].deletingLastPathComponent().appendingPathComponent("records")))
+        struct Panel: View {
+            let selection: PhotoSelection
+            var body: some View {
+                if let photo = selection.selected { AdjustmentsPanel(photo: photo, photos: selection.photos, analysis: PreviewAnalysis()) }
+            }
+        }
+        let window = HostedView(Panel(selection: selection).environment(settings).environment(queue), size: CGSize(width: 300, height: 800))
+        defer { window.close() }
+        window.press(tr("Test sheet…"))
+        XCTAssertTrue(window.waitUntil { window.window.attachedSheet != nil }, window.dump())
+        let sheet = window.window.attachedSheet
+        selection.selected = photos[1]
+        window.pump(1)
+        XCTAssertNotNil(sheet)
+        XCTAssertTrue(window.window.attachedSheet === sheet, "still open")
+        if let sheet { window.window.endSheet(sheet) }
+    }
+
     func testGeneratingTheCopiesShowsThemAndThePrintActionsAndClearingRemovesThem() throws {
         let settings = try interfaceSettings(profile: true)
         let selection = PhotoSelection()

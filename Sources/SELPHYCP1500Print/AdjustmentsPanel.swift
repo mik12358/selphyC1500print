@@ -1,21 +1,75 @@
 import AppKit
 import SwiftUI
 
-/// The adjustments of the photo on screen (2.3), at the top of the inspector. A view of its own: while a slider moves
-/// only this and the preview draw again. The sliders are plain grey: coloured tracks next to the photo would mislead the
-/// eye that is judging its colours.
+/// The adjustments of the photo on screen (2.3), at the top of the inspector, and the window that makes its test sheet. The
+/// window and what is said of the sheet stay when another photo comes on screen meanwhile (one received with AirDrop, say).
 struct AdjustmentsPanel: View {
     let photo: URL
     let photos: [URL]
     let analysis: PreviewAnalysis
 
-    @AppStorage("adjustmentsOpen") private var isOpen = true
     @Environment(AppSettings.self) private var settings
     /// Prints the test sheets; absent where the panel is shown on its own, in the tests.
     @Environment(PrintQueueModel.self) private var queue: PrintQueueModel?
+    @State private var testSheet: Request?
+    @State private var report: Report?
+
+    /// The photo a test sheet is made of, as it was adjusted then.
+    private struct Request: Identifiable {
+        let id = UUID()
+        var photo: URL
+        var adjustments: PhotoAdjustments
+    }
+
+    struct Report {
+        var photo: URL
+        var message: PrintReport.Message
+
+        /// What to say of it next to `shown`: a sheet that went well only by its own photo, a problem always.
+        func text(nextTo shown: URL) -> String? {
+            if photo == shown { return message.text }
+            return message.kind == .warning || message.kind == .error ? photo.lastPathComponent + ": " + message.text : nil
+        }
+    }
+
+    private var message: PrintReport.Message? {
+        guard let report, let text = report.text(nextTo: photo) else { return nil }
+        return PrintReport.Message(text: text, kind: report.message.kind)
+    }
+
+    private var makeTestSheet: (() -> Void)? {
+        guard queue != nil else { return nil }
+        return { testSheet = Request(photo: photo, adjustments: PhotoEdits.shared.adjustments(of: photo)) }
+    }
+
+    var body: some View {
+        PhotoAdjustmentsControls(photo: photo, photos: photos, analysis: analysis, message: message, makeTestSheet: makeTestSheet)
+            // Another photo: what was being typed is not for it.
+            .id(photo)
+            .sheet(item: $testSheet) { request in
+                if let queue {
+                    TestSheetView(photo: request.photo, adjustments: request.adjustments, queue: queue) { message in
+                        report = message.map { Report(photo: request.photo, message: $0) }
+                    }
+                    .environment(settings)
+                }
+            }
+    }
+}
+
+/// A view of its own: while a slider moves only this and the preview draw again. The sliders are plain grey: coloured tracks
+/// next to the photo would mislead the eye that is judging its colours.
+private struct PhotoAdjustmentsControls: View {
+    let photo: URL
+    let photos: [URL]
+    let analysis: PreviewAnalysis
+    /// How the last test sheet went.
+    let message: PrintReport.Message?
+    let makeTestSheet: (() -> Void)?
+
+    @AppStorage("adjustmentsOpen") private var isOpen = true
+    @Environment(AppSettings.self) private var settings
     @State private var asksToReplace = false
-    @State private var makesTestSheet = false
-    @State private var message: PrintReport.Message?
     @GestureState private var holding = false
 
     private var edits: PhotoEdits { .shared }
@@ -60,11 +114,6 @@ struct AdjustmentsPanel: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .sheet(isPresented: $makesTestSheet) {
-            if let queue {
-                TestSheetView(photo: photo, adjustments: adjustments, queue: queue) { message = $0 }.environment(settings)
-            }
-        }
         .alert(tr("Replace the adjustments of the other photos?"), isPresented: $asksToReplace) {
             Button(tr("Replace")) { edits.apply(from: photo, to: photos) }
             Button(tr("Cancel"), role: .cancel) {}
@@ -101,8 +150,8 @@ struct AdjustmentsPanel: View {
                 }
             }
         }
-        if queue != nil {
-            Button(tr("Test sheet…")) { makesTestSheet = true }
+        if let makeTestSheet {
+            Button(tr("Test sheet…"), action: makeTestSheet)
                 .controlSize(.small)
                 .disabled(!settings.hasProfile)
                 .help(tr("Prints four versions of this photo on one Postcard, to choose the adjustments on paper"))
@@ -221,6 +270,10 @@ private struct AdjustmentRow: View {
                 .accessibilityValue(control == .exposure ? shown + " EV" : shown)
         }
         .help(control.explanation)
+        // *Reset all*, *Paste* or the number of a test sheet chosen while a value is being typed: what was typed no longer holds.
+        .onChange(of: value) { _, value in
+            if let typed, !control.isTyped(typed, value: value, before: before) { self.typed = nil }
+        }
     }
 
     private func set(_ value: Int) {

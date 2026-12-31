@@ -130,10 +130,12 @@ def adjust(rgb16, mean_lightness, exposure=0, contrast=0, highlights=0, midtones
         xyz = vibrance(xyz, vibrance_amount)
     rgb = xyz @ np.linalg.inv(PROPHOTO).T
     grey = np.clip(xyz[:, 1:2], 0, 1)
-    d = rgb - grey
-    with np.errstate(divide="ignore", invalid="ignore"):
-        room = np.where(rgb > 1, (1 - grey) / d, np.where(rgb < 0, -grey / d, 1.0))
     high, low = rgb.max(axis=1, keepdims=True), rgb.min(axis=1, keepdims=True)
-    outside = np.maximum(np.where(low < 0, -low / np.maximum(high, 1e-9), 0), np.where(high > 1, (high - 1) / np.maximum(1 - low, 1e-9), 0))
-    kept = np.maximum(np.minimum(1, room.min(axis=1, keepdims=True)), 0.25 + 0.75 * 0.02 / (0.02 + outside))
-    return np.clip(grey + d * kept, 0, 1) ** (1 / GAMMA) * 65535
+    below, above = np.minimum(low, 0), np.maximum(high, 1)
+    with np.errstate(divide="ignore", invalid="ignore"):
+        fits = np.where(low < 0, grey / (grey - below), 1.0)
+    kept = np.maximum(fits, 0.25 + 0.75 * 0.02 / (0.02 - below / np.maximum(high, 1e-9)))
+    kept = np.minimum(kept, (1 - grey + 0.25) / (above - grey + 0.25))
+    out = grey + (rgb - grey) * kept
+    out = out / np.maximum(out.max(axis=1, keepdims=True), 1)
+    return np.clip(out, 0, 1) ** (1 / GAMMA) * 65535

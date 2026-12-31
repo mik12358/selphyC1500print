@@ -202,6 +202,7 @@ enum ItalianStrings {
         "Margin above the darkest tone": "Margine sopra il tono più scuro",
         "Move the pointer over the photo to read the colour of a point.": "Passa il puntatore sulla foto per leggere il colore di un punto.",
         "Original L* %.1f a* %.1f b* %.1f  →  print L* %.1f a* %.1f b* %.1f  ·  ΔE00 %.1f": "Originale L* %.1f a* %.1f b* %.1f  →  stampa L* %.1f a* %.1f b* %.1f  ·  ΔE00 %.1f",
+        "Adjusted L* %.1f a* %.1f b* %.1f  →  print L* %.1f a* %.1f b* %.1f  ·  ΔE00 %.1f": "Con le regolazioni L* %.1f a* %.1f b* %.1f  →  stampa L* %.1f a* %.1f b* %.1f  ·  ΔE00 %.1f",
         "Out of gamut": "Fuori gamut",
         "Postcard 100 × 148 mm": "Postcard 100 × 148 mm",
         "Postcard layout": "Impaginazione Postcard",
@@ -1148,6 +1149,7 @@ enum ItalianStrings {
         // 1.2 Correction by ΔE view
         "Correction by ΔE": "Correzione per ΔE",
         "The original photo, with the predicted print with correction in place of the pixels whose ΔE00 is above the slider: lower it to see where the print departs most, worst first.": "La foto originale, con la stampa prevista con correzione al posto dei pixel il cui ΔE00 supera il valore del cursore: abbassalo per vedere dove la stampa si allontana di più, partendo dai casi peggiori.",
+        "The photo as adjusted, with the predicted print with correction in place of the pixels whose ΔE00 is above the slider: lower it to see where the print departs most, worst first.": "La foto con le regolazioni, con la stampa prevista con correzione al posto dei pixel il cui ΔE00 supera il valore del cursore: abbassalo per vedere dove la stampa si allontana di più, partendo dai casi peggiori.",
         "Corrected above ΔE00": "Corretta sopra ΔE00",
         "Back to the photo's largest ΔE00: the whole original.": "Torna al ΔE00 massimo della foto: tutta originale.",
         "Corrected: %.1f%% of pixels; the largest ΔE00 of this photo is %.1f.": "Corretto: %.1f%% dei pixel; il ΔE00 massimo di questa foto è %.1f.",

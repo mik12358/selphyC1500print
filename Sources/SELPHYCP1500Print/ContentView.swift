@@ -355,7 +355,9 @@ struct ContentView: View {
                 // Only when one more is to be made: what a conversion has just said of those left must stay.
                 guard toUpdateShown > 0, !now.isSubset(of: before) else { return }
                 savedFolder = nil
-                if !isPreparing, !isPrinting, !isQueueing, !isSaving { showDefaultStatus() }
+                // How a print is going, or what went wrong, is not wiped by a slider: the banner says there are copies to update.
+                let isOver = statusKind == .info || statusKind == .success
+                if isOver, !isPreparing, !isPrinting, !isQueueing, !isSaving { showDefaultStatus() }
             }
     }
 
@@ -1395,12 +1397,11 @@ struct ContentView: View {
 
             // Fixed here: a slider moved during the conversion leaves its copy to be made again.
             let adjustments = PhotoEdits.shared.all(of: selectedPhotos)
-            var good: [URL: URL] = [:]
-            if updating, !copiesOutdated, madeSources.count == madeCopies.count {
-                good = Dictionary(zip(madeSources, madeCopies), uniquingKeysWith: { first, _ in first })
-                    .filter { (madeAdjustments[$0.key] ?? PhotoAdjustments.none) == (adjustments[$0.key] ?? PhotoAdjustments.none) }
-            }
-            let ready = good
+            // The copies to update of the photos left out are not made now, but stay as they are: without them the photo printed
+            // again would ask for every copy to be made again, not only its own.
+            let takesOver = updating && !copiesOutdated && madeSources.count == madeCopies.count
+            let onHand = CopiesToMake(sources: takesOver ? madeSources : [], copies: madeCopies, made: madeAdjustments, now: adjustments, leftOut: leftOut)
+            let ready = onHand.ready, waiting = onHand.waiting
             guard !printedPhotos.isEmpty else { return }
             // The good copy of a photo left out for now comes along, for when it is printed again.
             let photoURLs = selectedPhotos.filter { !leftOut.contains($0) || ready[$0] != nil }
@@ -1451,17 +1452,19 @@ struct ContentView: View {
                     // not print, and one added has no copy. One left out meanwhile keeps its copy.
                     let listed = Set(selectedPhotos)
                     let made = zip(photoURLs, result.files).filter { listed.contains($0.0) }
+                    let kept = waiting.filter { listed.contains($0.photo) }
                     guard !made.isEmpty, covered(by: photoURLs) else {
                         try? FileManager.default.removeItem(at: result.folder)
                         throw ColorCorrectionService.CorrectionError.cancelled
                     }
 
-                    madeCopies = made.map(\.1)
+                    madeCopies = made.map(\.1) + kept.map(\.copy)
                     // The copies are ready to print: show how they go on the sheets.
                     if next == nil { copiesGeneratedCount += 1 }
-                    madeSources = made.map(\.0)
+                    madeSources = made.map(\.0) + kept.map(\.photo)
                     madeAdjustments = adjustments
-                    outdatedByAdjustments = CopiesWatch.outdated(madeSources, made: adjustments)
+                    for copy in kept { madeAdjustments[copy.photo] = copy.adjustments.isNone ? nil : copy.adjustments }
+                    outdatedByAdjustments = CopiesWatch.outdated(madeSources, made: madeAdjustments)
                     generatedWith = copySettings
                     generatedWithBPC = result.effectiveBlackPointCompensation
                     generatedFolder = result.folder
@@ -1506,6 +1509,25 @@ struct ContentView: View {
         } catch {
             statusMessage = trf("Unable to access the ICC profile: %@", error.localizedDescription)
             statusKind = .error
+        }
+    }
+}
+
+/// What becomes of the copies on hand when only those of the photos adjusted since are made again.
+struct CopiesToMake {
+    /// The copies still good, by their photo.
+    private(set) var ready: [URL: URL] = [:]
+    /// Those to update whose photo is left out of the print, with the adjustments they were made with.
+    private(set) var waiting: [(photo: URL, copy: URL, adjustments: PhotoAdjustments)] = []
+
+    init(sources: [URL], copies: [URL], made: [URL: PhotoAdjustments], now: [URL: PhotoAdjustments], leftOut: Set<URL>) {
+        for (photo, copy) in zip(sources, copies) {
+            let adjustments = made[photo] ?? PhotoAdjustments.none
+            if adjustments == now[photo] ?? PhotoAdjustments.none {
+                ready[photo] = copy
+            } else if leftOut.contains(photo) {
+                waiting.append((photo: photo, copy: copy, adjustments: adjustments))
+            }
         }
     }
 }

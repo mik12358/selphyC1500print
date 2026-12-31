@@ -37,10 +37,13 @@
 /* Putting the luminance back multiplies a colour by at most this (at least by its inverse): dark saturated blues and
    colours that do not exist, as in a ProPhoto photo, have next to no luminance to go by. */
 #define LUMINANCE_LIMIT 2.0f
-/* Back into the working space at least this share of a colour is kept, and nearly all of it when it is hardly outside;
-   the little still outside is clipped. */
+/* Back into the working space from below black at least this share of a colour is kept, and nearly all of it when it is
+   hardly outside; the little still outside is clipped. */
 #define KEPT_OUTSIDE 0.25f
 #define HARDLY_OUTSIDE 0.02f
+/* From above white: the room added over a colour's luminance when it is moved towards grey. With none, a bright yellow or
+   orange, almost white by its luminance, would lose all its colour within one step of the exposure. */
+#define ROOM_ABOVE 0.25f
 
 /* The working space: ProPhoto primaries, white D50, gamma 2.2 as ICC profiles write it (563/256). A
    linear one would push LittleCMS off its fast path. */
@@ -469,23 +472,22 @@ void selphy_adjuster_apply_rgb16(const selphy_adjuster *p, const uint16_t *input
         if (p->has_vibrance) vibrance_block(p, X, Y, Z, n);
         for (int i = 0; i < n; i++) {
             /* A colour out of the working space is moved towards the grey of its luminance until it fits:
-               its lightness and hue stay, where clipping the channels would change both. The purest colours of the
-               working space, almost black or white by their luminance, would lose everything: see KEPT_OUTSIDE. */
+               its lightness and hue stay, where clipping the channels would change both. The purest colours, almost
+               black or white by their luminance, would lose everything: some of it is kept, and what is still above
+               white is made darker as a whole, so that the hue stays (see KEPT_OUTSIDE and ROOM_ABOVE). */
             const float y = unit(Y[i]);
-            const float c[3] = {row(p->from_xyz, 0, X[i], Y[i], Z[i]), row(p->from_xyz, 1, X[i], Y[i], Z[i]),
-                                row(p->from_xyz, 2, X[i], Y[i], Z[i])};
-            float t = 1.0f;
-            for (int j = 0; j < 3; j++) {
-                if (c[j] > 1.0f) t = fminf(t, (1.0f - y) / (c[j] - y));
-                else if (c[j] < 0.0f) t = fminf(t, y / (y - c[j]));
+            float c[3] = {row(p->from_xyz, 0, X[i], Y[i], Z[i]), row(p->from_xyz, 1, X[i], Y[i], Z[i]),
+                          row(p->from_xyz, 2, X[i], Y[i], Z[i])};
+            const float high = fmaxf(c[0], fmaxf(c[1], c[2])), low = fminf(c[0], fminf(c[1], c[2]));
+            if (low < 0.0f || high > 1.0f) {
+                float t = 1.0f;
+                if (low < 0.0f)
+                    t = fmaxf(y / (y - low), KEPT_OUTSIDE + (1.0f - KEPT_OUTSIDE) * HARDLY_OUTSIDE / (HARDLY_OUTSIDE - low / fmaxf(high, 1e-9f)));
+                if (high > 1.0f) t = fminf(t, (1.0f - y + ROOM_ABOVE) / (high - y + ROOM_ABOVE));
+                const float scale = 1.0f / fmaxf(y + (high - y) * t, 1.0f);
+                for (int j = 0; j < 3; j++) c[j] = (y + (c[j] - y) * t) * scale;
             }
-            if (t < 1.0f) {
-                const float high = fmaxf(c[0], fmaxf(c[1], c[2])), low = fminf(c[0], fminf(c[1], c[2]));
-                const float outside = fmaxf(low < 0.0f ? -low / fmaxf(high, 1e-9f) : 0.0f,
-                                            high > 1.0f ? (high - 1.0f) / fmaxf(1.0f - low, 1e-9f) : 0.0f);
-                t = fmaxf(t, KEPT_OUTSIDE + (1.0f - KEPT_OUTSIDE) * HARDLY_OUTSIDE / (HARDLY_OUTSIDE + outside));
-            }
-            for (int j = 0; j < 3; j++) out[3 * i + j] = p->encode[(int)(unit(y + (c[j] - y) * t) * 65535.0f + 0.5f)];
+            for (int j = 0; j < 3; j++) out[3 * i + j] = p->encode[(int)(unit(c[j]) * 65535.0f + 0.5f)];
         }
     }
 }

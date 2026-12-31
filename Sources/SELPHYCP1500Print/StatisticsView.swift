@@ -16,6 +16,16 @@ final class StatisticsModel {
     private(set) var total = 0
     private(set) var isWorking = false
     @ObservationIgnored private var rowsRun = 0
+    /// The photos and the settings of the rows.
+    @ObservationIgnored private var rowsOf: RowsBase?
+
+    private struct RowsBase: Equatable {
+        var photos: [URL]
+        var intent: RenderingIntent
+        var blackPointCompensation: Bool
+        var profile: Data
+    }
+
     private(set) var scope: DeltaEScope?
     /// Why there is no scope or no comparison of the intents: the photo cannot be read (nil: being computed).
     private(set) var scopeError: String?
@@ -57,8 +67,15 @@ final class StatisticsModel {
         let run = rowsRun
         isWorking = true
         defer { if run == rowsRun { isWorking = false } }
-        rows = []
-        statistics = [:]
+        // Only the adjustments of some photos changed: the rows stay on screen (and the list where it was scrolled), each
+        // replaced in its place as it is worked out again.
+        let base = RowsBase(photos: photos, intent: intent, blackPointCompensation: blackPointCompensation, profile: profileDigest)
+        let keepsRows = rowsOf == base && rows.map(\.url) == photos
+        rowsOf = base
+        if !keepsRows {
+            rows = []
+            statistics = [:]
+        }
         done = 0
         total = photos.count
         let store = store
@@ -78,8 +95,12 @@ final class StatisticsModel {
                     group.cancelAll()
                     return
                 }
-                rows.insert(result.1, at: results.place(for: result.0))
-                statistics[photos[result.0]] = result.1.statistics
+                if !keepsRows {
+                    rows.insert(result.1, at: results.place(for: result.0))
+                } else if rows[result.0] != result.1 {
+                    rows[result.0] = result.1
+                }
+                if statistics[photos[result.0]] != result.1.statistics { statistics[photos[result.0]] = result.1.statistics }
                 done += 1
                 if next < photos.count {
                     let index = next, url = photos[next]

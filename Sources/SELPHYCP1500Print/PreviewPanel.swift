@@ -211,7 +211,7 @@ struct PreviewPanel: View {
                     .foregroundStyle(.secondary)
             }
             if mode == .reveal {
-                Text(Self.revealHint)
+                Text(isAdjusted ? Self.revealHintAdjusted : Self.revealHint)
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -221,6 +221,13 @@ struct PreviewPanel: View {
                     .foregroundStyle(.orange)
             }
         }
+    }
+
+    /// The photo the print is compared with is not the file as it is.
+    private var isAdjusted: Bool { rendered.map { !$0.adjustments.isNone } ?? false }
+
+    static var revealHintAdjusted: String {
+        tr("The photo as adjusted, with the predicted print with correction in place of the pixels whose ΔE00 is above the slider: lower it to see where the print departs most, worst first.")
     }
 
     static var revealHint: String {
@@ -575,7 +582,7 @@ struct PreviewPanel: View {
         if next != pointer.reading { pointer.reading = next }
     }
 
-    private var readout: some View { ReadoutLine(pointer: pointer) }
+    private var readout: some View { ReadoutLine(pointer: pointer, isAdjusted: isAdjusted) }
 
     private func recomputeOverlay() {
         guard let preview else { overlay = nil; overlayShare = nil; return }
@@ -1008,13 +1015,23 @@ final class PointerReadout {
 /// The colour under the pointer: what the photo should look like and what the model predicts in print.
 private struct ReadoutLine: View {
     let pointer: PointerReadout
+    /// The colour printed is compared with the photo as adjusted, not with the file.
+    let isAdjusted: Bool
+
+    private func text(_ reading: PixelReading) -> String {
+        let wanted = reading.intended, print = reading.predicted
+        if isAdjusted {
+            return trf("Adjusted L* %.1f a* %.1f b* %.1f  →  print L* %.1f a* %.1f b* %.1f  ·  ΔE00 %.1f",
+                       wanted.l, wanted.a, wanted.b, print.l, print.a, print.b, reading.deltaE)
+        }
+        return trf("Original L* %.1f a* %.1f b* %.1f  →  print L* %.1f a* %.1f b* %.1f  ·  ΔE00 %.1f",
+                   wanted.l, wanted.a, wanted.b, print.l, print.a, print.b, reading.deltaE)
+    }
 
     var body: some View {
         Group {
             if let reading = pointer.reading {
-                Text(trf("Original L* %.1f a* %.1f b* %.1f  →  print L* %.1f a* %.1f b* %.1f  ·  ΔE00 %.1f",
-                         reading.intended.l, reading.intended.a, reading.intended.b,
-                         reading.predicted.l, reading.predicted.a, reading.predicted.b, reading.deltaE))
+                Text(text(reading))
             } else {
                 Text(tr("Move the pointer over the photo to read the colour of a point."))
                     .foregroundStyle(.secondary)

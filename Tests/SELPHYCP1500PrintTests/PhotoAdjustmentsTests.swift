@@ -225,6 +225,37 @@ final class PhotoAdjustmentsTests: XCTestCase {
         XCTAssertTrue(second.files.allSatisfy { FileManager.default.fileExists(atPath: $0.path) })
     }
 
+    /// The copy to update of a photo left out of the print is not made now, and is not lost either.
+    func testUpdatingKeepsTheCopiesOfThePhotosLeftOut() {
+        let photos = ["good", "changed", "outGood", "outChanged", "outReset"].map { URL(fileURLWithPath: "/p/\($0).jpg") }
+        let copies = photos.map { $0.appendingPathExtension("png") }
+        let onHand = CopiesToMake(sources: photos, copies: copies, made: [photos[0]: some, photos[4]: some],
+                                  now: [photos[0]: some, photos[1]: some, photos[3]: some], leftOut: Set(photos[2...]))
+        XCTAssertEqual(onHand.ready, [photos[0]: copies[0], photos[2]: copies[2]])
+        XCTAssertEqual(onHand.waiting.map(\.photo), [photos[3], photos[4]])
+        XCTAssertEqual(onHand.waiting.map(\.copy), [copies[3], copies[4]])
+        XCTAssertEqual(onHand.waiting.map(\.adjustments), [.none, some], "as each was made")
+    }
+
+    /// Typed text stands until the value is changed by something else (*Reset all*, *Paste*).
+    func testWhatIsTypedStandsWhileItIsTheValue() {
+        XCTAssertTrue(Control.contrast.isTyped("30", value: 30, before: 0))
+        XCTAssertTrue(Control.contrast.isTyped("300", value: 100, before: 0), "brought back to the end")
+        XCTAssertTrue(Control.contrast.isTyped("-", value: 12, before: 12), "not a number yet: the value there was")
+        XCTAssertTrue(Control.exposure.isTyped("0,", value: 0, before: 5))
+        XCTAssertFalse(Control.contrast.isTyped("30", value: 0, before: 0), "reset meanwhile")
+        XCTAssertFalse(Control.contrast.isTyped("", value: 0, before: 12))
+    }
+
+    /// How a test sheet went is said by its own photo; what went wrong, whichever photo is on screen by then.
+    func testAProblemWithATestSheetIsSaidAlsoNextToAnotherPhoto() {
+        let a = URL(fileURLWithPath: "/p/a.jpg"), b = URL(fileURLWithPath: "/p/b.jpg")
+        let queued = AdjustmentsPanel.Report(photo: a, message: .init(text: "In the queue.", kind: .success))
+        let failed = AdjustmentsPanel.Report(photo: a, message: .init(text: "Printing failed.", kind: .error))
+        XCTAssertEqual([queued.text(nextTo: a), queued.text(nextTo: b)], ["In the queue.", nil])
+        XCTAssertEqual([failed.text(nextTo: a), failed.text(nextTo: b)], ["Printing failed.", "a.jpg: Printing failed."])
+    }
+
     // MARK: The preview while a slider moves
 
     func testASliderReadsThePhotoOnceAndKeepsNothing() throws {
@@ -461,6 +492,35 @@ final class PhotoAdjustmentsTests: XCTestCase {
         XCTAssertNotEqual(plain, dark)
         XCTAssertEqual(entry(.none), plain)
         XCTAssertEqual(store.analysedPhotos, 2)
+    }
+
+    /// Adjusting one photo leaves the rows of the others on screen: the list is not emptied at each stop of a slider.
+    func testAdjustingAPhotoReplacesOnlyItsRow() async throws {
+        let folder = try folder(), icc = try Data(contentsOf: try profile())
+        let photos = try ["a.png", "b.png", "c.png"].map { try photo($0, in: folder) }
+        let model = StatisticsModel(store: AnalysisStore())
+        func load(_ photos: [URL], _ adjustments: [URL: PhotoAdjustments], intent: RenderingIntent = .perceptual) async {
+            await model.loadRows(photos: photos, printerICC: icc, profileDigest: ContentDigest.of(icc), intent: intent, blackPointCompensation: true,
+                                 adjustments: adjustments)
+        }
+        await load(photos, [:])
+        let before = model.rows
+        XCTAssertEqual(before.map(\.url), photos)
+        // Stopped at once: the rows are still all there.
+        let stopped = Task { await load(photos, [photos[1]: PhotoAdjustments([.exposure: -10])]) }
+        stopped.cancel()
+        await stopped.value
+        XCTAssertEqual(model.rows.map(\.url), photos)
+        await load(photos, [photos[1]: PhotoAdjustments([.exposure: -15])])
+        XCTAssertEqual(model.rows.map(\.url), photos)
+        XCTAssertEqual([model.rows[0], model.rows[2]], [before[0], before[2]])
+        XCTAssertNotEqual(model.rows[1], before[1])
+        XCTAssertEqual(model.statistics[photos[1]], model.rows[1].statistics)
+        XCTAssertEqual(model.done, 3)
+        // Another list, other settings: from the beginning.
+        await load([photos[2], photos[0]], [:], intent: .saturation)
+        XCTAssertEqual(model.rows.map(\.url), [photos[2], photos[0]])
+        XCTAssertEqual(Set(model.statistics.keys), [photos[0], photos[2]])
     }
 
     func testTheFullScreenLayersAreAdjusted() throws {

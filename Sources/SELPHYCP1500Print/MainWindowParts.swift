@@ -48,8 +48,6 @@ struct MainInspector: View {
             VStack(alignment: .leading, spacing: Design.l) {
                 if let photo {
                     AdjustmentsPanel(photo: photo, photos: photos, analysis: analysis)
-                        // Another photo: what was being typed is not for it.
-                        .id(photo)
                 }
                 section(tr("Conversion")) {
                     field(tr("Rendering intent")) {

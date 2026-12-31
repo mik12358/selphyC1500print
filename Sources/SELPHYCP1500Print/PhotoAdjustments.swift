@@ -93,6 +93,9 @@ extension PhotoAdjustments.Control {
         let steps = (self == .exposure ? number * 10 : number).rounded()
         return Int(min(Double(limit), max(-Double(limit), steps)))
     }
+
+    /// Whether `value` is what `text`, being typed, stands for (`before`: the value it leaves when it is not a number).
+    func isTyped(_ text: String, value: Int, before: Int) -> Bool { (self.value(from: text) ?? before) == value }
 }
 
 /// The adjustments of the photos of the list. The values and the set of the photos that have some are observed
