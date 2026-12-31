@@ -60,11 +60,11 @@ struct TestSheetView: View {
                 Button(tr("Cancel"), role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction)
                 Spacer()
                 Button(tr("Add to Print Queue")) { add(printing: false) }
+                    .disabled(made == nil || isAdding)
                 Button(tr("Print…")) { add(printing: true) }
                     .keyboardShortcut(.defaultAction)
-                    .disabled(queue.isPrinting)
+                    .disabled(made == nil || isAdding || queue.isPrinting)
             }
-            .disabled(made == nil || isAdding)
         }
         .padding(Design.xl)
         .frame(width: 580)
