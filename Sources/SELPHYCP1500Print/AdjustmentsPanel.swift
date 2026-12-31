@@ -10,7 +10,12 @@ struct AdjustmentsPanel: View {
     let analysis: PreviewAnalysis
 
     @AppStorage("adjustmentsOpen") private var isOpen = true
+    @Environment(AppSettings.self) private var settings
+    /// Prints the test sheets; absent where the panel is shown on its own, in the tests.
+    @Environment(PrintQueueModel.self) private var queue: PrintQueueModel?
     @State private var asksToReplace = false
+    @State private var makesTestSheet = false
+    @State private var message: PrintReport.Message?
     @GestureState private var holding = false
 
     private var edits: PhotoEdits { .shared }
@@ -51,9 +56,15 @@ struct AdjustmentsPanel: View {
                         .disabled(adjustments.isNone)
                 }
                 .controlSize(.small)
+                testSheet
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+        .sheet(isPresented: $makesTestSheet) {
+            if let queue {
+                TestSheetView(photo: photo, adjustments: adjustments, queue: queue) { message = $0 }.environment(settings)
+            }
+        }
         .alert(tr("Replace the adjustments of the other photos?"), isPresented: $asksToReplace) {
             Button(tr("Replace")) { edits.apply(from: photo, to: photos) }
             Button(tr("Cancel"), role: .cancel) {}
@@ -67,6 +78,36 @@ struct AdjustmentsPanel: View {
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didResignActiveNotification)) { _ in analysis.showsUnadjusted = false }
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.didResignKeyNotification)) { _ in analysis.showsUnadjusted = false }
         .onDisappear { analysis.showsUnadjusted = false }
+    }
+
+    /// Makes a sheet with four versions of the photo and, once there is one, takes the number chosen on paper.
+    @ViewBuilder
+    private var testSheet: some View {
+        if let test = edits.testSheet(of: photo) {
+            VStack(alignment: .leading, spacing: Design.xs) {
+                Text(trf("Test sheet of %@", test.made.localized(date: .abbreviated, time: .shortened)))
+                    .font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                Picker(tr("The best number"), selection: Binding(get: { test.versions.firstIndex(of: adjustments) }, set: { index in
+                    if let index { edits.set(test.versions[index], for: photo) }
+                })) {
+                    ForEach(test.versions.indices, id: \.self) { Text("\($0 + 1)").tag(Int?.some($0)) }
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .help(test.versions.indices.map { "\($0 + 1): \(test.label($0))" }.joined(separator: "\n"))
+                caption(tr("The number you choose replaces all the adjustments of this photo."))
+                if test.intent != settings.renderingIntent.rawValue || test.profile != settings.activeProfileName {
+                    caption(tr("The rendering intent or the printer profile has changed since: the photo will not print as on the test sheet."))
+                }
+            }
+        }
+        if queue != nil {
+            Button(tr("Test sheet…")) { makesTestSheet = true }
+                .controlSize(.small)
+                .disabled(!settings.hasProfile)
+                .help(tr("Prints four versions of this photo on one Postcard, to choose the adjustments on paper"))
+        }
+        if let message { StatusLine(text: message.text, kind: message.kind).font(.caption) }
     }
 
     private var commands: some View {

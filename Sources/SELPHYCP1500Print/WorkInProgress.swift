@@ -31,6 +31,8 @@ struct SavedWork: Codable, Equatable, Sendable {
         var copies: Int?
         /// Its adjustments (2.3); absent: none.
         var adjustments: PhotoAdjustments?
+        /// Its last test sheet (2.3); absent: none, or one that cannot be read.
+        var testSheet: Lenient<TestSheet>?
     }
 
     static let currentVersion = 1
@@ -44,6 +46,19 @@ struct SavedWork: Codable, Equatable, Sendable {
     var perSheet = 1
     /// The sheets with a number of photos of their own (2.2; nil in it: the common one); absent: none.
     var ownCounts: [Int?]?
+}
+
+/// A value that is left out when it cannot be read, instead of making everything around it unreadable.
+struct Lenient<Value: Codable & Equatable & Sendable>: Codable, Equatable, Sendable {
+    var value: Value?
+
+    init(value: Value) { self.value = value }
+    init(from decoder: Decoder) throws { value = try? Value(from: decoder) }
+
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.singleValueContainer()
+        if let value { try container.encode(value) } else { try container.encodeNil() }
+    }
 }
 
 /// Everything the main window has to find again, as it is now.
@@ -63,6 +78,7 @@ struct WorkSnapshot: Equatable, Sendable {
         /// With *Repeat each photo*, its own number of copies on its sheet.
         var copiesPerSheet: SheetLayout?
         var adjustments = PhotoAdjustments.none
+        var testSheet: TestSheet?
     }
 
     var photos: [Photo] = []
@@ -215,7 +231,7 @@ final class WorkInProgress {
                 url: place.url, caption: photo.caption ?? "", place: photo.place ?? "", frame: photo.frame.flatMap(SheetStyle.init(rawValue:)),
                 crop: crop, photoPrism: photo.photoPrism, immich: photo.immich, date: photo.date,
                 isLeftOut: photo.leftOut ?? false, copiesPerSheet: photo.copies.flatMap(SheetLayout.init(rawValue:)),
-                adjustments: photo.adjustments ?? .none))
+                adjustments: photo.adjustments ?? .none, testSheet: photo.testSheet?.value))
         }
         result.snapshot.selected = saved.selected.flatMap { urls[$0] }
         result.snapshot.arrangement = SheetArrangement(places: saved.places.map { $0.flatMap { urls[$0] } }, perSheet: saved.perSheet,
@@ -298,6 +314,7 @@ final class WorkInProgress {
             entry.leftOut = photo.isLeftOut ? true : nil
             entry.copies = photo.copiesPerSheet?.rawValue
             entry.adjustments = photo.adjustments.isNone ? nil : photo.adjustments
+            entry.testSheet = photo.testSheet.map { Lenient(value: $0) }
             numbers[photo.url] = work.photos.count
             work.photos.append(entry)
         }
@@ -398,7 +415,7 @@ struct WorkKeeper: View {
                                       // Any other photo's date is read from its file.
                                       date: photoPrism == nil && immich == nil ? nil : captions.knownDate(for: url) ?? nil,
                                       isLeftOut: leftOut.contains(url), copiesPerSheet: copies[url],
-                                      adjustments: edits.adjustments(of: url))
+                                      adjustments: edits.adjustments(of: url), testSheet: edits.testSheet(of: url))
         }, selected: selected, arrangement: arrangement)
     }
 

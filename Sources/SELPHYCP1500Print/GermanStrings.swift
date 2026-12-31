@@ -1310,6 +1310,18 @@ enum GermanStrings {
         "Under each sheet, its number of photos: those that no longer fit move to the next sheet. Drag a photo onto another place, also of another sheet, to swap them; an empty place stays white. The originals are shown here; the corrected copies are printed.": "Unter jedem Blatt steht seine Anzahl Fotos: Was nicht mehr passt, kommt auf das nächste Blatt. Ziehe ein Foto auf einen anderen Platz, auch auf einem anderen Blatt, um sie zu tauschen; ein leerer Platz bleibt weiß. Hier siehst du die Originale; gedruckt werden die korrigierten Kopien.",
 
         // Photo adjustments (2.3)
+        "Test sheet": "Probeblatt",
+        "Test sheet…": "Probeblatt…",
+        "Test sheet: %@": "Probeblatt: %@",
+        "Test sheet of %@": "Probeblatt vom %@",
+        "Four versions of this photo on one Postcard, to choose on paper. When it is printed, look at it in good light and choose the best number in Adjustments.": "Vier Versionen dieses Fotos auf einer Postkarte, um auf Papier zu entscheiden. Sieh dir den Druck bei gutem Licht an und wähle die beste Nummer unter Anpassungen.",
+        "What changes": "Was sich ändert",
+        "Both": "Beides",
+        "The best number": "Die beste Nummer",
+        "The number you choose replaces all the adjustments of this photo.": "Die gewählte Nummer ersetzt alle Anpassungen dieses Fotos.",
+        "The rendering intent or the printer profile has changed since: the photo will not print as on the test sheet.": "Renderpriorität oder Druckerprofil wurden seither geändert: Das Foto wird nicht wie auf dem Probeblatt gedruckt.",
+        "Prints four versions of this photo on one Postcard, to choose the adjustments on paper": "Druckt vier Versionen dieses Fotos auf eine Postkarte, um die Anpassungen auf Papier zu wählen",
+        "The test sheet is in the print queue (Window > Print Queue and History).": "Das Probeblatt ist in der Druckwarteschlange (Fenster > Druckwarteschlange und Verlauf).",
         "The photo as adjusted: what you explore in the plots is shown on it.": "Das Foto mit den Anpassungen: Was du in den Diagrammen erkundest, wird darauf gezeigt.",
         "adjusted: %@": "angepasst: %@",
         "adjusted photos": "angepasste Fotos",

@@ -1310,6 +1310,18 @@ enum SpanishStrings {
         "Under each sheet, its number of photos: those that no longer fit move to the next sheet. Drag a photo onto another place, also of another sheet, to swap them; an empty place stays white. The originals are shown here; the corrected copies are printed.": "Debajo de cada hoja, su número de fotos: las que ya no caben pasan a la hoja siguiente. Arrastra una foto a otro lugar, también de otra hoja, para intercambiarlas; un lugar vacío queda en blanco. Aquí se ven los originales; se imprimen las copias corregidas.",
 
         // Photo adjustments (2.3)
+        "Test sheet": "Hoja de prueba",
+        "Test sheet…": "Hoja de prueba…",
+        "Test sheet: %@": "Hoja de prueba: %@",
+        "Test sheet of %@": "Hoja de prueba del %@",
+        "Four versions of this photo on one Postcard, to choose on paper. When it is printed, look at it in good light and choose the best number in Adjustments.": "Cuatro versiones de esta foto en una postal, para elegir sobre el papel. Una vez impresa, mírala con buena luz y elige el mejor número en Ajustes de la foto.",
+        "What changes": "Qué cambia",
+        "Both": "Ambas",
+        "The best number": "El mejor número",
+        "The number you choose replaces all the adjustments of this photo.": "El número elegido sustituye todos los ajustes de esta foto.",
+        "The rendering intent or the printer profile has changed since: the photo will not print as on the test sheet.": "El propósito de conversión o el perfil de la impresora ha cambiado desde entonces: la foto no se imprimirá como en la hoja de prueba.",
+        "Prints four versions of this photo on one Postcard, to choose the adjustments on paper": "Imprime cuatro versiones de esta foto en una postal, para elegir los ajustes sobre el papel",
+        "The test sheet is in the print queue (Window > Print Queue and History).": "La hoja de prueba está en la cola de impresión (Ventana > Cola de impresión e historial).",
         "The photo as adjusted: what you explore in the plots is shown on it.": "La foto con los ajustes: lo que exploras en los gráficos se muestra en ella.",
         "adjusted: %@": "ajustada: %@",
         "adjusted photos": "fotos ajustadas",

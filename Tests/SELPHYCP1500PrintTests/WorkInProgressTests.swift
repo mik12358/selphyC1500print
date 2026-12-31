@@ -58,10 +58,12 @@ final class WorkInProgressTests: XCTestCase {
     func testEverythingOfTheListComesBack() async throws {
         let place = try makePlace()
         let a = try place.photo("a.jpg"), b = try place.photo("b.jpg"), c = try place.photo("c.jpg")
+        let test = TestSheet(kind: .both, versions: TestSheet.versions(.both, around: PhotoAdjustments([.exposure: -3])),
+                             made: Date(timeIntervalSince1970: 1_800_000_000), intent: "perceptual", profile: "p.icc")
         var snapshot = WorkSnapshot()
         snapshot.photos = [WorkSnapshot.Photo(url: a, caption: "Estate", place: "Roma"),
                            WorkSnapshot.Photo(url: b, frame: .holly, crop: CropPosition(x: 0.2, y: 0.9),
-                                              adjustments: PhotoAdjustments([.exposure: -3, .vibrance: 40])),
+                                              adjustments: PhotoAdjustments([.exposure: -3, .vibrance: 40]), testSheet: test),
                            WorkSnapshot.Photo(url: c, frame: .plain, isLeftOut: true)]
         snapshot.selected = b
         snapshot.arrangement = SheetArrangement(places: [c, nil, a, b], perSheet: 2)
@@ -76,6 +78,7 @@ final class WorkInProgressTests: XCTestCase {
         XCTAssertEqual(photos.map(\.frame), [nil, .holly, .plain])
         XCTAssertEqual(photos.map(\.isLeftOut), [false, false, true])
         XCTAssertEqual(photos.map(\.crop), [nil, CropPosition(x: 0.2, y: 0.9), nil])
+        XCTAssertEqual(photos.map(\.testSheet), [nil, test, nil])
         XCTAssertEqual(photos.map(\.adjustments), [.none, PhotoAdjustments([.exposure: -3, .vibrance: 40]), .none])
         XCTAssertEqual(restored.snapshot.selected?.lastPathComponent, "b.jpg")
         XCTAssertEqual(restored.snapshot.arrangement.places.map { $0?.lastPathComponent }, ["c.jpg", nil, "a.jpg", "b.jpg"], "empty places too")

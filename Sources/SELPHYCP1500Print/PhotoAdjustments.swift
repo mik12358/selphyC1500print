@@ -149,14 +149,23 @@ final class PhotoEdits {
         queued[sheet]?.contains { adjustments(of: $0.key) != $0.value } ?? false
     }
 
+    /// The last test sheet made of each photo.
+    private var testSheets: [URL: TestSheet] = [:]
+
+    func testSheet(of photo: URL) -> TestSheet? { testSheets[photo] }
+
+    func setTestSheet(_ sheet: TestSheet?, for photo: URL) { testSheets[photo] = sheet }
+
     /// The photo leaves the list: put back later, it starts untouched.
     func clear(_ photo: URL) {
         set(.none, for: photo)
+        if testSheets[photo] != nil { testSheets[photo] = nil }
         for sheet in queued.keys where queued[sheet]?[photo] != nil { queued[sheet]?[photo] = nil }
     }
 
     func clearAll() {
         queued.removeAll()
+        testSheets.removeAll()
         guard !values.isEmpty else { return }
         values.removeAll()
         adjusted.removeAll()

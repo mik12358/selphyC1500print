@@ -1310,6 +1310,18 @@ enum FrenchStrings {
         "Under each sheet, its number of photos: those that no longer fit move to the next sheet. Drag a photo onto another place, also of another sheet, to swap them; an empty place stays white. The originals are shown here; the corrected copies are printed.": "Sous chaque feuille, son nombre de photos : celles qui n’y tiennent plus passent à la feuille suivante. Faites glisser une photo sur un autre emplacement, même d’une autre feuille, pour les échanger ; un emplacement vide reste blanc. Les originaux sont montrés ici ; ce sont les copies corrigées qui sont imprimées.",
 
         // Photo adjustments (2.3)
+        "Test sheet": "Feuille d’essai",
+        "Test sheet…": "Feuille d’essai…",
+        "Test sheet: %@": "Feuille d’essai : %@",
+        "Test sheet of %@": "Feuille d’essai du %@",
+        "Four versions of this photo on one Postcard, to choose on paper. When it is printed, look at it in good light and choose the best number in Adjustments.": "Quatre versions de cette photo sur une carte postale, pour choisir sur papier. Une fois imprimée, regardez-la sous une bonne lumière et choisissez le meilleur numéro dans Réglages de la photo.",
+        "What changes": "Ce qui change",
+        "Both": "Les deux",
+        "The best number": "Le meilleur numéro",
+        "The number you choose replaces all the adjustments of this photo.": "Le numéro choisi remplace tous les réglages de cette photo.",
+        "The rendering intent or the printer profile has changed since: the photo will not print as on the test sheet.": "Le mode de rendu ou le profil de l’imprimante a changé depuis : la photo ne s’imprimera pas comme sur la feuille d’essai.",
+        "Prints four versions of this photo on one Postcard, to choose the adjustments on paper": "Imprime quatre versions de cette photo sur une carte postale, pour choisir les réglages sur papier",
+        "The test sheet is in the print queue (Window > Print Queue and History).": "La feuille d’essai est dans la file d’impression (Fenêtre > File d’impression et historique).",
         "The photo as adjusted: what you explore in the plots is shown on it.": "La photo avec les réglages : ce que vous explorez dans les graphiques y est montré.",
         "adjusted: %@": "réglée : %@",
         "adjusted photos": "photos réglées",

@@ -102,6 +102,7 @@ struct SELPHYCP1500PrintApp: App {
                 .environment(settings)
                 .environment(selection)
                 .environment(printQueue.store)
+                .environment(printQueue)
                 .environment(servers)
                 .environment(printerSettings)
                 .environment(paperReload)

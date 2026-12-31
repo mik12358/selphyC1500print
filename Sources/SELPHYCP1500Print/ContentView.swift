@@ -1143,6 +1143,7 @@ struct ContentView: View {
             if let copies = photo.copiesPerSheet, copiesPerSheet[photo.url] == nil { copiesPerSheet[photo.url] = copies }
             if photo.isLeftOut { leftOut.insert(photo.url) }
             if PhotoEdits.shared.adjustments(of: photo.url).isNone { PhotoEdits.shared.set(photo.adjustments, for: photo.url) }
+            if let test = photo.testSheet, PhotoEdits.shared.testSheet(of: photo.url) == nil { PhotoEdits.shared.setTestSheet(test, for: photo.url) }
             if let uid = photo.photoPrism { servers?.photoPrism.adopt(photo.url, uid: uid) }
             if let uid = photo.immich { servers?.immich.adopt(photo.url, uid: uid) }
         }

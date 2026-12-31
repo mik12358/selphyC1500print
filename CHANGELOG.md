@@ -14,6 +14,9 @@ checklist in `Documentation/RELEASE.md` is fully ticked.
 - A photo adjusted after its copy was made has a *Copy to update*: *Print*, *Save* and *Add to print queue* make only those copies again
   first, then go on.
 
+- **Test sheet**: four versions of a photo on one Postcard, for the exposure (steps of 0.4 EV), the temperature, or both, each with its
+  number and value. It prints or joins the print queue; then the number that looks best on paper is chosen in the panel, and the photo
+  takes those adjustments. The last test sheet of each photo is remembered with the list.
 - The sheets of several photos, the pictures of the frames and the check with the scanner use the photo as adjusted; the history says the
   adjustments of each sheet, and a sheet in the queue says when its photo was adjusted again after it was added.
 

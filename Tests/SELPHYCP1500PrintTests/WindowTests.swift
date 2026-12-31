@@ -223,10 +223,16 @@ final class WindowTests: XCTestCase {
         }
         // The adjustments of a photo (2.3), in every language: the longest names must fit.
         PhotoEdits.shared.set(PhotoAdjustments([.exposure: 3, .contrast: -25, .temperature: 100]), for: files[0])
+        let testVersions = TestSheet.versions(.light, around: PhotoAdjustments([.exposure: 3, .contrast: -25, .temperature: 100]))
+        PhotoEdits.shared.setTestSheet(TestSheet(kind: .light, versions: testVersions, made: Date(), intent: "", profile: ""), for: files[0])
+        let testQueue = PrintQueueModel(store: PrintRecordStore(folder: photos.appendingPathComponent("records")))
         for language in AppLanguage.allCases {
             settings.language = language
-            try snapshot(MainInspector(analysis: PreviewAnalysis(), openSettings: {}, photo: files[0], photos: files).themed(.neutralGrey).environment(settings),
-                         size: CGSize(width: 280, height: 660), name: "06k-adjustments-\(language.rawValue)", dark: true, wait: 1, to: out)
+            try snapshot(TestSheetView(photo: files[0], adjustments: .none, queue: testQueue, kind: .both) { _ in }.environment(settings),
+                         size: CGSize(width: 580, height: 640), name: "06m-test-sheet-\(language.rawValue)", dark: true, wait: 3, to: out)
+            try snapshot(MainInspector(analysis: PreviewAnalysis(), openSettings: {}, photo: files[0], photos: files).themed(.neutralGrey)
+                            .environment(settings).environment(testQueue),
+                         size: CGSize(width: 280, height: 860), name: "06k-adjustments-\(language.rawValue)", dark: true, wait: 1, to: out)
         }
         settings.language = .english
         try main("06l-adjusted-grey", theme: .neutralGrey)

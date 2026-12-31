@@ -1319,6 +1319,18 @@ enum ItalianStrings {
         "Under each sheet, its number of photos: those that no longer fit move to the next sheet. Drag a photo onto another place, also of another sheet, to swap them; an empty place stays white. The originals are shown here; the corrected copies are printed.": "Sotto ogni foglio, il suo numero di foto: quelle che non ci stanno più passano al foglio dopo. Trascina una foto su un altro posto, anche di un altro foglio, per scambiarle; un posto vuoto resta bianco. Qui vedi gli originali; si stampano le copie corrette.",
 
         // Photo adjustments (2.3)
+        "Test sheet": "Provino",
+        "Test sheet…": "Provino…",
+        "Test sheet: %@": "Provino: %@",
+        "Test sheet of %@": "Provino del %@",
+        "Four versions of this photo on one Postcard, to choose on paper. When it is printed, look at it in good light and choose the best number in Adjustments.": "Quattro versioni di questa foto su una cartolina, per scegliere sulla carta. Quando è stampato, guardalo in buona luce e scegli il numero migliore in Regolazioni.",
+        "What changes": "Che cosa cambia",
+        "Both": "Entrambe",
+        "The best number": "Il numero migliore",
+        "The number you choose replaces all the adjustments of this photo.": "Il numero scelto sostituisce tutte le regolazioni di questa foto.",
+        "The rendering intent or the printer profile has changed since: the photo will not print as on the test sheet.": "Da allora l’intento di rendering o il profilo della stampante è cambiato: la foto non si stamperà come sul provino.",
+        "Prints four versions of this photo on one Postcard, to choose the adjustments on paper": "Stampa quattro versioni di questa foto su una cartolina, per scegliere le regolazioni sulla carta",
+        "The test sheet is in the print queue (Window > Print Queue and History).": "Il provino è nella coda di stampa (Finestra > Coda di stampa e storico).",
         "The photo as adjusted: what you explore in the plots is shown on it.": "La foto con le regolazioni: ciò che esplori nei grafici viene mostrato qui.",
         "adjusted: %@": "regolata: %@",
         "adjusted photos": "foto regolate",

@@ -111,9 +111,10 @@ final class PhotoAdjustmentsTests: XCTestCase {
     func testAdjustmentsThatCannotBeReadAreLeftOutAlone() throws {
         let data = try JSONEncoder().encode(some)
         XCTAssertEqual(try JSONDecoder().decode(PhotoAdjustments.self, from: data), some)
-        let odd = Data(#"{"photos":[{"caption":"a","adjustments":{"contrast":"x","shadows":900,"later":1}},{"caption":"b","adjustments":7}],"places":[],"perSheet":1,"version":1}"#.utf8)
+        let odd = Data(#"{"photos":[{"caption":"a","adjustments":{"contrast":"x","shadows":900,"later":1}},{"caption":"b","adjustments":7,"testSheet":{"kind":"later"}}],"places":[],"perSheet":1,"version":1}"#.utf8)
         let work = try JSONDecoder().decode(SavedWork.self, from: odd)
         XCTAssertEqual(work.photos.map(\.caption), ["a", "b"], "the list is never lost")
+        XCTAssertNil(work.photos[1].testSheet?.value)
         XCTAssertEqual(work.photos.map(\.adjustments), [PhotoAdjustments([.shadows: 100]), PhotoAdjustments.none])
     }
 
@@ -270,6 +271,98 @@ final class PhotoAdjustmentsTests: XCTestCase {
         XCTAssertNil(live.shown)
         live.show(request(7, other))
         try await wait { live.shown?.request == request(7, other) }
+    }
+
+    // MARK: The test sheet
+
+    func testTheVersionsOfATestSheet() {
+        func values(_ kind: TestSheet.Kind, _ now: [Control: Int], _ control: Control) -> [Int] {
+            TestSheet.versions(kind, around: PhotoAdjustments(now)).map { $0[control] }
+        }
+        XCTAssertEqual(values(.light, [:], .exposure), [-4, 0, 4, 8])
+        XCTAssertEqual(values(.light, [.exposure: 15], .exposure), [3, 7, 11, 15])
+        XCTAssertEqual(values(.light, [.exposure: -15], .exposure), [-15, -11, -7, -3])
+        XCTAssertEqual(values(.temperature, [:], .temperature), [-50, 0, 50, 100])
+        XCTAssertEqual(values(.temperature, [.temperature: 30], .temperature), [-70, -20, 30, 80])
+        XCTAssertEqual(values(.both, [:], .exposure), [0, 4, 0, 4])
+        XCTAssertEqual(values(.both, [:], .temperature), [0, 0, 50, 50])
+        for kind in TestSheet.Kind.allCases {
+            for exposure in -15...15 {
+                for temperature in stride(from: -100, through: 100, by: 5) {
+                    let now = PhotoAdjustments([.exposure: exposure, .temperature: temperature, .shadows: 20])
+                    let versions = TestSheet.versions(kind, around: now)
+                    XCTAssertEqual(Set(versions).count, 4)
+                    XCTAssertTrue(versions.contains(now), "the photo as it is now is always one of them")
+                    XCTAssertTrue(versions.allSatisfy { $0[.shadows] == 20 }, "the rest stays")
+                }
+            }
+        }
+    }
+
+    func testTheTestSheetStaysClearOfTheEdges() {
+        for (width, height) in [(6000, 4000), (4000, 6000), (4000, 4000), (9000, 2000), (2000, 9000)] {
+            let places = TestSheet.places(photoWidth: width, photoHeight: height)
+            for box in places.photos + places.labels {
+                XCTAssertGreaterThanOrEqual(min(box.x, box.y, places.width - box.x - box.width, places.height - box.y - box.height), 60, "\(width)x\(height)")
+            }
+            for photo in places.photos { XCTAssertEqual(Double(photo.width) / Double(photo.height), Double(width) / Double(height), accuracy: 0.02) }
+        }
+    }
+
+    /// Each version on the sheet has the colours of the copy printed with those adjustments, whichever way the photo lies.
+    func testTheTestSheetHasTheColoursOfThePrints() throws {
+        let folder = try folder(), icc = try Data(contentsOf: try profile())
+        for (width, height) in [(900, 600), (600, 900)] {
+            let file = try photo("a.png", in: folder, width: width, height: height)
+            let versions = TestSheet.versions(.both, around: PhotoAdjustments([.contrast: 20]))
+            let labels = versions.map { TestSheet.label($0, .both) }
+            XCTAssertEqual(labels[3], "+0.4 EV · Temperature +50")
+            let (sheet, isAcross) = try TestSheet.make(photo: file, versions: versions, labels: labels, printerICC: icc, intent: .perceptual,
+                                                       blackPointCompensation: true)
+            XCTAssertEqual([sheet.width, sheet.height], [PrintRaster.postcardWidth, PrintRaster.postcardHeight])
+            XCTAssertEqual(isAcross, width > height)
+            let seen = isAcross ? PrintRaster.turnedClockwise(sheet) : sheet
+            let places = TestSheet.places(photoWidth: width, photoHeight: height)
+            for (version, place) in zip(versions, places.photos) {
+                let copy = try pixels(of: try copies([file], [file: version], in: folder).files[0])
+                let expected = try PrintRaster.resampled(.init(width: width, height: height, pixels: copy), width: place.width, height: place.height)
+                for (x, y) in [(place.width / 4, place.height / 4), (place.width / 2, place.height / 2), (place.width * 3 / 4, place.height / 3)] {
+                    for channel in 0..<3 {
+                        XCTAssertEqual(Int(seen.pixels[((place.y + y) * seen.width + place.x + x) * 4 + channel]),
+                                       Int(expected.pixels[(y * place.width + x) * 4 + channel]), accuracy: 3)
+                    }
+                }
+            }
+            let label = places.labels[0]
+            XCTAssertTrue((0..<label.width * label.height).contains { seen.pixels[((label.y + $0 / label.width) * seen.width + label.x + $0 % label.width) * 4] < 100 },
+                          "the number is written under the photo")
+        }
+    }
+
+    func testATestSheetInTheQueueIsNotAPrintOfThePhoto() async throws {
+        let folder = try folder()
+        let suite = "selphy-adjust-\(UUID().uuidString)"
+        let settings = AppSettings(defaults: try XCTUnwrap(UserDefaults(suiteName: suite)))
+        defer { UserDefaults().removePersistentDomain(forName: suite) }
+        let store = PrintRecordStore(folder: folder.appendingPathComponent("Records", isDirectory: true))
+        let photo = folder.appendingPathComponent("a.jpg")
+        defer { PhotoEdits.shared.clear(photo) }
+        settings.checksWithScanner = true
+        for withBorder in [false, true] {
+            settings.printsWithBorder = withBorder
+            let test = TestSheet(kind: .light, versions: TestSheet.versions(.light, around: .none), made: Date(), intent: "perceptual", profile: "p")
+            let message = await PrintQueueModel(store: store).addTestSheet(of: photo, test, sheet: .init(white: PrintRaster.postcardWidth, PrintRaster.postcardHeight),
+                                                                           blackPointCompensation: true, printing: false, settings: settings, in: nil)
+            XCTAssertEqual(message?.kind, .success)
+            XCTAssertEqual(PhotoEdits.shared.testSheet(of: photo), test, "only the last one is remembered")
+            let record = try XCTUnwrap(store.queue.last)
+            XCTAssertEqual(record.withBorder, withBorder ? true : nil)
+            XCTAssertNil(record.photoPrism)
+            XCTAssertNil(record.scanCheck)
+            XCTAssertTrue(settings.checksWithScanner, "left for the photos")
+        }
+        PhotoEdits.shared.clear(photo)
+        XCTAssertNil(PhotoEdits.shared.testSheet(of: photo))
     }
 
     // MARK: Sheets, queue and history

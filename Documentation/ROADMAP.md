@@ -366,7 +366,7 @@ Order chosen by the owner: (1) the *Use PhotoPrism* switch, (2) the work in prog
 ### 2.3: adjustments of the photos and test sheet (owner, 2026-12-31; in development)
 - [ ] **A small panel of adjustments for each photo**, on the photo before the printer conversion: exposure in EV, contrast, highlights, midtones, shadows, temperature, tint, vibrance. Global, no local masks. Settled (owner): eight sliders, exposure in real EV; the adjustments leave the list with their photo; the file is never changed. **Evidence**: the colour core against an independent reference, and automated tests; **to be judged by eye** by the owner: the strength of each slider, and white next to warm tones; nothing printed yet.
 - [x] **The sheets of several photos, the frames, the scanner check and the history** use the adjusted photo.
-- [ ] **Test sheet**: four versions of a photo on one Postcard (steps of 0.4 EV; temperature -50, 0, +50, +100), each with its number; the one preferred is then chosen in the panel.
+- [x] **Test sheet** (built; to be tried on paper by the owner): four versions of a photo on one Postcard (steps of 0.4 EV; temperature -50, 0, +50, +100), each with its number; the one preferred is then chosen in the panel.
 - [x] Image Optimize *Off* shown in green with a tick in the box *On the printer*.
 
 ### On hold (owner; not to be built, nor proposed for the next version, until he takes it up again)
