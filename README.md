@@ -27,6 +27,13 @@ The app is free. If it gives you better prints, a coffee helps keep it going. �
 - **See the print before you print.** A soft proof shows the expected print without and with
   the correction, side by side or full screen, on a neutral grey; maps show where the colours still
   differ, which shadows the printer cannot reach and which colours it makes duller.
+- **Small adjustments, judged on the print.** A photo a little dark, a little cold? Exposure (in EV), contrast,
+  highlights, midtones, shadows, temperature, tint and vibrance, photo by photo. While you move a slider the
+  preview shows how the *print* is expected to change, not just the picture on your screen. They are
+  optional: leave them at 0 and the app corrects the photo for the printer, as always ([how](#adjust-a-photo-or-let-the-paper-decide)).
+- **Not sure? Print a test sheet.** Four versions of the same photo on one Postcard, lighter and darker, warmer
+  and cooler, each with its number. Choose the best one on paper, press its number in the app, and the photo
+  takes those adjustments.
 - **Full sharpness: resized once, by the app.** The app fits each photo to the printer's own dots with a
   high-quality filter, and sends the sheet at the exact size the printer works at, so that there is
   nothing left to enlarge. Verified on scanned prints: the SELPHY reproduces a sheet of that size dot for
@@ -68,7 +75,7 @@ The app is free. If it gives you better prints, a coffee helps keep it going. �
   Christmas, birthday and Valentine frames: drawn around the whole photo, which is only made
   smaller, never cropped. Their colours are corrected for the printer too, like the photo's.
 - **Pick up where you left off.** Open the app and your list is there again: the photos with their
-  captions, frames and places, and the number of photos of each sheet.
+  adjustments, captions, frames and places, and the number of photos of each sheet.
 - **Print later, print again.** Keep sheets in a print queue, find every sheet printed in the
   history and print it again exactly as it was; the app counts the ink and paper left
   (Window > Print Queue and History), and over Wi-Fi asks how many sheets you loaded when you put the paper
@@ -86,6 +93,10 @@ The app is free. If it gives you better prints, a coffee helps keep it going. �
 | Each sheet with its own number of photos | Statistics of the colour deviation |
 |---|---|
 | ![Three photos on two sheets: one alone on the first, two on the second, with the number of photos chosen under each sheet](Documentation/images/sheets.png) | ![Statistics window with the colour deviation of every photo](Documentation/images/statistics.png) |
+
+**A test sheet, before it is printed**: choose what changes, print it, then press the best number.
+
+![The Test sheet window: four versions of a landscape on one Postcard, numbered from 1 to 4, from −0.4 to +0.8 EV](Documentation/images/test-sheet.png)
 
 **Your PhotoPrism albums in the sidebar**: pick the photos, then *Add to print*.
 
@@ -120,11 +131,37 @@ stand-in servers whose photos are parts of the same pictures; the frames are dra
    USB or Wi-Fi, with no Canon driver. On the printer, switch **Image Optimize** off
    (Setup > Print settings): it would correct the colours a second time.
 3. **Add your photos**: drag them in, send them from Photos or the iPhone, or pick them from your
-   PhotoPrism or Immich (turn it on in Settings). Check the preview, then **Generate corrected copies** (⌘R)
-   and **Print…** (⌘P).
+   PhotoPrism or Immich (turn it on in Settings). Check the preview, adjust a photo if you want to, then
+   **Generate corrected copies** (⌘R) and **Print…** (⌘P).
 
 The interface is in English, Italian, German, French or Spanish (Settings > General > Language). Everything is explained
 step by step in the [user guide](Documentation/USER_GUIDE.md).
+
+## Adjust a photo, or let the paper decide
+
+The correction for the printer is automatic: it brings the print closer to your photo as it is. The adjustments are for
+your taste, when you want the photo itself a little different.
+
+**Eight sliders**, at the top of the inspector, for the photo on screen:
+
+| | |
+|---|---|
+| **Tones** | Exposure (from −1.5 to +1.5 EV), Contrast, Highlights, Midtones, Shadows |
+| **Colour** | Temperature, Tint, Vibrance |
+
+- They act on the whole photo, before the conversion for the printer, and the preview follows them with the expected print.
+- Hold **Hold: without** to see the photo without them. Double-click a name to put one back to 0, or **Reset all**.
+- From the menu beside *Adjustments* you can copy them, paste them on another photo, or apply them to all the photos.
+- **Your file is never changed.** The adjustments stay in the app, with the list.
+
+**A display shines, paper does not**, so the version that looks right on the screen is not always the one you
+like in your hand. **Test sheet…** prints four versions of the photo on one Postcard:
+
+1. Choose what changes: the exposure, the temperature, or both.
+2. Print it, and look at it in good light.
+3. Press the best number, from 1 to 4, in *Adjustments*.
+
+It costs one sheet. All the details are in the [user guide](Documentation/USER_GUIDE.md#adjustments).
 
 ## Printing
 
@@ -206,7 +243,7 @@ SELPHY connected by Wi-Fi it also asks the printer itself:
   app says so before it sends the photo. You can still choose *Print anyway*.
 - **Before printing: how the printer is set.** The box **On the printer**, in the inspector, shows whether
   *Image Optimize* is on, in orange because it would change the corrected colours, with where to switch it
-  off, and which *Print Finish* is set. When the app can read that Image Optimize is off, the notice before
+  off, or off, in green because that is right; and which *Print Finish* is set. When the app can read that Image Optimize is off, the notice before
   printing no longer mentions it. The app only reads these settings: you change them on the printer.
 - **While it prints: messages you can trust.** A printer that takes a few seconds to answer is
   *Connecting to the printer…*, not an error; only after half a minute does the app say that it cannot be
@@ -265,6 +302,9 @@ Settings > Colour or embedded in the scan. It never changes a photo or a print. 
 - **Checked on real prints.** Corrected and uncorrected prints were measured with a scanner: the
   correction brings the colours closer to the photo. The preview remains the profile's prediction,
   not a print proof. The evidence is in the [roadmap](Documentation/ROADMAP.md) (track P).
+- **The adjustments and the test sheet are new.** The change you see in the preview is what the printer's profile
+  predicts: it has not been measured on prints yet, and no test sheet has been printed on a real SELPHY so far. If one of
+  them does not look right on paper, [say so](https://github.com/mik12358/selphyC1500print/issues).
 - The size and the position of the prints were measured on real prints, borderless and with a border, on one
   CP1500. Another printer may differ a little.
 - What the app asks the printer and the scanner check are recent. They were tested with a simulated SELPHY and
@@ -275,7 +315,7 @@ Settings > Colour or embedded in the scan. It never changes a photo or a print. 
   version 2.0.4 works on macOS 14; the prints we measured were made on macOS 27, so print one sheet first and look at its size and borders.
 - For the best results, give the app the photo as it leaves your editor (16 bits, profile
   embedded), judge colours on a calibrated display, and print from the app rather than from
-  the saved copies. More tips in [How it works](Documentation/HOW_IT_WORKS.md).
+  the saved copies. The adjustments are for a last touch, on the whole photo: they do not replace an editor. More tips in [How it works](Documentation/HOW_IT_WORKS.md).
 - The print queue and the history keep each sheet as the printer's raster (a PNG of about
   3–5 MB) in the app's own folder, or in a folder chosen in Settings; the 15 most recent printed
   sheets are kept for printing again (adjustable).

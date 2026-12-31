@@ -304,20 +304,18 @@ enum ReadmeAdjustments {
         try snapshot("readme-8-adjustments", AnyView(MainInspector(analysis: PreviewAnalysis(), openSettings: {}, photo: landscape, photos: [landscape])
             .themed(.neutralGrey).environment(settings).environment(queue)), CGSize(width: 280, height: 660), 2)
         PhotoEdits.shared.clearAll()
-        for (role, kind) in [(PhotoRole.landscape, TestSheet.Kind.light), (.portraitFlowers, .both), (.portraitLeaves, .both)] {
-            guard let photo = BuiltInTestPhotos.url(for: role) else { continue }
-            let name = "\(role.rawValue)-\(kind.rawValue)"
-            try snapshot("readme-9-test-sheet-window-\(name)", AnyView(TestSheetView(photo: photo, adjustments: .none, queue: queue, kind: kind) { _ in }
-                .environment(settings)), CGSize(width: 580, height: 640), 15)
-            // The sheet itself, as the app makes it, in the colours it is expected to print with.
-            let versions = TestSheet.versions(kind, around: .none)
-            let (sheet, across) = try TestSheet.make(photo: photo, versions: versions, labels: versions.map { TestSheet.label($0, kind) },
-                                                     printerICC: printerICC, intent: .perceptual, blackPointCompensation: true)
-            let picture = try TestSheet.preview(sheet, across: across, printerICC: printerICC, display: nil)
-            let url = folder.appendingPathComponent("readme-9-test-sheet-\(name).jpg")
-            guard let destination = CGImageDestinationCreateWithURL(url as CFURL, UTType.jpeg.identifier as CFString, 1, nil) else { continue }
-            CGImageDestinationAddImage(destination, picture, [kCGImageDestinationLossyCompressionQuality: 0.92] as CFDictionary)
-            CGImageDestinationFinalize(destination)
-        }
+        // The window, with the landscape: lighter and darker.
+        try snapshot("readme-9-test-sheet-window", AnyView(TestSheetView(photo: landscape, adjustments: .none, queue: queue, kind: .light) { _ in }
+            .environment(settings)), CGSize(width: 580, height: 640), 15)
+        // A sheet itself, as the app makes it, in the colours it is expected to print with.
+        guard let portrait = BuiltInTestPhotos.url(for: .portraitFlowers) else { return }
+        let kind = TestSheet.Kind.both, versions = TestSheet.versions(kind, around: .none)
+        let (sheet, across) = try TestSheet.make(photo: portrait, versions: versions, labels: versions.map { TestSheet.label($0, kind) },
+                                                 printerICC: printerICC, intent: .perceptual, blackPointCompensation: true)
+        let picture = try TestSheet.preview(sheet, across: across, printerICC: printerICC, display: nil)
+        let url = folder.appendingPathComponent("readme-9-test-sheet.jpg")
+        guard let destination = CGImageDestinationCreateWithURL(url as CFURL, UTType.jpeg.identifier as CFString, 1, nil) else { return }
+        CGImageDestinationAddImage(destination, picture, [kCGImageDestinationLossyCompressionQuality: 0.92] as CFDictionary)
+        CGImageDestinationFinalize(destination)
     }
 }

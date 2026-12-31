@@ -13,6 +13,8 @@ The app has a guided version of this procedure: **Advanced > Print validation as
 `USER_GUIDE.md`). It produces the same files, measurements and report as the Python tools below,
 which remain the reference implementation.
 
+The adjustments of single photos (2.3) are never applied to these sheets: they measure the correction alone.
+
 ## What the tools measure
 - **Digital chart** (`validation/charts/selphy_chart_v1.png`): 24 ColorChecker colours as sRGB
   numbers, a grey ramp, near-black steps, primaries and secondaries (100 % and 50 %), skin tones,

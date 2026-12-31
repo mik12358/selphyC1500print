@@ -14,20 +14,32 @@ What it writes in docs/images:
   converted from the photo's profile to the printer profile (Perceptual, black point
   compensation). Both are then shown in sRGB through the printer profile (Relative colorimetric).
   It is a model of the print, not a photograph of one, and the page says so.
+- adjusted-<photo>.jpg: the same prediction with the correction, of the photo with the moderate
+  adjustments of ADJUSTMENTS, worked out by the app's own colour core. It needs the core built
+  (scripts/check-local.sh, or SELPHY_CORE_LIB=<libselphy_core_shared.so>).
 - frame-<n>.jpg: one sheet of each frame, scaled down for the frames strip.
+- test-sheet.jpg: a test sheet as the app makes it, from the snapshots folder.
 - the screenshots the page shows, copied from Documentation/images and the snapshots folder.
 - icon.png: the app icon, from Packaging/AppIcon.icns.
 """
 import io
+import os
 import shutil
 import sys
 from pathlib import Path
 
+import numpy as np
 from PIL import Image, ImageCms
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "docs" / "images"
 SNAP = Path(sys.argv[1]) if len(sys.argv) > 1 else None
+
+# The photo of the page's section on the adjustments, and the values its text names
+# (ReadmeAdjustments.example in the tests has the same for the screenshot of the panel).
+ADJUSTED = "portrait-leaves"
+ADJUSTMENTS = {"exposure": 3, "shadows": 30, "temperature": 15}
+TEST_SHEET = "readme-9-test-sheet.jpg"
 
 PHOTOS = ["landscape", "portrait-flowers", "market", "portrait-leaves"]
 FRAMES = [
@@ -74,6 +86,30 @@ def proofs():
             save_jpeg(image, OUT / f"proof-{name}-{tag}.jpg")
 
 
+def adjusted(name=ADJUSTED):
+    os.environ.setdefault("SELPHY_CORE_LIB", str(ROOT / "build" / "libselphy_core_shared.so"))
+    sys.path.insert(0, str(ROOT / "validation"))
+    import selphy_core as core
+
+    printer_icc = (ROOT / "ICC-Profile165-CP1500c.icc").read_bytes()
+    photo = Image.open(ROOT / "Packaging" / "TestPhotos" / f"{name}.png")
+    pixels = np.asarray(photo.convert("RGB"), dtype=np.uint16).reshape(-1, 3) * 257
+    working = core.to_working(pixels, photo.info.get("icc_profile"))
+    working = core.adjust(working, core.mean_lightness(working), **ADJUSTMENTS)
+    device = core.correct(printer_icc, working, source_icc=core.working_profile())
+    sheet = Image.fromarray(((device.astype(np.uint32) + 128) // 257).astype(np.uint8).reshape(photo.height, photo.width, 3))
+    show = ImageCms.buildTransform(ImageCms.ImageCmsProfile(io.BytesIO(printer_icc)), ImageCms.createProfile("sRGB"),
+                                   "RGB", "RGB", ImageCms.Intent.RELATIVE_COLORIMETRIC)
+    image = ImageCms.applyTransform(sheet, show)
+    if image.width > 1500:
+        image = image.resize((1500, round(1500 * image.height / image.width)), Image.LANCZOS)
+    save_jpeg(image, OUT / f"adjusted-{name}.jpg")
+
+
+def test_sheet():
+    save_jpeg(Image.open(SNAP / TEST_SHEET).convert("RGB"), OUT / "test-sheet.jpg", 86)
+
+
 def frames():
     for index, name in enumerate(FRAMES, 1):
         sheet = Image.open(SNAP / f"readme-frame-{name}.jpg").convert("RGB")
@@ -103,9 +139,11 @@ def icon():
 if __name__ == "__main__":
     OUT.mkdir(parents=True, exist_ok=True)
     proofs()
+    adjusted()
     icon()
     if SNAP:
         frames()
+        test_sheet()
         screenshots()
     else:
         print("No snapshots folder given: frames and screenshots not updated.")

@@ -44,13 +44,15 @@ evidence. Then it has three columns:
   modified. To print only some of the photos, untick the others: they stay in the list, dimmed, with their
   caption, frame and crop, but are not converted, saved or printed until you tick them again. With 2 or 4
   photos per sheet the others close up (see also *A different number on each sheet*, in *5. Printing*). The button with the ticks at the foot of the list turns all of
-  them on or off, and the top of the list says how many are not printed. Once the copies are made, each photo says *Copy ready*, or *Settings
-  changed* when the rendering intent, BPC or the profile changed after they were made.
+  them on or off, and the top of the list says how many are not printed. Once the copies are made, each photo says *Copy ready*, *Settings
+  changed* when the rendering intent, BPC or the profile changed after they were made, or *Copy to update* when only its
+  adjustments did. A small sliders icon beside the name marks the photos that have adjustments.
 - **Preview** (centre): choose what to look at in the view menu:
-  - *Original* — the photo with its own colours (wide-gamut files keep their gamut);
-  - *Without correction* — the expected print if the photo is sent as it is;
+  - *Original* — the file as it is, with its own colours (wide-gamut files keep their gamut), always without
+    your adjustments; all the other views show the photo as adjusted;
+  - *Without correction* — the expected print if the photo is sent without the printer's correction;
   - *With correction* — the expected print of the corrected copy;
-  - *Correction by ΔE* — the original photo, with a ΔE00 slider that starts at the photo's largest
+  - *Correction by ΔE* — the photo before the correction, with a ΔE00 slider that starts at the photo's largest
     ΔE00: lowering it replaces, worst first, the pixels whose ΔE00 is above it with the expected
     print with correction (at 0 the whole photo is the corrected print). Beside the slider, the
     share of pixels replaced. The ΔE00 comes from the reduced analysis copy, so the replaced areas
@@ -62,7 +64,7 @@ evidence. Then it has three columns:
   - *Postcard layout* — the corrected copy on the 100 × 148 mm sheet; with two or four photos on a
     sheet, every sheet as it will print, each with its own number of photos (see *5. Printing*).
   Zoom with the zoom control; the line under the image reads the colour under the pointer.
-- **Inspector** (right; toolbar button or ⌥⌘I): the rendering intent (*Perceptual* by default;
+- **Inspector** (right; toolbar button or ⌥⌘I): the adjustments of the photo on screen (see *Adjustments* below), the rendering intent (*Perceptual* by default;
   *Relative colorimetric* keeps in-gamut colours more exactly), the output format of the
   copies you save (PNG lossless by default, or JPEG; prints are always made from the lossless copies), how many photos go on a sheet and the placement on the Postcard, the preview
   options and what the model predicts for the photo on screen.
@@ -87,6 +89,46 @@ judged against a neutral surround, as in darktable. *Light* and *Dark* follow th
 colours; the photo keeps the middle grey around it, but the light or dark window around the preview
 still changes how its colours look, so judge them in the neutral grey theme or in the full-screen
 view.
+
+### Adjustments
+
+The correction for the printer is automatic and needs none of this. The adjustments are for your own taste, when you want a
+photo a little lighter, warmer or livelier. They are at the top of the inspector, for the photo on screen; a click on
+*Adjustments* hides or shows them.
+
+![The Adjustments panel: exposure +0.3 EV, shadows +30, temperature +15, the others at 0](images/adjustments.png)
+
+| Slider | To the right | To the left |
+|---|---|---|
+| **Exposure** (−1.5 to +1.5 EV) | more light on the whole photo; white stays white | less light, white included |
+| **Contrast** | lights and darks further apart, around the photo's own mean lightness | closer together |
+| **Highlights** | lighter light tones | brings back detail in skies and light clothes |
+| **Midtones** | brighter middle tones; white and black stay where they are | darker middle tones |
+| **Shadows** | opens up the dark tones | deeper dark tones |
+| **Temperature** | warmer (yellower) | colder (bluer) |
+| **Tint** | towards magenta | towards green, both to remove a colour cast |
+| **Vibrance** | livelier colours, the dull ones most, skin and greys least | duller colours |
+
+All but the exposure go from −100 to +100.
+
+- **Set a value**: move the slider, or click the number and type it. **Double-click the name**, or press the small arrow, to
+  go back to 0; **Reset all** puts them all back.
+- **Compare**: keep **Hold: without** pressed to see the photo without its adjustments. *Original*, in the view menu, shows the file.
+- **Other photos**: the menu with the three dots has *Copy the adjustments*, *Paste the adjustments* and *Apply to all the
+  photos*, which asks first if other photos have adjustments of their own.
+- **The preview** shows the expected print while a slider moves. The checks, the maps and the statistics follow when it stops.
+- **After the copies are made**, a photo you adjust says *Copy to update*. *Print*, *Save* and *Add to print queue* make
+  those copies again first, and only those, then go on; **Cancel** meanwhile stops both.
+- **What is kept**: the file is never changed. The adjustments stay with the list, and are there again when the app
+  opens; a photo removed from the list loses them.
+
+Good to know:
+
+- **White stays the white of the paper.** The SELPHY cannot print anything lighter than its paper, so very light skies and snow
+  warm up only a little with *Temperature*.
+- **Start with the exposure, then the shadows.** Often nothing else is needed. Several sliders at their ends together flatten
+  the tones.
+- If a photo looks right on the screen but the print seems dark, try a [test sheet](#test-sheet) before you adjust every photo.
 
 ### Photos from other apps and from the iPhone
 
@@ -207,7 +249,7 @@ a place for each.
 ### The list is there again
 
 When the app opens, it finds the list as you left it: the photos in their order, the one on
-screen, captions and places, the frames of single photos, the part of the photo chosen with *Fill
+screen, their adjustments and last test sheets, captions and places, the frames of single photos, the part of the photo chosen with *Fill
 the paper*, the number of photos on each sheet, the places on the sheets and the photos left out of the print. The corrected copies are not kept: generate them again.
 
 - The photos downloaded from PhotoPrism or Immich are there too, without asking the server again.
@@ -222,7 +264,8 @@ the paper*, the number of photos on each sheet, the places on the sheets and the
 
 Toolbar button with four arrows, **View > Full-screen view** or **⇧⌘F**. The photo is shown at full
 resolution on darktable's middle grey (L* 50); the reduced preview appears at once and is replaced
-when the full resolution is ready (the view on screen is computed first).
+when the full resolution is ready (the view on screen is computed first). Except in *Original*, the photo has its adjustments,
+as they were when you opened the view or moved to that photo.
 
 | Key | Action |
 |---|---|
@@ -267,6 +310,9 @@ window remembers the last one):
 
 CSV / PDF export is at the top right in every view, once all the photos are analysed.
 
+For a photo with adjustments, the deviation is that of the print from the photo **as adjusted**, not from the file: a change you
+asked for is not an error of the print. While a slider moves the figures wait for it to stop.
+
 All figures are predictions of the profile's model computed on a reduced copy, not measurements.
 
 ## 5. Printing
@@ -286,7 +332,7 @@ owner's printer, it does act on the photos the app sends, and makes their colour
 
 Under *Paper on the SELPHY*, the inspector shows two settings of the printer's own menu:
 
-- **Image Optimize**: *Off* is right. *On* is shown in orange, because it changes the corrected colours.
+- **Image Optimize**: *Off* is shown in green, with a tick, because it is right. *On* is shown in orange, because it changes the corrected colours.
 - **Print Finish**: Glossy, Semi-gloss or Satin. It is not verified yet whether the finish chosen there
   also applies to prints from the Mac.
 
@@ -297,6 +343,31 @@ connected by USB, or that the permission was refused; printing works all the sam
 
 When the setting can be read, the notice before printing speaks of Image Optimize only if it is on. If
 you turned that notice off, only the inspector tells you.
+
+### Test sheet
+
+A display shines and paper does not, so the version you prefer on the screen may not be the one you prefer in your
+hand. A test sheet puts **four versions of the photo on one Postcard**, each with its number and its values.
+
+![The Test sheet window: what changes at the top, the sheet with the four numbered versions, and the buttons to print it or add it to the queue](images/test-sheet.png)
+
+1. In *Adjustments*, press **Test sheet…**
+2. Choose **What changes**. The versions start from the adjustments the photo has now, which are always one of the four:
+   - **Exposure**: 0.4 EV less, as it is now, 0.4 and 0.8 EV more;
+   - **Temperature**: 50 less, as it is now, 50 and 100 more;
+   - **Both**: as it is now, 0.4 EV lighter, 50 warmer, and lighter and warmer together.
+
+   Near the end of a slider the steps go the other way. They are wide on purpose: smaller ones would be lost among the small differences
+   between one corner of a sheet and the other.
+3. Press **Print…**, or **Add to Print Queue**. It is printed on the paper chosen under *Paper on the SELPHY*, and counts as one sheet.
+4. Look at it in good light, best by daylight, and press the best number (**1** to **4**) in *Adjustments*. The photo takes **all**
+   the adjustments of that version. You can change your mind: the numbers stay there until you make another test sheet of that photo.
+
+- If you change the rendering intent, the black point compensation or the printer profile afterwards, the app says that the photo will
+  not print as on the test sheet: make a new one.
+- If you choose the lighter version nearly every time, your display is probably too bright: lower it, and the preview will be
+  closer to your prints.
+- A test sheet is not a print of the photo: it does not mark it as printed in PhotoPrism or Immich, and it is not checked with the scanner.
 
 ### Borderless or with a border
 
@@ -492,13 +563,14 @@ print and what you want to print later.
 
 - **Queue.** With the corrected copies ready, **File > Add to Print Queue** (⌥⌘P, or *Add to print
   queue* in the banner of the copies) keeps the sheets as they would print now: the printer's own
-  raster, made with the current settings (intent, BPC, photos per sheet, placement) for the
+  raster, made with the current settings (adjustments, intent, BPC, photos per sheet, placement) for the
   printer and paper the print dialog would propose. They stay in the queue across launches, also
   after the temporary copies are removed; the window stays usable while they are made. Change
   their order with the arrows, print one, or **Print n sheets…** to print them all in order
-  (while the queue prints, its sheets cannot be moved or removed).
+  (while the queue prints, its sheets cannot be moved or removed). A sheet does not follow what you change later: if you adjust
+  its photo again, the queue says so (until the app is closed) and the sheet prints as it was. To print the new version, remove it and add the photo again.
 - **History.** Every sheet printed from the main window or from the queue is listed with its
-  photos, settings, printer, paper and time, and whether it came out (*Printed*), did not
+  photos, settings and adjustments, printer, paper and time, and whether it came out (*Printed*), did not
   (*Not printed*, with the reason) or could not be followed (*Sent*). **Print again…** sends the
   same sheet again, exactly as it was: nothing is converted, corrected, cropped or rescaled again. The
   15 most recent sheets are kept for printing again (about 3–5 MB each; from 1 to 200 in
@@ -542,6 +614,8 @@ the scanner, the printing, and the measuring at least 24 hours after printing (w
 printing and comparing). The sidebar groups the steps by session, and a saved session reopens at
 its first open step; if the saved session ever cannot be read, it is kept aside (not overwritten)
 and the assistant says so.
+
+The assistant never uses the adjustments: its sheets measure the correction alone.
 
 1. **Introduction** — with a flatbed scanner (measured) or without (visual comparison).
 
@@ -658,8 +732,8 @@ if you have one (*Settings > Colour*), or with a scanning program that embeds a 
 3. Open **Advanced > Check a Print with the Scanner**, choose the print and then the scan. The app finds
    the sheet in the scan by the photo itself; if it cannot, it asks you to click the four corners of the sheet.
 4. For each area you see the colour expected and the colour printed side by side, with the difference
-   (ΔE00), then the mean and what it means. *Expected* is what the printer's profile predicts, not the
-   photo: where the two differ, because the SELPHY cannot reach the colour or the rendering intent moves it, the area says so. Very dark areas are shown
+   (ΔE00), then the mean and what it means. *Expected* is what the printer's profile predicts for the photo with its adjustments, not the
+   photo itself: where the two differ, because the SELPHY cannot reach the colour or the rendering intent moves it, the area says so. Very dark areas are shown
    but left out of the mean, because a flatbed hardly tells them apart.
 
 **Save as PDF…** keeps the check: the sheet with its numbered areas, the result, the colours expected and
@@ -732,6 +806,10 @@ off in Settings > General.
   printer unit, ageing). Only the validation tells how close it gets on your printer.
 - The size and the position of the prints were measured on the Postcard, borderless and with a border, on one CP1500.
   Another printer may differ a little: if the borders come out clearly uneven, say so in an [issue](https://github.com/mik12358/selphyC1500print/issues).
+- The adjustments act on the whole photo: there are no local areas, filters or retouching, and no *Undo* (put a slider
+  back to 0, or type the value it had).
+- What the adjustments do to the print is the profile's prediction. It has not been measured on prints yet, and no test sheet
+  has been printed on a real SELPHY so far: if something looks wrong on paper, say so in an [issue](https://github.com/mik12358/selphyC1500print/issues).
 - What the app asks the printer over the network (its settings, what it needs, how a sheet ended) and *Check a print with the
   scanner* were tested with a simulated SELPHY and simulated scans, not yet on a real printer and a real scan. Of the printer's exact messages, only
   that of the missing paper cassette has been seen on a real SELPHY. If
@@ -766,6 +844,8 @@ off in Settings > General.
 | the print shows only a corner of the photo, much enlarged | update to version 2.0.4 or later: earlier ones could keep the paper of another printer, such as A4 |
 | "… is not set up with the SELPHY's papers" | nothing was printed: in System Settings > Printers & Scanners remove the printer and add it again, choosing AirPrint under *Use*; then quit the app and open it again |
 | "The printer did not confirm…" | the printer needed something, or stopped answering, before the end: look whether the sheet came out, and use *Print again…* in the history if it did not |
+| prints look too dark, or too light | check first that *Image Optimize* is off on the printer; then print a [test sheet](#test-sheet) and choose the best version. If it is always the lighter one, lower the brightness of the display |
+| "The photos or the settings changed while the copies were being made" | nothing was printed or saved: give the command again |
 | prints look washed out or too contrasty | check Image Optimize on the printer (it turns itself back on) |
 | scanner check far above 5 ΔE00 | read the findings under the result: profile applied twice / not at all, a profile that misses its own patches, wrong chart edition, an automatic scan correction on |
 | *Connecting to the printer…* for more than a few seconds | wake the printer; after half a minute the app says that it cannot be reached |

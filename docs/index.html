@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>SELPHY CP1500 Print: better colour from your Canon SELPHY, on the Mac</title>
-<meta name="description" content="A free Mac app that pre-corrects your photos with the Canon SELPHY CP1500's own ICC profile and prints them at the printer's native 300 dpi: colours closer to your photo, resized only once, prints checked with your scanner, frames and captions, photos from PhotoPrism, Immich and AirDrop.">
+<meta name="description" content="A free Mac app that pre-corrects your photos with the Canon SELPHY CP1500's own ICC profile and prints them at the printer's native 300 dpi: colours closer to your photo, resized only once, small adjustments judged on the expected print, a test sheet to choose on paper, prints checked with your scanner, frames and captions, photos from PhotoPrism, Immich and AirDrop.">
 <meta name="google-site-verification" content="Pa33BE2Lz6oRaT2in3fjYHVmXqNmTx8PDdGaQ8pcxOA">
 <link rel="canonical" href="https://mik12358.github.io/selphyC1500print/">
 <meta property="og:type" content="website">
@@ -141,6 +141,22 @@ nav .links a:hover { color: var(--text); text-decoration: none; }
 .thumbs button[aria-pressed=true] { border-color: var(--accent); opacity: 1; }
 .thumbs button:hover { opacity: 1; }
 .compare-bar .note { font-size: 13px; color: var(--muted); max-width: 520px; text-align: right; }
+
+/* The adjustments and the test sheet */
+.adjust { max-width: 420px; width: 100%; margin: 0 auto; }
+.adjust .compare { aspect-ratio: 2 / 3; box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45); }
+.adjust .fine, .proof .fine { text-align: center; }
+.sliders { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 22px; }
+.sliders span { background: var(--bg-3); border-radius: 999px; padding: 6px 14px; font-size: 14px; color: var(--text); }
+.proof { margin: 0; }
+.proof img { width: 100%; background: #fff; border-radius: 4px; box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5); }
+.picks { display: flex; gap: 10px; margin-top: 24px; }
+.picks button {
+  width: 52px; height: 44px; border: 0; border-radius: 10px; background: var(--bg-3); color: var(--text); font: inherit; font-weight: 650; cursor: pointer;
+}
+.picks button:hover { background: #3a3a3e; }
+.picks button[aria-pressed=true] { background: var(--accent); color: var(--accent-ink); }
+.feature .text p.picked { font-size: 15px; margin-top: 12px; min-height: 1.6em; }
 
 /* Steps */
 .steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; margin-top: 60px; text-align: left; }
@@ -361,7 +377,7 @@ footer a { color: var(--text); }
   <div class="wrap">
     <p class="eyebrow">How it works</p>
     <h2>Your printer, measured. Your photo, corrected.</h2>
-    <p class="lead">No sliders and no guesswork. The correction comes from a profile measured on the CP1500 itself, and the app never touches your originals.</p>
+    <p class="lead">No guesswork. The correction comes from a profile measured on the CP1500 itself: you do not have to adjust anything, and the app never touches your originals.</p>
     <div class="steps">
       <div class="step">
         <div class="num">1</div>
@@ -393,6 +409,46 @@ footer a { color: var(--text); }
         <p>Maps show where colours still differ, which shadows the printer cannot reach and which colours it makes duller, so you know before you spend a sheet.</p>
       </div>
       <img class="shot" src="images/main-window.png" alt="The main window comparing the predicted print of a landscape without and with correction" loading="lazy">
+    </div>
+
+    <div class="feature flip" id="adjust">
+      <div class="text">
+        <p class="eyebrow">Adjustments <span class="pill">New</span></p>
+        <h2>Make it yours.</h2>
+        <p>A touch lighter, a little warmer. Eight simple sliders, and the preview answers with <strong>the print to expect</strong>, not just the picture on your screen.</p>
+        <div class="sliders"><span>Exposure</span><span>Contrast</span><span>Highlights</span><span>Midtones</span><span>Shadows</span><span>Temperature</span><span>Tint</span><span>Vibrance</span></div>
+        <p>They are there when you want them. Leave them alone and the app corrects your photo for the printer, as always. Your file never changes.</p>
+      </div>
+      <div class="adjust">
+        <div class="compare">
+          <img class="before" alt="Expected print of a portrait among leaves, without adjustments" src="images/proof-portrait-leaves-with.jpg" loading="lazy">
+          <img class="after" alt="Expected print of the same portrait, a little lighter and warmer" src="images/adjusted-portrait-leaves.jpg" loading="lazy">
+          <div class="divider"><div class="knob"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6-6 6 6 6M15 6l6 6-6 6"/></svg></div></div>
+          <span class="tag left">As it is</span>
+          <span class="tag right">Adjusted</span>
+          <input type="range" min="0" max="100" value="50" step="0.1" aria-label="Move the divider between the expected print without and with the adjustments">
+        </div>
+        <p class="fine">Exposure +0.3 EV, shadows +30, temperature +15. Both halves are the print expected from the printer's profile, not photographs of prints.</p>
+      </div>
+    </div>
+
+    <div class="feature" id="test-sheet">
+      <div class="text">
+        <p class="eyebrow">Test sheet <span class="pill">New</span></p>
+        <h2>Four versions. One sheet. Your pick.</h2>
+        <p>A display shines, paper does not. So let the paper decide: print <strong>four versions of a photo on one Postcard</strong>, lighter, warmer or both, look at them in good light, and press the number you like best.</p>
+        <div class="picks" role="group" aria-label="Choose a version, as in the app">
+          <button type="button" aria-pressed="false" data-says="As it is now.">1</button>
+          <button type="button" aria-pressed="false" data-says="Exposure +0.4 EV: a little lighter.">2</button>
+          <button type="button" aria-pressed="false" data-says="Temperature +50: warmer.">3</button>
+          <button type="button" aria-pressed="false" data-says="Exposure +0.4 EV and temperature +50: lighter and warmer.">4</button>
+        </div>
+        <p class="picked" aria-live="polite">Press a number: in the app, your photo takes those adjustments.</p>
+      </div>
+      <figure class="proof">
+        <img src="images/test-sheet.jpg" alt="A test sheet: four versions of a portrait with flowers, numbered from 1 to 4, each with its exposure and temperature" loading="lazy">
+        <figcaption class="fine">A sheet made by the app, in the colours it is expected to print with. The adjustments and the test sheet are new and not yet checked on real prints: <a href="https://github.com/mik12358/selphyC1500print/issues">say how it goes</a>.</figcaption>
+      </figure>
     </div>
 
     <div class="feature flip">
@@ -485,7 +541,7 @@ footer a { color: var(--text); }
       <div class="text">
         <p class="eyebrow">The app and your printer <span class="pill">New</span></p>
         <h2>It listens to your SELPHY.</h2>
-        <p><strong>Before printing</strong>, over Wi-Fi, the app asks the printer whether something is missing and how it is set. A cassette missing? You know before the photo is sent. If <strong>Image Optimize</strong> is on, which would change the corrected colours, you see it in orange, with where to switch it off.</p>
+        <p><strong>Before printing</strong>, over Wi-Fi, the app asks the printer whether something is missing and how it is set. A cassette missing? You know before the photo is sent. If <strong>Image Optimize</strong> is on, which would change the corrected colours, you see it in orange, with where to switch it off; when it is off, a green tick.</p>
         <p><strong>While it prints</strong>, the messages say what is really going on: a printer still waking up is not an error, and what needs you is said at once, exactly.</p>
         <p><strong>When you reload</strong>, the app sees the paper cassette go back in and asks how many sheets it holds, so its count of the paper left stays right.</p>
         <p><strong>At the end</strong>, the app asks the printer how each sheet ended. A sheet cancelled on the printer is marked <em>Not printed</em>, even when macOS calls it completed.</p>
@@ -506,7 +562,7 @@ footer a { color: var(--text); }
 <section id="scanner">
   <div class="wrap">
     <div class="center">
-      <p class="eyebrow">Check a print with the scanner <span class="pill">New</span></p>
+      <p class="eyebrow">Check a print with the scanner</p>
       <h2>Did it print the right colours? Measure it.</h2>
       <p class="lead">Put one of your own prints on a flatbed scanner. The app compares the colours on the paper with those expected, and tells you whether your prints change over time, for example after a new ink cassette.</p>
     </div>
@@ -589,7 +645,7 @@ footer a { color: var(--text); }
 
     <div class="feature">
       <div class="text">
-        <p class="eyebrow">Immich <span class="pill">New · experimental</span></p>
+        <p class="eyebrow">Immich <span class="pill">Experimental</span></p>
         <h2>Now with Immich, too.</h2>
         <p>The same sidebar for your own Immich server: albums, photos by day, originals in full resolution. A photo you edited in Immich prints as edited. Use it alone or beside PhotoPrism.</p>
         <p>It needs Immich 3 or later and a key that can only read. So far it has been tested with a small test library: if you use Immich, <a href="https://github.com/mik12358/selphyC1500print/issues">say how it goes</a>.</p>
@@ -647,7 +703,7 @@ footer a { color: var(--text); }
       <div class="card">
         <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12a8 8 0 1 0 2.6-5.9"/><path d="M4 4v4.5h4.5"/><path d="M12 8v4.5l3 1.8"/></svg></div>
         <h3>Pick up where you left off</h3>
-        <p>Open the app and your list is there again: photos, captions, frames, and every sheet as you laid it out.</p>
+        <p>Open the app and your list is there again: photos, adjustments, captions, frames, and every sheet as you laid it out.</p>
       </div>
       <div class="card">
         <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 2.6 3.8 5.6 3.8 9s-1.2 6.4-3.8 9c-2.6-2.6-3.8-5.6-3.8-9S9.4 5.6 12 3Z"/></svg></div>
@@ -673,7 +729,7 @@ footer a { color: var(--text); }
     <ol>
       <li><h3>Download</h3><p>Get the zip from <a class="download-link" href="https://github.com/mik12358/selphyC1500print/releases/latest">the latest release</a> and unzip it. It needs macOS 27. The app is signed ad hoc and not notarised: the first time, try to open it once, then choose <strong>Open Anyway</strong> in System Settings &gt; Privacy &amp; Security.</p></li>
       <li><h3>Add the printer</h3><p>In System Settings &gt; Printers &amp; Scanners. It prints through AirPrint over USB or Wi-Fi, with no Canon driver.</p></li>
-      <li><h3>Add your photos</h3><p>Drag them in, send them from Photos or the iPhone, or pick them from PhotoPrism or Immich. Check the preview, then <strong>Print…</strong></p></li>
+      <li><h3>Add your photos</h3><p>Drag them in, send them from Photos or the iPhone, or pick them from PhotoPrism or Immich. Check the preview, adjust a photo if you like, then <strong>Print…</strong></p></li>
     </ol>
     <p class="tip"><strong>One setting on the printer:</strong> switch <strong>Image Optimize</strong> off (Setup &gt; Print settings), or it would correct the colours a second time. It returns to on when the printer switches off. Over Wi-Fi the app shows you whether it is on.</p>
     <p class="tip"><strong>No macOS 27?</strong> A separate app does the same on Macs with Apple silicon and macOS 14, 15 or 26: <a class="older-link" href="https://github.com/mik12358/selphyC1500print/releases/tag/v2.1.2_macos14-26">SELPHY CP1500 Print macOS 14-26</a>. The prints we measured were made on macOS 27: on an older one, print one sheet first, and <a href="https://github.com/mik12358/selphyC1500print/issues">say how it goes</a>.</p>
@@ -718,14 +774,15 @@ footer a { color: var(--text); }
 
 <script>
 (function () {
-  // Before / after
-  var box = document.getElementById("compare");
-  var range = box.querySelector("input");
-  var before = box.querySelector(".before");
-  var after = box.querySelector(".after");
-  function setPos(v) { box.style.setProperty("--pos", v + "%"); }
-  range.addEventListener("input", function () { setPos(range.value); });
-  setPos(range.value);
+  // Before / after: the correction at the top, the adjustments further down
+  document.querySelectorAll(".compare").forEach(function (box) {
+    var range = box.querySelector("input");
+    function setPos() { box.style.setProperty("--pos", range.value + "%"); }
+    range.addEventListener("input", setPos);
+    setPos();
+  });
+  var before = document.querySelector("#compare .before");
+  var after = document.querySelector("#compare .after");
   var buttons = document.querySelectorAll(".thumbs button");
   buttons.forEach(function (b) {
     var name = b.getAttribute("data-photo");
@@ -734,6 +791,15 @@ footer a { color: var(--text); }
       before.src = "images/proof-" + name + "-without.jpg";
       after.src = "images/proof-" + name + "-with.jpg";
       buttons.forEach(function (o) { o.setAttribute("aria-pressed", o === b ? "true" : "false"); });
+    });
+  });
+
+  // The number chosen on the test sheet
+  var picks = document.querySelectorAll(".picks button");
+  picks.forEach(function (b) {
+    b.addEventListener("click", function () {
+      picks.forEach(function (o) { o.setAttribute("aria-pressed", o === b ? "true" : "false"); });
+      document.querySelector(".picked").textContent = b.textContent + " · " + b.getAttribute("data-says");
     });
   });
 
