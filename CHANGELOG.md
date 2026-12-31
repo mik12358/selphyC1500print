@@ -5,6 +5,29 @@ checklist in `Documentation/RELEASE.md` is fully ticked.
 
 ## [Unreleased]
 
+## [2.2.0 for macOS 14-26] - 2027-01-03
+
+SELPHY CP1500 Print for Macs with Apple silicon and macOS 14, 15 or 26. If your Mac has macOS 27, use the normal 2.2.0. The same news: photos per sheet chosen sheet by sheet, exact messages from the printer, how many sheets are loaded, and many fixes.
+
+### Good to know
+- The sizes and borders of the prints were measured on macOS 27. On an older macOS, print one sheet first and look at
+  its size and borders; if something is off, [say so](https://github.com/mik12358/selphyC1500print/issues) with your
+  macOS version.
+
+### What it is
+- **The same app as 2.2.0**, with everything new in it (see [its notes](https://github.com/mik12358/selphyC1500print/releases/tag/v2.2.0)), made from the same code.
+- **A separate app**, *SELPHY CP1500 Print macOS 14-26*: it can stay beside the normal one, with its own settings, print
+  history and server passwords. Nothing is carried over from the normal app.
+- **Its own updates**: it offers only new versions made for macOS 14 to 26, and the normal app never offers this one.
+
+### First opening
+The app is not notarised by Apple. On macOS 14, right-click it and choose *Open*. On macOS 15 and 26, try to open it
+once, then go to *System Settings > Privacy & Security* and choose *Open Anyway*.
+
+## [2.2.0] - 2027-01-03
+
+Photos per sheet chosen sheet by sheet, exact messages from the printer over Wi-Fi, how many sheets are loaded, a faster window with long lists, and many fixes.
+
 ### Added
 - **Photos per sheet chosen sheet by sheet**: in the *Postcard layout* view each sheet has its own number under it (1, 2 or
   4), for example one photo on the first sheet and four on the second. The number in the inspector is for all the sheets
