@@ -653,7 +653,8 @@ final class InterfaceTests: XCTestCase {
         let italian = tr("Generate corrected copies")
         XCTAssertNotEqual(english, italian)
         XCTAssertTrue(window.waitUntil { window.shows(italian) }, window.dump())
-        XCTAssertFalse(window.shows(english))
+        // The words are in more than one place, and the toolbar may follow a moment after the window.
+        XCTAssertTrue(window.waitUntil { !window.shows(english) }, window.dump())
     }
 
     // MARK: The work in progress (1.4)
