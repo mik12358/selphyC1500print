@@ -95,7 +95,8 @@ def tone_curve(contrast=0, highlights=0, midtones=0, shadows=0, pivot=0.5):
 
 def vibrance(xyz, amount):
     to_lms = (OK_M1 @ np.linalg.inv(D65_TO_D50)).T
-    ok = np.cbrt(np.maximum(xyz @ to_lms, 1e-9)) @ OK_M2.T
+    lms = xyz @ to_lms
+    ok = np.copysign(np.cbrt(np.maximum(np.abs(lms), 1e-9)), lms) @ OK_M2.T
     chroma = np.hypot(ok[:, 1], ok[:, 2])
     v = amount / 100
     if v < 0:
@@ -106,7 +107,9 @@ def vibrance(xyz, amount):
             * (1 - 0.5 * smooth(1 - np.abs(hue - 58) / 35))
     ok[:, 1:] *= k[:, None]
     out = (ok @ np.linalg.inv(OK_M2).T) ** 3 @ np.linalg.inv(to_lms)
-    return out * (np.maximum(xyz[:, 1], 0) / np.maximum(out[:, 1], 1e-9))[:, None]
+    wanted = np.maximum(xyz[:, 1], 0)
+    out = out * np.clip(wanted / np.maximum(out[:, 1], 1e-9), 0.5, 2)[:, None]
+    return out + (wanted - out[:, 1])[:, None] * D50
 
 
 def adjust(rgb16, mean_lightness, exposure=0, contrast=0, highlights=0, midtones=0, shadows=0,
@@ -130,4 +133,7 @@ def adjust(rgb16, mean_lightness, exposure=0, contrast=0, highlights=0, midtones
     d = rgb - grey
     with np.errstate(divide="ignore", invalid="ignore"):
         room = np.where(rgb > 1, (1 - grey) / d, np.where(rgb < 0, -grey / d, 1.0))
-    return np.clip(grey + d * np.minimum(1, room.min(axis=1, keepdims=True)), 0, 1) ** (1 / GAMMA) * 65535
+    high, low = rgb.max(axis=1, keepdims=True), rgb.min(axis=1, keepdims=True)
+    outside = np.maximum(np.where(low < 0, -low / np.maximum(high, 1e-9), 0), np.where(high > 1, (high - 1) / np.maximum(1 - low, 1e-9), 0))
+    kept = np.maximum(np.minimum(1, room.min(axis=1, keepdims=True)), 0.25 + 0.75 * 0.02 / (0.02 + outside))
+    return np.clip(grey + d * kept, 0, 1) ** (1 / GAMMA) * 65535

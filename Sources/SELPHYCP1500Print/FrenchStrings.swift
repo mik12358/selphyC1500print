@@ -1319,7 +1319,7 @@ enum FrenchStrings {
         "Both": "Les deux",
         "The best number": "Le meilleur numéro",
         "The number you choose replaces all the adjustments of this photo.": "Le numéro choisi remplace tous les réglages de cette photo.",
-        "The rendering intent or the printer profile has changed since: the photo will not print as on the test sheet.": "Le mode de rendu ou le profil de l’imprimante a changé depuis : la photo ne s’imprimera pas comme sur la feuille d’essai.",
+        "The rendering intent, the black point compensation or the printer profile has changed since: the photo will not print as on the test sheet.": "Le mode de rendu, la compensation du point noir ou le profil de l’imprimante a changé depuis : la photo ne s’imprimera pas comme sur la feuille d’essai.",
         "Prints four versions of this photo on one Postcard, to choose the adjustments on paper": "Imprime quatre versions de cette photo sur une carte postale, pour choisir les réglages sur papier",
         "The test sheet is in the print queue (Window > Print Queue and History).": "La feuille d’essai est dans la file d’impression (Fenêtre > File d’impression et historique).",
         "The photo as adjusted: what you explore in the plots is shown on it.": "La photo avec les réglages : ce que vous explorez dans les graphiques y est montré.",

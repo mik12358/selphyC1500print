@@ -96,8 +96,8 @@ struct AdjustmentsPanel: View {
                 .labelsHidden()
                 .help(test.versions.indices.map { "\($0 + 1): \(test.label($0))" }.joined(separator: "\n"))
                 caption(tr("The number you choose replaces all the adjustments of this photo."))
-                if test.intent != settings.renderingIntent.rawValue || test.profile != settings.activeProfileName {
-                    caption(tr("The rendering intent or the printer profile has changed since: the photo will not print as on the test sheet."))
+                if !test.isMade(intent: settings.renderingIntent, blackPointCompensation: settings.blackPointCompensation, profile: settings.activeProfileName) {
+                    caption(tr("The rendering intent, the black point compensation or the printer profile has changed since: the photo will not print as on the test sheet."))
                 }
             }
         }
@@ -167,6 +167,8 @@ private struct AdjustmentRow: View {
 
     /// What is being typed; nil: the value as it is.
     @State private var typed: String?
+    /// The value before typing began, for a text that is not a number.
+    @State private var before = 0
     /// The value is a field only once it is clicked: a field always there would take the keyboard when the window opens.
     @State private var isField = false
     @FocusState private var isTyping: Bool
@@ -190,7 +192,7 @@ private struct AdjustmentRow: View {
                     .help(tr("Back to 0 (or double-click the name)"))
                     .accessibilityLabel(trf("Reset: %@", control.title))
                 if isField {
-                    TextField(control.title, text: Binding(get: { typed ?? shown }, set: { typed = $0 }))
+                    TextField(control.title, text: Binding(get: { typed ?? shown }, set: enter))
                         .labelsHidden()
                         .textFieldStyle(.plain)
                         .font(.callout.monospacedDigit())
@@ -228,11 +230,20 @@ private struct AdjustmentRow: View {
 
     private func reset() { set(0) }
 
-    /// What was typed becomes the value; anything that is not a number is dropped.
-    private func commit() {
-        guard let typed else { return }
-        if let value = control.value(from: typed) { set(value) } else { self.typed = nil }
+    /// What is typed is the value at once: *Print* clicked, or chosen from the menu, does not end the typing first, and would
+    /// print without it. Anything that is not a number leaves the value there was.
+    private func enter(_ text: String) {
+        if typed == nil {
+            // The field also writes its own text back, untouched.
+            guard text != shown else { return }
+            before = value
+        }
+        typed = text
+        PhotoEdits.shared.set(control.value(from: text) ?? before, of: control, for: photo)
     }
+
+    /// From here on the field shows the value as it was understood.
+    private func commit() { typed = nil }
 }
 
 extension PhotoAdjustments {

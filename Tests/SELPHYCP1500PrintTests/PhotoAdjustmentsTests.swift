@@ -301,6 +301,25 @@ final class PhotoAdjustmentsTests: XCTestCase {
         }
     }
 
+    /// Said under the number chosen: the photo no longer prints as on the sheet.
+    func testATestSheetKnowsTheSettingsItWasMadeWith() throws {
+        var test = TestSheet(kind: .light, versions: [], made: Date(), intent: RenderingIntent.relativeColorimetric.rawValue, profile: "p.icc",
+                             blackPointCompensation: false)
+        XCTAssertTrue(test.isMade(intent: .relativeColorimetric, blackPointCompensation: false, profile: "p.icc"))
+        XCTAssertFalse(test.isMade(intent: .relativeColorimetric, blackPointCompensation: true, profile: "p.icc"))
+        XCTAssertFalse(test.isMade(intent: .perceptual, blackPointCompensation: false, profile: "p.icc"))
+        XCTAssertFalse(test.isMade(intent: .relativeColorimetric, blackPointCompensation: false, profile: "other.icc"))
+        XCTAssertEqual(try JSONDecoder().decode(TestSheet.self, from: JSONEncoder().encode(test)), test)
+        test.intent = RenderingIntent.perceptual.rawValue
+        test.profile = BuiltInProfile.fileName
+        XCTAssertTrue(test.isMade(intent: .perceptual, blackPointCompensation: true, profile: BuiltInProfile.fileName), "always on there")
+        // One kept before the compensation was: read all the same, and nothing is said of what is not known.
+        let older = Data(#"{"kind":"light","versions":[{"exposure":4}],"made":0,"intent":"relativeColorimetric","profile":"p.icc"}"#.utf8)
+        let read = try JSONDecoder().decode(TestSheet.self, from: older)
+        XCTAssertTrue(read.isMade(intent: .relativeColorimetric, blackPointCompensation: true, profile: "p.icc")
+                      && read.isMade(intent: .relativeColorimetric, blackPointCompensation: false, profile: "p.icc"))
+    }
+
     func testTheTestSheetStaysClearOfTheEdges() {
         for (width, height) in [(6000, 4000), (4000, 6000), (4000, 4000), (9000, 2000), (2000, 9000)] {
             let places = TestSheet.places(photoWidth: width, photoHeight: height)

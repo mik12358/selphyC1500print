@@ -1009,6 +1009,56 @@ static void test_adjust_monotonic(const uint8_t *prn, size_t prn_n) {
     free(icc);
 }
 
+/* The purest colours of the working space, which a ProPhoto photo can hold and which are almost black (or white) by their
+   luminance: the first step of a control must not turn a bright blue black. */
+static void test_adjust_pure_colours(void) {
+    enum { SIDE = 18, N = SIDE * SIDE * SIDE };
+    static uint16_t in[N * 3], out[N * 3];
+    for (int i = 0; i < N; i++) {
+        in[i * 3] = (uint16_t)(i / (SIDE * SIDE) * 3855);
+        in[i * 3 + 1] = (uint16_t)(i / SIDE % SIDE * 3855);
+        in[i * 3 + 2] = (uint16_t)(i % SIDE * 3855);
+    }
+    for (int control = 0; control < 8; control++) {
+        for (int sign = -1; sign <= 1; sign += 2) {
+            int v[8] = {0};
+            v[control] = sign;
+            adjust16((selphy_adjustments){v[0], v[1], v[2], v[3], v[4], v[5], v[6], v[7]}, 50, in, out, N);
+            double most = 0;   /* in linear light */
+            int where = 0;
+            for (int i = 0; i < N * 3; i++) {
+                const double change = fabs(pow(out[i] / 65535.0, 2.19921875) - pow(in[i] / 65535.0, 2.19921875));
+                if (change > most) { most = change; where = i / 3; }
+            }
+            /* Less vibrance takes most from them: dulled, they keep the luminance they have. */
+            CHECK(most < (control == 7 && sign < 0 ? 0.55 : 0.2), "control %d by %d: %u %u %u -> %u %u %u", control, sign,
+                  in[where * 3], in[where * 3 + 1], in[where * 3 + 2], out[where * 3], out[where * 3 + 1], out[where * 3 + 2]);
+        }
+    }
+    /* Dark, saturated blues and purples of an sRGB photo: no black specks among them at full vibrance. */
+    enum { DARK = 40 };
+    static uint16_t srgb[DARK * DARK * 3], dark[DARK * DARK * 3], vivid[DARK * DARK * 3];
+    static double before[DARK * DARK * 3], after[DARK * DARK * 3];
+    for (int i = 0; i < DARK * DARK; i++) {
+        srgb[i * 3] = (uint16_t)(i / DARK * 257);
+        srgb[i * 3 + 1] = 0;
+        srgb[i * 3 + 2] = (uint16_t)((i % DARK + 20) * 257);
+    }
+    size_t size = 0;
+    uint8_t *icc = working_icc(&size);
+    selphy_transform *t = NULL;
+    CHECK(selphy_working_transform_create(NULL, 0, &t) == SELPHY_OK, "to the working space");
+    selphy_transform_apply_rgb16(t, srgb, dark, DARK * DARK);
+    selphy_transform_free(t);
+    adjust16((selphy_adjustments){.vibrance = 100}, 50, dark, vivid, DARK * DARK);
+    CHECK(selphy_source_to_lab(icc, size, dark, before, DARK * DARK) == SELPHY_OK
+          && selphy_source_to_lab(icc, size, vivid, after, DARK * DARK) == SELPHY_OK, "Lab");
+    for (int i = 0; i < DARK * DARK; i++)
+        CHECK(hypot(after[i * 3 + 1], after[i * 3 + 2]) > hypot(before[i * 3 + 1], before[i * 3 + 2]), "sRGB %d 0 %d: not livelier, %.1f %.1f %.1f",
+              srgb[i * 3] / 257, srgb[i * 3 + 2] / 257, after[i * 3], after[i * 3 + 1], after[i * 3 + 2]);
+    free(icc);
+}
+
 /* The contrast turns around the photo's own lightness: that tone hardly moves. */
 static void test_adjust_contrast_pivot(void) {
     size_t size = 0;
@@ -1071,6 +1121,7 @@ int main(int argc, char **argv) {
     test_adjust_directions();
     test_adjust_monotonic(prn, prn_n);
     test_adjust_contrast_pivot();
+    test_adjust_pure_colours();
 
     free(prn);
     printf("%d checks, %d failures\n", checks, failures);

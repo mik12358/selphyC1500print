@@ -1328,7 +1328,7 @@ enum ItalianStrings {
         "Both": "Entrambe",
         "The best number": "Il numero migliore",
         "The number you choose replaces all the adjustments of this photo.": "Il numero scelto sostituisce tutte le regolazioni di questa foto.",
-        "The rendering intent or the printer profile has changed since: the photo will not print as on the test sheet.": "Da allora l’intento di rendering o il profilo della stampante è cambiato: la foto non si stamperà come sul provino.",
+        "The rendering intent, the black point compensation or the printer profile has changed since: the photo will not print as on the test sheet.": "Da allora l’intento di rendering, la compensazione del punto di nero o il profilo della stampante è cambiato: la foto non si stamperà come sul provino.",
         "Prints four versions of this photo on one Postcard, to choose the adjustments on paper": "Stampa quattro versioni di questa foto su una cartolina, per scegliere le regolazioni sulla carta",
         "The test sheet is in the print queue (Window > Print Queue and History).": "Il provino è nella coda di stampa (Finestra > Coda di stampa e storico).",
         "The photo as adjusted: what you explore in the plots is shown on it.": "La foto con le regolazioni: ciò che esplori nei grafici viene mostrato qui.",

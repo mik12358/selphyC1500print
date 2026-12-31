@@ -197,8 +197,13 @@ struct ContentView: View {
 
     /// Runs `action` on copies that match the photos: those of the photos adjusted meanwhile are made again first.
     private func withCurrentCopies(_ action: @escaping () -> Void) {
-        guard !isPreparing else { return }
+        guard !isPreparing, !isQueueing || copiesToUpdate.isEmpty else { return }
         if copiesToUpdate.isEmpty { action() } else { prepareCopies(updating: true, then: action) }
+    }
+
+    /// Not while the sheets of the queue are made from copies that would have to be made again first.
+    private var cannotSave: Bool {
+        generatedCopies.isEmpty || copiesOutdated || isSaving || isPreparing || isQueueing && toUpdateShown > 0
     }
 
     private var showsWelcome: Bool { !settings.hasProfile || selectedPhotos.isEmpty }
@@ -346,8 +351,9 @@ struct ContentView: View {
     private var copiesWatch: some View {
         CopiesWatch(photos: madeSources, made: madeAdjustments, outdated: $outdatedByAdjustments)
             // "Saved to…" no longer holds once a copy is to be made again.
-            .onChange(of: outdatedByAdjustments) {
-                guard toUpdateShown > 0 else { return }
+            .onChange(of: outdatedByAdjustments) { before, now in
+                // Only when one more is to be made: what a conversion has just said of those left must stay.
+                guard toUpdateShown > 0, !now.isSubset(of: before) else { return }
                 savedFolder = nil
                 if !isPreparing, !isPrinting, !isQueueing, !isSaving { showDefaultStatus() }
             }
@@ -358,7 +364,7 @@ struct ContentView: View {
         MainWindowActions(
             addPhotos: { showingPhotoPicker = true },
             generate: generateUnavailableReason == nil && !isPreparing && !isQueueing ? { prepareCopies() } : nil,
-            save: generatedCopies.isEmpty || copiesOutdated || isSaving || isPreparing ? nil : { saveCopies() },
+            save: cannotSave ? nil : { saveCopies() },
             print: generatedCopies.isEmpty || isPrinting || isQueueing || copiesOutdated || isPreparing ? nil : { withCurrentCopies(printCopies) },
             addToQueue: generatedCopies.isEmpty || isPrinting || isQueueing || copiesOutdated || isPreparing || records == nil ? nil : { withCurrentCopies(addToQueue) }
         )
@@ -426,7 +432,7 @@ struct ContentView: View {
         Button { saveCopies() } label: {
             Label(tr("Save"), systemImage: "square.and.arrow.down")
         }
-        .disabled(generatedCopies.isEmpty || copiesOutdated || isSaving || isPreparing)
+        .disabled(cannotSave)
         .help(settings.saveFolderBookmark != nil
               ? trf("Save the copies to %@ (Command-S).", settings.saveFolderDisplayName)
               : tr("Save the copies to a folder (Command-S). Existing files are never overwritten or deleted."))
@@ -569,7 +575,7 @@ struct ContentView: View {
                     Button(settings.saveFolderBookmark != nil ? tr("Save to another folder…") : tr("Save to a folder…")) {
                         withCurrentCopies { showingSaveFolderPicker = true }
                     }
-                    .disabled(copiesOutdated || isSaving || isPreparing)
+                    .disabled(cannotSave)
                     if settings.saveFolderBookmark != nil {
                         Button(trf("Forget %@", settings.saveFolderDisplayName)) { settings.clearSaveFolder() }
                     }
@@ -982,6 +988,8 @@ struct ContentView: View {
         let adjustmentsOfSheets = sheets.map { places in
             Dictionary(places.compactMap { $0.flatMap(copies.original(of:)) }.map { ($0, copies.adjustments[$0] ?? PhotoAdjustments.none) }, uniquingKeysWith: { first, _ in first })
         }
+        // Said now, not as each sheet is stored: a photo taken off the list meanwhile was not adjusted again.
+        for (record, adjustments) in zip(made, adjustmentsOfSheets) { PhotoEdits.shared.noteQueued(record.id, adjustments) }
         isQueueing = true
         Task {
             await loadDates(of: sheets, from: copies, look: look)
@@ -1014,7 +1022,6 @@ struct ContentView: View {
                         entry.scanCheck = check.areas.isEmpty ? nil : check
                     }
                     try await records.add(entry, writing: sheet.raster)
-                    PhotoEdits.shared.noteQueued(entry.id, adjustmentsOfSheets[index])
                     added += 1
                 }
                 if checks { settings.checksWithScanner = false }
@@ -1094,7 +1101,7 @@ struct ContentView: View {
             defer { isSaving = false }
             do {
                 let saved = try await Task.detached(priority: .userInitiated) { try ExportService.save(copies: copies, to: folder, as: format) }.value
-                if generatedCopies == copies { savedFolder = folder }
+                if generatedCopies == copies, copiesToUpdate.isEmpty { savedFolder = folder }
                 onSaved()
                 guard statusOverride == progress else { return }
                 statusMessage = trn(saved.count, one: "Saved 1 copy to %@. Originals and existing files were not modified.", other: "Saved %d copies to %@. Originals and existing files were not modified.", folder.lastPathComponent)
@@ -1386,8 +1393,17 @@ struct ContentView: View {
                 return
             }
 
-            let photoURLs = printedPhotos
-            guard !photoURLs.isEmpty else { return }
+            // Fixed here: a slider moved during the conversion leaves its copy to be made again.
+            let adjustments = PhotoEdits.shared.all(of: selectedPhotos)
+            var good: [URL: URL] = [:]
+            if updating, !copiesOutdated, madeSources.count == madeCopies.count {
+                good = Dictionary(zip(madeSources, madeCopies), uniquingKeysWith: { first, _ in first })
+                    .filter { (madeAdjustments[$0.key] ?? PhotoAdjustments.none) == (adjustments[$0.key] ?? PhotoAdjustments.none) }
+            }
+            let ready = good
+            guard !printedPhotos.isEmpty else { return }
+            // The good copy of a photo left out for now comes along, for when it is printed again.
+            let photoURLs = selectedPhotos.filter { !leftOut.contains($0) || ready[$0] != nil }
             converting = photoURLs
             conversionOutdated = false
             // The chosen temporary folder (kept open by the settings), or the system one if it is
@@ -1404,14 +1420,6 @@ struct ContentView: View {
             let intent = settings.renderingIntent
             let bpc = settings.blackPointCompensation
             let copySettings = currentCopySettings
-            // Fixed here: a slider moved during the conversion leaves its copy to be made again.
-            let adjustments = PhotoEdits.shared.all(of: photoURLs)
-            var good: [URL: URL] = [:]
-            if updating, !copiesOutdated, madeSources.count == madeCopies.count {
-                good = Dictionary(zip(madeSources, madeCopies), uniquingKeysWith: { first, _ in first })
-                    .filter { (madeAdjustments[$0.key] ?? PhotoAdjustments.none) == (adjustments[$0.key] ?? PhotoAdjustments.none) }
-            }
-            let ready = good
             isPreparing = true
             statusMessage = tr("Colour conversion in progress…")
 
@@ -1459,7 +1467,7 @@ struct ContentView: View {
                     generatedFolder = result.folder
                     savedFolder = nil
                     generatedSummary = trf("%@ · BPC %@", intent.title, result.effectiveBlackPointCompensation ? tr("yes") : tr("no"))
-                    var message = trn(made.count, one: "1 corrected copy generated: print it or save it.", other: "%d corrected copies generated: print them or save them.")
+                    var message = trn(generatedCopies.count, one: "1 corrected copy generated: print it or save it.", other: "%d corrected copies generated: print them or save them.")
                     if !result.assumedSRGBSources.isEmpty {
                         message += trf(" No embedded profile (assumed sRGB): %@.", Self.names(of: result.assumedSRGBSources))
                     }

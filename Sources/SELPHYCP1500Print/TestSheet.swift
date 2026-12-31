@@ -29,6 +29,16 @@ struct TestSheet: Codable, Equatable, Sendable {
     /// How the versions were converted: with other settings the photo prints with other colours.
     var intent: String
     var profile: String
+    /// As it was set (nil: a sheet made before this was kept).
+    var blackPointCompensation: Bool? = nil
+
+    /// Whether a photo printed with these settings comes out as on the sheet.
+    func isMade(intent: RenderingIntent, blackPointCompensation: Bool, profile: String) -> Bool {
+        guard self.intent == intent.rawValue, self.profile == profile else { return false }
+        // The built-in profile (ICC v4) always has it but with Relative colorimetric, whatever is set.
+        if profile == BuiltInProfile.fileName, intent != .relativeColorimetric { return true }
+        return (self.blackPointCompensation ?? blackPointCompensation) == blackPointCompensation
+    }
 
     /// The four versions around the adjustments a photo has now, which are always one of them. Near the end of a
     /// control the steps go the other way.
@@ -165,7 +175,7 @@ extension TestSheet.Kind {
 
 extension PrintQueueModel {
     /// Puts the test sheet of a photo in the queue, or prints it at once, and remembers its versions for the photo.
-    /// Returns what to say of it (nil: the print says it itself).
+    /// Returns what to say of it where it was asked for (nil: nothing, it is on its way): the print itself speaks in the window of the queue.
     func addTestSheet(of photo: URL, _ test: TestSheet, sheet: PrintRaster.Bitmap, blackPointCompensation: Bool, printing: Bool,
                       settings: AppSettings, in window: NSWindow?) async -> PrintReport.Message? {
         let withBorder = settings.printsWithBorder
@@ -189,12 +199,14 @@ extension PrintQueueModel {
             return .init(text: tr("The test sheet is in the print queue (Window > Print Queue and History)."), kind: .success)
         }
         await printQueue([id], settings: settings, in: window)
+        // (Still at work: with another print, which has the status line.)
+        let said = statusKind == .progress ? nil : status.map { PrintReport.Message(text: $0, kind: statusKind) }
         guard store.record(id)?.state == .queued else {
             PhotoEdits.shared.setTestSheet(test, for: photo)
-            return nil
+            return statusKind == .warning || statusKind == .error ? said : nil
         }
         // Not printed, or saved as a PDF: nothing is left waiting that the user did not queue.
         store.remove([id])
-        return nil
+        return said
     }
 }

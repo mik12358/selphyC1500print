@@ -34,6 +34,13 @@
 #define SKIN_WIDTH 35.0
 #define SKIN_PROTECTION 0.5
 #define GREY_PROTECTION 0.7
+/* Putting the luminance back multiplies a colour by at most this (at least by its inverse): dark saturated blues and
+   colours that do not exist, as in a ProPhoto photo, have next to no luminance to go by. */
+#define LUMINANCE_LIMIT 2.0f
+/* Back into the working space at least this share of a colour is kept, and nearly all of it when it is hardly outside;
+   the little still outside is clipped. */
+#define KEPT_OUTSIDE 0.25f
+#define HARDLY_OUTSIDE 0.02f
 
 /* The working space: ProPhoto primaries, white D50, gamma 2.2 as ICC profiles write it (563/256). A
    linear one would push LittleCMS off its fast path. */
@@ -400,14 +407,17 @@ static inline float cube_root(float x) {
     return y;
 }
 
+/* The same for any number, with its sign. */
+static inline float signed_cube_root(float x) { return copysignf(cube_root(fmaxf(fabsf(x), 1e-9f)), x); }
+
 /* The vibrance of one block, in separate loops that the compiler can vectorise. The luminance is put back
    afterwards: OKLab keeps its own lightness, not Y, and tones could otherwise change places. */
 static void vibrance_block(const selphy_adjuster *p, float *restrict X, float *restrict Y, float *restrict Z, int n) {
     float l[BLOCK], m[BLOCK], s[BLOCK], L[BLOCK], a[BLOCK], b[BLOCK], chroma[BLOCK], hue[BLOCK], scale[BLOCK];
     for (int i = 0; i < n; i++) {
-        l[i] = cube_root(fmaxf(row(p->xyz_to_lms, 0, X[i], Y[i], Z[i]), 1e-9f));
-        m[i] = cube_root(fmaxf(row(p->xyz_to_lms, 1, X[i], Y[i], Z[i]), 1e-9f));
-        s[i] = cube_root(fmaxf(row(p->xyz_to_lms, 2, X[i], Y[i], Z[i]), 1e-9f));
+        l[i] = signed_cube_root(row(p->xyz_to_lms, 0, X[i], Y[i], Z[i]));
+        m[i] = signed_cube_root(row(p->xyz_to_lms, 1, X[i], Y[i], Z[i]));
+        s[i] = signed_cube_root(row(p->xyz_to_lms, 2, X[i], Y[i], Z[i]));
     }
     for (int i = 0; i < n; i++) {
         L[i] = row(p->lms_to_ok, 0, l[i], m[i], s[i]);
@@ -425,10 +435,12 @@ static void vibrance_block(const selphy_adjuster *p, float *restrict X, float *r
         u *= u * u;
         v *= v * v;
         const float y = row(p->lms_to_xyz, 1, t, u, v);
-        const float back = fmaxf(Y[i], 0.0f) / fmaxf(y, 1e-9f);
-        X[i] = row(p->lms_to_xyz, 0, t, u, v) * back;
-        Y[i] = y * back;
-        Z[i] = row(p->lms_to_xyz, 2, t, u, v) * back;
+        const float wanted = fmaxf(Y[i], 0.0f);
+        const float back = fminf(fmaxf(wanted / fmaxf(y, 1e-9f), 1.0f / LUMINANCE_LIMIT), LUMINANCE_LIMIT);
+        const float missing = wanted - y * back;   /* 0 but for those colours: put back as grey */
+        X[i] = row(p->lms_to_xyz, 0, t, u, v) * back + missing * (float)D50[0];
+        Y[i] = wanted;
+        Z[i] = row(p->lms_to_xyz, 2, t, u, v) * back + missing * (float)D50[2];
     }
 }
 
@@ -457,7 +469,8 @@ void selphy_adjuster_apply_rgb16(const selphy_adjuster *p, const uint16_t *input
         if (p->has_vibrance) vibrance_block(p, X, Y, Z, n);
         for (int i = 0; i < n; i++) {
             /* A colour out of the working space is moved towards the grey of its luminance until it fits:
-               its lightness and hue stay, where clipping the channels would change both. */
+               its lightness and hue stay, where clipping the channels would change both. The purest colours of the
+               working space, almost black or white by their luminance, would lose everything: see KEPT_OUTSIDE. */
             const float y = unit(Y[i]);
             const float c[3] = {row(p->from_xyz, 0, X[i], Y[i], Z[i]), row(p->from_xyz, 1, X[i], Y[i], Z[i]),
                                 row(p->from_xyz, 2, X[i], Y[i], Z[i])};
@@ -465,6 +478,12 @@ void selphy_adjuster_apply_rgb16(const selphy_adjuster *p, const uint16_t *input
             for (int j = 0; j < 3; j++) {
                 if (c[j] > 1.0f) t = fminf(t, (1.0f - y) / (c[j] - y));
                 else if (c[j] < 0.0f) t = fminf(t, y / (y - c[j]));
+            }
+            if (t < 1.0f) {
+                const float high = fmaxf(c[0], fmaxf(c[1], c[2])), low = fminf(c[0], fminf(c[1], c[2]));
+                const float outside = fmaxf(low < 0.0f ? -low / fmaxf(high, 1e-9f) : 0.0f,
+                                            high > 1.0f ? (high - 1.0f) / fmaxf(1.0f - low, 1e-9f) : 0.0f);
+                t = fmaxf(t, KEPT_OUTSIDE + (1.0f - KEPT_OUTSIDE) * HARDLY_OUTSIDE / (HARDLY_OUTSIDE + outside));
             }
             for (int j = 0; j < 3; j++) out[3 * i + j] = p->encode[(int)(unit(y + (c[j] - y) * t) * 65535.0f + 0.5f)];
         }

@@ -318,7 +318,7 @@ struct SheetsLayoutView: View {
             if Task.isCancelled { return }
             if let made { thumbnails[photo] = made }
             adjustedWith[photo] = adjusted
-            if isLarge { largeThumbnails.insert(photo) }
+            if isLarge { largeThumbnails.insert(photo) } else { largeThumbnails.remove(photo) }
         }
     }
 }

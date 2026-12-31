@@ -1319,7 +1319,7 @@ enum SpanishStrings {
         "Both": "Ambas",
         "The best number": "El mejor número",
         "The number you choose replaces all the adjustments of this photo.": "El número elegido sustituye todos los ajustes de esta foto.",
-        "The rendering intent or the printer profile has changed since: the photo will not print as on the test sheet.": "El propósito de conversión o el perfil de la impresora ha cambiado desde entonces: la foto no se imprimirá como en la hoja de prueba.",
+        "The rendering intent, the black point compensation or the printer profile has changed since: the photo will not print as on the test sheet.": "El propósito de conversión, la compensación de punto negro o el perfil de la impresora ha cambiado desde entonces: la foto no se imprimirá como en la hoja de prueba.",
         "Prints four versions of this photo on one Postcard, to choose the adjustments on paper": "Imprime cuatro versiones de esta foto en una postal, para elegir los ajustes sobre el papel",
         "The test sheet is in the print queue (Window > Print Queue and History).": "La hoja de prueba está en la cola de impresión (Ventana > Cola de impresión e historial).",
         "The photo as adjusted: what you explore in the plots is shown on it.": "La foto con los ajustes: lo que exploras en los gráficos se muestra en ella.",

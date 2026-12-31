@@ -1319,7 +1319,7 @@ enum GermanStrings {
         "Both": "Beides",
         "The best number": "Die beste Nummer",
         "The number you choose replaces all the adjustments of this photo.": "Die gewählte Nummer ersetzt alle Anpassungen dieses Fotos.",
-        "The rendering intent or the printer profile has changed since: the photo will not print as on the test sheet.": "Renderpriorität oder Druckerprofil wurden seither geändert: Das Foto wird nicht wie auf dem Probeblatt gedruckt.",
+        "The rendering intent, the black point compensation or the printer profile has changed since: the photo will not print as on the test sheet.": "Renderpriorität, Tiefenkompensierung oder Druckerprofil wurden seither geändert: Das Foto wird nicht wie auf dem Probeblatt gedruckt.",
         "Prints four versions of this photo on one Postcard, to choose the adjustments on paper": "Druckt vier Versionen dieses Fotos auf eine Postkarte, um die Anpassungen auf Papier zu wählen",
         "The test sheet is in the print queue (Window > Print Queue and History).": "Das Probeblatt ist in der Druckwarteschlange (Fenster > Druckwarteschlange und Verlauf).",
         "The photo as adjusted: what you explore in the plots is shown on it.": "Das Foto mit den Anpassungen: Was du in den Diagrammen erkundest, wird darauf gezeigt.",

@@ -78,7 +78,8 @@ struct TestSheetView: View {
         let kind = kind, photo = photo, versions = TestSheet.versions(kind, around: adjustments)
         let intent = settings.renderingIntent, compensation = settings.blackPointCompensation
         let labels = versions.map { TestSheet.label($0, kind) }
-        let test = TestSheet(kind: kind, versions: versions, made: Date(), intent: intent.rawValue, profile: settings.activeProfileName)
+        let test = TestSheet(kind: kind, versions: versions, made: Date(), intent: intent.rawValue, profile: settings.activeProfileName,
+                             blackPointCompensation: compensation)
         let display = PreviewService.Display.current()
         do {
             guard let icc = try settings.readProfile() else { throw ScanCheckAnalysis.Problem.noPrinterProfile }
