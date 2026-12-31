@@ -1,0 +1,211 @@
+import AppKit
+import SwiftUI
+
+/// The adjustments of the photo on screen (2.3), at the top of the inspector. A view of its own: while a slider moves
+/// only this and the preview draw again. The sliders are plain grey: coloured tracks next to the photo would mislead the
+/// eye that is judging its colours.
+struct AdjustmentsPanel: View {
+    let photo: URL
+    let photos: [URL]
+    let analysis: PreviewAnalysis
+
+    @AppStorage("adjustmentsOpen") private var isOpen = true
+    @State private var asksToReplace = false
+    @GestureState private var holding = false
+
+    private var edits: PhotoEdits { .shared }
+    private var adjustments: PhotoAdjustments { edits.adjustments(of: photo) }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Design.s) {
+            HStack(spacing: Design.s) {
+                Button { isOpen.toggle() } label: {
+                    HStack(spacing: Design.xs) {
+                        Image(systemName: "chevron.right")
+                            .font(.caption.weight(.semibold))
+                            .rotationEffect(.degrees(isOpen ? 90 : 0))
+                            .foregroundStyle(.secondary)
+                            .accessibilityHidden(true)
+                        SectionTitle(text: tr("Adjustments"))
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityValue(isOpen ? tr("Shown") : tr("Hidden"))
+                Spacer(minLength: 0)
+                if !isOpen, !adjustments.isNone {
+                    Image(systemName: "slider.horizontal.3")
+                        .foregroundStyle(.secondary)
+                        .accessibilityLabel(tr("Adjusted"))
+                }
+                if isOpen { commands }
+            }
+            if isOpen {
+                caption(tr("Only for this photo, before the conversion for the printer. The file is not changed."))
+                group(tr("Tones"), PhotoAdjustments.Control.tones)
+                group(tr("Colour"), PhotoAdjustments.Control.colours)
+                HStack {
+                    withoutButton
+                    Spacer(minLength: Design.s)
+                    Button(tr("Reset all")) { edits.clear(photo) }
+                        .disabled(adjustments.isNone)
+                }
+                .controlSize(.small)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .alert(tr("Replace the adjustments of the other photos?"), isPresented: $asksToReplace) {
+            Button(tr("Replace")) { edits.apply(from: photo, to: photos) }
+            Button(tr("Cancel"), role: .cancel) {}
+        } message: {
+            Text(trn(edits.replaced(applying: photo, to: photos),
+                     one: "1 other photo has adjustments of its own: they would be lost.",
+                     other: "%d other photos have adjustments of their own: they would be lost."))
+        }
+        .onChange(of: holding) { _, holding in analysis.showsUnadjusted = holding }
+        // Released where the window cannot see it: the photo must not stay without its adjustments.
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didResignActiveNotification)) { _ in analysis.showsUnadjusted = false }
+        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didResignKeyNotification)) { _ in analysis.showsUnadjusted = false }
+        .onDisappear { analysis.showsUnadjusted = false }
+    }
+
+    private var commands: some View {
+        Menu {
+            Button(tr("Copy the adjustments")) { edits.copy(from: photo) }
+                .disabled(adjustments.isNone)
+            Button(tr("Paste the adjustments")) { if let copied = edits.copied { edits.set(copied, for: photo) } }
+                .disabled(edits.copied == nil)
+            Divider()
+            Button(tr("Apply to all the photos")) {
+                if edits.replaced(applying: photo, to: photos) > 0 { asksToReplace = true } else { edits.apply(from: photo, to: photos) }
+            }
+            .disabled(photos.count < 2)
+        } label: {
+            Label(tr("More"), systemImage: "ellipsis.circle").labelStyle(.iconOnly)
+        }
+        .menuStyle(.borderlessButton)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .help(tr("Copy, paste or apply these adjustments to the other photos"))
+    }
+
+    /// Shows the photo without its adjustments for as long as it is pressed.
+    private var withoutButton: some View {
+        Label(tr("Hold: without"), systemImage: "eye")
+            .padding(.horizontal, Design.s)
+            .padding(.vertical, Design.xxs)
+            .background(RoundedRectangle(cornerRadius: Design.corner / 2).fill(Color.secondary.opacity(analysis.showsUnadjusted ? 0.4 : 0.18)))
+            .foregroundStyle(adjustments.isNone ? .tertiary : .primary)
+            .contentShape(Rectangle())
+            .gesture(DragGesture(minimumDistance: 0).updating($holding) { _, holding, _ in holding = true }, including: adjustments.isNone ? .none : .all)
+            .help(tr("Keep it pressed to see the photo without its adjustments"))
+            .accessibilityElement(children: .combine)
+            .accessibilityAddTraits(.isButton)
+            .accessibilityAction { analysis.showsUnadjusted.toggle() }
+    }
+
+    private func group(_ title: String, _ controls: [PhotoAdjustments.Control]) -> some View {
+        VStack(alignment: .leading, spacing: Design.s) {
+            Text(title).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+            ForEach(controls) { AdjustmentRow(control: $0, photo: photo) }
+        }
+    }
+
+    private func caption(_ text: String) -> some View {
+        Text(text)
+            .font(.caption)
+            .foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+}
+
+/// One control: its name, its value (to read or to type), and the slider over the whole width.
+private struct AdjustmentRow: View {
+    let control: PhotoAdjustments.Control
+    let photo: URL
+
+    /// What is being typed; nil: the value as it is.
+    @State private var typed: String?
+    @FocusState private var isTyping: Bool
+
+    private var value: Int { PhotoEdits.shared.adjustments(of: photo)[control] }
+    private var shown: String {
+        control.text(value, decimalSeparator: Localizer.shared.language.locale.decimalSeparator ?? ".")
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: Design.xs) {
+                Text(control.title)
+                    .font(.callout)
+                    .onTapGesture(count: 2, perform: reset)
+                Spacer(minLength: Design.xs)
+                Button(action: reset) { Image(systemName: "arrow.uturn.backward").font(.caption) }
+                    .buttonStyle(.borderless)
+                    .opacity(value == 0 ? 0 : 1)
+                    .disabled(value == 0)
+                    .help(tr("Back to 0 (or double-click the name)"))
+                    .accessibilityLabel(trf("Reset: %@", control.title))
+                TextField(control.title, text: Binding(get: { typed ?? shown }, set: { typed = $0 }))
+                    .labelsHidden()
+                    .textFieldStyle(.plain)
+                    .font(.callout.monospacedDigit())
+                    .multilineTextAlignment(.trailing)
+                    .frame(width: 44)
+                    .focused($isTyping)
+                    .onSubmit(commit)
+                    .onChange(of: isTyping) { _, typing in if !typing { commit() } }
+                if control == .exposure { Text(verbatim: "EV").font(.callout).foregroundStyle(.secondary) }
+            }
+            Slider(value: Binding(get: { Double(value) }, set: { set(Int($0.rounded())) }),
+                   in: Double(-control.limit)...Double(control.limit)) { Text(control.title) }
+                .labelsHidden()
+                .controlSize(.small)
+                .tint(.gray)
+                .accessibilityLabel(control.title)
+                .accessibilityValue(control == .exposure ? shown + " EV" : shown)
+        }
+        .help(control.explanation)
+    }
+
+    private func set(_ value: Int) {
+        typed = nil
+        PhotoEdits.shared.set(value, of: control, for: photo)
+    }
+
+    private func reset() { set(0) }
+
+    /// What was typed becomes the value; anything that is not a number is dropped.
+    private func commit() {
+        guard let typed else { return }
+        if let value = control.value(from: typed) { set(value) } else { self.typed = nil }
+    }
+}
+
+extension PhotoAdjustments.Control {
+    var title: String {
+        switch self {
+        case .exposure: tr("Exposure")
+        case .contrast: tr("Contrast")
+        case .highlights: tr("Highlights")
+        case .midtones: tr("Midtones")
+        case .shadows: tr("Shadows")
+        case .temperature: tr("Temperature")
+        case .tint: tr("Tint")
+        case .vibrance: tr("Vibrance")
+        }
+    }
+
+    var explanation: String {
+        switch self {
+        case .exposure: tr("More or less light on the whole photo, in EV (stops). When it goes up, white stays white.")
+        case .contrast: tr("Lights and darks further apart or closer, around the photo's own mean lightness.")
+        case .highlights: tr("Only the light tones: to the left it brings back detail in skies and light clothes.")
+        case .midtones: tr("The brightness of the middle tones; white and black stay where they are.")
+        case .shadows: tr("Only the dark tones: to the right it opens them up.")
+        case .temperature: tr("To the right warmer (yellower), to the left colder (bluer). White stays the white of the paper.")
+        case .tint: tr("To the right towards magenta, to the left towards green: for a colour cast.")
+        case .vibrance: tr("Livelier or duller colours: dull ones change most, skin and greys least.")
+        }
+    }
+}

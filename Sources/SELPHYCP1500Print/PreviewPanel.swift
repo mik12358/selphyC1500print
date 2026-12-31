@@ -95,6 +95,10 @@ struct PreviewPanel: View {
     /// The pointer readout lives in its own object, held without observing it: pointer moves then
     /// redraw only the readout line, not the whole panel (images, overlays, controls).
     @State private var pointer = PointerReadout()
+    /// The images while the photo's adjustments change (2.3), until the preview above catches up.
+    @State private var live = LivePreview()
+    /// What `preview` was made of.
+    @State private var rendered: RenderKey?
     /// Keeps the decoded/corrected buffers and renderings between re-renders; shared with the
     /// full-screen view, which shows the same reduced preview at once while it computes the full size.
     private var session: PreviewSession { .shared }
@@ -107,6 +111,14 @@ struct PreviewPanel: View {
         var paper: Bool
         var previewBPC: Bool
         var profile: Data?
+        var adjustments: PhotoAdjustments
+
+        /// Whether nothing but the adjustments changed.
+        func differsOnlyInAdjustments(from other: RenderKey) -> Bool {
+            var same = other
+            same.adjustments = adjustments
+            return self == same && self != other
+        }
     }
 
     /// Everything that changes the overlay image.
@@ -128,9 +140,38 @@ struct PreviewPanel: View {
             bpc: settings.blackPointCompensation,
             paper: settings.simulatePaperWhite,
             previewBPC: settings.previewMonitorBlack,
-            profile: settings.profileBookmark
+            profile: settings.profileBookmark,
+            adjustments: PhotoEdits.shared.adjustments(of: currentPhoto)
         )
     }
+
+    /// What to show in place of the preview: the photo with the values the sliders have now, or without its adjustments
+    /// while the button for it is held. nil: the preview already is what is wanted.
+    private var liveRequest: LivePreview.Request? {
+        let key = renderKey
+        guard let photo, let rendered, key == rendered || key.differsOnlyInAdjustments(from: rendered) else { return nil }
+        let wanted = analysis?.showsUnadjusted == true ? .none : key.adjustments
+        guard wanted != rendered.adjustments else { return nil }
+        var options = previewOptions
+        options.adjustments = wanted
+        let request = LivePreview.Request(photo: photo, options: options, uncorrected: mode == .uncorrected || mode == .compare,
+                                          corrected: [.corrected, .compare, .reveal, .layout].contains(mode))
+        return request.uncorrected || request.corrected ? request : nil
+    }
+
+    private var previewOptions: PreviewService.Options {
+        var options = PreviewService.Options(
+            intent: settings.renderingIntent,
+            blackPointCompensation: settings.blackPointCompensation
+        )
+        options.simulatePaperWhite = settings.simulatePaperWhite
+        options.previewBlackPointCompensation = settings.previewMonitorBlack
+        options.adjustments = PhotoEdits.shared.adjustments(of: currentPhoto)
+        return options
+    }
+
+    private func corrected(_ preview: PreviewService.Preview) -> CGImage { live.shown?.images.corrected ?? preview.corrected }
+    private func uncorrected(_ preview: PreviewService.Preview) -> CGImage { live.shown?.images.uncorrected ?? preview.uncorrected }
 
     private var overlayKey: OverlayKey {
         OverlayKey(mode: mode, scale: deltaEScale, margin: shadowMargin, gamutLoss: gamutLoss,
@@ -150,8 +191,12 @@ struct PreviewPanel: View {
             }
         }
         .task(id: renderKey) { await render() }
+        .onChange(of: liveRequest) { _, request in live.show(request) }
         .onChange(of: overlayKey) { recomputeOverlay() }
-        .onChange(of: photo) { pointer.reading = nil }
+        .onChange(of: photo) {
+            pointer.reading = nil
+            analysis?.showsUnadjusted = false
+        }
         .onChange(of: mode, initial: true) { analysis?.mode = mode }
         .onChange(of: showLayout) { mode = .layout }
     }
@@ -382,11 +427,11 @@ struct PreviewPanel: View {
                                          setFrame: { style, photo in PhotoFrames.shared.set(style, for: photo, common: settings.sheetStyle) },
                                          repeating: settings.repeatsPhotos, setCount: sheets.setCount)
                     } else if photoStyle != .plain {
-                        DecoratedSheetPreview(image: preview.corrected, photo: photo, layout: singleLayout)
+                        DecoratedSheetPreview(image: corrected(preview), photo: photo, layout: singleLayout)
                             .dropDestination(for: String.self) { items, _ in dropFrame(items) }
                             .modifier(OwnFrameMarks(photo: photo))
                     } else {
-                        PostcardLayoutView(image: preview.corrected, fit: settings.printFit, layout: singleLayout,
+                        PostcardLayoutView(image: corrected(preview), fit: settings.printFit, layout: singleLayout,
                                            position: cropPosition, spacing: settings.sheetSpacing, paper: settings.sheetPaper)
                             .dropDestination(for: String.self) { items, _ in dropFrame(items) }
                             .modifier(OwnFrameMarks(photo: photo))
@@ -497,29 +542,29 @@ struct PreviewPanel: View {
         case .original:
             ImageFit(image: preview.original)
         case .uncorrected:
-            ImageFit(image: preview.uncorrected)
+            ImageFit(image: uncorrected(preview))
         case .corrected, .layout:
-            ImageFit(image: preview.corrected)
+            ImageFit(image: corrected(preview))
         case .reveal:
             // The mask comes from the reduced analysis maps, stretched over the image: soft edges.
             ZStack {
-                ImageFit(image: preview.original)
+                ImageFit(image: preview.adjusted)
                 if let overlay {
-                    ImageFit(image: preview.corrected)
+                    ImageFit(image: corrected(preview))
                         .mask { ImageFit(image: overlay) }
                 }
             }
         case .heatMap, .shadows, .gamut:
             ZStack {
-                ImageFit(image: preview.original).opacity(mode == .heatMap ? 0.45 : 0.6)
+                ImageFit(image: preview.adjusted).opacity(mode == .heatMap ? 0.45 : 0.6)
                 if let overlay {
                     ImageFit(image: overlay)
                 }
             }
         case .compare:
             ComparisonSlider(
-                before: preview.uncorrected,
-                after: preview.corrected,
+                before: uncorrected(preview),
+                after: corrected(preview),
                 fraction: $sliderFraction
             )
         }
@@ -560,9 +605,18 @@ struct PreviewPanel: View {
     private func render() async {
         guard let photo = currentPhoto, settings.hasProfile else {
             preview = nil
+            rendered = nil
             analysis?.preview = nil
             isRendering = false   // left on by a render this one replaced
             return
+        }
+        let key = renderKey
+        // While a slider moves only the image follows it (see `liveRequest`); the checks and the maps wait for it to stop.
+        let onlyAdjusted = rendered.map { key.differsOnlyInAdjustments(from: $0) } ?? false
+        if onlyAdjusted {
+            isRendering = false
+            try? await Task.sleep(for: .milliseconds(250))
+            if Task.isCancelled { return }
         }
         isRendering = true
         // A render replaced by a newer one leaves the sign on: it belongs to the newer one.
@@ -570,13 +624,7 @@ struct PreviewPanel: View {
         do {
             guard let printerICC = try settings.readProfile() else { return }
             let display = PreviewService.Display.current()
-            var options = PreviewService.Options(
-                intent: settings.renderingIntent,
-                blackPointCompensation: settings.blackPointCompensation
-            )
-            options.simulatePaperWhite = settings.simulatePaperWhite
-            options.previewBlackPointCompensation = settings.previewMonitorBlack
-            let session = session, chosen = options
+            let session = session, chosen = previewOptions
             // Going quickly through the list, the previews of the photos left behind stop at their next stage.
             let result = try await Background.run(priority: .userInitiated) { stop in
                 Result { try session.makePreview(sourceURL: photo, printerICC: printerICC, display: display, options: chosen,
@@ -584,18 +632,86 @@ struct PreviewPanel: View {
             }.get()
             if Task.isCancelled { return }
             preview = result
+            rendered = key
+            live.source = LivePreview.Source(printerICC: printerICC, display: display)
+            live.show(liveRequest)
             analysis?.preview = result
-            revealStart = Overlays.revealStart(result.maps)
-            revealThreshold = revealStart
+            // The threshold chosen stays while the same photo is adjusted.
+            let start = Overlays.revealStart(result.maps)
+            revealThreshold = onlyAdjusted && revealThreshold < revealStart ? min(revealThreshold, start) : start
+            revealStart = start
             generation += 1
             errorMessage = nil
         } catch {
             if Task.isCancelled { return }
             preview = nil
+            rendered = nil
             analysis?.preview = nil
             overlay = nil
             overlayShare = nil
             errorMessage = trf("Preview unavailable: %@", error.localizedDescription)
+        }
+    }
+}
+
+/// The predicted print while the adjustments of a photo change: one image at a time, each finished before the next is started
+/// with the values of that moment. (Starting again at every step of a slider, none would be finished until it stops.)
+@MainActor
+@Observable
+final class LivePreview {
+    struct Request: Equatable, Sendable {
+        var photo: URL
+        var options: PreviewService.Options
+        var uncorrected: Bool
+        var corrected: Bool
+    }
+
+    /// The printer profile and the display of the last full preview.
+    struct Source: Sendable {
+        var printerICC: Data
+        var display: PreviewService.Display?
+    }
+
+    struct Shown {
+        var request: Request
+        var images: PreviewSession.LiveImages
+    }
+
+    /// The images in place of those of the full preview (nil: that one is right).
+    private(set) var shown: Shown?
+    /// How many images were made (tests).
+    @ObservationIgnored private(set) var made = 0
+    @ObservationIgnored var source: Source?
+    @ObservationIgnored private var wanted: Request?
+    @ObservationIgnored private var isWorking = false
+    @ObservationIgnored private let session: PreviewSession
+
+    init(session: PreviewSession = .shared) { self.session = session }
+
+    func show(_ request: Request?) {
+        wanted = request
+        guard request != nil else {
+            if shown != nil { shown = nil }
+            return
+        }
+        guard !isWorking else { return }
+        isWorking = true
+        Task {
+            while let next = wanted, next != shown?.request, let source {
+                let session = session
+                let images = await Task.detached(priority: .userInitiated) {
+                    try? session.liveImages(sourceURL: next.photo, printerICC: source.printerICC, display: source.display, options: next.options,
+                                            uncorrected: next.uncorrected, corrected: next.corrected)
+                }.value
+                if let images {
+                    made += 1
+                    // Of another photo, or no longer needed: not shown.
+                    if wanted?.photo == next.photo { shown = Shown(request: next, images: images) }
+                } else if wanted == next {
+                    break   // the full preview says what is wrong
+                }
+            }
+            isWorking = false
         }
     }
 }

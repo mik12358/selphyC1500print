@@ -7,6 +7,8 @@ import SwiftUI
 final class PreviewAnalysis {
     var preview: PreviewService.Preview?
     var mode: PreviewPanel.Mode = .compare
+    /// While its button is held, the preview shows the photo without its adjustments.
+    var showsUnadjusted = false
 }
 
 /// The inspector of the main window (trailing column): the settings of the conversion and of the
@@ -32,6 +34,9 @@ struct MainInspector: View {
     var layouts: Set<SheetLayout>? = nil
     var hasOwnCounts = false
     var hasSeveralPhotos = false
+    /// The photo on screen and the list it is in, for the adjustments.
+    var photo: URL? = nil
+    var photos: [URL] = []
 
     private var hasSheetsOfOne: Bool { (layouts ?? [settings.photosPerSheet]).contains(.one) }
     private var hasSheetsOfSeveral: Bool { (layouts ?? [settings.photosPerSheet]).contains { $0 != .one } }
@@ -41,6 +46,11 @@ struct MainInspector: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Design.l) {
+                if let photo {
+                    AdjustmentsPanel(photo: photo, photos: photos, analysis: analysis)
+                        // Another photo: what was being typed is not for it.
+                        .id(photo)
+                }
                 section(tr("Conversion")) {
                     field(tr("Rendering intent")) {
                         Picker(tr("Rendering intent"), selection: Bindable(settings).renderingIntent) {

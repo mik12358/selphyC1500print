@@ -29,6 +29,8 @@ struct SavedWork: Codable, Equatable, Sendable {
         var leftOut: Bool?
         /// With *Repeat each photo*, its own number of copies on its sheet (2.2); absent: the common one.
         var copies: Int?
+        /// Its adjustments (2.3); absent: none.
+        var adjustments: PhotoAdjustments?
     }
 
     static let currentVersion = 1
@@ -60,6 +62,7 @@ struct WorkSnapshot: Equatable, Sendable {
         var isLeftOut = false
         /// With *Repeat each photo*, its own number of copies on its sheet.
         var copiesPerSheet: SheetLayout?
+        var adjustments = PhotoAdjustments.none
     }
 
     var photos: [Photo] = []
@@ -211,7 +214,8 @@ final class WorkInProgress {
             result.snapshot.photos.append(WorkSnapshot.Photo(
                 url: place.url, caption: photo.caption ?? "", place: photo.place ?? "", frame: photo.frame.flatMap(SheetStyle.init(rawValue:)),
                 crop: crop, photoPrism: photo.photoPrism, immich: photo.immich, date: photo.date,
-                isLeftOut: photo.leftOut ?? false, copiesPerSheet: photo.copies.flatMap(SheetLayout.init(rawValue:))))
+                isLeftOut: photo.leftOut ?? false, copiesPerSheet: photo.copies.flatMap(SheetLayout.init(rawValue:)),
+                adjustments: photo.adjustments ?? .none))
         }
         result.snapshot.selected = saved.selected.flatMap { urls[$0] }
         result.snapshot.arrangement = SheetArrangement(places: saved.places.map { $0.flatMap { urls[$0] } }, perSheet: saved.perSheet,
@@ -293,6 +297,7 @@ final class WorkInProgress {
             entry.date = photo.date
             entry.leftOut = photo.isLeftOut ? true : nil
             entry.copies = photo.copiesPerSheet?.rawValue
+            entry.adjustments = photo.adjustments.isNone ? nil : photo.adjustments
             numbers[photo.url] = work.photos.count
             work.photos.append(entry)
         }
@@ -385,14 +390,15 @@ struct WorkKeeper: View {
     }
 
     private var snapshot: WorkSnapshot {
-        let captions = PhotoCaptions.shared, frames = PhotoFrames.shared
+        let captions = PhotoCaptions.shared, frames = PhotoFrames.shared, edits = PhotoEdits.shared
         return WorkSnapshot(photos: photos.map { url in
             let photoPrism = serverUID(url, .photoPrism), immich = serverUID(url, .immich)
             return WorkSnapshot.Photo(url: url, caption: captions.caption(for: url), place: captions.place(for: url),
                                       frame: frames.ownStyle(for: url), crop: crops[url], photoPrism: photoPrism, immich: immich,
                                       // Any other photo's date is read from its file.
                                       date: photoPrism == nil && immich == nil ? nil : captions.knownDate(for: url) ?? nil,
-                                      isLeftOut: leftOut.contains(url), copiesPerSheet: copies[url])
+                                      isLeftOut: leftOut.contains(url), copiesPerSheet: copies[url],
+                                      adjustments: edits.adjustments(of: url))
         }, selected: selected, arrangement: arrangement)
     }
 

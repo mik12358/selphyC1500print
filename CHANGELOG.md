@@ -3,6 +3,20 @@
 Versioning: `0.0.x` pre-releases while verification is incomplete; `1.0.0` only once the
 checklist in `Documentation/RELEASE.md` is fully ticked.
 
+## [2.3.0, in development]
+
+### Added
+- **Adjustments for each photo**: exposure (in EV, from -1.5 to +1.5), contrast, highlights, midtones, shadows, temperature, tint and
+  vibrance, at the top of the inspector. They act on the photo before the conversion for the printer; the file is not changed, and with
+  everything at 0 the copies are the same as before, bit by bit. The preview follows the sliders; the checks, the maps and the statistics
+  are worked out when they stop, and compare the print with the photo as adjusted (*Original* stays the file). Each value can be typed;
+  the adjustments can be copied, pasted, applied to all the photos, reset, and are found again when the app is opened.
+- A photo adjusted after its copy was made has a *Copy to update*: *Print*, *Save* and *Add to print queue* make only those copies again
+  first, then go on.
+
+### Changed
+- *On the printer*: Image Optimize *Off* is green, with a tick: it is how it should be.
+
 ## [Unreleased]
 
 ### Added

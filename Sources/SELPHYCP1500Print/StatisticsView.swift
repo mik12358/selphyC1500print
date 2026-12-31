@@ -51,7 +51,7 @@ final class StatisticsModel {
     static var parallelism: Int { max(1, min(4, ProcessInfo.processInfo.activeProcessorCount / 2)) }
 
     func loadRows(photos: [URL], printerICC: Data, profileDigest: Data, intent: RenderingIntent,
-                  blackPointCompensation: Bool) async {
+                  blackPointCompensation: Bool, adjustments: [URL: PhotoAdjustments] = [:]) async {
         // A cancelled run ends after the one that replaces it has started: only the last one says it is over.
         rowsRun += 1
         let run = rowsRun
@@ -70,7 +70,7 @@ final class StatisticsModel {
                 next += 1
                 group.addTask(priority: .utility) {
                     Self.row(index, url: url, store: store, printerICC: printerICC, profileDigest: profileDigest,
-                             intent: intent, blackPointCompensation: blackPointCompensation)
+                             intent: intent, blackPointCompensation: blackPointCompensation, adjustments: adjustments[url] ?? .none)
                 }
             }
             while let result = await group.next() {
@@ -86,7 +86,7 @@ final class StatisticsModel {
                     next += 1
                     group.addTask(priority: .utility) {
                         Self.row(index, url: url, store: store, printerICC: printerICC, profileDigest: profileDigest,
-                                 intent: intent, blackPointCompensation: blackPointCompensation)
+                                 intent: intent, blackPointCompensation: blackPointCompensation, adjustments: adjustments[url] ?? .none)
                     }
                 }
             }
@@ -95,23 +95,23 @@ final class StatisticsModel {
 
     nonisolated private static func row(
         _ index: Int, url: URL, store: AnalysisStore, printerICC: Data, profileDigest: Data, intent: RenderingIntent,
-        blackPointCompensation: Bool
+        blackPointCompensation: Bool, adjustments: PhotoAdjustments
     ) -> (Int, PhotoAnalysisRow) {
         let entry = store.entries(url: url, printerICC: printerICC, profileDigest: profileDigest,
-                                  intents: [intent], blackPointCompensation: blackPointCompensation)[0]
+                                  intents: [intent], blackPointCompensation: blackPointCompensation, adjustments: adjustments)[0]
         return (index, entry.row)
     }
 
     /// The ΔE distribution of `photo` along `axis`, for the rendering intent in use.
     func loadScope(photo: URL?, printerICC: Data, profileDigest: Data, intent: RenderingIntent,
-                   blackPointCompensation: Bool, axis: ScopeAxis) async {
+                   blackPointCompensation: Bool, axis: ScopeAxis, adjustments: PhotoAdjustments = .none) async {
         guard let photo else {
             scope = nil
             scopeError = nil
             gamutPoints = []
             return
         }
-        let key = "\(photo.path)|\(intent.rawValue)|\(blackPointCompensation)|\(profileDigest.base64EncodedString())"
+        let key = "\(photo.path)|\(intent.rawValue)|\(blackPointCompensation)|\(profileDigest.base64EncodedString())|\(adjustments.key)"
         var maps = key == scopeMapsKey ? scopeMaps : nil
         if maps == nil {
             scope = nil
@@ -121,7 +121,7 @@ final class StatisticsModel {
             do {
                 maps = try await Task.detached(priority: .utility) {
                     try PreviewSession().quickAnalysis(sourceURL: photo, printerICC: printerICC, intent: intent,
-                                                       blackPointCompensation: blackPointCompensation).maps
+                                                       blackPointCompensation: blackPointCompensation, adjustments: adjustments).maps
                 }.value
             } catch {
                 problem = error.localizedDescription
@@ -172,14 +172,15 @@ final class StatisticsModel {
         }
     }
 
-    func loadIntents(photo: URL?, printerICC: Data, profileDigest: Data, blackPointCompensation: Bool) async {
+    func loadIntents(photo: URL?, printerICC: Data, profileDigest: Data, blackPointCompensation: Bool,
+                     adjustments: PhotoAdjustments = .none) async {
         intentResults = []
         intentsError = nil
         guard let photo else { return }
         let store = store
         let entries = await Task.detached(priority: .utility) {
             store.entries(url: photo, printerICC: printerICC, profileDigest: profileDigest,
-                          intents: RenderingIntent.allCases, blackPointCompensation: blackPointCompensation)
+                          intents: RenderingIntent.allCases, blackPointCompensation: blackPointCompensation, adjustments: adjustments)
         }.value
         if Task.isCancelled { return }
         intentResults = entries.compactMap(\.result)
@@ -231,6 +232,7 @@ struct StatisticsView: View {
         var intent: RenderingIntent
         var bpc: Bool
         var profile: Data?
+        var adjustments: [URL: PhotoAdjustments]
     }
 
     private struct ScopeKey: Equatable {
@@ -239,6 +241,7 @@ struct StatisticsView: View {
         var bpc: Bool
         var profile: Data?
         var axis: ScopeAxis
+        var adjustments: PhotoAdjustments
     }
 
     private struct SliceKey: Equatable {
@@ -251,10 +254,17 @@ struct StatisticsView: View {
         var photo: URL?
         var bpc: Bool
         var profile: Data?
+        var adjustments: PhotoAdjustments
     }
 
     private var photos: [URL] { selection.photos }
     private var selected: URL? { selection.selected }
+    private var edits: PhotoEdits { .shared }
+    /// While a slider moves, the figures wait for it to stop.
+    private static func waitForTheSlider() async -> Bool {
+        try? await Task.sleep(for: .milliseconds(300))
+        return !Task.isCancelled
+    }
     private var selectedRow: PhotoAnalysisRow? { model.rows.first { $0.url == selected } }
     /// Whether the user can see what darkens the photo in the main window.
     private var explainsTheMask: Bool { isOnScreen && tab == .gamut && !photos.isEmpty }
@@ -296,17 +306,23 @@ struct StatisticsView: View {
         .navigationTitle(tr("Colour deviation statistics"))
         .onAppear { loadProfile() }
         .onChange(of: settings.profileBookmark) { loadProfile() }
-        .task(id: RowsKey(photos: photos, intent: settings.renderingIntent, bpc: settings.blackPointCompensation, profile: profileDigest)) {
+        .task(id: RowsKey(photos: photos, intent: settings.renderingIntent, bpc: settings.blackPointCompensation, profile: profileDigest,
+                          adjustments: edits.all(of: photos))) {
             guard let printerICC, let profileDigest else { return }
+            let adjustments = edits.all(of: photos)
+            if !adjustments.isEmpty, await !Self.waitForTheSlider() { return }
             await model.loadRows(photos: photos, printerICC: printerICC, profileDigest: profileDigest,
-                                 intent: settings.renderingIntent, blackPointCompensation: settings.blackPointCompensation)
+                                 intent: settings.renderingIntent, blackPointCompensation: settings.blackPointCompensation,
+                                 adjustments: adjustments)
         }
         .task(id: ScopeKey(photo: selected, intent: settings.renderingIntent, bpc: settings.blackPointCompensation,
-                           profile: profileDigest, axis: scopeAxis)) {
+                           profile: profileDigest, axis: scopeAxis, adjustments: edits.adjustments(of: selected))) {
             guard let printerICC, let profileDigest else { return }
+            let adjustments = edits.adjustments(of: selected)
+            if !adjustments.isNone, await !Self.waitForTheSlider() { return }
             await model.loadScope(photo: selected, printerICC: printerICC, profileDigest: profileDigest,
                                   intent: settings.renderingIntent, blackPointCompensation: settings.blackPointCompensation,
-                                  axis: scopeAxis)
+                                  axis: scopeAxis, adjustments: adjustments)
         }
         .onChange(of: scopeAxis) { ScopeHighlight.shared.marker = nil }
         .background(WindowVisibility { visible, closing in
@@ -323,10 +339,13 @@ struct StatisticsView: View {
         .task(id: SliceKey(selection: highlight.selection, photo: selected, maps: model.mapsVersion)) {
             await model.updateGamutSelection(highlight.selection, photo: selected)
         }
-        .task(id: IntentsKey(photo: selected, bpc: settings.blackPointCompensation, profile: profileDigest)) {
+        .task(id: IntentsKey(photo: selected, bpc: settings.blackPointCompensation, profile: profileDigest,
+                             adjustments: edits.adjustments(of: selected))) {
             guard let printerICC, let profileDigest else { return }
+            let adjustments = edits.adjustments(of: selected)
+            if !adjustments.isNone, await !Self.waitForTheSlider() { return }
             await model.loadIntents(photo: selected, printerICC: printerICC, profileDigest: profileDigest,
-                                    blackPointCompensation: settings.blackPointCompensation)
+                                    blackPointCompensation: settings.blackPointCompensation, adjustments: adjustments)
         }
     }
 

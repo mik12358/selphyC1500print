@@ -1,0 +1,304 @@
+import CoreGraphics
+import ImageIO
+import UniformTypeIdentifiers
+import XCTest
+@testable import SELPHYCP1500Print
+
+/// The adjustments of a photo (2.3): what is kept, and that the preview, the copies and the statistics all use them. The
+/// colours themselves are tested in the core (Tests/CoreTests) and against the Python reference (validation).
+@MainActor
+final class PhotoAdjustmentsTests: XCTestCase {
+    private typealias Control = PhotoAdjustments.Control
+    private let some = PhotoAdjustments([.exposure: 5, .contrast: 20, .shadows: 30, .temperature: 40, .vibrance: 25])
+
+    private func folder() throws -> URL {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("selphy-adjust-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+        addTeardownBlock { try? FileManager.default.removeItem(at: url) }
+        return url
+    }
+
+    private func profile() throws -> URL {
+        guard let path = ProcessInfo.processInfo.environment["SELPHY_TEST_PRINTER_PROFILE"] else {
+            throw XCTSkip("Set SELPHY_TEST_PRINTER_PROFILE to run real-profile integration tests.")
+        }
+        return URL(fileURLWithPath: path)
+    }
+
+    /// Many colours, light and dark, in the colour space given.
+    private func photo(_ name: String, in folder: URL, space: CFString = CGColorSpace.sRGB, width: Int = 240, height: Int = 160) throws -> URL {
+        var bytes = [UInt8](repeating: 255, count: width * height * 4)
+        for y in 0..<height {
+            for x in 0..<width {
+                let i = (y * width + x) * 4
+                bytes[i] = UInt8(x * 255 / (width - 1))
+                bytes[i + 1] = UInt8(y * 255 / (height - 1))
+                bytes[i + 2] = UInt8((x + y) * 255 / (width + height - 2))
+            }
+        }
+        let image = try XCTUnwrap(CGImage(
+            width: width, height: height, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: width * 4,
+            space: try XCTUnwrap(CGColorSpace(name: space)), bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.noneSkipLast.rawValue),
+            provider: try XCTUnwrap(CGDataProvider(data: Data(bytes) as CFData)), decode: nil, shouldInterpolate: false, intent: .defaultIntent))
+        return try write(image, to: folder.appendingPathComponent(name))
+    }
+
+    private func write(_ image: CGImage, to url: URL) throws -> URL {
+        let destination = try XCTUnwrap(CGImageDestinationCreateWithURL(url as CFURL, UTType.png.identifier as CFString, 1, nil))
+        CGImageDestinationAddImage(destination, image, nil)
+        XCTAssertTrue(CGImageDestinationFinalize(destination))
+        return url
+    }
+
+    private func pixels(_ image: CGImage) throws -> [UInt8] {
+        var bytes = [UInt8](repeating: 0, count: image.width * image.height * 4)
+        try bytes.withUnsafeMutableBytes { raw in
+            let context = try XCTUnwrap(CGContext(data: raw.baseAddress, width: image.width, height: image.height, bitsPerComponent: 8,
+                                                  bytesPerRow: image.width * 4, space: try XCTUnwrap(CGColorSpace(name: CGColorSpace.sRGB)),
+                                                  bitmapInfo: CGBitmapInfo.byteOrder32Big.rawValue | CGImageAlphaInfo.noneSkipLast.rawValue))
+            context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
+        }
+        return bytes
+    }
+
+    private func pixels(of url: URL) throws -> [UInt8] {
+        let source = try XCTUnwrap(CGImageSourceCreateWithURL(url as CFURL, nil))
+        return try pixels(try XCTUnwrap(CGImageSourceCreateImageAtIndex(source, 0, nil)))
+    }
+
+    private func copies(_ photos: [URL], _ adjustments: [URL: PhotoAdjustments] = [:], reusing ready: [URL: URL] = [:],
+                        in parent: URL) throws -> ColorCorrectionService.Result {
+        try ColorCorrectionService.prepareCopies(from: photos, printerProfileURL: try profile(), intent: .perceptual, blackPointCompensation: true,
+                                                 adjustments: adjustments, reusing: ready, temporaryParent: parent)
+    }
+
+    private func options(_ adjustments: PhotoAdjustments = .none) -> PreviewService.Options {
+        var options = PreviewService.Options(intent: .perceptual, blackPointCompensation: true)
+        options.adjustments = adjustments
+        return options
+    }
+
+    private func meanDifference(_ a: [UInt8], _ b: [UInt8]) -> Double {
+        Double(zip(a, b).reduce(0) { $0 + abs(Int($1.0) - Int($1.1)) }) / Double(max(1, a.count))
+    }
+
+    // MARK: What is kept
+
+    func testValuesStayWholeAndWithinTheirLimits() {
+        var adjustments = PhotoAdjustments([.exposure: 40, .tint: -300, .contrast: 0])
+        XCTAssertEqual(adjustments[.exposure], 15)
+        XCTAssertEqual(adjustments[.tint], -100)
+        XCTAssertFalse(adjustments.isNone)
+        adjustments[.exposure] = 0
+        adjustments[.tint] = 0
+        XCTAssertEqual(adjustments, .none, "back to 0 is the same as never touched")
+    }
+
+    func testTextOfAValueAndBack() {
+        XCTAssertEqual(Control.exposure.text(3, decimalSeparator: ","), "+0,3")
+        XCTAssertEqual(Control.exposure.text(-15, decimalSeparator: "."), "\u{2212}1.5")
+        XCTAssertEqual(Control.contrast.text(0, decimalSeparator: "."), "0")
+        for control in Control.allCases {
+            for value in -control.limit...control.limit {
+                XCTAssertEqual(control.value(from: control.text(value, decimalSeparator: ",")), value)
+            }
+        }
+        XCTAssertEqual(Control.exposure.value(from: " +0.25 ev"), 3)
+        XCTAssertEqual(Control.exposure.value(from: "9"), 15)
+        for wrong in ["", "abc", "nan", "1e999", "1,2,3"] { XCTAssertNil(Control.contrast.value(from: wrong), wrong) }
+    }
+
+    func testAdjustmentsThatCannotBeReadAreLeftOutAlone() throws {
+        let data = try JSONEncoder().encode(some)
+        XCTAssertEqual(try JSONDecoder().decode(PhotoAdjustments.self, from: data), some)
+        let odd = Data(#"{"photos":[{"caption":"a","adjustments":{"contrast":"x","shadows":900,"later":1}},{"caption":"b","adjustments":7}],"places":[],"perSheet":1,"version":1}"#.utf8)
+        let work = try JSONDecoder().decode(SavedWork.self, from: odd)
+        XCTAssertEqual(work.photos.map(\.caption), ["a", "b"], "the list is never lost")
+        XCTAssertEqual(work.photos.map(\.adjustments), [PhotoAdjustments([.shadows: 100]), PhotoAdjustments.none])
+    }
+
+    func testCopyPasteAndApplyToAll() {
+        let edits = PhotoEdits()
+        let a = URL(fileURLWithPath: "/p/a.jpg"), b = URL(fileURLWithPath: "/p/b.jpg"), c = URL(fileURLWithPath: "/p/c.jpg")
+        edits.set(some, for: a)
+        edits.set(-10, of: .tint, for: b)
+        XCTAssertEqual(edits.adjusted, [a, b])
+        edits.copy(from: a)
+        XCTAssertEqual(edits.copied, some)
+        XCTAssertEqual(edits.replaced(applying: a, to: [a, b, c]), 1, "only b has its own")
+        edits.apply(from: a, to: [a, b, c])
+        XCTAssertEqual(edits.replaced(applying: a, to: [a, b, c]), 0)
+        XCTAssertEqual(edits.all(of: [a, b, c]), [a: some, b: some, c: some])
+        edits.clear(a)
+        XCTAssertEqual(edits.adjusted, [b, c])
+        XCTAssertTrue(edits.adjustments(of: a).isNone, "removed and added again, it starts untouched")
+        edits.clearAll()
+        XCTAssertTrue(edits.adjusted.isEmpty)
+    }
+
+    // MARK: The copies
+
+    func testWithoutAdjustmentsNotABitChanges() throws {
+        let folder = try folder()
+        let file = try photo("a.png", in: folder, space: CGColorSpace.displayP3)
+        let plain = try copies([file], in: folder), zero = try copies([file], [file: .none], in: folder)
+        XCTAssertEqual(try pixels(of: plain.files[0]), try pixels(of: zero.files[0]))
+        // The assistant and everyone who does not say so gets them unadjusted, also for a photo adjusted in the list.
+        PhotoEdits.shared.set(some, for: file)
+        defer { PhotoEdits.shared.clear(file) }
+        XCTAssertEqual(try pixels(of: plain.files[0]), try pixels(of: copies([file], in: folder).files[0]))
+    }
+
+    /// What prints is what the preview showed.
+    func testTheCopyIsThePreview() throws {
+        let folder = try folder(), icc = try Data(contentsOf: try profile())
+        for space in [CGColorSpace.sRGB, CGColorSpace.displayP3, CGColorSpace.adobeRGB1998] {
+            let file = try photo("photo.png", in: folder, space: space)
+            let copy = try pixels(of: try copies([file], [file: some], in: folder).files[0])
+            let preview = try PreviewSession().makePreview(sourceURL: file, printerICC: icc, display: nil, options: options(some))
+            let transform = try PreviewService.PreviewTransform(printerICC: icc, displayICC: nil, simulatePaperWhite: false, blackPointCompensation: false)
+            let shown = transform.render(rgbx: Data(copy), width: 240, height: 160, countOutOfGamut: false).pixels
+            XCTAssertEqual(meanDifference(try pixels(preview.corrected), try pixels(ColorCorrectionService.makeImage(
+                rgbx: shown, width: 240, height: 160, colorSpace: try XCTUnwrap(CGColorSpace(name: CGColorSpace.sRGB))))), 0, "\(space)")
+            let untouched = try PreviewSession().makePreview(sourceURL: file, printerICC: icc, display: nil, options: options())
+            XCTAssertGreaterThan(meanDifference(try pixels(preview.corrected), try pixels(untouched.corrected)), 3)
+            XCTAssertEqual(try pixels(preview.original), try pixels(untouched.original), "the original is the file, always")
+            XCTAssertEqual(meanDifference(try pixels(untouched.adjusted), try pixels(untouched.original)), 0)
+            XCTAssertGreaterThan(meanDifference(try pixels(preview.adjusted), try pixels(preview.original)), 3)
+        }
+    }
+
+    /// The first step of a control goes through the working space, 0 does not: no visible jump between them.
+    func testTheFirstStepOfAControlDoesNotJump() throws {
+        let folder = try folder()
+        for space in [CGColorSpace.sRGB, CGColorSpace.displayP3, CGColorSpace.adobeRGB1998] {
+            let file = try photo("photo.png", in: folder, space: space)
+            let zero = try pixels(of: try copies([file], in: folder).files[0])
+            for control in [Control.contrast, .tint] {
+                let one = try pixels(of: try copies([file], [file: PhotoAdjustments([control: 1])], in: folder).files[0])
+                XCTAssertLessThan(meanDifference(zero, one), 1, "\(space) \(control)")
+            }
+        }
+    }
+
+    func testGreyPhotosCanBeAdjusted() throws {
+        let folder = try folder()
+        let context = try XCTUnwrap(CGContext(data: nil, width: 40, height: 30, bitsPerComponent: 8, bytesPerRow: 0,
+                                              space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue))
+        context.setFillColor(gray: 0.4, alpha: 1)
+        context.fill(CGRect(x: 0, y: 0, width: 40, height: 30))
+        let file = try write(try XCTUnwrap(context.makeImage()), to: folder.appendingPathComponent("grey.png"))
+        let plain = try copies([file], in: folder), lighter = try copies([file], [file: PhotoAdjustments([.exposure: 10])], in: folder)
+        XCTAssertGreaterThan(Int(try pixels(of: lighter.files[0])[1]), Int(try pixels(of: plain.files[0])[1]) + 20)
+        XCTAssertEqual(lighter.convertedSources, plain.convertedSources, "still said of the photo")
+    }
+
+    /// The contrast turns around the same lightness in the reduced preview and in the whole photo.
+    func testThePreviewAndTheWholePhotoHaveTheSameLightness() throws {
+        let file = try photo("large.png", in: try folder(), width: 3000, height: 2000)
+        var whole = try ColorCorrectionService.loadSource(from: file), reduced = try ColorCorrectionService.loadSource(from: file, maxDimension: 1400)
+        XCTAssertEqual(try ColorCorrectionService.convertToWorkingSpace(&whole), try ColorCorrectionService.convertToWorkingSpace(&reduced), accuracy: 0.15)
+    }
+
+    // MARK: Only the copies touched are made again
+
+    func testTheGoodCopiesAreTakenOver() throws {
+        let folder = try folder()
+        let a = try photo("a.png", in: folder), b = try photo("b.png", in: folder), c = try photo("c.png", in: folder)
+        let first = try copies([a, b, c], in: folder)
+        // Told apart from a copy made again: the file taken over is this one, not a new conversion.
+        try Data("a's copy".utf8).write(to: first.files[0])
+        try FileManager.default.removeItem(at: first.files[2])
+        let second = try copies([a, b, c], [b: some], reusing: [a: first.files[0], c: first.files[2]], in: folder)
+        XCTAssertNotEqual(second.folder, first.folder)
+        XCTAssertEqual(second.files.map(\.lastPathComponent), ["a_SELPHY.png", "b_SELPHY.png", "c_SELPHY.png"], "clean names")
+        XCTAssertEqual(try Data(contentsOf: second.files[0]), Data("a's copy".utf8))
+        XCTAssertNotEqual(try pixels(of: second.files[1]), try pixels(of: first.files[1]))
+        XCTAssertEqual(try pixels(of: second.files[2]), try pixels(of: first.files[1]), "one that is gone is made again")
+        XCTAssertTrue(FileManager.default.fileExists(atPath: first.files[1].path), "a print of the earlier copies can go on")
+        // A photo that cannot be read any more: the copies on hand stay.
+        try Data("not a photo".utf8).write(to: b)
+        XCTAssertThrowsError(try copies([a, b, c], [b: PhotoAdjustments([.tint: 5])], reusing: [a: second.files[0], c: second.files[2]], in: folder))
+        XCTAssertTrue(second.files.allSatisfy { FileManager.default.fileExists(atPath: $0.path) })
+    }
+
+    // MARK: The preview while a slider moves
+
+    func testASliderReadsThePhotoOnceAndKeepsNothing() throws {
+        let file = try photo("a.png", in: try folder()), icc = try Data(contentsOf: try profile())
+        let session = PreviewSession()
+        _ = try session.makePreview(sourceURL: file, printerICC: icc, display: nil, options: options())
+        var last: PreviewSession.LiveImages?
+        for value in 1...20 {
+            last = try session.liveImages(sourceURL: file, printerICC: icc, display: nil, options: options(PhotoAdjustments([.contrast: value, .vibrance: 30])),
+                                          uncorrected: true, corrected: true)
+        }
+        XCTAssertEqual(session.decodes, 1)
+        XCTAssertEqual(session.counters, .init(corrections: 1, transforms: 1, renders: 1), "the values in between are not kept")
+        // The preview made when the slider stops is the image already on screen.
+        let settled = try session.makePreview(sourceURL: file, printerICC: icc, display: nil, options: options(PhotoAdjustments([.contrast: 20, .vibrance: 30])))
+        XCTAssertEqual(try pixels(settled.corrected), try pixels(try XCTUnwrap(last?.corrected)))
+        XCTAssertEqual(try pixels(settled.uncorrected), try pixels(try XCTUnwrap(last?.uncorrected)))
+        XCTAssertEqual(session.decodes, 1)
+    }
+
+    func testThePreviewFollowsAMovingSliderToItsLastValue() async throws {
+        let folder = try folder()
+        let file = try photo("a.png", in: folder), other = try photo("b.png", in: folder)
+        let live = LivePreview(session: PreviewSession())
+        live.source = LivePreview.Source(printerICC: try Data(contentsOf: try profile()), display: nil)
+        func request(_ value: Int, _ photo: URL) -> LivePreview.Request {
+            .init(photo: photo, options: options(PhotoAdjustments([.contrast: value])), uncorrected: false, corrected: true)
+        }
+        func wait(_ condition: () -> Bool) async throws {
+            for _ in 0..<2000 where !condition() { try await Task.sleep(for: .milliseconds(5)) }
+            XCTAssertTrue(condition())
+        }
+        for value in 1...50 {
+            live.show(request(value, file))
+            try await Task.sleep(for: .milliseconds(2))
+        }
+        try await wait { live.shown?.request == request(50, file) }
+        XCTAssertGreaterThan(live.made, 0)
+        XCTAssertLessThanOrEqual(live.made, 50)
+        XCTAssertNil(live.shown?.images.uncorrected, "only what is on screen")
+        // Back to what the full preview shows, with an image on its way: it must not come back.
+        live.show(request(3, file))
+        live.show(nil)
+        XCTAssertNil(live.shown)
+        try await Task.sleep(for: .milliseconds(500))
+        XCTAssertNil(live.shown)
+        live.show(request(7, other))
+        try await wait { live.shown?.request == request(7, other) }
+    }
+
+    // MARK: The other windows
+
+    func testTheStatisticsAreOfTheAdjustedPhoto() throws {
+        let file = try photo("a.png", in: try folder()), icc = try Data(contentsOf: try profile())
+        let store = AnalysisStore()
+        func entry(_ adjustments: PhotoAdjustments) -> AnalysisStore.Entry {
+            store.entries(url: file, printerICC: icc, profileDigest: ContentDigest.of(icc), intents: [.perceptual], blackPointCompensation: true,
+                          adjustments: adjustments)[0]
+        }
+        let plain = entry(.none), dark = entry(PhotoAdjustments([.exposure: -15]))
+        XCTAssertNotEqual(plain, dark)
+        XCTAssertEqual(entry(.none), plain)
+        XCTAssertEqual(store.analysedPhotos, 2)
+    }
+
+    func testTheFullScreenLayersAreAdjusted() throws {
+        let file = try photo("a.png", in: try folder()), icc = try Data(contentsOf: try profile())
+        let session = PreviewSession()
+        var layers: [PreviewSession.FullLayer: CGImage] = [:]
+        for adjustments in [PhotoAdjustments.none, some] {
+            layers = [:]
+            try session.fullResolutionLayers(sourceURL: file, printerICC: icc, display: nil, options: options(adjustments),
+                                             order: [.original, .corrected, .uncorrected]) { layers[$0] = $1 }
+        }
+        let preview = try PreviewSession().makePreview(sourceURL: file, printerICC: icc, display: nil, options: options(some))
+        XCTAssertEqual(try pixels(try XCTUnwrap(layers[.corrected])), try pixels(preview.corrected))
+        XCTAssertEqual(try pixels(try XCTUnwrap(layers[.uncorrected])), try pixels(preview.uncorrected))
+        XCTAssertEqual(try pixels(try XCTUnwrap(layers[.original])), try pixels(preview.original))
+    }
+}

@@ -221,7 +221,18 @@ final class WindowTests: XCTestCase {
             try snapshot(MainInspector(analysis: PreviewAnalysis(), openSettings: {}).themed(.neutralGrey).environment(settings).environment(reader),
                          size: CGSize(width: 280, height: 660), name: "06e-printer-settings-\(name)", dark: true, wait: 1, to: out)
         }
+        // The adjustments of a photo (2.3), in every language: the longest names must fit.
+        PhotoEdits.shared.set(PhotoAdjustments([.exposure: 3, .contrast: -25, .temperature: 100]), for: files[0])
+        for language in AppLanguage.allCases {
+            settings.language = language
+            try snapshot(MainInspector(analysis: PreviewAnalysis(), openSettings: {}, photo: files[0], photos: files).themed(.neutralGrey).environment(settings),
+                         size: CGSize(width: 280, height: 660), name: "06k-adjustments-\(language.rawValue)", dark: true, wait: 1, to: out)
+        }
         settings.language = .english
+        try main("06l-adjusted-grey", theme: .neutralGrey)
+        try main("06l-adjusted-light", theme: .light)
+        settings.theme = .neutralGrey
+        PhotoEdits.shared.clearAll()
         UserDefaults.standard.set(true, forKey: "sidebarVisible")
         try snapshot(ContentView(initialPhotos: files, copiesReady: true).environment(settings).environment(selection), size: size,
                      name: "06b-copies-ready-grey", dark: true, wait: 5, to: out)

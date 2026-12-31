@@ -78,6 +78,19 @@ enum ColorCorrectionService {
         private let handle: OpaquePointer
         let effectiveBlackPointCompensation: Bool
 
+        /// Source to the working space of the photo adjustments.
+        init(toWorkingSpaceFrom sourceICC: Data?) throws {
+            var created: OpaquePointer?
+            let status: selphy_status = (sourceICC ?? Data()).withUnsafeBytes { bytes in
+                selphy_working_transform_create(bytes.isEmpty ? nil : bytes.bindMemory(to: UInt8.self).baseAddress, bytes.count, &created)
+            }
+            guard status == SELPHY_OK, let created else {
+                throw CorrectionError.transformCreation(String(cString: selphy_status_message(status)))
+            }
+            handle = created
+            effectiveBlackPointCompensation = false
+        }
+
         init(
             sourceICC: Data?,
             printerICC: Data,
@@ -131,11 +144,15 @@ enum ColorCorrectionService {
         }
     }
 
+    /// `adjustments`: those of the photos that have some. `ready`: the copies already made that are still good, by their
+    /// photo; they are taken over into the new folder instead of being converted again.
     static func prepareCopies(
         from sourceURLs: [URL],
         printerProfileURL: URL,
         intent: RenderingIntent,
         blackPointCompensation: Bool,
+        adjustments: [URL: PhotoAdjustments] = [:],
+        reusing ready: [URL: URL] = [:],
         temporaryParent: URL? = nil,
         progress: ((_ completed: Int, _ total: Int) -> Void)? = nil,
         shouldCancel: (() -> Bool)? = nil
@@ -193,12 +210,20 @@ enum ColorCorrectionService {
                     pathExtension: OutputFormat.png.fileExtension
                 )
 
+                // A copy removed meanwhile (after 24 hours) is simply made again.
+                if let copy = ready[sourceURL], (try? FileManager.default.copyItem(at: copy, to: outputURL)) != nil {
+                    outputs.append(outputURL)
+                    progress?(outputs.count, sourceURLs.count)
+                    continue
+                }
+
                 let corrected = try correct(
                     sourceURL: sourceURL,
                     outputURL: outputURL,
                     printerICC: printerICC,
                     intent: intent,
                     blackPointCompensation: blackPointCompensation,
+                    adjustments: adjustments[sourceURL] ?? .none,
                     transformCache: &transformCache
                 )
                 // The previous photo is written by now (one waiting at most).
@@ -239,12 +264,12 @@ enum ColorCorrectionService {
     /// A decoded source: 16-bit big-endian RGBX pixels (not yet oriented) plus how its colour
     /// was interpreted.
     struct LoadedSource {
-        let pixels: Data
+        fileprivate(set) var pixels: Data
         let width: Int
         let height: Int
         let orientation: Int
-        /// ICC data of the source colour space; nil means the pixels are sRGB.
-        let embeddedICC: Data?
+        /// ICC data of the pixels' colour space (once adjusted: the working space); nil means they are sRGB.
+        fileprivate(set) var embeddedICC: Data?
         let interpretation: SourceInterpretation
         let dpi: (width: Double, height: Double)?
         /// Profile description reported by ImageIO (e.g. "sRGB IEC61966-2.1"), if any.
@@ -391,6 +416,118 @@ enum ColorCorrectionService {
         )
     }
 
+    // MARK: Photo adjustments
+
+    /// The working space of the adjustments (wide gamut, gamma 2.2).
+    static let workingICC: Data = {
+        var size = 0
+        guard selphy_working_profile(nil, &size) == SELPHY_OK else { return Data() }
+        var icc = Data(count: size)
+        let status = icc.withUnsafeMutableBytes { selphy_working_profile($0.bindMemory(to: UInt8.self).baseAddress, &size) }
+        return status == SELPHY_OK ? icc : Data()
+    }()
+
+    /// Applies the adjustments to a photo just decoded; without any, not a bit changes. From here on the photo is in the
+    /// working space, and everything that follows (the printer conversion, the sRGB copy) reads it through that profile.
+    static func adjust(_ loaded: inout LoadedSource, by adjustments: PhotoAdjustments) throws {
+        guard !adjustments.isNone else { return }
+        let lightness = try convertToWorkingSpace(&loaded)
+        try adjust(&loaded, by: adjustments, meanLightness: lightness)
+    }
+
+    /// Converts the decoded pixels to the working space and returns the photo's mean L*, which the contrast turns around.
+    static func convertToWorkingSpace(_ loaded: inout LoadedSource) throws -> Double {
+        let transform = try ColorTransform(toWorkingSpaceFrom: loaded.embeddedICC)
+        mapPixels(&loaded) { transform.apply16($0, to: $1, pixelCount: $2) }
+        loaded.embeddedICC = workingICC
+        return meanLightness(loaded)
+    }
+
+    /// Applies the adjustments to pixels already in the working space.
+    static func adjust(_ working: inout LoadedSource, by adjustments: PhotoAdjustments, meanLightness: Double) throws {
+        guard !adjustments.isNone else { return }
+        let adjuster = try Adjuster(adjustments, meanLightness: meanLightness)
+        mapPixels(&working) { adjuster.apply16($0, to: $1, pixelCount: $2) }
+    }
+
+    /// Owns a `selphy_adjuster`: immutable after creation, so shared across threads.
+    private final class Adjuster: @unchecked Sendable {
+        private let handle: OpaquePointer
+
+        init(_ adjustments: PhotoAdjustments, meanLightness: Double) throws {
+            var values = adjustments.coreValue
+            var created: OpaquePointer?
+            let status = selphy_adjuster_create(&values, meanLightness, &created)
+            guard status == SELPHY_OK, let created else {
+                throw CorrectionError.transformCreation(String(cString: selphy_status_message(status)))
+            }
+            handle = created
+        }
+
+        deinit { selphy_adjuster_free(handle) }
+
+        func apply16(_ input: UnsafePointer<UInt16>, to output: UnsafeMutablePointer<UInt16>, pixelCount: Int) {
+            selphy_adjuster_apply_rgb16(handle, input, output, pixelCount)
+        }
+    }
+
+    /// From about half a million pixels spread over the photo: the same, to a few hundredths, for the reduced preview
+    /// and for the whole photo.
+    private static func meanLightness(_ working: LoadedSource) -> Double {
+        let step = max(1, Int((Double(working.width * working.height) / 500_000).squareRoot()))
+        var sample: [UInt16] = []
+        sample.reserveCapacity((working.width / step + 1) * (working.height / step + 1) * 3)
+        working.pixels.withUnsafeBytes { raw in
+            for y in stride(from: 0, to: working.height, by: step) {
+                for x in stride(from: 0, to: working.width, by: step) {
+                    let offset = (y * working.width + x) * 8
+                    for channel in 0..<3 {
+                        sample.append(UInt16(bigEndian: raw.loadUnaligned(fromByteOffset: offset + channel * 2, as: UInt16.self)))
+                    }
+                }
+            }
+        }
+        return selphy_working_mean_lightness(sample, sample.count / 3)
+    }
+
+    /// Replaces the RGB values of a decoded photo with those `convert` makes of them (packed, native byte order), in
+    /// blocks of rows on every core. The pixels are changed in place: a second full-size buffer is made only when they
+    /// are shared (the preview keeps them in memory).
+    private static func mapPixels(_ loaded: inout LoadedSource,
+                                  _ convert: @Sendable (UnsafePointer<UInt16>, UnsafeMutablePointer<UInt16>, Int) -> Void) {
+        let width = loaded.width, height = loaded.height
+        let rowsPerBlock = max(1, 65_536 / width)
+        let blockCount = (height + rowsPerBlock - 1) / rowsPerBlock
+        loaded.pixels.withUnsafeMutableBytes { raw in
+            guard let start = raw.baseAddress else { return }
+            // Each block reads and writes only its own rows, and the buffer outlives concurrentPerform.
+            nonisolated(unsafe) let base = start
+            DispatchQueue.concurrentPerform(iterations: blockCount) { block in
+                let first = block * rowsPerBlock * width
+                let count = min(rowsPerBlock, height - block * rowsPerBlock) * width
+                let input = UnsafeMutablePointer<UInt16>.allocate(capacity: count * 3)
+                let output = UnsafeMutablePointer<UInt16>.allocate(capacity: count * 3)
+                defer {
+                    input.deallocate()
+                    output.deallocate()
+                }
+                for i in 0..<count {
+                    let pixel = base + (first + i) * 8
+                    for channel in 0..<3 {
+                        input[i * 3 + channel] = UInt16(bigEndian: pixel.loadUnaligned(fromByteOffset: channel * 2, as: UInt16.self))
+                    }
+                }
+                convert(input, output, count)
+                for i in 0..<count {
+                    let pixel = base + (first + i) * 8
+                    for channel in 0..<3 {
+                        pixel.storeBytes(of: output[i * 3 + channel].bigEndian, toByteOffset: channel * 2, as: UInt16.self)
+                    }
+                }
+            }
+        }
+    }
+
     /// Wraps oriented 8-bit RGBX pixels (alpha byte ignored) into a CGImage.
     static func makeImage(rgbx: Data, width: Int, height: Int, colorSpace: CGColorSpace) throws -> CGImage {
         guard rgbx.count == width * height * 4,
@@ -420,9 +557,11 @@ enum ColorCorrectionService {
         printerICC: Data,
         intent: RenderingIntent,
         blackPointCompensation: Bool,
+        adjustments: PhotoAdjustments,
         transformCache: inout [Data: ColorTransform]
     ) throws -> CorrectedPhoto {
         var loaded = try loadSource(from: sourceURL)
+        try adjust(&loaded, by: adjustments)
 
         let cacheKey = loaded.embeddedICC ?? Data()
         let transform: ColorTransform

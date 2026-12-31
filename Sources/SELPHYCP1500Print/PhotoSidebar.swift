@@ -5,7 +5,8 @@ import SwiftUI
 struct PhotoSidebar: View {
     /// The corrected copy of a photo.
     enum CopyState: Equatable {
-        case none, ready, outdated
+        /// `adjusted`: the photo's adjustments changed after its copy was made; `outdated`: the settings did.
+        case none, ready, outdated, adjusted
     }
 
     let photos: [URL]
@@ -15,6 +16,8 @@ struct PhotoSidebar: View {
     var resolutions: [URL: Double] = [:]
     /// The photos that stay in the list but are not printed for now.
     var leftOut: Set<URL> = []
+    /// The photos with adjustments of their own.
+    var adjusted: Set<URL> = []
     /// Prints these photos again, or leaves them out.
     var setPrinted: ([URL], Bool) -> Void = { _, _ in }
     let select: (URL) -> Void
@@ -158,16 +161,28 @@ struct PhotoSidebar: View {
             ThumbnailView(url: url, side: Design.thumbnail)
                 .opacity(isLeftOut ? 0.4 : 1)
             VStack(alignment: .leading, spacing: Design.xxs) {
-                Text(url.lastPathComponent)
-                    .lineLimit(1)
-                    .truncationMode(.middle)
-                    .foregroundStyle(isLeftOut ? .secondary : .primary)
+                HStack(spacing: Design.xs) {
+                    Text(url.lastPathComponent)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                        .foregroundStyle(isLeftOut ? .secondary : .primary)
+                    if adjusted.contains(url) {
+                        Image(systemName: "slider.horizontal.3")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .help(tr("This photo has adjustments"))
+                            .accessibilityLabel(tr("Adjusted"))
+                    }
+                }
                 if isLeftOut { Text(tr("Left out of the print")).font(.caption).foregroundStyle(.secondary) }
                 switch state {
                 case .ready:
                     status(tr("Copy ready"), symbol: "checkmark", color: .green)
                 case .outdated:
                     status(tr("Settings changed"), symbol: "arrow.triangle.2.circlepath", color: .orange)
+                case .adjusted:
+                    status(tr("Copy to update"), symbol: "slider.horizontal.3", color: .orange)
+                        .help(tr("The adjustments changed after the copy was made: Print and Save make it again first."))
                 case .none:
                     EmptyView()
                 }

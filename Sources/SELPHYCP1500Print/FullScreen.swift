@@ -327,6 +327,8 @@ final class FullScreenModel {
             var options = PreviewService.Options(intent: settings.renderingIntent, blackPointCompensation: settings.blackPointCompensation)
             options.simulatePaperWhite = settings.simulatePaperWhite
             options.previewBlackPointCompensation = settings.previewMonitorBlack
+            // The photos of the validation assistant (no list of photos) are never adjusted.
+            if selection != nil { options.adjustments = PhotoEdits.shared.adjustments(of: url) }
             return options
         }()
         let fullSession = fullSession

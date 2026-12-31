@@ -467,12 +467,20 @@ final class InterfaceTests: XCTestCase {
         XCTAssertTrue(window.shows(tr("Show in Finder")))
         // Each photo of the list says its copy is ready; a change of settings makes them outdated.
         XCTAssertTrue(window.shows(tr("Copy ready")), window.dump())
+        // An adjusted photo has a copy to update, which printing makes again first: the command stays; back to 0, it is ready again.
+        PhotoEdits.shared.set(20, of: .contrast, for: photos[1])
+        XCTAssertTrue(window.waitUntil { window.shows(tr("Copy to update")) && window.shows(tr("Copy ready")) }, window.dump())
+        XCTAssertEqual(window.control(tr("Print…"))?.enabled, true, window.dump())
+        PhotoEdits.shared.clear(photos[1])
+        XCTAssertTrue(window.waitUntil { !window.shows(tr("Copy to update")) }, window.dump())
+        PhotoEdits.shared.set(20, of: .contrast, for: photos[1])
         settings.renderingIntent = settings.renderingIntent == .perceptual ? .saturation : .perceptual
         XCTAssertTrue(window.waitUntil { window.shows(tr("Settings changed")) && window.shows(tr("Generate again")) }, window.dump())
         XCTAssertEqual(window.control(tr("Print…"))?.enabled, false, "outdated copies are not printed")
 
         window.press(tr("Clear"))
         XCTAssertTrue(window.waitUntil { !window.shows(ready) }, window.dump())
+        XCTAssertTrue(PhotoEdits.shared.adjusted.isEmpty, "the adjustments go with the photos")
         XCTAssertTrue(window.shows(tr("Drop photos here")))
         XCTAssertEqual(window.control(tr("Generate corrected copies"))?.enabled, false)
         XCTAssertTrue(window.shows(tr("Add photos to the list first.")))
