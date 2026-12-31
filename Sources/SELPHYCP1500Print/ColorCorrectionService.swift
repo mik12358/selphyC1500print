@@ -194,7 +194,7 @@ enum ColorCorrectionService {
         do {
             progress?(0, sourceURLs.count)
             for sourceURL in sourceURLs {
-                // Cancellation is checked between photos; a photo being converted is finished.
+                // Cancellation is checked between photos and at the end; a photo being converted is finished.
                 if shouldCancel?() == true { throw CorrectionError.cancelled }
                 let hasAccess = sourceURL.startAccessingSecurityScopedResource()
                 defer {
@@ -246,6 +246,8 @@ enum ColorCorrectionService {
                 }
             }
             try waitForWriter()
+            // Cancelled during the last photo, or the only one: a print waiting for these copies must not go on.
+            if shouldCancel?() == true { throw CorrectionError.cancelled }
             if !outputs.isEmpty { progress?(outputs.count, sourceURLs.count) }
         } catch {
             // A photo still being written is finished before the folder goes.

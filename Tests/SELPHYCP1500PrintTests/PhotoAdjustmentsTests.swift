@@ -225,6 +225,28 @@ final class PhotoAdjustmentsTests: XCTestCase {
         XCTAssertTrue(second.files.allSatisfy { FileManager.default.fileExists(atPath: $0.path) })
     }
 
+    /// *Print* makes the copies to update first, often only one: cancelled while it is made, nothing must be printed after it.
+    func testCancellingDuringTheOnlyCopyCancels() throws {
+        let folder = try folder()
+        let a = try photo("a.png", in: folder), b = try photo("b.png", in: folder)
+        let first = try copies([a, b], in: folder)
+        let sessions = { try FileManager.default.contentsOfDirectory(atPath: first.folder.deletingLastPathComponent().path).sorted() }
+        let before = try sessions()
+        let onHand: [[URL: URL]] = [[:], [a: first.files[0]]]
+        for ready in onHand {
+            var asked = 0
+            XCTAssertThrowsError(try ColorCorrectionService.prepareCopies(
+                from: ready.isEmpty ? [b] : [a, b], printerProfileURL: try profile(), intent: .perceptual, blackPointCompensation: true,
+                adjustments: [b: some], reusing: ready, temporaryParent: folder,
+                // Asked before each photo: *Cancel* comes once the last one has begun.
+                shouldCancel: { asked += 1; return asked > (ready.isEmpty ? 1 : 2) })) { error in
+                guard case ColorCorrectionService.CorrectionError.cancelled = error else { return XCTFail("\(error)") }
+            }
+            XCTAssertEqual(try sessions(), before, "nothing is left behind")
+        }
+        XCTAssertTrue(first.files.allSatisfy { FileManager.default.fileExists(atPath: $0.path) }, "the copies on hand stay")
+    }
+
     /// The copy to update of a photo left out of the print is not made now, and is not lost either.
     func testUpdatingKeepsTheCopiesOfThePhotosLeftOut() {
         let photos = ["good", "changed", "outGood", "outChanged", "outReset"].map { URL(fileURLWithPath: "/p/\($0).jpg") }
@@ -252,8 +274,9 @@ final class PhotoAdjustmentsTests: XCTestCase {
         let a = URL(fileURLWithPath: "/p/a.jpg"), b = URL(fileURLWithPath: "/p/b.jpg")
         let queued = AdjustmentsPanel.Report(photo: a, message: .init(text: "In the queue.", kind: .success))
         let failed = AdjustmentsPanel.Report(photo: a, message: .init(text: "Printing failed.", kind: .error))
-        XCTAssertEqual([queued.text(nextTo: a), queued.text(nextTo: b)], ["In the queue.", nil])
-        XCTAssertEqual([failed.text(nextTo: a), failed.text(nextTo: b)], ["Printing failed.", "a.jpg: Printing failed."])
+        XCTAssertEqual([queued.text(nextTo: a, in: [a, b]), queued.text(nextTo: b, in: [a, b])], ["In the queue.", nil])
+        XCTAssertEqual([failed.text(nextTo: a, in: [a, b]), failed.text(nextTo: b, in: [a, b])], ["Printing failed.", "a.jpg: Printing failed."])
+        XCTAssertNil(failed.text(nextTo: b, in: [b]), "taken off the list, nothing more is said of it")
     }
 
     // MARK: The preview while a slider moves

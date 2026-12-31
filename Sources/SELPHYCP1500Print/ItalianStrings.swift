@@ -1151,7 +1151,7 @@ enum ItalianStrings {
         "The original photo, with the predicted print with correction in place of the pixels whose ΔE00 is above the slider: lower it to see where the print departs most, worst first.": "La foto originale, con la stampa prevista con correzione al posto dei pixel il cui ΔE00 supera il valore del cursore: abbassalo per vedere dove la stampa si allontana di più, partendo dai casi peggiori.",
         "The photo as adjusted, with the predicted print with correction in place of the pixels whose ΔE00 is above the slider: lower it to see where the print departs most, worst first.": "La foto con le regolazioni, con la stampa prevista con correzione al posto dei pixel il cui ΔE00 supera il valore del cursore: abbassalo per vedere dove la stampa si allontana di più, partendo dai casi peggiori.",
         "Corrected above ΔE00": "Corretta sopra ΔE00",
-        "Back to the photo's largest ΔE00: the whole original.": "Torna al ΔE00 massimo della foto: tutta originale.",
+        "Back to the photo's largest ΔE00: the whole photo before the correction.": "Torna al ΔE00 massimo della foto: tutta la foto prima della correzione.",
         "Corrected: %.1f%% of pixels; the largest ΔE00 of this photo is %.1f.": "Corretto: %.1f%% dei pixel; il ΔE00 massimo di questa foto è %.1f.",
         // 1.2 Statistics window in tabs
         "Summary": "Riepilogo",
@@ -1287,7 +1287,7 @@ enum ItalianStrings {
         "Don't ask again": "Non chiederlo più",
         "Every sheet as it will print. A sheet can have its own number of photos: choose it under the sheet.": "Ogni foglio come verrà stampato. Un foglio può avere un suo numero di foto: sceglilo sotto il foglio.",
         "Every sheet holds copies of one photo, each whole: never cropped or stretched.": "Ogni foglio contiene copie di una sola foto, ognuna intera: mai ritagliata né deformata.",
-        "Every sheet holds copies of one photo, in list order: their number is chosen under each sheet. To move the photos between places, turn off “Repeat each photo”. The originals are shown here; the corrected copies are printed.": "Ogni foglio contiene copie di una sola foto, nell'ordine dell'elenco: quante, si sceglie sotto ogni foglio. Per spostare le foto tra i posti spegni «Ripeti ogni foto». Qui vedi gli originali; si stampano le copie corrette.",
+        "Every sheet holds copies of one photo, in list order: their number is chosen under each sheet. To move the photos between places, turn off “Repeat each photo”. The photos are shown here before the correction; the corrected copies are printed.": "Ogni foglio contiene copie di una sola foto, nell'ordine dell'elenco: quante, si sceglie sotto ogni foglio. Per spostare le foto tra i posti spegni «Ripeti ogni foto». Qui vedi le foto prima della correzione; si stampano le copie corrette.",
         "Every sheet with the number of photos chosen for all.": "Ogni foglio con il numero di foto scelto per tutti.",
         "For all the sheets. In the Postcard layout view each sheet can have its own number.": "Per tutti i fogli. Nella vista Impaginazione Postcard ogni foglio può avere un suo numero.",
         "Image placement (sheets of 1 photo)": "Posizionamento dell'immagine (fogli da 1 foto)",
@@ -1318,7 +1318,7 @@ enum ItalianStrings {
         "The printer does not recognise the ink cassette: take it out and check it.": "La stampante non riconosce la cartuccia di inchiostro: toglila e controllala.",
         "The printer's battery is flat: connect the power supply.": "La batteria della stampante è scarica: collega l'alimentatore.",
         "This sheet": "Questo foglio",
-        "Under each sheet, its number of photos: those that no longer fit move to the next sheet. Drag a photo onto another place, also of another sheet, to swap them; an empty place stays white. The originals are shown here; the corrected copies are printed.": "Sotto ogni foglio, il suo numero di foto: quelle che non ci stanno più passano al foglio dopo. Trascina una foto su un altro posto, anche di un altro foglio, per scambiarle; un posto vuoto resta bianco. Qui vedi gli originali; si stampano le copie corrette.",
+        "Under each sheet, its number of photos: those that no longer fit move to the next sheet. Drag a photo onto another place, also of another sheet, to swap them; an empty place stays white. The photos are shown here before the correction; the corrected copies are printed.": "Sotto ogni foglio, il suo numero di foto: quelle che non ci stanno più passano al foglio dopo. Trascina una foto su un altro posto, anche di un altro foglio, per scambiarle; un posto vuoto resta bianco. Qui vedi le foto prima della correzione; si stampano le copie corrette.",
 
         // Photo adjustments (2.3)
         "Test sheet": "Provino",

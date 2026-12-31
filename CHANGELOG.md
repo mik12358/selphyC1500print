@@ -14,7 +14,7 @@ checklist in `Documentation/RELEASE.md` is fully ticked.
   Very pure or very dark blues (ProPhoto photos, vibrance at its end) stay blue: they do not turn black. Bright yellows and oranges keep
   their colour with more light, instead of turning pale all at once.
 - A photo adjusted after its copy was made has a *Copy to update*: *Print*, *Save* and *Add to print queue* make only those copies again
-  first, then go on.
+  first, then go on; *Cancel* meanwhile stops that too, also while the only copy is being made.
 
 - **Test sheet**: four versions of a photo on one Postcard, for the exposure (steps of 0.4 EV), the temperature, or both, each with its
   number and value. It prints or joins the print queue; then the number that looks best on paper is chosen in the panel, and the photo
@@ -28,6 +28,7 @@ checklist in `Documentation/RELEASE.md` is fully ticked.
 ### Fixed
 - Two sheets with the same title still printing when the app is opened again: each gets its own ending in the history, also when one is
   over before the other.
+- Leaving a photo out of the print, or printing it again, no longer wipes how a print already sent is going from the status line.
 
 ## [Unreleased]
 

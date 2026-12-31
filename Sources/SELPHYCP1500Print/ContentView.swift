@@ -1280,7 +1280,8 @@ struct ContentView: View {
         if !madeCopies.isEmpty, !covered(by: madeSources) { resetGeneratedCopies() }
         // What was saved is no longer what would be saved now.
         savedFolder = nil
-        if !isPreparing, !isPrinting, !isQueueing, !isSaving { showDefaultStatus() }
+        // How a print sent before is going stays: it is said again only when it changes.
+        if statusKind != .progress, !isPreparing, !isPrinting, !isQueueing, !isSaving { showDefaultStatus() }
     }
 
     /// The photo after `url` in the list, or the one before when it is the last.
@@ -1453,7 +1454,7 @@ struct ContentView: View {
                     let listed = Set(selectedPhotos)
                     let made = zip(photoURLs, result.files).filter { listed.contains($0.0) }
                     let kept = waiting.filter { listed.contains($0.photo) }
-                    guard !made.isEmpty, covered(by: photoURLs) else {
+                    guard !work.isCancelled, !made.isEmpty, covered(by: photoURLs) else {
                         try? FileManager.default.removeItem(at: result.folder)
                         throw ColorCorrectionService.CorrectionError.cancelled
                     }

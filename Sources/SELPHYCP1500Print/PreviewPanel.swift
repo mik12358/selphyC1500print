@@ -354,7 +354,7 @@ struct PreviewPanel: View {
                     Button(tr("Reset")) { revealThreshold = revealStart }
                         .controlSize(.small)
                         .disabled(revealThreshold == revealStart)
-                        .help(tr("Back to the photo's largest ΔE00: the whole original."))
+                        .help(tr("Back to the photo's largest ΔE00: the whole photo before the correction."))
                     Text(trf("Corrected: %.1f%% of pixels; the largest ΔE00 of this photo is %.1f.", share * 100, revealStart))
                         .font(.caption)
                         .foregroundStyle(.secondary)
@@ -620,6 +620,7 @@ struct PreviewPanel: View {
         let key = renderKey
         // While a slider moves only the image follows it (see `liveRequest`); the checks and the maps wait for it to stop.
         let onlyAdjusted = rendered.map { key.differsOnlyInAdjustments(from: $0) } ?? false
+        let isSame = rendered == key
         if onlyAdjusted {
             isRendering = false
             try? await Task.sleep(for: .milliseconds(250))
@@ -643,9 +644,9 @@ struct PreviewPanel: View {
             live.source = LivePreview.Source(printerICC: printerICC, display: display)
             live.show(liveRequest)
             analysis?.preview = result
-            // The threshold chosen stays while the same photo is adjusted.
+            // The threshold chosen stays while the same photo is adjusted, also when a slider comes back to where it was.
             let start = Overlays.revealStart(result.maps)
-            revealThreshold = onlyAdjusted && revealThreshold < revealStart ? min(revealThreshold, start) : start
+            revealThreshold = (onlyAdjusted || isSame) && revealThreshold < revealStart ? min(revealThreshold, start) : start
             revealStart = start
             generation += 1
             errorMessage = nil

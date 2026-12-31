@@ -25,15 +25,17 @@ struct AdjustmentsPanel: View {
         var photo: URL
         var message: PrintReport.Message
 
-        /// What to say of it next to `shown`: a sheet that went well only by its own photo, a problem always.
-        func text(nextTo shown: URL) -> String? {
+        /// What to say of it next to `shown`: a sheet that went well only by its own photo, a problem always, as long as its
+        /// photo is in the list.
+        func text(nextTo shown: URL, in photos: [URL]) -> String? {
             if photo == shown { return message.text }
+            guard photos.contains(photo) else { return nil }
             return message.kind == .warning || message.kind == .error ? photo.lastPathComponent + ": " + message.text : nil
         }
     }
 
     private var message: PrintReport.Message? {
-        guard let report, let text = report.text(nextTo: photo) else { return nil }
+        guard let report, let text = report.text(nextTo: photo, in: photos) else { return nil }
         return PrintReport.Message(text: text, kind: report.message.kind)
     }
 
@@ -103,11 +105,17 @@ private struct PhotoAdjustmentsControls: View {
                 caption(tr("Only for this photo, before the conversion for the printer. The file is not changed."))
                 group(tr("Tones"), PhotoAdjustments.Control.tones)
                 group(tr("Colour"), PhotoAdjustments.Control.colours)
-                HStack {
-                    withoutButton
-                    Spacer(minLength: Design.s)
-                    Button(tr("Reset all")) { edits.set(.none, for: photo) }
-                        .disabled(adjustments.isNone)
+                // One under the other where the words of the language are too long for one line.
+                ViewThatFits(in: .horizontal) {
+                    HStack {
+                        withoutButton
+                        Spacer(minLength: Design.s)
+                        resetButton
+                    }
+                    VStack(alignment: .leading, spacing: Design.s) {
+                        withoutButton
+                        resetButton
+                    }
                 }
                 .controlSize(.small)
                 testSheet
@@ -179,9 +187,15 @@ private struct PhotoAdjustmentsControls: View {
         .help(tr("Copy, paste or apply these adjustments to the other photos"))
     }
 
+    private var resetButton: some View {
+        Button(tr("Reset all")) { edits.set(.none, for: photo) }
+            .disabled(adjustments.isNone)
+    }
+
     /// Shows the photo without its adjustments for as long as it is pressed.
     private var withoutButton: some View {
         Label(tr("Hold: without"), systemImage: "eye")
+            .lineLimit(1)
             .padding(.horizontal, Design.s)
             .padding(.vertical, Design.xxs)
             .background(RoundedRectangle(cornerRadius: Design.corner / 2).fill(Color.secondary.opacity(analysis.showsUnadjusted ? 0.4 : 0.18)))

@@ -107,11 +107,11 @@ struct SheetsLayoutView: View {
                 .padding(Design.s)
             }
             Text(repeating
-                 ? tr("Every sheet holds copies of one photo, in list order: their number is chosen under each sheet. To move the photos between places, turn off “Repeat each photo”. The originals are shown here; the corrected copies are printed.")
-                 : tr("Under each sheet, its number of photos: those that no longer fit move to the next sheet. Drag a photo onto another place, also of another sheet, to swap them; an empty place stays white. The originals are shown here; the corrected copies are printed."))
+                 ? tr("Every sheet holds copies of one photo, in list order: their number is chosen under each sheet. To move the photos between places, turn off “Repeat each photo”. The photos are shown here before the correction; the corrected copies are printed.")
+                 : tr("Under each sheet, its number of photos: those that no longer fit move to the next sheet. Drag a photo onto another place, also of another sheet, to swap them; an empty place stays white. The photos are shown here before the correction; the corrected copies are printed."))
                 .font(.caption)
                 .foregroundStyle(.secondary)
-                .lineLimit(3)
+                .lineLimit(4)
         }
         .padding(Design.m)
     }

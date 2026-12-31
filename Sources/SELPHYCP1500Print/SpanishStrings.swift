@@ -1144,7 +1144,7 @@ enum SpanishStrings {
         "The original photo, with the predicted print with correction in place of the pixels whose ΔE00 is above the slider: lower it to see where the print departs most, worst first.": "La foto original, con la impresión prevista con corrección en lugar de los píxeles cuyo ΔE00 supera el regulador: bájalo para ver dónde se aparta más la impresión, lo peor primero.",
         "The photo as adjusted, with the predicted print with correction in place of the pixels whose ΔE00 is above the slider: lower it to see where the print departs most, worst first.": "La foto con sus ajustes, con la impresión prevista con corrección en lugar de los píxeles cuyo ΔE00 supera el regulador: bájalo para ver dónde se aparta más la impresión, lo peor primero.",
         "Corrected above ΔE00": "Corregido por encima de ΔE00",
-        "Back to the photo's largest ΔE00: the whole original.": "Volver al mayor ΔE00 de la foto: el original completo.",
+        "Back to the photo's largest ΔE00: the whole photo before the correction.": "Volver al mayor ΔE00 de la foto: toda la foto antes de la corrección.",
         "Corrected: %.1f%% of pixels; the largest ΔE00 of this photo is %.1f.": "Corregido: %.1f %% de los píxeles; el mayor ΔE00 de esta foto es %.1f.",
         "Summary": "Resumen",
         "Distribution": "Distribución",
@@ -1278,7 +1278,7 @@ enum SpanishStrings {
         "Don't ask again": "No volver a preguntar",
         "Every sheet as it will print. A sheet can have its own number of photos: choose it under the sheet.": "Todas las hojas como se imprimirán. Una hoja puede tener su propio número de fotos: elígelo debajo de la hoja.",
         "Every sheet holds copies of one photo, each whole: never cropped or stretched.": "Cada hoja contiene copias de una foto, cada una entera: nunca se recorta ni se estira.",
-        "Every sheet holds copies of one photo, in list order: their number is chosen under each sheet. To move the photos between places, turn off “Repeat each photo”. The originals are shown here; the corrected copies are printed.": "Cada hoja contiene copias de una foto, en el orden de la lista: cuántas, se elige debajo de cada hoja. Para mover las fotos entre lugares, desactiva «Repetir cada foto». Aquí se ven los originales; se imprimen las copias corregidas.",
+        "Every sheet holds copies of one photo, in list order: their number is chosen under each sheet. To move the photos between places, turn off “Repeat each photo”. The photos are shown here before the correction; the corrected copies are printed.": "Cada hoja contiene copias de una foto, en el orden de la lista: cuántas, se elige debajo de cada hoja. Para mover las fotos entre lugares, desactiva «Repetir cada foto». Aquí se ven las fotos antes de la corrección; se imprimen las copias corregidas.",
         "Every sheet with the number of photos chosen for all.": "Cada hoja con el número de fotos elegido para todas.",
         "For all the sheets. In the Postcard layout view each sheet can have its own number.": "Para todas las hojas. En la vista «Disposición en la postal» cada hoja puede tener su propio número.",
         "Image placement (sheets of 1 photo)": "Colocación de la imagen (hojas de 1 foto)",
@@ -1309,7 +1309,7 @@ enum SpanishStrings {
         "The printer does not recognise the ink cassette: take it out and check it.": "La impresora no reconoce el cartucho de tinta: sácalo y compruébalo.",
         "The printer's battery is flat: connect the power supply.": "La batería de la impresora está agotada: conecta el adaptador de corriente.",
         "This sheet": "Esta hoja",
-        "Under each sheet, its number of photos: those that no longer fit move to the next sheet. Drag a photo onto another place, also of another sheet, to swap them; an empty place stays white. The originals are shown here; the corrected copies are printed.": "Debajo de cada hoja, su número de fotos: las que ya no caben pasan a la hoja siguiente. Arrastra una foto a otro lugar, también de otra hoja, para intercambiarlas; un lugar vacío queda en blanco. Aquí se ven los originales; se imprimen las copias corregidas.",
+        "Under each sheet, its number of photos: those that no longer fit move to the next sheet. Drag a photo onto another place, also of another sheet, to swap them; an empty place stays white. The photos are shown here before the correction; the corrected copies are printed.": "Debajo de cada hoja, su número de fotos: las que ya no caben pasan a la hoja siguiente. Arrastra una foto a otro lugar, también de otra hoja, para intercambiarlas; un lugar vacío queda en blanco. Aquí se ven las fotos antes de la corrección; se imprimen las copias corregidas.",
 
         // Photo adjustments (2.3)
         "Test sheet": "Hoja de prueba",
