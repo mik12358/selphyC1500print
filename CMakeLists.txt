@@ -21,7 +21,8 @@ target_link_libraries(lcms2_vendored PUBLIC m Threads::Threads)
 
 add_library(selphy_core STATIC ${CMAKE_SOURCE_DIR}/Sources/SELPHYColorCore/selphy_color_core.c
   ${CMAKE_SOURCE_DIR}/Sources/SELPHYColorCore/selphy_chart.c
-  ${CMAKE_SOURCE_DIR}/Sources/SELPHYColorCore/selphy_check.c)
+  ${CMAKE_SOURCE_DIR}/Sources/SELPHYColorCore/selphy_check.c
+  ${CMAKE_SOURCE_DIR}/Sources/SELPHYColorCore/selphy_adjust.c)
 target_include_directories(selphy_core PUBLIC ${CMAKE_SOURCE_DIR}/Sources/SELPHYColorCore/include)
 target_link_libraries(selphy_core PUBLIC lcms2_vendored)
 target_compile_options(selphy_core PRIVATE -Wall -Wextra -Werror)
@@ -30,7 +31,8 @@ target_compile_options(selphy_core PRIVATE -Wall -Wextra -Werror)
 add_library(selphy_core_shared SHARED
   ${CMAKE_SOURCE_DIR}/Sources/SELPHYColorCore/selphy_color_core.c
   ${CMAKE_SOURCE_DIR}/Sources/SELPHYColorCore/selphy_chart.c
-  ${CMAKE_SOURCE_DIR}/Sources/SELPHYColorCore/selphy_check.c ${LCMS_SOURCES})
+  ${CMAKE_SOURCE_DIR}/Sources/SELPHYColorCore/selphy_check.c
+  ${CMAKE_SOURCE_DIR}/Sources/SELPHYColorCore/selphy_adjust.c ${LCMS_SOURCES})
 target_include_directories(selphy_core_shared
   PUBLIC ${CMAKE_SOURCE_DIR}/Sources/SELPHYColorCore/include ${CMAKE_SOURCE_DIR}/Sources/CLittleCMS/include
   PRIVATE ${CMAKE_SOURCE_DIR}/Sources/CLittleCMS/src)

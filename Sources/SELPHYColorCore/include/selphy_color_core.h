@@ -73,6 +73,47 @@ void selphy_transform_apply_rgb8(const selphy_transform *transform,
 void selphy_transform_free(selphy_transform *transform);
 
 /*
+ * Photo adjustments (2.3), applied to the photo before the printer conversion. Values are in the RGB
+ * working space of selphy_working_profile (ProPhoto primaries, D50, gamma 2.2), wide enough for any photo:
+ *   source -> selphy_working_transform_create -> adjuster -> selphy_transform_create(working profile, printer).
+ * White and black stay where they are, except for a negative exposure, which darkens white like any other tone.
+ */
+#define SELPHY_ADJUST_MAX 100
+#define SELPHY_ADJUST_EXPOSURE_MAX 15
+
+typedef struct {
+    int exposure;      /* tenths of EV, -15...15; all the others -100...100 */
+    int contrast, highlights, midtones, shadows;
+    int temperature;   /* positive: warmer */
+    int tint;          /* positive: towards magenta; negative: towards green */
+    int vibrance;
+} selphy_adjustments;
+
+typedef struct selphy_adjuster selphy_adjuster;
+
+/* The ICC profile of the working space (always the same bytes). With icc NULL only its size is given;
+   otherwise *size is the room in icc, then the size written. */
+selphy_status selphy_working_profile(uint8_t *icc, size_t *size);
+
+/* Source -> working space, relative colorimetric, without black point compensation, unapproximated.
+   A NULL source_icc with size 0 means built-in sRGB. */
+selphy_status selphy_working_transform_create(
+    const uint8_t *source_icc, size_t source_icc_size, selphy_transform **out_transform);
+
+/* Mean L* of a photo in the working space: the contrast turns around it. 50 for no pixels. */
+double selphy_working_mean_lightness(const uint16_t *working_rgb16, size_t pixel_count);
+
+/* Immutable once made, usable from several threads. mean_lightness: of the photo before the adjustments.
+   With every value at 0 the numbers come back nearly, not exactly, the same: callers skip it then. */
+selphy_status selphy_adjuster_create(const selphy_adjustments *adjustments, double mean_lightness, selphy_adjuster **out);
+
+/* Working space -> working space, packed R,G,B. input and output may be the same buffer. */
+void selphy_adjuster_apply_rgb16(const selphy_adjuster *adjuster,
+                                 const uint16_t *input, uint16_t *output, size_t pixel_count);
+
+void selphy_adjuster_free(selphy_adjuster *adjuster);
+
+/*
  * Soft-proof preview: how device RGB values sent to the printer are expected to look,
  * shown on a display. The printer profile is used in its forward direction (A2B,
  * relative colorimetric tables: a physical appearance, independent of the rendering

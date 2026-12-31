@@ -15,6 +15,7 @@ from PIL import Image
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "validation"))
 
+import adjustments  # noqa: E402
 import analyze_scan  # noqa: E402
 import check_scanner  # noqa: E402
 import report  # noqa: E402
@@ -343,6 +344,43 @@ class PhotoCheckTests(unittest.TestCase):
         error = selphy_core.delta_e2000(relative, [a["lab"] for a in areas])
         self.assertLess(float(error.mean()), 1.0, error)
         self.assertLess(float(error.max()), 3.0, error)
+
+
+class AdjustmentTests(unittest.TestCase):
+    """The photo adjustments of the C core against the reference written without its tables."""
+
+    @staticmethod
+    def lab(working16):
+        return selphy_core.xyz_to_lab(adjustments.decode(working16))
+
+    def test_core_matches_the_reference(self):
+        rng = np.random.default_rng(23)
+        # Colours any camera file can hold (sRGB), a grey ramp included, and the whole working space.
+        srgb = np.concatenate([rng.integers(0, 65536, (1500, 3)), np.repeat(np.linspace(0, 65535, 200).astype(int)[:, None], 3, 1)])
+        colours = selphy_core.to_working(srgb.astype(np.uint16))
+        worst = 0.0
+        for trial in range(120):
+            values = {name: 0 for name in adjustments.NAMES}
+            chosen = [adjustments.NAMES[trial % 8]] if trial < 16 else rng.choice(adjustments.NAMES, rng.integers(2, 9), replace=False)
+            for name in chosen:
+                limit = 15 if name == "exposure" else 100
+                values[name] = (limit if trial < 8 else -limit) if trial < 16 else int(rng.integers(-limit, limit + 1))
+            mean = float(rng.uniform(10, 90))
+            core = selphy_core.adjust(colours, mean, **values)
+            wanted = adjustments.adjust(colours, mean, **{("vibrance_amount" if k == "vibrance" else k): v for k, v in values.items()})
+            worst = max(worst, float(np.linalg.norm(self.lab(core) - self.lab(wanted), axis=1).max()))
+        self.assertLess(worst, 0.1)
+
+    def test_mean_lightness_and_working_space(self):
+        rng = np.random.default_rng(5)
+        srgb = rng.integers(0, 65536, (3000, 3)).astype(np.uint16)
+        working = selphy_core.to_working(srgb)
+        self.assertAlmostEqual(selphy_core.mean_lightness(working), float(adjustments.lightness(adjustments.decode(working)[:, 1]).mean()), places=3)
+        # The way through the working space keeps the colours of the photo.
+        a = selphy_core.source_to_lab(None, srgb)
+        b = selphy_core.source_to_lab(selphy_core.working_profile(), working)
+        self.assertLess(float(np.linalg.norm(a - b, axis=1).max()), 0.05)
+        self.assertEqual(selphy_core.working_profile(), selphy_core.working_profile())
 
 
 class RunPlanTests(unittest.TestCase):

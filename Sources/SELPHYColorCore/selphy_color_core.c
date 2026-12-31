@@ -159,6 +159,40 @@ selphy_status selphy_transform_create(
     return SELPHY_OK;
 }
 
+selphy_status selphy_working_transform_create(
+    const uint8_t *source_icc, size_t source_icc_size, selphy_transform **out_transform) {
+    if (out_transform == NULL) return SELPHY_ERR_ARGUMENT;
+    *out_transform = NULL;
+    size_t size = 0;
+    selphy_status status = selphy_working_profile(NULL, &size);
+    if (status != SELPHY_OK) return status;
+    uint8_t *working_icc = (uint8_t *)malloc(size);
+    selphy_transform *result = (selphy_transform *)calloc(1, sizeof(*result));
+    cmsContext ctx = cmsCreateContext(NULL, NULL);
+    cmsHPROFILE source = NULL, working = NULL;
+    if (working_icc == NULL || result == NULL || ctx == NULL) status = SELPHY_ERR_MEMORY;
+    if (status == SELPHY_OK) status = selphy_working_profile(working_icc, &size);
+    if (status == SELPHY_OK) status = open_source(ctx, source_icc, source_icc_size, &source);
+    if (status == SELPHY_OK) status = open_source(ctx, working_icc, size, &working);
+    if (status == SELPHY_OK) {
+        /* Without the optimisation, which for 16-bit values would replace two exact matrices with a grid. */
+        result->transform = cmsCreateTransformTHR(ctx, source, TYPE_RGB_16, working, TYPE_RGB_16,
+                                                  INTENT_RELATIVE_COLORIMETRIC, cmsFLAGS_NOCACHE | cmsFLAGS_NOOPTIMIZE);
+        if (result->transform == NULL) status = SELPHY_ERR_TRANSFORM;
+    }
+    if (source != NULL) cmsCloseProfile(source);
+    if (working != NULL) cmsCloseProfile(working);
+    free(working_icc);
+    if (status != SELPHY_OK) {
+        if (ctx != NULL) cmsDeleteContext(ctx);
+        free(result);
+        return status;
+    }
+    result->context = ctx;
+    *out_transform = result;
+    return SELPHY_OK;
+}
+
 int selphy_transform_effective_bpc(const selphy_transform *transform) {
     return transform != NULL ? transform->effective_bpc : 0;
 }
