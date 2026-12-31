@@ -11,7 +11,7 @@ struct PreviewPanel: View {
     let hasPhotos: Bool
     /// Shared with the inspector, which shows the analysis of the photo on screen.
     var analysis: PreviewAnalysis? = nil
-    /// Several photos per sheet: the arrangement shown (and changed) in the Postcard layout view.
+    /// The sheets of the print: the arrangement shown (and changed) in the Postcard layout view.
     var sheets: Sheets? = nil
     /// Changes when the corrected copies have been generated: the preview then shows the Postcard layout.
     var showLayout: Int = 0
@@ -23,6 +23,9 @@ struct PreviewPanel: View {
         let photos: [URL]
         let change: (SheetArrangement) -> Void
         let select: (URL) -> Void
+        /// Another number of photos for one sheet.
+        var setCount: (SheetLayout, Int) -> Void = { _, _ in }
+        var cropPosition: (URL) -> CropPosition = { _ in .centre }
     }
 
     enum Mode: String, CaseIterable, Identifiable {
@@ -71,6 +74,8 @@ struct PreviewPanel: View {
     }
 
     @State private var mode: Mode = .compare
+    /// All the sheets in the Postcard layout, or only that of the photo on screen; nil: not chosen (see `showsAllSheets`).
+    @State private var allSheets: Bool?
     @State private var zoom: Zoom = .fit
     @State private var preview: PreviewService.Preview?
     @State private var errorMessage: String?
@@ -303,8 +308,9 @@ struct PreviewPanel: View {
                         .foregroundStyle(.secondary)
                 }
             }
-        case .layout where settings.photosPerSheet != .one:
+        case .layout where showsAllSheets:
             VStack(alignment: .leading, spacing: 8) {
+            sheetsSwitch
             HStack(spacing: 10) {
                 Picker(tr("Photos per sheet"), selection: Bindable(settings).photosPerSheet) {
                     ForEach(SheetLayout.allCases) { Text($0.title).tag($0) }
@@ -312,19 +318,22 @@ struct PreviewPanel: View {
                 .pickerStyle(.segmented)
                 .labelsHidden()
                 .fixedSize()
-                Toggle(tr("Repeat each photo"), isOn: Bindable(settings).repeatEachPhoto)
-                    .help(SheetsLayoutView.repeatHelp)
-                    .fixedSize()
-                Text(tr("Every sheet as it will print, each photo whole in its place."))
+                if settings.photosPerSheet != .one {
+                    Toggle(tr("Repeat each photo"), isOn: Bindable(settings).repeatEachPhoto)
+                        .help(SheetsLayoutView.repeatHelp)
+                        .fixedSize()
+                }
+                Text(tr("Every sheet as it will print. A sheet can have its own number of photos: choose it under the sheet."))
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .lineLimit(3)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
-            FrameControls(photo: photo)
+            FrameControls(photo: photo, onSheets: true)
             }
         case .layout:
             VStack(alignment: .leading, spacing: 8) {
+            sheetsSwitch
             HStack(spacing: 10) {
                 Picker(tr("Image placement"), selection: Bindable(settings).photoPlacement) {
                     ForEach(PhotoPlacement.allCases) { Text($0.title).tag($0) }
@@ -364,18 +373,20 @@ struct PreviewPanel: View {
         ZStack {
             if let preview {
                 if mode == .layout {
-                    if settings.photosPerSheet != .one, let sheets {
-                        SheetsLayoutView(arrangement: sheets.arrangement, layout: settings.photosPerSheet, listPhotos: sheets.photos,
-                                         current: photo, onChange: sheets.change, select: sheets.select,
-                                         spacing: settings.sheetSpacing, paper: settings.sheetPaper, decoration: commonDecoration,
+                    if showsAllSheets, let sheets {
+                        SheetsLayoutView(arrangement: sheets.arrangement, listPhotos: sheets.photos,
+                                         current: photo, onChange: sheets.change,
+                                         // A click on a sheet of one photo must not close the view of all of them.
+                                         select: { allSheets = true; sheets.select($0) },
+                                         spacing: settings.sheetSpacing, fit: settings.printFit, cropPosition: sheets.cropPosition, paper: settings.sheetPaper, decoration: commonDecoration,
                                          setFrame: { style, photo in PhotoFrames.shared.set(style, for: photo, common: settings.sheetStyle) },
-                                         repeating: settings.repeatEachPhoto)
+                                         repeating: settings.repeatsPhotos, setCount: sheets.setCount)
                     } else if photoStyle != .plain {
-                        DecoratedSheetPreview(image: preview.corrected, photo: photo, layout: settings.photosPerSheet)
+                        DecoratedSheetPreview(image: preview.corrected, photo: photo, layout: singleLayout)
                             .dropDestination(for: String.self) { items, _ in dropFrame(items) }
                             .modifier(OwnFrameMarks(photo: photo))
                     } else {
-                        PostcardLayoutView(image: preview.corrected, fit: settings.printFit, layout: settings.photosPerSheet,
+                        PostcardLayoutView(image: preview.corrected, fit: settings.printFit, layout: singleLayout,
                                            position: cropPosition, spacing: settings.sheetSpacing, paper: settings.sheetPaper)
                             .dropDestination(for: String.self) { items, _ in dropFrame(items) }
                             .modifier(OwnFrameMarks(photo: photo))
@@ -391,7 +402,8 @@ struct PreviewPanel: View {
                             // The colours selected in the Statistics window's gamut plots (the rest dimmed).
                             GamutMaskOverlay(
                                 photo: photo,
-                                aspect: CGFloat(preview.original.width) / CGFloat(max(1, preview.original.height))
+                                aspect: CGFloat(preview.original.width) / CGFloat(max(1, preview.original.height)),
+                                onPreview: true
                             )
                             // The strip under the pointer in the Statistics window's ΔE distribution.
                             ScopeMarkerOverlay(
@@ -414,6 +426,47 @@ struct PreviewPanel: View {
         // Behind the photo: the middle grey (L* 50) in every theme, unless switched off; then the
         // theme's own colour.
         .background(surround)
+    }
+
+    /// Whether the photo on screen has its sheet for itself: it can then be shown large, alone.
+    private var isAlone: Bool {
+        guard let sheets else { return settings.photosPerSheet == .one }
+        return (photo.flatMap { sheets.arrangement.layoutByPhoto[$0] } ?? settings.photosPerSheet) == .one
+    }
+
+    /// Whether the Postcard layout shows all the sheets, or that of the photo on screen: as the user chose, else all of
+    /// them as soon as one has several photos.
+    private var showsAllSheets: Bool {
+        guard let sheets else { return false }
+        return Self.showsAllSheets(sheets.arrangement, isAlone: isAlone, chosen: allSheets)
+    }
+
+    /// `chosen` counts only where the user can choose: the only photo left goes back to its own sheet, where its crop is moved.
+    static func showsAllSheets(_ arrangement: SheetArrangement, isAlone: Bool, chosen: Bool?) -> Bool {
+        if !isAlone { return true }
+        guard hasSheetsToChoose(arrangement) else { return false }
+        return chosen ?? (arrangement.hasOwnCounts || arrangement.layouts.contains { $0 != .one })
+    }
+
+    private static func hasSheetsToChoose(_ arrangement: SheetArrangement) -> Bool {
+        arrangement.distinctPhotos.count > 1 || arrangement.hasOwnCounts
+    }
+
+    /// The layout of the one sheet shown.
+    private var singleLayout: SheetLayout { isAlone ? .one : settings.photosPerSheet }
+
+    /// This sheet or all of them, where there is a choice.
+    @ViewBuilder private var sheetsSwitch: some View {
+        if isAlone, let sheets, Self.hasSheetsToChoose(sheets.arrangement) {
+            Picker(tr("Sheets shown"), selection: Binding(get: { showsAllSheets }, set: { allSheets = $0 })) {
+                Text(tr("This sheet")).tag(false)
+                Text(tr("All the sheets")).tag(true)
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .fixedSize()
+            .help(tr("All the sheets: to give each its own number of photos."))
+        }
     }
 
     /// The frame of the photo on screen: its own, or the one of all photos.
@@ -486,12 +539,13 @@ struct PreviewPanel: View {
             overlay = Overlays.heatMap(preview.maps, scale: deltaEScale)
             overlayShare = nil
         case .shadows:
-            let darkest = preview.stats.darkestToneL
-            overlay = Overlays.shadowMask(preview.maps, darkestL: darkest, margin: shadowMargin)
-            overlayShare = Overlays.shadowShare(preview.maps, darkestL: darkest, margin: shadowMargin)
+            let shadows = Overlays.shadows(preview.maps, darkestL: preview.stats.darkestToneL, margin: shadowMargin)
+            overlay = shadows.mask
+            overlayShare = shadows.share
         case .gamut:
-            overlay = Overlays.gamutMask(preview.maps, minimumLoss: Float(gamutLoss))
-            overlayShare = Overlays.gamutShare(preview.maps, minimumLoss: Float(gamutLoss))
+            let gamut = Overlays.gamut(preview.maps, minimumLoss: Float(gamutLoss))
+            overlay = gamut.mask
+            overlayShare = gamut.share
         case .reveal:
             let reveal = Overlays.reveal(preview.maps, above: revealThreshold)
             overlay = reveal.mask

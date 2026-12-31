@@ -18,16 +18,16 @@ struct ScanFileInfo: Codable, Equatable, Sendable {
     }
 
     /// The differences from `reference`, in words; empty when the files were saved the same way.
-    func differences(from reference: ScanFileInfo) -> [String] {
+    func differences(from reference: ScanFileInfo, _ w: ReportWording = .interface) -> [String] {
         var out: [String] = []
         if bitsPerComponent != reference.bitsPerComponent {
-            out.append(trf("%d bits per channel instead of %d", bitsPerComponent, reference.bitsPerComponent))
+            out.append(w.trf("%d bits per channel instead of %d", bitsPerComponent, reference.bitsPerComponent))
         }
         if profileDigest != reference.profileDigest {
             if profileName != nil, profileName == reference.profileName {
-                out.append(tr("another embedded profile with the same name"))
+                out.append(w.tr("another embedded profile with the same name"))
             } else {
-                out.append(trf("embedded profile “%@” instead of “%@”", profileName ?? tr("none"), reference.profileName ?? tr("none")))
+                out.append(w.trf("embedded profile “%@” instead of “%@”", profileName ?? w.tr("none"), reference.profileName ?? w.tr("none")))
             }
         }
         // The resolution written in the file is not compared: scanning software derives it from
@@ -79,37 +79,37 @@ extension ScannerCheckResult {
     static let chromaLimits = (low: 0.87, high: 1.15)
 
     /// What the measured patches say about the settings of the scan, problems first.
-    func diagnosis(patchNames: [String]) -> [ScannerFinding] {
+    func diagnosis(patchNames: [String], _ w: ReportWording = .interface) -> [ScannerFinding] {
         var out: [ScannerFinding] = []
         if readAsSRGB == true {
-            out.append(ScannerFinding(isProblem: true, text: tr("Neither a scanner profile nor an embedded profile: the values were read as sRGB. Embed the output profile in the scan or choose the scanner profile.")))
+            out.append(ScannerFinding(isProblem: true, text: w.tr("Neither a scanner profile nor an embedded profile: the values were read as sRGB. Embed the output profile in the scan or choose the scanner profile.")))
         }
         if let info = scanInfo, info.bitsPerComponent < 16 {
-            out.append(ScannerFinding(isProblem: true, text: trf("The scan has %d bits per channel: save it as a 48-bit (16 bits per channel) TIFF or PNG.", info.bitsPerComponent)))
+            out.append(ScannerFinding(isProblem: true, text: w.trf("The scan has %d bits per channel: save it as a 48-bit (16 bits per channel) TIFF or PNG.", info.bitsPerComponent)))
         }
         if let clipped = clippedPatches, !clipped.isEmpty {
             let names = clipped.compactMap { patchNames.indices.contains($0) ? patchNames[$0] : nil }.joined(separator: ", ")
-            out.append(ScannerFinding(isProblem: true, text: trf("Clipped channels in %d patches (%@): the output colour space is too small for them, or the exposure is off. Choose a wide output colour space such as ProPhoto RGB.", clipped.count, names)))
+            out.append(ScannerFinding(isProblem: true, text: w.trf("Clipped channels in %d patches (%@): the output colour space is too small for them, or the exposure is off. Choose a wide output colour space such as ProPhoto RGB.", clipped.count, names)))
         }
         if let cast = neutralCast {
             let size = (cast.a * cast.a + cast.b * cast.b).squareRoot()
             out.append(size > Self.castLimit
-                ? ScannerFinding(isProblem: true, text: trf("The greys have a colour cast (a* %+.1f, b* %+.1f): check that the colour balance is None and the brightness of each channel is 1, as when the scanner was profiled.", cast.a, cast.b))
-                : ScannerFinding(isProblem: false, text: trf("The greys are neutral (cast %.1f).", size)))
+                ? ScannerFinding(isProblem: true, text: w.trf("The greys have a colour cast (a* %+.1f, b* %+.1f): check that the colour balance is None and the brightness of each channel is 1, as when the scanner was profiled.", cast.a, cast.b))
+                : ScannerFinding(isProblem: false, text: w.trf("The greys are neutral (cast %.1f).", size)))
         }
         if let tone {
             let off = abs(tone.white - tone.whiteReference) > Self.toneLimit || abs(tone.black - tone.blackReference) > Self.toneLimit
             out.append(off
-                ? ScannerFinding(isProblem: true, text: trf("White L* %.1f instead of %.1f, black L* %.1f instead of %.1f: the tone curve differs from the one the profile was made for (curve, brightness, automatic levels), or the profile was made on other data.", tone.white, tone.whiteReference, tone.black, tone.blackReference))
-                : ScannerFinding(isProblem: false, text: trf("White and black are where they should be (L* %.1f and %.1f).", tone.white, tone.black)))
+                ? ScannerFinding(isProblem: true, text: w.trf("White L* %.1f instead of %.1f, black L* %.1f instead of %.1f: the tone curve differs from the one the profile was made for (curve, brightness, automatic levels), or the profile was made on other data.", tone.white, tone.whiteReference, tone.black, tone.blackReference))
+                : ScannerFinding(isProblem: false, text: w.trf("White and black are where they should be (L* %.1f and %.1f).", tone.white, tone.black)))
         }
         if let ratio = chromaRatio {
             if ratio > Self.chromaLimits.high {
-                out.append(ScannerFinding(isProblem: true, text: trf("The colours are %.0f%% more saturated than they should be: the saturation setting, the output colour space read wrongly, or a scanner profile applied twice or made on other data.", (ratio - 1) * 100)))
+                out.append(ScannerFinding(isProblem: true, text: w.trf("The colours are %.0f%% more saturated than they should be: the saturation setting, the output colour space read wrongly, or a scanner profile applied twice or made on other data.", (ratio - 1) * 100)))
             } else if ratio < Self.chromaLimits.low {
-                out.append(ScannerFinding(isProblem: true, text: trf("The colours are %.0f%% less saturated than they should be: the saturation setting, or the scanner profile not applied.", (1 - ratio) * 100)))
+                out.append(ScannerFinding(isProblem: true, text: w.trf("The colours are %.0f%% less saturated than they should be: the saturation setting, or the scanner profile not applied.", (1 - ratio) * 100)))
             } else {
-                out.append(ScannerFinding(isProblem: false, text: trf("The saturation is right (%.0f%% of the reference).", ratio * 100)))
+                out.append(ScannerFinding(isProblem: false, text: w.trf("The saturation is right (%.0f%% of the reference).", ratio * 100)))
             }
         }
         return out.filter(\.isProblem) + out.filter { !$0.isProblem }
@@ -129,12 +129,12 @@ struct RecheckComparison: Equatable, Sendable {
 
     var isSame: Bool { difference.mean <= Self.repeatLimit && fileDifferences.isEmpty && sameProfile }
 
-    init?(first: ScannerCheckResult?, again: ScannerCheckResult?) {
+    init?(first: ScannerCheckResult?, again: ScannerCheckResult?, _ w: ReportWording = .interface) {
         guard let first, let again, first.referenceID == again.referenceID,
               first.measuredLab.count == again.measuredLab.count, !first.measuredLab.isEmpty else { return nil }
         difference = DeltaStats(zip(first.measuredLab, again.measuredLab).map { LabMath.deltaE00($0, $1) })
         meanChange = again.summary.mean - first.summary.mean
-        if let a = again.scanInfo, let b = first.scanInfo { fileDifferences = a.differences(from: b) } else { fileDifferences = [] }
+        if let a = again.scanInfo, let b = first.scanInfo { fileDifferences = a.differences(from: b, w) } else { fileDifferences = [] }
         sameProfile = first.profileUsed == again.profileUsed
     }
 }

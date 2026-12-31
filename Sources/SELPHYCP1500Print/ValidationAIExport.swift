@@ -53,7 +53,7 @@ enum ValidationAIExport {
         lines.append("- Paper: " + (context.paper ?? "borderless Postcard (100 x 148 mm) for every sheet") + ".")
         lines.append("- Scanner profile: " + (data.scannerProfileName.map { $0 + " (SHA-256 " + hex(data.scannerProfileDigest) + ")" }
                                              ?? "none chosen; the profile embedded in each scan was used") + ".")
-        lines.append("- ColorChecker reference: \(data.reference.title).")
+        lines.append("- ColorChecker reference: \(ReferenceSet.inEnglish(data.reference.title)).")
         let printedDates = data.printed.values.map(\.date)
         if let first = printedDates.min(), let last = printedDates.max() {
             lines.append("- Printed from \(dateFormatter.string(from: first)) to \(dateFormatter.string(from: last)); the prints rest at least 24 hours before scanning.")
@@ -148,7 +148,7 @@ enum ValidationAIExport {
             lines += ["## Scanner check on the ColorChecker, \(title)", "",
                       "Profile used: \(check.profileUsed). dE00 mean \(f(check.summary.mean)), median \(f(check.summary.median)), p95 \(f(check.summary.p95)), max \(f(check.summary.max))."
                       + (check.alternativeProfile.map { other in check.alternativeMean.map { " With the \(other) instead: mean \(f($0))." } ?? "" } ?? ""), ""]
-            let notes = check.diagnosis(patchNames: names).map(\.text)
+            let notes = check.diagnosis(patchNames: names, w).map(\.text)
             if !notes.isEmpty { lines += notes.map { "- " + $0 } + [""] }
             lines += ["| # | Patch | Reference L*/a*/b* | Measured L*/a*/b* | dE00 |", "|---|---|---|---|---|"]
             for i in check.measuredLab.indices {
@@ -157,12 +157,12 @@ enum ValidationAIExport {
             }
             lines.append("")
         }
-        if let comparison = data.recheckComparison {
+        if let comparison = data.recheck(in: w) {
             lines += [String(format: "The two ColorChecker scans differ by %.2f dE00 on average (max %.2f)", locale: Locale(identifier: "en_US_POSIX"),
                              comparison.difference.mean, comparison.difference.max)
                       + (comparison.fileDifferences.isEmpty ? "." : "; the files were saved differently: " + comparison.fileDifferences.joined(separator: "; ") + "."), ""]
         }
-        let differences = data.scanDifferences
+        let differences = data.scanDifferences(in: w)
         if !differences.isEmpty {
             lines += ["Chart scans saved differently from the ColorChecker scan:", ""]
                 + differences.keys.sorted().map { "- \($0): " + differences[$0]!.joined(separator: "; ") } + [""]

@@ -1,7 +1,7 @@
 import AppKit
 import Observation
 
-/// The settings chosen in the SELPHY's own menu (Image Optimize, Print Finish), read over the network
+/// What the SELPHY says of itself, first of all the settings chosen in its own menu (Image Optimize, Print Finish), read over the network
 /// for whoever shows them: the inspector, the notice before printing, the validation assistant. They can
 /// only be read. Printing never depends on it: when the printer does not answer they are "not available".
 @MainActor
@@ -10,7 +10,7 @@ final class PrinterSettingsReader {
     enum State: Equatable, Sendable {
         /// Not read yet, or too long ago to be shown as the present setting.
         case checking
-        case read(CPNP.MenuSettings, printer: String)
+        case read(CPNP.Status, printer: String)
         case unavailable(Reason)
     }
 
@@ -20,6 +20,8 @@ final class PrinterSettingsReader {
     typealias Question = @Sendable (String) async -> State?
 
     private(set) var state: State = .checking
+    /// Told of every answer (PaperReload).
+    @ObservationIgnored var heard: ((CPNP.Status, String) -> Void)?
     /// How often the settings are read again while they are shown.
     static let interval: Duration = .seconds(10)
 
@@ -49,23 +51,30 @@ final class PrinterSettingsReader {
         reading = nil
         state = found
         lastRead = .now
+        if case .read(let status, let printer) = found { heard?(status, printer) }
         return found
     }
 
     /// Whether Image Optimize is on, for the notice before a print to `printer`; nil when not known.
     /// A printer that has just been found silent is not waited for again.
     func imageOptimize(on printer: String) async -> Bool? {
-        if case .unavailable = state, isRecent { return nil }
+        if isKnownSilent { return nil }
         guard case .read(let menu, let name) = await read(), name == printer else { return nil }
         return menu.imageOptimize
     }
 
-    /// Keeps the settings up to date for as long as the caller shows them.
+    /// It has just been asked, for some seconds, without an answer.
+    var isKnownSilent: Bool {
+        if case .unavailable = state { return isRecent }
+        return false
+    }
+
+    /// Keeps the settings up to date for as long as the caller shows them. Several windows may: the printer is asked for one of them.
     func follow(every interval: Duration = PrinterSettingsReader.interval) async {
         if !isRecent { state = .checking }
         while !Task.isCancelled {
             if isOnScreen() {
-                await read()
+                if state == .checking || !wasRead(within: interval * 0.8) { await read() }
             } else {
                 // Nobody can see them: the printer is left alone, and what was read grows old.
                 state = .checking
@@ -74,7 +83,9 @@ final class PrinterSettingsReader {
         }
     }
 
-    private var isRecent: Bool { lastRead.map { $0.duration(to: .now) < Self.interval * 2 } ?? false }
+    private var isRecent: Bool { wasRead(within: Self.interval * 2) }
+
+    private func wasRead(within time: Duration) -> Bool { lastRead.map { $0.duration(to: .now) < time } ?? false }
 
     /// The SELPHY used last, else the first one set up on the Mac (as PrinterSetup proposes it).
     private func find() async -> State {
@@ -101,7 +112,7 @@ final class PrinterSettingsReader {
               PrinterSetup.namesSELPHY(printer) || PrinterSetup.namesSELPHY(queue.makeAndModel) else { return nil }
         guard let address = PrinterAddress(deviceURI: queue.deviceURI) else { return .unavailable(.noAnswer) }
         if address == .usb { return .unavailable(.usb) }
-        guard let host = address.resolvedHost(), let menu = CPNP.menuSettings(of: host) else { return .unavailable(.noAnswer) }
+        guard let host = address.resolvedHost(), let menu = CPNP.ask(host) else { return .unavailable(.noAnswer) }
         return .read(menu, printer: printer)
     }
 }

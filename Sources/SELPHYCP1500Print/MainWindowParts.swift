@@ -25,6 +25,16 @@ struct MainInspector: View {
     var photoSize: CGSize? = nil
     /// Whether the photo on screen prints with a frame: it is then always printed whole.
     var hasFrame = false
+    /// Whether the photo on screen has its sheet for itself: only there is it placed with the margin.
+    var isAlone = true
+    /// The numbers of photos per sheet in the print (nil: the one chosen for all), whether some sheet has its own, and
+    /// whether there is more than one photo to share out.
+    var layouts: Set<SheetLayout>? = nil
+    var hasOwnCounts = false
+    var hasSeveralPhotos = false
+
+    private var hasSheetsOfOne: Bool { (layouts ?? [settings.photosPerSheet]).contains(.one) }
+    private var hasSheetsOfSeveral: Bool { (layouts ?? [settings.photosPerSheet]).contains { $0 != .one } }
 
     // A scroll view of plain sections rather than a grouped Form: the Form's rows are AppKit table
     // cells, rebuilt whenever a section comes and goes (the analysis appears with each preview).
@@ -73,8 +83,13 @@ struct MainInspector: View {
                             }
                         }
                     }
-                    if settings.photosPerSheet == .one {
-                        field(tr("Image placement")) {
+                    if hasOwnCounts {
+                        caption(tr("Some sheets have their own number: this one is for the others and for new sheets."))
+                    } else if hasSeveralPhotos {
+                        caption(tr("For all the sheets. In the Postcard layout view each sheet can have its own number."))
+                    }
+                    if hasSheetsOfOne {
+                        field(hasSheetsOfSeveral ? tr("Image placement (sheets of 1 photo)") : tr("Image placement")) {
                             Picker(tr("Image placement"), selection: Bindable(settings).photoPlacement) {
                                 ForEach(PhotoPlacement.allCases) { Text($0.title).tag($0) }
                             }
@@ -85,11 +100,14 @@ struct MainInspector: View {
                         } else if settings.hasPhotoMargin {
                             marginControls
                         }
-                    } else {
+                    }
+                    if settings.photosPerSheet != .one {
                         field(tr("Copies")) {
                             Toggle(tr("Repeat each photo"), isOn: Bindable(settings).repeatEachPhoto)
                                 .help(SheetsLayoutView.repeatHelp)
                         }
+                    }
+                    if hasSheetsOfSeveral {
                         field(tr("Between photos")) {
                             millimetreStepper(Bindable(settings).sheetGapBetween, range: PrintRaster.Spacing.betweenRange,
                                               label: tr("White border between the photos"))
@@ -100,7 +118,9 @@ struct MainInspector: View {
                                 .help(Self.edgeMinimumHelp)
                         }
                         .help(Self.edgeMinimumHelp)
-                        caption(settings.repeatEachPhoto
+                        caption(settings.repeatsPhotos && hasOwnCounts
+                                ? tr("Every sheet holds copies of one photo, each whole: never cropped or stretched.")
+                                : settings.repeatsPhotos
                                 ? trf("Every sheet holds %d copies of one photo, each whole: never cropped or stretched.", settings.photosPerSheet.rawValue)
                                 : tr("Each photo is printed whole, never cropped or stretched. In the Postcard layout view you can move the photos between places and sheets."))
                     }
@@ -146,7 +166,7 @@ struct MainInspector: View {
                               label: tr("White added to the margin below the photo"))
         }
         caption(tr("Measured from the edge of the paper. The photo stays whole, so where its shape differs from the paper's two sides are wider."))
-        if let photoSize, let margin = settings.sheetSpacing.margin {
+        if isAlone, let photoSize, let margin = settings.sheetSpacing.margin {
             let made = margin.result(photo: photoSize, on: settings.sheetPaper.area)
             caption(trf("This photo: %@ × %@ mm. White: %@ mm at the sides, %@ mm above, %@ mm below.",
                         millimetres(made.width), millimetres(made.height), millimetres(made.sides), millimetres(made.above), millimetres(made.below)))

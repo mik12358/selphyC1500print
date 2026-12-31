@@ -37,8 +37,10 @@ int selphy_queue_status(const char *name, selphy_queue_info *out) {
     int count = cupsGetDests2(CUPS_HTTP_DEFAULT, &dests);
     if (count <= 0) {
         if (dests) cupsFreeDests(count, dests);
-        /* No queue at all is an answer; an error means the print system could not be asked. */
-        return cupsLastError() == IPP_STATUS_OK ? 1 : -1;
+        /* No queue at all is an answer (CUPS says "not found"); another error means the print system
+           could not be asked. */
+        ipp_status_t status = cupsLastError();
+        return status == IPP_STATUS_OK || status == IPP_STATUS_ERROR_NOT_FOUND ? 1 : -1;
     }
     cups_dest_t *dest = find_dest(dests, count, name);
     if (dest) {

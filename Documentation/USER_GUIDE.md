@@ -43,7 +43,7 @@ evidence. Then it has three columns:
   the list, ⌫ removes a photo (the trash button at the foot removes them all). Originals are never
   modified. To print only some of the photos, untick the others: they stay in the list, dimmed, with their
   caption, frame and crop, but are not converted, saved or printed until you tick them again. With 2 or 4
-  photos per sheet the others close up. The button with the ticks at the foot of the list turns all of
+  photos per sheet the others close up (see also *A different number on each sheet*, in *5. Printing*). The button with the ticks at the foot of the list turns all of
   them on or off, and the top of the list says how many are not printed. Once the copies are made, each photo says *Copy ready*, or *Settings
   changed* when the rendering intent, BPC or the profile changed after they were made.
 - **Preview** (centre): choose what to look at in the view menu:
@@ -59,8 +59,8 @@ evidence. Then it has three columns:
   - *ΔE map* — where the corrected print still deviates (adjustable scale);
   - *Dark zones* — shadows darker than the printer's deepest black;
   - *Out of gamut* — colours the print makes duller;
-  - *Postcard layout* — the corrected copy on the 100 × 148 mm sheet; with two or four photos per
-    sheet, the photo on screen in the first place and the places the next photos of the list fill.
+  - *Postcard layout* — the corrected copy on the 100 × 148 mm sheet; with two or four photos on a
+    sheet, every sheet as it will print, each with its own number of photos (see *5. Printing*).
   Zoom with the zoom control; the line under the image reads the colour under the pointer.
 - **Inspector** (right; toolbar button or ⌥⌘I): the rendering intent (*Perceptual* by default;
   *Relative colorimetric* keeps in-gamut colours more exactly), the output format of the
@@ -208,7 +208,7 @@ a place for each.
 
 When the app opens, it finds the list as you left it: the photos in their order, the one on
 screen, captions and places, the frames of single photos, the part of the photo chosen with *Fill
-the paper*, the places on the sheets and the photos left out of the print. The corrected copies are not kept: generate them again.
+the paper*, the number of photos on each sheet, the places on the sheets and the photos left out of the print. The corrected copies are not kept: generate them again.
 
 - The photos downloaded from PhotoPrism or Immich are there too, without asking the server again.
 - A photo moved or renamed on the same disk is found again. One that was deleted, is in the Trash
@@ -259,8 +259,9 @@ window remembers the last one):
   the Perceptual intent the colours move a little everywhere, with Relative colorimetric only the
   ones outside. The selected hue — and, if you **drag over the slice**, a region of lightness and
   chroma — stays bright on the photo right of the plots and on the main window's preview while
-  the rest is dimmed; the badge on the preview, **Clear selection** or closing the Statistics
-  window clears it. *How to read these plots* explains them when the pointer rests on it;
+  the rest is dimmed. The main window's preview is dimmed only while the *Gamut* view of the Statistics window can be seen on
+  the screen, and a label over the photo says why; behind the main window, or on another view, the photo is shown normally.
+  The badge on the preview, **Clear selection** or closing the Statistics window clears the selection. *How to read these plots* explains them when the pointer rests on it;
 - **All photos** — a sortable table of every loaded photo over the whole window (click a row to
   preview it).
 
@@ -364,7 +365,8 @@ sides and 14 above and below. The inspector says what comes out for the photo on
 has its taller margin below it as you look at it, not at the short side of the sheet. The
 margin goes with *No frame* only, and the paper can still shift by about 1 mm in the printer.
 
-**Photos per sheet** (inspector): 1, 2 or 4. With two or four, the photos of the list go on the
+**Photos per sheet** (inspector): 1, 2 or 4, for all the sheets; a single sheet can also have a number of its own (see
+*A different number on each sheet* below). With two or four, the photos of the list go on the
 sheets in order (a last sheet with fewer photos leaves its other places white). The **Postcard
 layout** view (shown by itself once the corrected copies are generated) then shows every sheet as it will print; drag a photo onto another place to swap
 them, also between sheets, or onto an empty place to move it there — the sheets print as shown,
@@ -376,10 +378,29 @@ sheet only, and not to a photo with a frame. For the sharpest result, give each 
 with two per sheet, 554 × 838 with four, 1181 × 1748 for a whole borderless Postcard (with a border:
 1064 × 787, 520 × 787 and 1112 × 1646).
 
+**A different number on each sheet.** For example, the best photo alone on the first sheet and four small ones on the
+second. In the **Postcard layout** view, choose 1, 2 or 4 photos in the menu under a sheet. With one photo per sheet, that view shows
+only the sheet of the photo on screen: with more photos in the print, choose **All the sheets** at the top to see them all, and **This sheet** to go back.
+- The number in the inspector is for all the sheets without a number of their own, and for new ones. When you change it, a sheet with
+  its own number keeps it, with its photos; only the others are laid out again.
+- **Fewer photos on a sheet**: those that no longer fit move on to the next sheet, before the photos already there. None is lost.
+- **More photos on a sheet**: the new places stay empty, and white. Drag photos onto them, or press **Back to the list
+  order**, which fills the empty places in the order of the list and keeps the number of each sheet.
+- A sheet whose photos are all removed from the list, or all left out of the print, goes away with its number, and the other sheets stay
+  as they are. If the photos were only left out, sheet and number come back with them.
+- A sheet with its own number always keeps its own photos, also when you remove or leave out some of those of another sheet. The
+  other sheets close up only as far as the next sheet with its own number, so one of them can keep an empty
+  place: **Back to the list order** fills it.
+- **Same number on every sheet** goes back to the number in the inspector for all of them.
+- The white borders are one choice for all the sheets with two or four photos; *Image placement*, with its white margin,
+  is one for all the sheets with one photo.
+- The resolution of a photo, and *Low resolution* in the list, follow the sheet it is on.
+
 **Repeat each photo** (inspector, under Photos per sheet, and at the top of the Postcard layout
 view; off by default): with two or four photos per sheet, every sheet holds copies of one photo,
 two or four of the same, with the same white borders, frames and captions: one sheet per photo,
-in the order of the list. While it is on the places cannot be moved; turned off, the arrangement
+in the order of the list. The menu under a sheet then chooses the copies of that photo, and the number stays with the
+photo. While it is on the places cannot be moved; turned off, the arrangement
 you had chosen comes back.
 
 ### Frames, captions and dates
@@ -410,7 +431,8 @@ kept with the list, like the captions. The frames:
 
 For the frames that use them (the frame of the selected photo), write a **caption** and a **place** for the selected photo; the
 **date** is the one the photo was taken (EXIF), shown below them, and is left out when the photo
-has none. The texts are kept with the list. With a frame the photo is always
+has none. A caption or a place too long for its line is written smaller, down to half size, and then cut with an ellipsis (…).
+The texts are kept with the list. With a frame the photo is always
 printed whole, only made smaller (*Fill the paper* does not apply), with its colours and pixels
 exactly as without one; the preview shows every sheet as it prints, each photo in its frame
 (drawn from the thumbnails), and the photos can still be dragged between places and sheets. The
@@ -419,8 +441,9 @@ with the same profile and rendering intent, and white stays paper white. With on
 the preview shows them as they are expected to print; the frame pictures and the sheets of two and
 four photos show the frame's own colours.
 
-Before printing, the app looks at the printer's queue: a paused queue, no paper or an empty ink
-cassette are reported, and you can still print anyway. If you ask for more
+Before printing, the app looks at the printer's queue and, over Wi-Fi, asks the SELPHY itself: a paused queue, no
+paper, no ink or a missing cassette, as far as they are known by then, are reported before the photo is sent, and you can still
+print anyway (see *What the printer needs* below). If you ask for more
 copies in the dialog than the ink or paper left, it asks again. While it prints,
 a printer that does not answer yet is *Connecting to the printer…*: over Wi-Fi that lasts a few seconds and
 is nothing to worry about; only after half a minute does the app say that it cannot be reached. After
@@ -431,6 +454,36 @@ its sheets ended, also when the app was closed before the end. macOS calls a job
 over the network the app also asks the SELPHY. When the printer does not confirm a sheet, the app says to check whether it came
 out: the sheet stays *Sent* in the history. If the state of the queue cannot be read, printing works as before, without
 these checks.
+
+### What the printer needs
+
+Over Wi-Fi the app asks the SELPHY itself, before and during a print. **Before the photo is sent** it says if the paper or the ink
+cassette is missing, or is for another paper size; **Print anyway** is always there. The printer finds out other
+problems, such as an empty cassette, only when it starts to print: the app then says them at once in the status line, and
+the message goes a moment after you have put things right.
+
+| The app says | What to do |
+|---|---|
+| No paper: put paper in the cassette. | load paper |
+| The paper cassette is missing: put it back. | put it back in the printer |
+| The paper cassette in the printer is for another paper size. | use the Postcard cassette |
+| The paper in the cassette is of another size. | load Postcard paper |
+| The paper is not loaded properly: take the cassette out and put the paper in again. | as it says |
+| The paper cover is open: close it. | as it says |
+| Paper jam: follow the instructions on the printer's screen. | as it says |
+| The ink cassette is used up: put in a new one. | then choose **New ink cassette** in the *Print Queue and History* window, for the count |
+| The ink cassette is missing: put it in. | as it says |
+| The ink cassette in the printer is for another paper size. | use the ink cassette for Postcard paper |
+| The printer does not recognise the ink cassette: take it out and check it. | as it says |
+| The paper cassette and the ink cassette are missing: put them in. | as it says |
+| The paper cassette and the ink cassette are for different sizes. | use both for Postcard paper |
+| Take the finished prints out of the printer. | as it says |
+| The printer's battery is flat: connect the power supply. | as it says |
+| The printer could not read the picture. | print the sheet again; if it happens again, say so in an [issue](https://github.com/mik12358/selphyC1500print/issues) |
+| The printer reports a problem: look at its screen. | the app does not know this one: the printer's screen says more |
+
+Over USB, or when the SELPHY does not answer over the network, the app has only what macOS says: some of these cases then
+share one sentence, and a missing cassette is known only after the print has started.
 
 ### Print queue, history, ink and paper
 
@@ -456,7 +509,10 @@ print and what you want to print later.
   kept, and the status line says so.
 - **Ink and paper left.** Tell the app when you load a **new ink cassette** (36 prints for
   KP-36IP and KP-108IN, 54 for RP-54 and RP-108, 18 for the Card-size label sets) and how many
-  sheets you put in the **paper cassette** (up to 18). The app then counts one print and one sheet
+  sheets you put in the **paper cassette** (up to 18). Over Wi-Fi, when you take the paper cassette
+  out and put it back while the app is open, it asks: *The paper cassette is back: how many sheets are in it now?* Set the number (18 is
+  proposed) and press **Count them**, or **Not now**; printing never waits for the answer. **Don't ask again** turns the question
+  off, and *Settings > General* turns it on again. A cassette taken out and put back within a few seconds may not be noticed. The app then counts one print and one sheet
   for every sheet it sends (for each copy, when you ask for several in the print dialog), gives them back when a sheet did not
   print, and warns before printing more sheets than are left. Sheets printed from other apps or
   from the printer itself are not counted: correct the count with the small arrows. Validation
@@ -516,7 +572,7 @@ and the assistant says so.
    compared by eye. Then up to five **photographs**, one sheet each, with the original and the copy
    corrected Perceptual side by side (which half is which is drawn at random and kept in the key):
    each has a role — what it tests — and is either the test picture that comes with the app or
-   one of yours (**Replace…**); **Don't print** leaves a sheet out. The sheets are exported with
+   one of yours (**Replace…**); a new session starts with the test pictures already chosen; **Don't print** leaves a sheet out. The sheets are exported with
    blind codes (P01, P02, …) in random order, plus the print order and a sealed key.
 5. **Print session** — **Print the sheets…** prints them from the assistant one at a time, P01
    first, each prepared exactly as the Print button of the main window prints a photo. Before each
@@ -653,7 +709,8 @@ Five tabs:
   darktable's grey, recommended when judging colours — light or dark), the neutral grey behind the
   photo in the preview, **Frame pictures** (the selected photo in each frame, as it prints, or
   simple drawings of the frames), *Reopen the photos of the last session* (on by default; see *The
-  list is there again*), the reminder shown before printing, and **Updates**: the daily check for a
+  list is there again*), the reminder shown before printing, *Ask how many sheets are loaded when the paper cassette is put
+  back* (on by default), and **Updates**: the daily check for a
   new version (on by default) and *Check Now*.
 
 ### Updates
@@ -675,16 +732,18 @@ off in Settings > General.
   printer unit, ageing). Only the validation tells how close it gets on your printer.
 - The size and the position of the prints were measured on the Postcard, borderless and with a border, on one CP1500.
   Another printer may differ a little: if the borders come out clearly uneven, say so in an [issue](https://github.com/mik12358/selphyC1500print/issues).
-- What the app asks the printer over the network (its settings, how a sheet ended) and *Check a print with the
-  scanner* were tested with a simulated SELPHY and simulated scans, not yet on a real printer and a real scan. If
+- What the app asks the printer over the network (its settings, what it needs, how a sheet ended) and *Check a print with the
+  scanner* were tested with a simulated SELPHY and simulated scans, not yet on a real printer and a real scan. Of the printer's exact messages, only
+  that of the missing paper cassette has been seen on a real SELPHY. If
   something looks wrong, say so in an [issue](https://github.com/mik12358/selphyC1500print/issues).
 - The preview depends on your display's profile; an uncalibrated screen limits what it can show.
 - Copies are 8-bit files (the printer receives 8 bits); conversions run at 16 bits.
+- The app reads photos of up to 100 megapixels: a larger one is refused, with a message. Export it smaller first.
 - Very large photos take a few seconds at full resolution (full-screen view, export).
 - PhotoPrism and Immich are reached only on your local network, not over the internet. Immich is
   experimental: tested with a small test library, not yet with a real one.
-- The ink and paper count is the app's own: it does not know about sheets printed elsewhere,
-  and a sheet that jams may have used its print anyway.
+- The ink and paper count is the app's own: the SELPHY does not say how much is left. It does not know about sheets
+  printed elsewhere, and a sheet that jams may have used its print anyway.
 
 ## 9. Troubleshooting
 

@@ -351,14 +351,24 @@ final class PrintRecordStore {
         // The same folder by another path (a link, other capitals): what was "moved" would be deleted.
         if let folder, Self.isSameFolder(folder, target) { return }
         var merged = records
+        var unreadableThere = 0
         let targetIndex = target.appendingPathComponent("records.json")
         if fileManager.fileExists(atPath: targetIndex.path) {
             let there = try Self.decode(Data(contentsOf: targetIndex))
             let known = Set(merged.map(\.id))
             merged.append(contentsOf: there.records.filter { !known.contains($0.id) })
+            unreadableThere = there.unreadable
         }
         var copied: [URL] = []
+        var aside: URL?
         do {
+            if unreadableThere > 0 {
+                // As at launch: the list there is about to be written again without what could not be read.
+                let kept = Self.asideURL(for: targetIndex)
+                try fileManager.copyItem(at: targetIndex, to: kept)
+                copied.append(kept)
+                aside = kept
+            }
             for record in records where record.hasSheet {
                 guard let source = sheetURL(record.id), fileManager.fileExists(atPath: source.path) else { continue }
                 let destination = target.appendingPathComponent(source.lastPathComponent)
@@ -386,7 +396,7 @@ final class PrintRecordStore {
             }
             if !oldListIsUnread { try? fileManager.removeItem(at: old.appendingPathComponent("records.json")) }
         }
-        notice = nil
+        notice = aside.map { Self.leftOutNotice(unreadableThere, keptAs: $0) }
     }
 
     /// Takes back the sheets that were kept in `other` (the app's own folder) while the chosen
@@ -432,11 +442,20 @@ final class PrintRecordStore {
         for record in there.records {
             try? fileManager.removeItem(at: other.appendingPathComponent("\(record.id.uuidString).png"))
         }
-        try? fileManager.removeItem(at: otherIndex)
+        var leftOut: String?
+        if there.unreadable > 0 {
+            // Kept aside where it is, with the sheets this app could not read.
+            let aside = Self.asideURL(for: otherIndex)
+            if (try? fileManager.moveItem(at: otherIndex, to: aside)) != nil { leftOut = Self.leftOutNotice(there.unreadable, keptAs: aside) }
+        } else {
+            try? fileManager.removeItem(at: otherIndex)
+        }
+        if let leftOut { notice = leftOut }
         if !arrivals.isEmpty {
             notice = trn(arrivals.count,
                          one: "1 sheet kept in the app's own folder while the chosen folder could not be reached is back in the print queue and history.",
                          other: "%d sheets kept in the app's own folder while the chosen folder could not be reached are back in the print queue and history.")
+                + (leftOut.map { " " + $0 } ?? "")
         }
         return arrivals.count
     }
@@ -770,13 +789,12 @@ final class PrintRecordStore {
                     blockSaving(error)
                     return
                 }
-                notice = trn(stored.unreadable,
-                             one: "1 sheet of the print queue and history could not be read and was left out. The old file was kept as “%@”.",
-                             other: "%d sheets of the print queue and history could not be read and were left out. The old file was kept as “%@”.",
-                             aside.lastPathComponent)
+                notice = Self.leftOutNotice(stored.unreadable, keptAs: aside)
             }
             markMissingSheets()
             prune()
+            // Written now, or every launch would find the same sheets again and keep one more copy.
+            if stored.unreadable > 0 { save() }
         } catch {
             // Kept aside, never deleted: a new list starts.
             let aside = Self.asideURL(for: indexURL)
@@ -802,6 +820,13 @@ final class PrintRecordStore {
             }
         }
         records.removeAll { $0.state == .queued && !$0.hasSheet }
+    }
+
+    private static func leftOutNotice(_ unreadable: Int, keptAs aside: URL) -> String {
+        trn(unreadable,
+            one: "1 sheet of the print queue and history could not be read and was left out. The old file was kept as “%@”.",
+            other: "%d sheets of the print queue and history could not be read and were left out. The old file was kept as “%@”.",
+            aside.lastPathComponent)
     }
 
     /// Where a list that could not be read is kept aside (never over an earlier one).

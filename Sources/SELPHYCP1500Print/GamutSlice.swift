@@ -204,6 +204,15 @@ final class GamutHighlight {
 
     var selection: GamutSelection?
     var mask: Mask?
+    /// The Statistics window is on the screen, at its Gamut view. The main preview is dimmed only then: with nothing
+    /// in sight to explain it, a dark photo looks like a fault.
+    var isExplained = false
+
+    /// The mask to draw on the main window's preview of `photo`, if any.
+    func previewMask(for photo: URL?) -> Mask? {
+        guard isExplained, let mask, mask.photo == photo else { return nil }
+        return mask
+    }
 
     func clear() {
         selection = nil
@@ -386,13 +395,19 @@ struct HueSlicePlotView: View {
 struct GamutMaskOverlay: View {
     let photo: URL?
     let aspect: CGFloat
+    /// On the main window's preview, rather than in the Statistics window itself.
+    var onPreview = false
     private let highlight = GamutHighlight.shared
+
+    private var mask: GamutHighlight.Mask? {
+        onPreview ? highlight.previewMask(for: photo) : highlight.mask.flatMap { $0.photo == photo ? $0 : nil }
+    }
 
     var body: some View {
         Color.clear
             .aspectRatio(aspect, contentMode: .fit)
             .overlay {
-                if let mask = highlight.mask, mask.photo == photo {
+                if let mask {
                     Image(decorative: mask.image, scale: 1)
                         .resizable()
                         .interpolation(.medium)
@@ -408,10 +423,10 @@ struct GamutSelectionBadge: View {
     private let highlight = GamutHighlight.shared
 
     var body: some View {
-        if let mask = highlight.mask, mask.photo == photo {
+        if let mask = highlight.previewMask(for: photo) {
             HStack(spacing: 6) {
                 Image(systemName: "scope").accessibilityHidden(true)
-                Text(trf("Statistics: %@ — %.0f%% of the photo", mask.summary, mask.share * 100))
+                Text(trf("Dimmed by the Statistics window to show %@: %.0f%% of the photo", mask.summary, mask.share * 100))
                     .font(.caption)
                     .lineLimit(1)
                 Button {

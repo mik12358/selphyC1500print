@@ -168,16 +168,16 @@ enum ValidationReport {
         }
         if let s = scannerCheck {
             lines += [String(format: "Scanner chain on the ColorChecker (%@): dE00 mean %.2f, p95 %.2f, max %.2f. ",
-                             s.referenceTitle, s.summary.mean, s.summary.p95, s.summary.max)
+                             ReferenceSet.inEnglish(s.referenceTitle), s.summary.mean, s.summary.p95, s.summary.max)
                       + String(format: "Differences between variants smaller than about %.1f dE00 are not interpreted.", s.resolution), ""]
-            let problems = s.diagnosis(patchNames: s.measuredLab.indices.map { "\($0 + 1)" }).filter(\.isProblem)
+            let problems = s.diagnosis(patchNames: s.measuredLab.indices.map { "\($0 + 1)" }, .report).filter(\.isProblem)
             if !problems.isEmpty {
                 lines += ["Scanner check findings:", ""] + problems.map { "- \($0.text)" } + [""]
             }
         } else if !results.isEmpty {
             lines += ["Scanner chain not checked on the ColorChecker: absolute values carry an unknown measurement error.", ""]
         }
-        if let again = againCheck, let comparison = RecheckComparison(first: scannerCheck, again: again) {
+        if let again = againCheck, let comparison = RecheckComparison(first: scannerCheck, again: again, .report) {
             lines += [String(format: "ColorChecker scanned again on measuring day: dE00 mean %.2f; the two scans differ by %.2f dE00 on average (max %.2f). ",
                              again.summary.mean, comparison.difference.mean, comparison.difference.max)
                       + (comparison.isSame ? "Same settings as the scanner check."

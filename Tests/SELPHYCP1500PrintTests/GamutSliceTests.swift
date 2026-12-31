@@ -1,3 +1,4 @@
+import AppKit
 import XCTest
 @testable import SELPHYCP1500Print
 
@@ -144,6 +145,29 @@ final class GamutSliceTests: XCTestCase {
         highlight.clear()
         XCTAssertNil(highlight.selection)
         XCTAssertNil(highlight.mask)
+    }
+
+    /// The photo is dark in the main window only while the Statistics window can be seen at its Gamut view.
+    @MainActor
+    func testThePreviewIsDimmedOnlyWhileTheGamutViewIsInSight() throws {
+        let highlight = GamutHighlight(), photo = URL(fileURLWithPath: "/tmp/a.jpg")
+        let image = try XCTUnwrap(GamutSelectionMask.make(maps, selection: GamutSelection(hue: 0)).image)
+        highlight.mask = GamutHighlight.Mask(photo: photo, image: image, share: 0.5, summary: "x")
+        XCTAssertNil(highlight.previewMask(for: photo))
+        highlight.isExplained = true
+        XCTAssertNotNil(highlight.previewMask(for: photo))
+        XCTAssertNil(highlight.previewMask(for: URL(fileURLWithPath: "/tmp/b.jpg")))
+        XCTAssertNil(highlight.previewMask(for: nil))
+    }
+
+    @MainActor
+    func testAWindowTellsWhenItCloses() {
+        let window = NSWindow(contentRect: CGRect(x: 0, y: 0, width: 80, height: 60), styleMask: [.titled, .closable], backing: .buffered, defer: true)
+        window.isReleasedWhenClosed = false
+        var told: [[Bool]] = []
+        window.contentView?.addSubview(WindowVisibility.Probe { visible, closing in told.append([visible, closing]) })
+        window.close()
+        XCTAssertTrue(told.contains([false, true]), "\(told)")
     }
 
     /// The uncorrected prediction is the printer model of the photo's own sRGB numbers: further from

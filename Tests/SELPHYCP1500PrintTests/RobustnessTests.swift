@@ -347,6 +347,7 @@ final class BuiltInTestPhotoTests: XCTestCase {
         var exported = data
         exported.exportedAt = Date()
         XCTAssertEqual(try load(exported).data.plan, data.plan, "a printed plan stays")
+        XCTAssertEqual(try load(ValidationSessionData()).data.photos, [], "a saved session without photographs keeps none")
     }
 
     func testAnExportedSessionWithTheRetiredPicturesIsFinishedAsPrinted() throws {
@@ -364,6 +365,12 @@ final class BuiltInTestPhotoTests: XCTestCase {
         addTeardownBlock { UserDefaults().removePersistentDomain(forName: suite) }
         let settings = AppSettings(defaults: try XCTUnwrap(UserDefaults(suiteName: suite)))
         let model = ValidationModel(settings: settings, storeURL: nil)
+        XCTAssertEqual(model.data.photos.map(\.role), PhotoRole.allCases, "a new session starts with them")
+        model.setPhoto(nil, for: .market)
+        XCTAssertEqual(model.data.photos.count, 4)
+        model.reset()
+        XCTAssertEqual(model.data.photos.count, 5, "and so does the next one")
+        model.setPhoto(nil, for: .market)
         model.useBuiltInPhotos()
         XCTAssertEqual(model.data.photos.map(\.role), PhotoRole.allCases)
         XCTAssertTrue(model.data.photos.allSatisfy { $0.builtIn == true && $0.url != nil })

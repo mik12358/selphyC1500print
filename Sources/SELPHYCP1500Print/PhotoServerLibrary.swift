@@ -263,6 +263,7 @@ final class PhotoServerLibrary {
     func connect() {
         connectTask?.cancel()
         photosTask?.cancel()
+        isLoadingPhotos = false   // the reading just stopped no longer clears it
         stopChecking()
         // A reading of album dates cut short leaves no progress behind (it no longer clears it).
         datesRead = nil

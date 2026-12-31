@@ -195,6 +195,12 @@ enum PrinterSetup {
     /// Whether `paper` (a PPD name) is the Postcard, borderless or with a border.
     nonisolated static func isPostcard(_ paper: String) -> Bool { paper == borderlessPostcard || isBorderedPostcard(paper) }
 
+    /// Whether a print is expected on the Postcard when `paper` was used last: always, but after a Card or L.
+    nonisolated static func isForPostcard(_ paper: String) -> Bool {
+        let paper = canonicalPaper(paper)
+        return isPostcard(paper) || !isSELPHYPaper(paper)
+    }
+
     /// Whether the SELPHY has `paper` (a PPD name): Postcard, Card and L, borderless or with a border.
     nonisolated static func isSELPHYPaper(_ paper: String) -> Bool {
         let suffix = ".Fullbleed"
@@ -505,7 +511,7 @@ final class PrintService {
     /// made (the printer's raster of a queued or printed sheet, sent as it is), read from its file
     /// only when its turn comes.
     enum SheetContent {
-        case photos([URL?], SheetDecoration)
+        case photos([URL?], SheetLayout, SheetDecoration)
         case stored(StoredSheet)
     }
 
@@ -697,7 +703,7 @@ final class PrintService {
 
     /// Makes the raster of a sheet for the paper of `printInfo`, so that the windows stay responsive between the sheets
     /// of a print. Nothing depends on it: where it fails, or the dialog changes the paper, the view makes its own, the same way.
-    private func makeAhead(_ content: SheetContent, fit: PrintFit, layout: SheetLayout, position: CropPosition, withBorder: Bool) async -> Ahead {
+    private func makeAhead(_ content: SheetContent, fit: PrintFit, position: CropPosition, withBorder: Bool) async -> Ahead {
         let info = (printInfo.copy() as? NSPrintInfo) ?? NSPrintInfo()
         Self.removeMargins(info)
         let paper = info.paperSize, imageable = info.imageablePageBounds, choice = PrinterSetup.choice(in: info)
@@ -706,7 +712,7 @@ final class PrintService {
             let (area, borderless) = PrintImageView.target(paper: paper, imageable: imageable, choice: choice, withBorder: withBorder)
             let bitmap: PrintRaster.Bitmap?
             switch content {
-            case .photos(let places, let decoration):
+            case .photos(let places, let layout, let decoration):
                 bitmap = try? PrintImageView.makeRaster(places: places.map { try $0.map(PrintService.loadImage(from:)) }, layout: layout, fit: fit,
                                                         position: position, decoration: decoration, area: area, borderless: borderless)
             case .stored(let sheet):
@@ -873,20 +879,31 @@ final class PrintService {
         let sheets = stride(from: 0, to: files.count, by: layout.rawValue).map {
             files[$0..<min($0 + layout.rawValue, files.count)].map { Optional($0) }
         }
-        return await print(contents: sheets.map { SheetContent.photos($0, SheetDecoration()) }, fit: fit, layout: layout, remembered: remembered,
+        return await print(contents: sheets.map { SheetContent.photos($0, layout, SheetDecoration()) }, fit: fit, remembered: remembered,
                            withBorder: withBorder, keeping: paper, showsPanel: showsPanel, positions: positions, in: window)
     }
 
-    /// Prints the sheets given place by place (nil: an empty place); sheets with no photo are skipped.
-    /// `positions`: where the crop of a photo printed alone with `.fill` lies (by file; centred
-    /// when absent). `withBorder`: on the Postcard with a border (AppSettings.printsWithBorder). `onSent`: as for stored sheets,
-    /// `sheets` without those that have no photo.
+    /// Prints the sheets given place by place (nil: an empty place), all of `layout`; see below.
     func print(sheets: [[URL?]], fit: PrintFit, layout: SheetLayout, remembered: PrintChoice, withBorder: Bool = false, showsPanel: Bool = true,
                positions: [URL: CropPosition] = [:], decorations: [SheetDecoration] = [],
                recheck: Recheck? = nil, onSent: OnSent? = nil, in window: NSWindow?) async -> Outcome {
-        let decorated = sheets.indices.map { (places: sheets[$0], decoration: $0 < decorations.count ? decorations[$0] : SheetDecoration()) }
-        return await print(contents: decorated.filter { $0.places.contains { $0 != nil } }.map { SheetContent.photos($0.places, $0.decoration) },
-                    fit: fit, layout: layout, remembered: remembered, withBorder: withBorder, showsPanel: showsPanel, positions: positions,
+        await print(sheets: sheets, layouts: sheets.map { _ in layout }, fit: fit, remembered: remembered, withBorder: withBorder, showsPanel: showsPanel,
+                    positions: positions, decorations: decorations, recheck: recheck, onSent: onSent, in: window)
+    }
+
+    /// Prints the sheets given place by place (nil: an empty place), each made for its number of photos (`layouts`, one for
+    /// each sheet); sheets with no photo are skipped.
+    /// `positions`: where the crop of a photo printed alone with `.fill` lies (by file; centred
+    /// when absent). `withBorder`: on the Postcard with a border (AppSettings.printsWithBorder). `onSent`: as for stored sheets,
+    /// `sheets` without those that have no photo.
+    func print(sheets: [[URL?]], layouts: [SheetLayout], fit: PrintFit, remembered: PrintChoice, withBorder: Bool = false, showsPanel: Bool = true,
+               positions: [URL: CropPosition] = [:], decorations: [SheetDecoration] = [],
+               recheck: Recheck? = nil, onSent: OnSent? = nil, in window: NSWindow?) async -> Outcome {
+        precondition(layouts.count == sheets.count)
+        let contents = sheets.indices.filter { sheets[$0].contains { $0 != nil } }.map {
+            SheetContent.photos(sheets[$0], layouts[$0], $0 < decorations.count ? decorations[$0] : SheetDecoration())
+        }
+        return await print(contents: contents, fit: fit, remembered: remembered, withBorder: withBorder, showsPanel: showsPanel, positions: positions,
                     recheck: recheck, onSent: onSent, in: window)
     }
 
@@ -898,11 +915,11 @@ final class PrintService {
                recheck: Recheck? = nil, onSent: OnSent? = nil,
                in window: NSWindow?) async -> Outcome {
         await print(contents: sheets.map { SheetContent.stored($0) },
-                    fit: .fit, layout: .one, remembered: remembered, withBorder: false, showsPanel: showsPanel, positions: [:],
+                    fit: .fit, remembered: remembered, withBorder: false, showsPanel: showsPanel, positions: [:],
                     recheck: recheck, onSent: onSent, in: window)
     }
 
-    private func print(contents: [SheetContent], fit: PrintFit, layout: SheetLayout, remembered: PrintChoice, withBorder: Bool,
+    private func print(contents: [SheetContent], fit: PrintFit, remembered: PrintChoice, withBorder: Bool,
                        keeping paper: String? = nil, showsPanel: Bool, positions: [URL: CropPosition], recheck: Recheck? = nil,
                        onSent: OnSent? = nil, in window: NSWindow?) async -> Outcome {
         Self.forgetOptions(printInfo)
@@ -919,14 +936,14 @@ final class PrintService {
                 bordered = contentHasBorder
             }
             var position = CropPosition.centre
-            if case .photos(let places, _) = content, let first = places.compactMap({ $0 }).first { position = positions[first] ?? .centre }
-            let ahead = await makeAhead(content, fit: fit, layout: layout, position: position, withBorder: contentHasBorder)
+            if case .photos(let places, _, _) = content, let first = places.compactMap({ $0 }).first { position = positions[first] ?? .centre }
+            let ahead = await makeAhead(content, fit: fit, position: position, withBorder: contentHasBorder)
             let operation: NSPrintOperation
             let group: [URL]
             let fallbackTitle: String
             do {
                 switch content {
-                case .photos(let places, let decoration):
+                case .photos(let places, let layout, let decoration):
                     group = places.compactMap { $0 }
                     fallbackTitle = Self.jobTitle(for: group)
                     operation = try Self.makeOperation(places: places, layout: layout, fit: fit, printInfo: printInfo,

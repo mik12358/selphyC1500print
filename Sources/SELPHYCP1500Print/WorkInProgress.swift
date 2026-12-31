@@ -27,6 +27,8 @@ struct SavedWork: Codable, Equatable, Sendable {
         var date: Date?
         /// Left out of the print for now (2.1.1); absent: printed.
         var leftOut: Bool?
+        /// With *Repeat each photo*, its own number of copies on its sheet (2.2); absent: the common one.
+        var copies: Int?
     }
 
     static let currentVersion = 1
@@ -38,6 +40,8 @@ struct SavedWork: Codable, Equatable, Sendable {
     /// The places of the sheets, by photo number (nil: an empty place), and how many a sheet has.
     var places: [Int?] = []
     var perSheet = 1
+    /// The sheets with a number of photos of their own (2.2; nil in it: the common one); absent: none.
+    var ownCounts: [Int?]?
 }
 
 /// Everything the main window has to find again, as it is now.
@@ -54,11 +58,24 @@ struct WorkSnapshot: Equatable, Sendable {
         var date: Date?
         /// In the list, but left out of the print for now.
         var isLeftOut = false
+        /// With *Repeat each photo*, its own number of copies on its sheet.
+        var copiesPerSheet: SheetLayout?
     }
 
     var photos: [Photo] = []
     var selected: URL?
     var arrangement = SheetArrangement()
+
+    /// The photos of the last session as they come back to a window where some (`opened`) have been opened
+    /// from outside meanwhile: those too with all that belongs to them, but to be printed, as just asked.
+    func photos(returningTo opened: Set<URL>) -> [Photo] {
+        photos.map { photo in
+            guard opened.contains(photo.url) else { return photo }
+            var photo = photo
+            photo.isLeftOut = false
+            return photo
+        }
+    }
 }
 
 /// Runs `action` on the main thread at each notification, for as long as it is kept. (An `isolated
@@ -194,10 +211,16 @@ final class WorkInProgress {
             result.snapshot.photos.append(WorkSnapshot.Photo(
                 url: place.url, caption: photo.caption ?? "", place: photo.place ?? "", frame: photo.frame.flatMap(SheetStyle.init(rawValue:)),
                 crop: crop, photoPrism: photo.photoPrism, immich: photo.immich, date: photo.date,
-                isLeftOut: photo.leftOut ?? false))
+                isLeftOut: photo.leftOut ?? false, copiesPerSheet: photo.copies.flatMap(SheetLayout.init(rawValue:))))
         }
         result.snapshot.selected = saved.selected.flatMap { urls[$0] }
-        result.snapshot.arrangement = SheetArrangement(places: saved.places.map { $0.flatMap { urls[$0] } }, perSheet: saved.perSheet)
+        result.snapshot.arrangement = SheetArrangement(places: saved.places.map { $0.flatMap { urls[$0] } }, perSheet: saved.perSheet,
+                                                       ownCounts: saved.ownCounts ?? [])
+        if saved.places.isEmpty, result.snapshot.arrangement.hasOwnCounts {
+            // The numbers belong to the sheets of the whole list: those of the photos not found go with them.
+            let list = saved.photos.indices.map { urls[$0] ?? URL(fileURLWithPath: "/not found/\($0)") }
+            result.snapshot.arrangement = result.snapshot.arrangement.without(Set(list).subtracting(urls.values), from: list)
+        }
         return result
     }
 
@@ -269,12 +292,17 @@ final class WorkInProgress {
             entry.immich = photo.immich
             entry.date = photo.date
             entry.leftOut = photo.isLeftOut ? true : nil
+            entry.copies = photo.copiesPerSheet?.rawValue
             numbers[photo.url] = work.photos.count
             work.photos.append(entry)
         }
         work.selected = snapshot.selected.flatMap { numbers[$0] }
-        work.places = snapshot.arrangement.places.map { $0.flatMap { numbers[$0] } }
-        work.perSheet = snapshot.arrangement.perSheet
+        // A photo that cannot be kept (it has just been deleted, say) does not leave its sheet's number to others.
+        let all = snapshot.photos.map(\.url)
+        let arrangement = snapshot.arrangement.without(Set(all).subtracting(numbers.keys), from: all)
+        work.places = arrangement.places.map { $0.flatMap { numbers[$0] } }
+        work.perSheet = arrangement.perSheet
+        work.ownCounts = arrangement.hasOwnCounts ? arrangement.ownCounts : nil
         return work
     }
 
@@ -343,6 +371,7 @@ struct WorkKeeper: View {
     let photos: [URL]
     let selected: URL?
     let arrangement: SheetArrangement
+    let copies: [URL: SheetLayout]
     let crops: [URL: CropPosition]
     let leftOut: Set<URL>
     /// The work of the last session is back: this one is written from now on.
@@ -363,7 +392,7 @@ struct WorkKeeper: View {
                                       frame: frames.ownStyle(for: url), crop: crops[url], photoPrism: photoPrism, immich: immich,
                                       // Any other photo's date is read from its file.
                                       date: photoPrism == nil && immich == nil ? nil : captions.knownDate(for: url) ?? nil,
-                                      isLeftOut: leftOut.contains(url))
+                                      isLeftOut: leftOut.contains(url), copiesPerSheet: copies[url])
         }, selected: selected, arrangement: arrangement)
     }
 

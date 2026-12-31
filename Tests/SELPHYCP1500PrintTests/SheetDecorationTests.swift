@@ -203,6 +203,53 @@ final class SheetDecorationTests: XCTestCase {
         XCTAssertEqual(painters.map { $0.longDate(date) }, ["April 14, 2024", "14 aprile 2024", "14. April 2024", "14 avril 2024", "14 de abril de 2024"])
     }
 
+    /// A long caption (the first line of a description from a photo server, say) is made to fit its line.
+    func testALongTextIsMadeToFit() {
+        func fitted(_ text: String, _ width: CGFloat) -> (string: String, size: CGFloat) {
+            SheetPainter.fitted(text, size: 40, maxWidth: width) { SheetPainter.width(of: $0, size: $1, font: .serif) }
+        }
+        let short = "Val d'Orcia", room = SheetPainter.width(of: short, size: 40, font: .serif)
+        XCTAssertEqual(fitted(short, room).size, 40, "a text that fits is as it was")
+        XCTAssertEqual(fitted(short, room).string, short)
+        let smaller = fitted(short, room * 0.8)
+        XCTAssertEqual(smaller.string, short, "whole, only smaller")
+        XCTAssertTrue((20..<40).contains(smaller.size))
+        XCTAssertLessThanOrEqual(SheetPainter.width(of: short, size: smaller.size, font: .serif), room * 0.8)
+        let long = fitted(String(repeating: "una lunga passeggiata ", count: 100), 900)
+        XCTAssertEqual(long.size, 20, "never smaller than half")
+        XCTAssertTrue(long.string.hasPrefix("una lunga passeggiata") && long.string.hasSuffix("…"))
+        XCTAssertLessThanOrEqual(SheetPainter.width(of: long.string, size: 20, font: .serif), 900)
+        XCTAssertEqual(fitted("", 10).string, "")
+    }
+
+    /// Nothing of a long caption comes near the edge a borderless print trims, nor over the year of the stamp.
+    func testALongCaptionStaysOnTheSheet() throws {
+        let long = String(repeating: "Una lunga passeggiata in Val d'Orcia ", count: 8)
+        for style in SheetStyle.allCases where style.usesCaption {
+            for (layout, source) in [(SheetLayout.one, photo(width: 400, height: 600)), (.two, photo(width: 600, height: 400))] {
+                let painter = SheetPainter(decoration: decoration(style), layout: layout)
+                let cell = PrintRaster.cells(for: layout, width: postcard.width, height: postcard.height)[0]
+                func framed(_ caption: String) throws -> PrintRaster.Bitmap {
+                    try painter.framedCell(photo: source, cell: cell, texts: SheetTexts(caption: caption, date: nil), index: 0)
+                }
+                let without = try framed(""), with = try framed(long)
+                let edge = Int(2.5 * painter.mm)
+                var changed = 0, nearTheEdge = 0
+                for y in 0..<with.height {
+                    for x in 0..<with.width {
+                        let i = (y * with.width + x) * 4
+                        guard with.pixels[i] != without.pixels[i] || with.pixels[i + 1] != without.pixels[i + 1]
+                            || with.pixels[i + 2] != without.pixels[i + 2] else { continue }
+                        changed += 1
+                        if x < edge || x >= with.width - edge { nearTheEdge += 1 }
+                    }
+                }
+                XCTAssertGreaterThan(changed, 100, "\(style) \(layout): the caption is written")
+                XCTAssertEqual(nearTheEdge, 0, "\(style) \(layout)")
+            }
+        }
+    }
+
     func testExifDatesAreRead() {
         let date = PhotoMetadata.parse("2024:04:14 10:32:05")
         XCTAssertNotNil(date)

@@ -118,6 +118,32 @@ final class ValidationRobustnessTests: XCTestCase {
         XCTAssertEqual(model.chartVariants, [.v0, .v1], "and counted as they are")
     }
 
+    // MARK: Scans of sheets that are no longer the ones measured
+
+    func testASheetPrintedAgainForgetsItsScan() throws {
+        let model = try model()
+        for code in ["P01", "P02"] { model.data.scans[code] = ScanEntry(name: code + ".tif", bookmark: Data([1])) }
+        var counted = 0
+        model.sheetPrinted = { counted += $0 }
+        model.markPrinted("P01", sheet: PrintService.SentSheet(file: URL(fileURLWithPath: "/x/P01.png"), title: "P01", printer: "Canon SELPHY CP1500",
+                                                               paper: PrinterSetup.borderlessPostcard, sentAt: Date()))
+        XCTAssertEqual(Set(model.data.scans.keys), ["P02"])
+        XCTAssertNotNil(model.data.printed["P01"])
+        XCTAssertEqual(counted, 1)
+    }
+
+    func testFilesMadeWithAnotherPrinterProfileForgetTheEarlierScans() throws {
+        let model = try model()
+        model.data.scans["P01"] = ScanEntry(name: "P01.tif", bookmark: Data([1]))
+        model.recordPrinterProfile(Data([1]))
+        XCTAssertEqual(model.data.scans.count, 1, "a session of an earlier version does not say which profile it used")
+        model.recordPrinterProfile(Data([1]))
+        XCTAssertEqual(model.data.scans.count, 1, "the same profile")
+        model.recordPrinterProfile(Data([2]))
+        XCTAssertEqual(model.data.scans, [:])
+        XCTAssertEqual(model.data.printerProfileDigest, Data([2]))
+    }
+
     // MARK: The files to print
 
     func testAPhotographThatIsGoneIsReportedAndLeavesNoFolder() throws {

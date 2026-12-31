@@ -75,6 +75,23 @@ final class AnalysisTests: XCTestCase {
         XCTAssertNotNil(Overlays.gamutMask(maps, minimumLoss: 5))
     }
 
+    /// What the preview draws, mask and share together, is what the two make on their own.
+    func testMaskAndShareInOnePassAreThoseMadeApart() throws {
+        let maps = makeMaps()
+        for margin in [0.0, 12, 60] {
+            let both = Overlays.shadows(maps, darkestL: 10, margin: margin)
+            XCTAssertEqual(both.share, Overlays.shadowShare(maps, darkestL: 10, margin: margin))
+            let mask = try XCTUnwrap(both.mask?.dataProvider?.data), apart = try XCTUnwrap(Overlays.shadowMask(maps, darkestL: 10, margin: margin)?.dataProvider?.data)
+            XCTAssertEqual(mask as Data, apart as Data)
+        }
+        for loss: Float in [5, 15, 25] {
+            let both = Overlays.gamut(maps, minimumLoss: loss)
+            XCTAssertEqual(both.share, Overlays.gamutShare(maps, minimumLoss: loss))
+            let mask = try XCTUnwrap(both.mask?.dataProvider?.data), apart = try XCTUnwrap(Overlays.gamutMask(maps, minimumLoss: loss)?.dataProvider?.data)
+            XCTAssertEqual(mask as Data, apart as Data)
+        }
+    }
+
     func testCorrectionByDeltaEReplacesThePixelsAboveTheThreshold() throws {
         let maps = makeMaps()   // dE 0.5, 2, 4, 8
         XCTAssertEqual(Overlays.revealStart(maps), 8)

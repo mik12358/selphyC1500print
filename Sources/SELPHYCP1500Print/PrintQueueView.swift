@@ -7,6 +7,7 @@ struct PrintQueueView: View {
     static let windowID = "print-queue"
 
     @Environment(AppSettings.self) private var settings
+    @Environment(PaperReload.self) private var paperReload: PaperReload?
     let model: PrintQueueModel
     @State private var confirmingClear = false
 
@@ -22,6 +23,11 @@ struct PrintQueueView: View {
                 }
                 .padding(Design.l)
             }
+            if let paperReload, paperReload.isAsking {
+                PaperReloadBanner(reload: paperReload, store: store)
+                    .padding(.horizontal, Design.l)
+                    .padding(.vertical, Design.s)
+            }
             Divider()
             StatusLine(text: statusText, kind: statusKind)
                 .padding(.horizontal, Design.l)
@@ -30,6 +36,7 @@ struct PrintQueueView: View {
         .frame(minWidth: 640, minHeight: 480)
         .background(settings.theme.palette.windowBackground)
         .themed(settings.theme)
+        .modifier(PaperReloadWatch(reader: model.printerSettings))
         .task { await model.refreshPrinterSupplies(settings: settings) }
         .confirmationDialog(tr("Clear the history?"), isPresented: $confirmingClear) {
             Button(tr("Clear the history"), role: .destructive) { store.clearHistory() }
@@ -104,19 +111,21 @@ struct PrintQueueView: View {
     // MARK: History
 
     private var historySection: some View {
-        VStack(alignment: .leading, spacing: Design.s) {
+        // Sorted once per drawing.
+        let history = store.history
+        return VStack(alignment: .leading, spacing: Design.s) {
             HStack {
                 SectionTitle(text: tr("Printed"))
                 Spacer()
                 Button(tr("Clear the history…")) { confirmingClear = true }
-                    .disabled(store.history.isEmpty || model.isPrinting)
+                    .disabled(history.isEmpty || model.isPrinting)
             }
-            if store.history.isEmpty {
+            if history.isEmpty {
                 Text(tr("No sheet printed yet. The sheets you print are listed here with their settings, to print them again exactly as they were."))
                     .font(.callout)
                     .foregroundStyle(.secondary)
             } else {
-                ForEach(store.history) { record in
+                ForEach(history) { record in
                     RecordRow(record: record, sheetURL: record.hasSheet ? store.sheetURL(record.id) : nil) {
                         Button {
                             Task { await model.printAgain(record.id, settings: settings, in: NSApp.keyWindow) }
@@ -249,6 +258,7 @@ private struct SheetThumbnail: View {
 
 /// The ink and paper left, as counted by the app and as reported by the printer.
 private struct SuppliesSection: View {
+    @Environment(PaperReload.self) private var paperReload: PaperReload?
     let model: PrintQueueModel
 
     private var store: PrintRecordStore { model.store }
@@ -311,10 +321,16 @@ private struct SuppliesSection: View {
             }
             Menu(tr("Paper loaded")) {
                 ForEach([Supplies.paperCassetteCapacity, 10, 5], id: \.self) { sheets in
-                    Button(trn(sheets, one: "1 sheet", other: "%d sheets")) { store.loadPaper(sheets: sheets) }
+                    Button(trn(sheets, one: "1 sheet", other: "%d sheets")) {
+                        store.loadPaper(sheets: sheets)
+                        paperReload?.dismiss()
+                    }
                 }
                 Divider()
-                Button(tr("Do not count the paper")) { store.updateSupplies { $0.correctPaper(to: nil) } }
+                Button(tr("Do not count the paper")) {
+                    store.updateSupplies { $0.correctPaper(to: nil) }
+                    paperReload?.dismiss()
+                }
             }
             .fixedSize()
         }

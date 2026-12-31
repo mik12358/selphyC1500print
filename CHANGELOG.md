@@ -5,6 +5,73 @@ checklist in `Documentation/RELEASE.md` is fully ticked.
 
 ## [Unreleased]
 
+## [2.2.0 for macOS 14-26] - 2027-01-03
+
+SELPHY CP1500 Print for Macs with Apple silicon and macOS 14, 15 or 26. If your Mac has macOS 27, use the normal 2.2.0. The same news: photos per sheet chosen sheet by sheet, exact messages from the printer, how many sheets are loaded, and many fixes.
+
+### Good to know
+- The sizes and borders of the prints were measured on macOS 27. On an older macOS, print one sheet first and look at
+  its size and borders; if something is off, [say so](https://github.com/mik12358/selphyC1500print/issues) with your
+  macOS version.
+
+### What it is
+- **The same app as 2.2.0**, with everything new in it (see [its notes](https://github.com/mik12358/selphyC1500print/releases/tag/v2.2.0)), made from the same code.
+- **A separate app**, *SELPHY CP1500 Print macOS 14-26*: it can stay beside the normal one, with its own settings, print
+  history and server passwords. Nothing is carried over from the normal app.
+- **Its own updates**: it offers only new versions made for macOS 14 to 26, and the normal app never offers this one.
+
+### First opening
+The app is not notarised by Apple. On macOS 14, right-click it and choose *Open*. On macOS 15 and 26, try to open it
+once, then go to *System Settings > Privacy & Security* and choose *Open Anyway*.
+
+## [2.2.0] - 2027-01-03
+
+Photos per sheet chosen sheet by sheet, exact messages from the printer over Wi-Fi, how many sheets are loaded, a faster window with long lists, and many fixes.
+
+### Added
+- **Photos per sheet chosen sheet by sheet**: in the *Postcard layout* view each sheet has its own number under it (1, 2 or
+  4), for example one photo on the first sheet and four on the second. The number in the inspector is for all the sheets
+  that have none of their own, and for new ones. When a sheet takes fewer photos, those left out move on to the next sheet; when it takes more, the
+  free places stay empty until they are filled (by dragging, or with *Back to the list order*, which keeps each sheet's
+  number). *Same number on every sheet* goes back to one number for all. A number stays with its sheet's photos when the
+  inspector's changes, or when photos of other sheets are removed or left out. With *Repeat each photo* the number is that of the
+  copies of each photo. *Repeat each photo*, the white borders and the white margin around the photo stay one choice for all the sheets of their kind.
+- In the *Postcard layout* view, *This sheet* or *All the sheets*, also with one photo per sheet.
+- **Exact messages from the printer** (over Wi-Fi): the SELPHY itself is asked what it needs. Before printing the app says that the
+  paper or ink cassette is missing or is for another paper size (*Print anyway* is still there); while a sheet prints,
+  ink used up, ink missing, paper of another size, paper badly loaded, cover open, finished prints to take out, flat battery
+  and more each have their own sentence, instead of a general one. Over USB, or when the printer does not answer, the messages are those of before.
+- **How many sheets are loaded**: when the paper cassette is taken out and put back, the app asks how many sheets are in it now, for
+  its count in *Print Queue and History*. Over Wi-Fi, while the app is open; printing does not wait for the answer. It can be turned off
+  (*Don't ask again*, or Settings > General).
+
+### Fixed
+- With a photo left out of the print, an empty place chosen for another could leave a whole empty sheet among those shown (never printed).
+- **Long captions no longer run off the print**: a caption (or the place in the postmark) too long for its line is written smaller, down
+  to half the size, and only beyond that cut with an ellipsis. On the stamp it no longer runs over the year. Captions that already fitted print as before.
+- A photo of the last session opened again from the Finder, or shared to the app, while the app starts keeps its caption, frame,
+  crop and copies (they were lost), and the arrangement of the sheets comes back also when all the photos were opened that way.
+- A picture dragged from a web page that comes only as an address is no longer added as a photo that cannot be read.
+- A photo of more than 100 megapixels is refused with a message that names it and says the limit.
+- The chosen folder for temporary copies deleted, or its disk disconnected, while the app is open: the copies go to the system's folder, with
+  the message there already was, instead of failing.
+- Print queue and history: when the lists of two folders are brought together, the old file is kept aside if something in it could not
+  be read, as at launch; and one unreadable sheet no longer makes one more copy of the list, and the same warning, at every launch until the list next changes.
+- Print queue and history: a chosen folder that could not be remembered for the next launch no longer takes the sheets with it.
+- With no printer at all on the Mac, the message says that the printer is not there, not that the print system does not answer.
+- **Photos no longer stay dark in the main window** after a hue was selected in the Statistics window: the preview is dimmed only while the
+  *Gamut* view of that window can be seen on the screen, and the label over the photo says why. Only the preview was dark, never copies or prints.
+- Validation assistant: a new session starts with the test pictures of the app already chosen, as its text says; clicking the
+  ColorChecker edition already chosen no longer deletes its measurements; a sheet printed again, or sheets made with another printer
+  profile, no longer keep the scan of the earlier ones; the reports are entirely in English in every language of the app, as they
+  were meant to be (the findings on the scanner and the name of the ColorChecker were not).
+
+### Changed
+- Before printing, what the Mac remembers of paper, ink and covers from the last print no longer counts when the SELPHY itself answers.
+- With one photo per sheet the photos print in the order of the list, also after they were moved with 2 or 4 per sheet.
+- With long lists of photos the main window answers faster: the arrangement of the sheets is worked out once each time it is drawn, not
+  up to ten times. The corrected copies and the prints are the same, bit by bit.
+
 ## [2.1.2 for macOS 14-26] - 2026-12-30
 
 SELPHY CP1500 Print for Macs with Apple silicon and macOS 14, 15 or 26. If your Mac has macOS 27, use the normal 2.1.2. The same news: fixes only, for photos left out of a print, very long file names, the validation assistant and the statistics.

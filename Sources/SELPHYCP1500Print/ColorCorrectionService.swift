@@ -39,6 +39,7 @@ enum ColorCorrectionService {
         case unreadableImage(URL)
         case unsupportedColorSpace(URL)
         case highDynamicRange(URL)
+        case tooManyPixels(URL)
         case profileLoad(String)
         case transformCreation(String)
         case bitmapContext
@@ -53,6 +54,9 @@ enum ColorCorrectionService {
                 return trf("Unsupported colour space (RGB, greyscale, CMYK, Lab are accepted): %@", url.lastPathComponent)
             case .highDynamicRange(let url):
                 return trf("%@ is an HDR image (PQ or HLG): it cannot be printed as it is. Export it as a standard (SDR) image first.", url.lastPathComponent)
+            case .tooManyPixels(let url):
+                return trf("%@ is too large: the app reads photos of up to %d megapixels. Export it smaller first.", url.lastPathComponent,
+                           ColorCorrectionService.maximumPixelCount / 1_000_000)
             case .profileLoad(let detail):
                 return trf("Unable to load the ICC profile: %@", detail)
             case .transformCreation(let detail):
@@ -153,7 +157,8 @@ enum ColorCorrectionService {
         )
 
         let sessionFolder = try makeSessionFolder(in: temporaryParent)
-        var transformCache: [Data: ColorTransform] = [:]
+        // The same transform serves the photos without a profile of their own.
+        var transformCache: [Data: ColorTransform] = [Data(): validation]
         var outputs: [URL] = []
         var assumedSRGB: [URL] = []
         var converted: [URL] = []
@@ -294,6 +299,7 @@ enum ColorCorrectionService {
             decodeSpace = imageColorSpace
         }
 
+        if image.height > 0, image.width > maximumPixelCount / image.height { throw CorrectionError.tooManyPixels(sourceURL) }
         try validateDimensions(width: image.width, height: image.height)
         var width = image.width
         var height = image.height
