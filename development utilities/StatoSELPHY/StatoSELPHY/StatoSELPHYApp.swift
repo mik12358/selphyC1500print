@@ -3,12 +3,13 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 /// A small tool that watches what a SELPHY CP1500 says about itself, and sends it the known messages.
+/// It also keeps the history of the downloads of SELPHY CP1500 Print.
 @main
 struct StatoSELPHYApp: App {
     @NSApplicationDelegateAdaptor private var delegate: Delegate
 
     var body: some Scene {
-        Window("Stato SELPHY", id: "main") { ContentView(monitor: delegate.monitor) }
+        Window("Stato SELPHY", id: "main") { MainView(monitor: delegate.monitor) }
             .defaultSize(width: 960, height: 600)
     }
 }
@@ -26,6 +27,31 @@ final class Delegate: NSObject, NSApplicationDelegate {
             sender.reply(toApplicationShouldTerminate: true)
         }
         return .terminateLater
+    }
+}
+
+struct MainView: View {
+    let monitor: Monitor
+    @AppStorage("tab") private var tab = "printer"
+    @State private var downloads = Downloads()
+
+    var body: some View {
+        TabView(selection: $tab) {
+            Tab("Stampante", systemImage: "printer", value: "printer") { ContentView(monitor: monitor) }
+            Tab("Download", systemImage: "arrow.down.circle", value: "downloads") { DownloadsView(downloads: downloads) }
+        }
+        .frame(minWidth: 860, minHeight: 420)
+        // Here and not in its tab, so that a reading is kept whichever tab is open.
+        .task { await downloads.keepReading() }
+        .task { await automaticTest() }
+    }
+
+    /// Only for the CI: -downloadsCSV reads and writes the history there without asking.
+    private func automaticTest() async {
+        guard let path = UserDefaults.standard.string(forKey: "downloadsCSV") else { return }
+        try? await Task.sleep(for: .seconds(3))
+        await downloads.read()
+        try? downloads.writeCSV(to: URL(filePath: path))
     }
 }
 
@@ -107,7 +133,6 @@ struct ContentView: View {
             .disabled(monitor.lines.isEmpty)
         }
         .padding()
-        .frame(minWidth: 680, minHeight: 360)
         .fileImporter(isPresented: $isChoosingPhoto, allowedContentTypes: [.image]) { result in
             if case .success(let url) = result { photo = url }
         }

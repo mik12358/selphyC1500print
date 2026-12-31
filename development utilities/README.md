@@ -5,7 +5,7 @@ SELPHY CP1500 Print**, are not in its releases and share no code with it. Their 
 
 | | What it does |
 |---|---|
-| [`StatoSELPHY/`](StatoSELPHY) | *Stato SELPHY*, a small Mac app: watches what the printer says about itself, sends it the known messages, and can print a test sheet over CPNP |
+| [`StatoSELPHY/`](StatoSELPHY) | *Stato SELPHY*, a small Mac app: watches what the printer says about itself, sends it the known messages, and can print a test sheet over CPNP. It also keeps the history of the app's downloads |
 | [`stato_selphy.py`](stato_selphy.py) | The first version, for the Terminal: it only watches. `python3 stato_selphy.py [printer IP]` |
 
 CPNP is Canon's own network protocol, the one its phone app uses. It is not documented by Canon. IPP is
@@ -29,6 +29,17 @@ network the first time.
 
 A session left open can block the printer until it is switched off and on again; the app closes it after an
 error, an interruption or when it quits. Commands whose effect is unknown are left out on purpose.
+
+### Download tab
+
+GitHub gives only the current download count of each release. *Stato SELPHY* reads it when it opens, every six
+hours while it stays open and with **Leggi adesso**, and keeps every reading in
+`~/Library/Application Support/Stato SELPHY/download.json`. The tab compares any two days with a reading, version by
+version, and lists the total of each day; **Esporta CSV…** saves all the readings. Only the zips of the app count, not the
+`.sha256` files. Days on which the app was never opened have no reading, and cannot be recovered later.
+
+The history starts with three readings of 29, 30 and 31 December 2026 (`FirstReadings.json`). In the first two the seven
+1.2.x versions are known only as a sum, so their rows show a dash.
 
 `StatoSELPHY/simulated_printer.py` stands in for the printer's CPNP side on 127.0.0.1; the workflow runs the app
 against it at every change here.

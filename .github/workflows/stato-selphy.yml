@@ -59,6 +59,31 @@ jobs:
           [ "$(grep -c '^session start' out/printer.txt)" = 2 ] && [ "$(grep -c '^session end' out/printer.txt)" = 2 ] || failed=1
           grep -E "NON RIUSCITO|Traceback|session refused" out/simulated.log out/printer.txt && failed=1
           exit $failed
+      - name: Try the download history
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          app="/tmp/dd/Build/Products/Release/Stato SELPHY.app/Contents/MacOS/Stato SELPHY"
+          store=~/Library/"Application Support/Stato SELPHY/download.json"
+          # The step above opened the app too: start again from the readings that come with it.
+          rm -f "$store"
+          gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" > /tmp/releases.json
+          "$app" -tab downloads -releasesFile /tmp/releases.json -downloadsCSV "$PWD/out/downloads.csv" & app1=$!
+          for try in $(seq 30); do [ -s out/downloads.csv ] && break; sleep 1; done
+          sleep 2; screencapture -x out/window-downloads.png || true
+          kill $app1; cp "$store" out/download.json
+          python3 "development utilities/StatoSELPHY/check_downloads.py" /tmp/releases.json out/download.json out/downloads.csv
+          # Opened again, now on the real GitHub (refused at times for the runners' shared address: only shown).
+          "$app" -tab downloads -downloadsCSV "$PWD/out/downloads-live.csv" & app2=$!
+          for try in $(seq 40); do [ -s out/downloads-live.csv ] && break; sleep 1; done
+          sleep 1; screencapture -x out/window-downloads-live.png || true
+          kill $app2
+          python3 "development utilities/StatoSELPHY/check_downloads.py" --reopened out/download.json "$store"
+          # A damaged history is left as it is.
+          echo damaged > "$store"
+          "$app" -tab downloads -releasesFile /tmp/releases.json -downloadsCSV /tmp/damaged.csv & app3=$!
+          for try in $(seq 30); do [ -s /tmp/damaged.csv ] && break; sleep 1; done
+          kill $app3; [ "$(cat "$store")" = damaged ]
       - name: Zip the app
         run: |
           mkdir -p app
