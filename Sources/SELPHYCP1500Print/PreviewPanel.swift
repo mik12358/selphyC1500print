@@ -402,7 +402,8 @@ struct PreviewPanel: View {
                             // The colours selected in the Statistics window's gamut plots (the rest dimmed).
                             GamutMaskOverlay(
                                 photo: photo,
-                                aspect: CGFloat(preview.original.width) / CGFloat(max(1, preview.original.height))
+                                aspect: CGFloat(preview.original.width) / CGFloat(max(1, preview.original.height)),
+                                onPreview: true
                             )
                             // The strip under the pointer in the Statistics window's ΔE distribution.
                             ScopeMarkerOverlay(

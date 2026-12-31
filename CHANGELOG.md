@@ -36,6 +36,8 @@ checklist in `Documentation/RELEASE.md` is fully ticked.
   be read, as at launch; and one unreadable sheet no longer makes one more copy of the list, and the same warning, at every launch until the list next changes.
 - Print queue and history: a chosen folder that could not be remembered for the next launch no longer takes the sheets with it.
 - With no printer at all on the Mac, the message says that the printer is not there, not that the print system does not answer.
+- **Photos no longer stay dark in the main window** after a hue was selected in the Statistics window: the preview is dimmed only while the
+  *Gamut* view of that window can be seen on the screen, and the label over the photo says why. Only the preview was dark, never copies or prints.
 - Validation assistant: a new session starts with the test pictures of the app already chosen, as its text says; clicking the
   ColorChecker edition already chosen no longer deletes its measurements; a sheet printed again, or sheets made with another printer
   profile, no longer keep the scan of the earlier ones; the reports are entirely in English in every language of the app, as they

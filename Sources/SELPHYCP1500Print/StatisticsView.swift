@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 import Charts
 import UniformTypeIdentifiers
@@ -163,7 +164,8 @@ final class StatisticsModel {
                        points: SlicePoint.sample(maps, selection: selection)),
              GamutSelectionMask.make(maps, selection: selection))
         }.value
-        if Task.isCancelled { return }
+        // Cleared or changed in the meantime (the window closed, too): this mask would darken the preview for nothing.
+        if Task.isCancelled || highlight.selection != selection { return }
         slice = made.0
         highlight.mask = made.1.image.map {
             GamutHighlight.Mask(photo: photo, image: $0, share: made.1.share, summary: selection.summary)
@@ -219,6 +221,8 @@ struct StatisticsView: View {
     @State private var sortOrder = [KeyPathComparator(\PhotoAnalysisRow.sortMean, order: .reverse)]
     @AppStorage("scopeAxis") private var scopeAxis: ScopeAxis = .width
     @AppStorage("gamutPrintShift") private var printShift: PrintShift = .corrected
+    /// Any part of the window can be seen: not closed, in the Dock, or wholly behind others.
+    @State private var isOnScreen = false
     @AppStorage("statisticsTab") private var tab: StatisticsTab = .summary
     private let highlight = GamutHighlight.shared
 
@@ -252,6 +256,8 @@ struct StatisticsView: View {
     private var photos: [URL] { selection.photos }
     private var selected: URL? { selection.selected }
     private var selectedRow: PhotoAnalysisRow? { model.rows.first { $0.url == selected } }
+    /// Whether the user can see what darkens the photo in the main window.
+    private var explainsTheMask: Bool { isOnScreen && tab == .gamut && !photos.isEmpty }
     private var sortedRows: [PhotoAnalysisRow] { model.rows.sorted(using: sortOrder) }
 
     var body: some View {
@@ -303,7 +309,13 @@ struct StatisticsView: View {
                                   axis: scopeAxis)
         }
         .onChange(of: scopeAxis) { ScopeHighlight.shared.marker = nil }
+        .background(WindowVisibility { visible, closing in
+            isOnScreen = visible
+            if closing { highlight.clear() }
+        })
+        .onChange(of: explainsTheMask, initial: true) { _, explained in highlight.isExplained = explained }
         .onDisappear {
+            highlight.isExplained = false
             ScopeHighlight.shared.marker = nil
             // The dimmed preview would make no sense without this window to explain it.
             highlight.clear()
@@ -776,6 +788,42 @@ struct StatisticsView: View {
         } catch {
             errorMessage = trf("Saving failed: %@", error.localizedDescription)
         }
+    }
+}
+
+/// Tells whether the window it is in can be seen on the screen, and when it closes: the view of a closed window can
+/// live on, and its `onDisappear` cannot be relied on for that.
+struct WindowVisibility: NSViewRepresentable {
+    let changed: @MainActor (_ visible: Bool, _ closing: Bool) -> Void
+
+    func makeNSView(context: Context) -> Probe { Probe(changed: changed) }
+    func updateNSView(_ view: Probe, context: Context) { view.changed = changed }
+
+    final class Probe: NSView {
+        var changed: @MainActor (Bool, Bool) -> Void
+
+        init(changed: @escaping @MainActor (Bool, Bool) -> Void) {
+            self.changed = changed
+            super.init(frame: .zero)
+        }
+
+        @available(*, unavailable)
+        required init?(coder: NSCoder) { fatalError("not used") }
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            let center = NotificationCenter.default
+            center.removeObserver(self)
+            if let window {
+                center.addObserver(self, selector: #selector(visibilityChanged), name: NSWindow.didChangeOcclusionStateNotification, object: window)
+                center.addObserver(self, selector: #selector(windowCloses), name: NSWindow.willCloseNotification, object: window)
+            }
+            // Not while SwiftUI is putting the views in place.
+            Task { [weak self] in self?.visibilityChanged() }
+        }
+
+        @objc private func visibilityChanged() { changed(window?.occlusionState.contains(.visible) ?? false, false) }
+        @objc private func windowCloses() { changed(false, true) }
     }
 }
 

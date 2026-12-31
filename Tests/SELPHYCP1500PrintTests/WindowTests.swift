@@ -578,6 +578,7 @@ final class WindowTests: XCTestCase {
             highlight.selection = selection
             highlight.mask = GamutHighlight.Mask(photo: files[0], image: try XCTUnwrap(mask), share: share, summary: selection.summary)
             GamutHighlight.shared.mask = highlight.mask
+            GamutHighlight.shared.isExplained = true
             let photoImage = try XCTUnwrap(CGImageSourceCreateImageAtIndex(try XCTUnwrap(CGImageSourceCreateWithURL(files[0] as CFURL, nil)), 0, nil))
             let masked = ZStack {
                 ImageFit(image: photoImage)
@@ -588,6 +589,7 @@ final class WindowTests: XCTestCase {
             .background(ThemePalette.middleGrey)
             try snapshot(masked, size: CGSize(width: 720, height: 520), name: "14c-gamut-selection-on-photo", dark: true, wait: 1, to: out)
             GamutHighlight.shared.clear()
+            GamutHighlight.shared.isExplained = false
 
             // The gamut section of the Statistics window with a region around the photo's colours of
             // that hue, the arrows to the print with correction (grey theme) and without (light).
