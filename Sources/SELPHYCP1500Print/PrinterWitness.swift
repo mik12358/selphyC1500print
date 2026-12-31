@@ -16,22 +16,25 @@ struct PrinterWitness: Sendable {
         var isTimed = false
     }
 
-    /// Whether the printer answers now (over CPNP, which goes on answering while an AirPrint sheet prints).
-    var answers: @Sendable () async -> Bool
+    /// What the printer says of itself now (over CPNP, which goes on answering while an AirPrint sheet prints); nil: no answer.
+    var state: @Sendable () async -> CPNP.Status?
     /// How the newest job with that title finished since `sent` ended, except those given; nil when the printer does not say.
     var finished: @Sendable (_ title: String, _ sent: Date, _ excluded: Set<Int>) async -> Finished?
 
-    init(answers: @escaping @Sendable () async -> Bool,
+    init(state: @escaping @Sendable () async -> CPNP.Status?,
          finished: @escaping @Sendable (_ title: String, _ sent: Date, _ excluded: Set<Int>) async -> Finished?) {
-        self.answers = answers
+        self.state = state
         self.finished = finished
     }
+
+    /// Whether the printer answers now.
+    func answers() async -> Bool { await state() != nil }
 
     /// For a queue that reaches its printer over the network; nil over USB.
     init?(deviceURI: String) {
         guard let address = PrinterAddress(deviceURI: deviceURI), address != .usb else { return nil }
-        self.init(answers: {
-            await Self.offTheMainThread { address.resolvedHost().flatMap { CPNP.menuSettings(of: $0) } != nil }
+        self.init(state: {
+            await Self.offTheMainThread { address.resolvedHost().flatMap { CPNP.ask($0) } }
         }, finished: { title, sent, excluded in
             await Self.offTheMainThread { Endpoint(deviceURI: deviceURI)?.finished(title, since: sent, excluding: excluded) }
         })

@@ -448,6 +448,49 @@ final class InterfaceTests: XCTestCase {
         XCTAssertTrue(FileManager.default.fileExists(atPath: file.path))
     }
 
+    /// The window of the test sheet makes the sheet by itself, and offers to print it only then.
+    func testTheTestSheetIsMadeAndCanBeQueued() throws {
+        let settings = try interfaceSettings(profile: true)
+        let photo = try interfacePhotos(1)[0]
+        let store = PrintRecordStore(folder: photo.deletingLastPathComponent().appendingPathComponent("records"))
+        defer { PhotoEdits.shared.clear(photo) }
+        var said: PrintReport.Message?
+        let window = HostedView(TestSheetView(photo: photo, adjustments: .none, queue: PrintQueueModel(store: store)) { said = $0 }.environment(settings))
+        defer { window.close() }
+        XCTAssertTrue(window.waitUntil(timeout: 60) { window.control(tr("Add to Print Queue"))?.enabled == true }, window.dump())
+        window.press(tr("Add to Print Queue"))
+        XCTAssertTrue(window.waitUntil(timeout: 30) { said != nil }, window.dump())
+        XCTAssertEqual(said?.kind, .success)
+        XCTAssertEqual(store.queue.count, 1)
+        XCTAssertEqual(PhotoEdits.shared.testSheet(of: photo)?.versions.count, 4)
+    }
+
+    /// A photo received while the window of the test sheet is open comes on screen behind it: the window stays, with its photo.
+    func testTheTestSheetWindowStaysWhenAnotherPhotoComesOnScreen() throws {
+        let settings = try interfaceSettings(profile: true)
+        let photos = try interfacePhotos(2)
+        let selection = PhotoSelection()
+        selection.photos = photos
+        selection.selected = photos[0]
+        let queue = PrintQueueModel(store: PrintRecordStore(folder: photos[0].deletingLastPathComponent().appendingPathComponent("records")))
+        struct Panel: View {
+            let selection: PhotoSelection
+            var body: some View {
+                if let photo = selection.selected { AdjustmentsPanel(photo: photo, photos: selection.photos, analysis: PreviewAnalysis()) }
+            }
+        }
+        let window = HostedView(Panel(selection: selection).environment(settings).environment(queue), size: CGSize(width: 300, height: 800))
+        defer { window.close() }
+        window.press(tr("Test sheet…"))
+        XCTAssertTrue(window.waitUntil { window.window.attachedSheet != nil }, window.dump())
+        let sheet = window.window.attachedSheet
+        selection.selected = photos[1]
+        window.pump(1)
+        XCTAssertNotNil(sheet)
+        XCTAssertTrue(window.window.attachedSheet === sheet, "still open")
+        if let sheet { window.window.endSheet(sheet) }
+    }
+
     func testGeneratingTheCopiesShowsThemAndThePrintActionsAndClearingRemovesThem() throws {
         let settings = try interfaceSettings(profile: true)
         let selection = PhotoSelection()
@@ -467,12 +510,20 @@ final class InterfaceTests: XCTestCase {
         XCTAssertTrue(window.shows(tr("Show in Finder")))
         // Each photo of the list says its copy is ready; a change of settings makes them outdated.
         XCTAssertTrue(window.shows(tr("Copy ready")), window.dump())
+        // An adjusted photo has a copy to update, which printing makes again first: the command stays; back to 0, it is ready again.
+        PhotoEdits.shared.set(20, of: .contrast, for: photos[1])
+        XCTAssertTrue(window.waitUntil { window.shows(tr("Copy to update")) && window.shows(tr("Copy ready")) }, window.dump())
+        XCTAssertEqual(window.control(tr("Print…"))?.enabled, true, window.dump())
+        PhotoEdits.shared.clear(photos[1])
+        XCTAssertTrue(window.waitUntil { !window.shows(tr("Copy to update")) }, window.dump())
+        PhotoEdits.shared.set(20, of: .contrast, for: photos[1])
         settings.renderingIntent = settings.renderingIntent == .perceptual ? .saturation : .perceptual
         XCTAssertTrue(window.waitUntil { window.shows(tr("Settings changed")) && window.shows(tr("Generate again")) }, window.dump())
         XCTAssertEqual(window.control(tr("Print…"))?.enabled, false, "outdated copies are not printed")
 
         window.press(tr("Clear"))
         XCTAssertTrue(window.waitUntil { !window.shows(ready) }, window.dump())
+        XCTAssertTrue(PhotoEdits.shared.adjusted.isEmpty, "the adjustments go with the photos")
         XCTAssertTrue(window.shows(tr("Drop photos here")))
         XCTAssertEqual(window.control(tr("Generate corrected copies"))?.enabled, false)
         XCTAssertTrue(window.shows(tr("Add photos to the list first.")))

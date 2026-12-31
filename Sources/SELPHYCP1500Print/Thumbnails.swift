@@ -44,6 +44,20 @@ enum Thumbnail {
         return scaled(full, maxPixel: maxPixel)
     }
 
+    /// The same of the photo with its adjustments (2.3), in sRGB. Without any, `make`.
+    static func make(url: URL, maxPixel: Int, adjustments: PhotoAdjustments) -> CGImage? {
+        guard !adjustments.isNone else { return make(url: url, maxPixel: maxPixel) }
+        guard var photo = try? ColorCorrectionService.loadSource(from: url, maxDimension: maxPixel),
+              (try? ColorCorrectionService.adjust(&photo, by: adjustments)) != nil,
+              let sRGB = try? ColorCorrectionService.convertedToSRGB(photo),
+              let pixels = try? ColorCorrectionService.convertRGBX16Pixels(sRGB.pixels, width: sRGB.width, height: sRGB.height,
+                                                                           transform: nil, orientation: sRGB.orientation),
+              let space = CGColorSpace(name: CGColorSpace.sRGB) else { return nil }
+        let turned = sRGB.orientation >= 5
+        return try? ColorCorrectionService.makeImage(rgbx: pixels, width: turned ? sRGB.height : sRGB.width,
+                                                     height: turned ? sRGB.width : sRGB.height, colorSpace: space)
+    }
+
     /// `image` reduced so that its longest side is `maxPixel` (never enlarged), drawn in sRGB.
     static func scaled(_ image: CGImage, maxPixel: Int) -> CGImage? {
         let longest = max(image.width, image.height)
@@ -84,10 +98,10 @@ final class ThumbnailCache: @unchecked Sendable {
     /// The memory a thumbnail takes, as the cache counts it.
     static func cost(of image: CGImage) -> Int { image.bytesPerRow * image.height }
 
-    static func key(url: URL, maxPixel: Int) -> String {
+    static func key(url: URL, maxPixel: Int, adjustments: PhotoAdjustments = .none) -> String {
         // Read from the file system: URL objects cache resource values.
         let modified = (try? FileManager.default.attributesOfItem(atPath: url.path))?[.modificationDate] as? Date
-        return "\(url.path)|\(modified?.timeIntervalSinceReferenceDate ?? 0)|\(maxPixel)"
+        return "\(url.path)|\(modified?.timeIntervalSinceReferenceDate ?? 0)|\(maxPixel)" + (adjustments.isNone ? "" : "|" + adjustments.key)
     }
 
     func image(for key: String) -> CGImage? { cache.object(forKey: key as NSString)?.image }
@@ -99,10 +113,10 @@ final class ThumbnailCache: @unchecked Sendable {
     func removeAll() { cache.removeAllObjects() }
 
     /// The cached thumbnail or a new one (stored for next time).
-    func thumbnail(url: URL, maxPixel: Int) -> CGImage? {
-        let key = Self.key(url: url, maxPixel: maxPixel)
+    func thumbnail(url: URL, maxPixel: Int, adjustments: PhotoAdjustments = .none) -> CGImage? {
+        let key = Self.key(url: url, maxPixel: maxPixel, adjustments: adjustments)
         if let cached = image(for: key) { return cached }
-        guard let made = Thumbnail.make(url: url, maxPixel: maxPixel) else { return nil }
+        guard let made = Thumbnail.make(url: url, maxPixel: maxPixel, adjustments: adjustments) else { return nil }
         insert(made, for: key)
         return made
     }

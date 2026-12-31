@@ -31,6 +31,7 @@ struct ContentView: View {
     @Environment(PhotoServers.self) private var servers: PhotoServers?
     /// What the printer's own menu is set to (absent where the window is shown on its own, in the tests).
     @Environment(PrinterSettingsReader.self) private var printerSettings: PrinterSettingsReader?
+    @Environment(PaperReload.self) private var paperReload: PaperReload?
     /// The work in progress kept between launches (absent where the window is shown on its own).
     private let work: WorkInProgress?
     @AppStorage("sidebarVisible") private var sidebarVisible = true
@@ -41,6 +42,11 @@ struct ContentView: View {
     /// The photos the copies on hand were made from, and the settings used.
     @State private var madeSources: [URL] = []
     @State private var generatedWith: CopySettings?
+    /// The adjustments each copy was made with (2.3), and the copies made with others than the photo has now. The set is kept
+    /// by `CopiesWatch`, so that a moving slider does not draw the whole window again; whoever acts on the copies asks
+    /// `copiesToUpdate`, which is always right.
+    @State private var madeAdjustments: [URL: PhotoAdjustments] = [:]
+    @State private var outdatedByAdjustments: Set<URL> = []
     /// Whether black point compensation was applied to them (not the same as set: see the service).
     @State private var generatedWithBPC: Bool?
     @State private var statusKind: MessageKind = .info
@@ -52,6 +58,8 @@ struct ContentView: View {
     @State private var previewPhoto: URL?
     /// Where each photo goes when several share a sheet (set in the Postcard layout view).
     @State private var sheetArrangement = SheetArrangement()
+    /// With *Repeat each photo*: the photos with a number of copies per sheet of their own.
+    @State private var copiesPerSheet: [URL: SheetLayout] = [:]
     /// With *Fill the paper*: where the crop of each photo lies, when moved from the middle (by photo).
     @State private var cropPositions: [URL: CropPosition] = [:]
     /// Counts the copies generated: each time the preview turns to the Postcard layout.
@@ -91,6 +99,7 @@ struct ContentView: View {
         if !settings.hasProfile { return tr("Choose the printer profile in Settings to start.") }
         if selectedPhotos.isEmpty { return tr("Add photos (JPEG, JPEG XL, HEIC, AVIF, WebP, PNG, TIFF) to see them as they will print.") }
         if printedPhotos.isEmpty { return Self.allLeftOut }
+        if !generatedCopies.isEmpty && !copiesOutdated && toUpdateShown > 0 { return tr("Print and Save make the copies of the photos you adjusted again first.") }
         if !generatedCopies.isEmpty && !copiesOutdated { return tr("The corrected copies are ready: print them or save them.") }
         return trn(printedPhotos.count,
                    one: "1 photo. Check the preview, then generate the corrected copy.",
@@ -175,8 +184,26 @@ struct ContentView: View {
 
     /// The state of each photo's corrected copy, for the list.
     private var copyStates: [URL: PhotoSidebar.CopyState] {
-        let state: PhotoSidebar.CopyState = copiesOutdated ? .outdated : .ready
-        return Dictionary(generatedSources.map { ($0, state) }, uniquingKeysWith: { first, _ in first })
+        let outdated = copiesOutdated
+        return Dictionary(generatedSources.map { ($0, outdated ? .outdated : outdatedByAdjustments.contains($0) ? .adjusted : .ready) },
+                          uniquingKeysWith: { first, _ in first })
+    }
+
+    /// The photos that print whose copy was made with other adjustments, now.
+    private var copiesToUpdate: Set<URL> { CopiesWatch.outdated(generatedSources, made: madeAdjustments) }
+
+    /// How many of them the window shows.
+    private var toUpdateShown: Int { generatedSources.count { outdatedByAdjustments.contains($0) } }
+
+    /// Runs `action` on copies that match the photos: those of the photos adjusted meanwhile are made again first.
+    private func withCurrentCopies(_ action: @escaping () -> Void) {
+        guard !isPreparing, !isQueueing || copiesToUpdate.isEmpty else { return }
+        if copiesToUpdate.isEmpty { action() } else { prepareCopies(updating: true, then: action) }
+    }
+
+    /// Not while the sheets of the queue are made from copies that would have to be made again first.
+    private var cannotSave: Bool {
+        generatedCopies.isEmpty || copiesOutdated || isSaving || isPreparing || isQueueing && toUpdateShown > 0
     }
 
     private var showsWelcome: Bool { !settings.hasProfile || selectedPhotos.isEmpty }
@@ -186,8 +213,47 @@ struct ContentView: View {
                 set: { sidebarVisible = $0 != .detailOnly })
     }
 
+    // In three parts (what follows the photos and the settings, the window, its columns): as one expression the compiler
+    // gives up on it.
     var body: some View {
-        NavigationSplitView(columnVisibility: columnVisibility) {
+        window
+            // Keep the Statistics window in step with the photo list and the previewed photo, and
+            // follow a photo chosen there.
+            .background { workKeeper }
+            .background { copiesWatch }
+            // The server shown turned off in Settings: back to the photos to print.
+            .onChange(of: settings.usePhotoPrism) { leaveServerTurnedOff() }
+            .onChange(of: settings.useImmich) { leaveServerTurnedOff() }
+            .onAppear {
+                leaveServerTurnedOff()   // it may have been turned off while the window was closed
+                publishSelection()
+            }
+            .onChange(of: selectedPhotos) { publishSelection() }
+            // Photos opened from the Finder, AirDrop or another app's Share menu (see IncomingPhotos):
+            // those received while the window was not there yet, then each new delivery.
+            .onAppear { takeIncomingPhotos() }
+            // Settings > AirDrop: the photos AirDrop saves in the chosen folder, while the app is open.
+            .task(id: settings.airDropFolderChanges) { await watchAirDrop() }
+            .task(id: selectedPhotos) { await loadPhotoSizes() }
+            // Connects to a photo server the first time its albums are shown (not at launch: the local
+            // network permission is asked only of those who use it).
+            // While shown, looks for photos added or removed on the server every two minutes and
+            // whenever the app comes to the front (only what changed is read again).
+            .task(id: library?.service) { await followLibrary() }
+            .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+                library?.becameActive()
+            }
+            .onChange(of: IncomingPhotos.shared.deliveries) { takeIncomingPhotos() }
+            .onChange(of: currentPhoto) { publishSelection() }
+            .onChange(of: selection.selected) { followSelection() }
+            // Also while a photo server is shown: the question waits for the photos to print to be back.
+            .modifier(PaperReloadWatch(reader: printerSettings))
+    }
+
+    private var columns: some View {
+        // Worked out once per drawing: the sidebar, the preview and the inspector all show them.
+        let sheets = library == nil ? sheetsShown : SheetsShown()
+        return NavigationSplitView(columnVisibility: columnVisibility) {
             VStack(spacing: 0) {
                 if sidebarSources.count > 1 {
                     Picker(tr("Sidebar"), selection: $sidebarSource) {
@@ -206,8 +272,9 @@ struct ContentView: View {
                         photos: selectedPhotos,
                         selection: currentPhoto,
                         states: copyStates,
-                        resolutions: photoResolutions,
+                        resolutions: photoResolutions(on: sheets),
                         leftOut: leftOut,
+                        adjusted: PhotoEdits.shared.adjusted,
                         setPrinted: setPrinted,
                         select: { previewPhoto = $0 },
                         remove: removePhoto,
@@ -225,75 +292,73 @@ struct ContentView: View {
                 if let library {
                     PhotoServerBrowser(library: library, addToPrint: { add($0, leftOut: $1, from: library.service) }).id(library.service)
                 } else {
-                    detail
+                    detail(sheets)
                 }
                 if inspectorVisible && !showsWelcome && library == nil {
                     Divider()
-                    MainInspector(analysis: analysis, openSettings: showSettings,
-                                  resolution: currentPhoto.flatMap(resolution(of:)), photoSize: currentPhoto.flatMap { photoSizes[$0] },
-                                  hasFrame: PhotoFrames.shared.style(for: currentPhoto, default: settings.sheetStyle) != .plain)
+                    inspector(sheets)
                         .frame(width: Design.inspectorWidth.ideal)
                         .transition(.move(edge: .trailing))
                 }
             }
             .animation(.easeInOut(duration: 0.18), value: inspectorVisible)
         }
-        // Wide enough for the three columns at their ideal widths: below it the sidebar would be
-        // squeezed under its content.
-        .frame(minWidth: 980, minHeight: 600)
-        .themed(settings.theme)
-        .navigationTitle(AppEdition.current.appName)
-        .navigationSubtitle(currentPhoto?.lastPathComponent ?? "")
-        .toolbar { mainToolbar }
-        .alert(tr("The corrected copies could not be generated"), isPresented: Binding(
-            get: { conversionError != nil },
-            set: { if !$0 { conversionError = nil } })) {
-            Button(tr("OK")) {}
-        } message: {
-            Text(conversionError ?? "")
-        }
-        .fileImporter(
-            isPresented: $showingPhotoPicker,
-            allowedContentTypes: Self.supportedImageTypes,
-            allowsMultipleSelection: true,
-            onCompletion: handlePhotoSelection
-        )
-        .fileImporter(
-            isPresented: $showingSaveFolderPicker,
-            allowedContentTypes: [.folder],
-            allowsMultipleSelection: false,
-            onCompletion: handleSaveFolderSelection
-        )
-        // The File menu acts on this window (Add photos, Generate, Save, Print).
-        .focusedSceneValue(\.mainWindowActions, actions)
-        // Keep the Statistics window in step with the photo list and the previewed photo, and
-        // follow a photo chosen there.
-        .background { workKeeper }
-        // The server shown turned off in Settings: back to the photos to print.
-        .onChange(of: settings.usePhotoPrism) { leaveServerTurnedOff() }
-        .onChange(of: settings.useImmich) { leaveServerTurnedOff() }
-        .onAppear {
-            leaveServerTurnedOff()   // it may have been turned off while the window was closed
-            publishSelection()
-        }
-        .onChange(of: selectedPhotos) { publishSelection() }
-        // Photos opened from the Finder, AirDrop or another app's Share menu (see IncomingPhotos):
-        // those received while the window was not there yet, then each new delivery.
-        .onAppear { takeIncomingPhotos() }
-        // Settings > AirDrop: the photos AirDrop saves in the chosen folder, while the app is open.
-        .task(id: settings.airDropFolderChanges) { await watchAirDrop() }
-        .task(id: selectedPhotos) { await loadPhotoSizes() }
-        // Connects to a photo server the first time its albums are shown (not at launch: the local
-        // network permission is asked only of those who use it).
-        // While shown, looks for photos added or removed on the server every two minutes and
-        // whenever the app comes to the front (only what changed is read again).
-        .task(id: library?.service) { await followLibrary() }
-        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
-            library?.becameActive()
-        }
-        .onChange(of: IncomingPhotos.shared.deliveries) { takeIncomingPhotos() }
-        .onChange(of: currentPhoto) { publishSelection() }
-        .onChange(of: selection.selected) { followSelection() }
+    }
+
+    private var window: some View {
+        columns
+            // Wide enough for the three columns at their ideal widths: below it the sidebar would be
+            // squeezed under its content.
+            .frame(minWidth: 980, minHeight: 600)
+            .themed(settings.theme)
+            .navigationTitle(AppEdition.current.appName)
+            .navigationSubtitle(currentPhoto?.lastPathComponent ?? "")
+            .toolbar { mainToolbar }
+            .alert(tr("The corrected copies could not be generated"), isPresented: Binding(
+                get: { conversionError != nil },
+                set: { if !$0 { conversionError = nil } })) {
+                Button(tr("OK")) {}
+            } message: {
+                Text(conversionError ?? "")
+            }
+            .fileImporter(
+                isPresented: $showingPhotoPicker,
+                allowedContentTypes: Self.supportedImageTypes,
+                allowsMultipleSelection: true,
+                onCompletion: handlePhotoSelection
+            )
+            .fileImporter(
+                isPresented: $showingSaveFolderPicker,
+                allowedContentTypes: [.folder],
+                allowsMultipleSelection: false,
+                onCompletion: handleSaveFolderSelection
+            )
+            // The File menu acts on this window (Add photos, Generate, Save, Print).
+            .focusedSceneValue(\.mainWindowActions, actions)
+    }
+
+    private func inspector(_ sheets: SheetsShown) -> MainInspector {
+        MainInspector(analysis: analysis, openSettings: showSettings,
+                      resolution: currentPhoto.flatMap { resolution(of: $0, layouts: sheets.layoutByPhoto) }, photoSize: currentPhoto.flatMap { photoSizes[$0] },
+                      hasFrame: PhotoFrames.shared.style(for: currentPhoto, default: settings.sheetStyle) != .plain,
+                      isAlone: (currentPhoto.flatMap { sheets.layoutByPhoto[$0] } ?? settings.photosPerSheet) == .one,
+                      layouts: Set(sheets.arrangement.layouts).union(sheets.arrangement.hasOwnCounts ? [] : [settings.photosPerSheet]),
+                      hasOwnCounts: sheets.arrangement.hasOwnCounts, hasSeveralPhotos: printedPhotos.count > 1,
+                      photo: currentPhoto, photos: selectedPhotos)
+    }
+
+    /// Follows the adjustments of the photos whose copies are on hand.
+    private var copiesWatch: some View {
+        CopiesWatch(photos: madeSources, made: madeAdjustments, outdated: $outdatedByAdjustments)
+            // "Saved to…" no longer holds once a copy is to be made again.
+            .onChange(of: outdatedByAdjustments) { before, now in
+                // Only when one more is to be made: what a conversion has just said of those left must stay.
+                guard toUpdateShown > 0, !now.isSubset(of: before) else { return }
+                savedFolder = nil
+                // How a print is going, or what went wrong, is not wiped by a slider: the banner says there are copies to update.
+                let isOver = statusKind == .info || statusKind == .success
+                if isOver, !isPreparing, !isPrinting, !isQueueing, !isSaving { showDefaultStatus() }
+            }
     }
 
     /// What the menus can do in this window now (nil = not available).
@@ -301,9 +366,9 @@ struct ContentView: View {
         MainWindowActions(
             addPhotos: { showingPhotoPicker = true },
             generate: generateUnavailableReason == nil && !isPreparing && !isQueueing ? { prepareCopies() } : nil,
-            save: generatedCopies.isEmpty || copiesOutdated || isSaving ? nil : { saveCopies() },
-            print: generatedCopies.isEmpty || isPrinting || isQueueing || copiesOutdated ? nil : { printCopies() },
-            addToQueue: generatedCopies.isEmpty || isPrinting || isQueueing || copiesOutdated || records == nil ? nil : { addToQueue() }
+            save: cannotSave ? nil : { saveCopies() },
+            print: generatedCopies.isEmpty || isPrinting || isQueueing || copiesOutdated || isPreparing ? nil : { withCurrentCopies(printCopies) },
+            addToQueue: generatedCopies.isEmpty || isPrinting || isQueueing || copiesOutdated || isPreparing || records == nil ? nil : { withCurrentCopies(addToQueue) }
         )
     }
 
@@ -332,10 +397,10 @@ struct ContentView: View {
                 other: "Converts the %d photos in the list with the printer profile into corrected copies to print or save. The originals are not changed."))
         }
         ToolbarItemGroup(placement: .primaryAction) {
-            Button { printCopies() } label: {
+            Button { withCurrentCopies(printCopies) } label: {
                 Label(tr("Print…"), systemImage: "printer")
             }
-            .disabled(generatedCopies.isEmpty || isPrinting || isQueueing || copiesOutdated)
+            .disabled(generatedCopies.isEmpty || isPrinting || isQueueing || copiesOutdated || isPreparing)
             .help(tr("Print the corrected copies on the SELPHY (Command-P)"))
             saveMenu
         }
@@ -369,13 +434,15 @@ struct ContentView: View {
         Button { saveCopies() } label: {
             Label(tr("Save"), systemImage: "square.and.arrow.down")
         }
-        .disabled(generatedCopies.isEmpty || copiesOutdated || isSaving)
+        .disabled(cannotSave)
         .help(settings.saveFolderBookmark != nil
               ? trf("Save the copies to %@ (Command-S).", settings.saveFolderDisplayName)
               : tr("Save the copies to a folder (Command-S). Existing files are never overwritten or deleted."))
     }
 
-    private func saveCopies() {
+    private func saveCopies() { withCurrentCopies(saveCurrentCopies) }
+
+    private func saveCurrentCopies() {
         if settings.saveFolderBookmark != nil { saveToRememberedFolder() } else { showingSaveFolderPicker = true }
     }
 
@@ -394,7 +461,7 @@ struct ContentView: View {
 
     // MARK: Detail
 
-    private var detail: some View {
+    private func detail(_ sheets: SheetsShown) -> some View {
         VStack(spacing: 0) {
             if showsWelcome {
                 WelcomeView(
@@ -405,9 +472,11 @@ struct ContentView: View {
                     drop: { addPhotos($0) })
             } else {
                 PreviewPanel(photo: currentPhoto, hasPhotos: true, analysis: analysis,
-                             sheets: PreviewPanel.Sheets(arrangement: arrangement, photos: printedPhotos,
-                                                         change: { if !settings.repeatEachPhoto { rearrange($0) } },
-                                                         select: { previewPhoto = $0 }),
+                             sheets: PreviewPanel.Sheets(arrangement: sheets.arrangement, photos: printedPhotos,
+                                                         change: { if !settings.repeatsPhotos { rearrange($0) } },
+                                                         select: { previewPhoto = $0 },
+                                                         setCount: setCount,
+                                                         cropPosition: { cropPositions[$0] ?? .centre }),
                              showLayout: copiesGeneratedCount,
                              cropPosition: currentPhoto.map { url in
                                  Binding(get: { cropPositions[url] ?? .centre },
@@ -422,6 +491,12 @@ struct ContentView: View {
                     .padding(.horizontal, Design.l)
                     .padding(.bottom, Design.s)
                     // Its texts get their lines before the preview takes the rest.
+                    .layoutPriority(2)
+            }
+            if let paperReload, paperReload.isAsking, let records {
+                PaperReloadBanner(reload: paperReload, store: records)
+                    .padding(.horizontal, Design.l)
+                    .padding(.bottom, Design.s)
                     .layoutPriority(2)
             }
             Divider()
@@ -455,6 +530,12 @@ struct ContentView: View {
                               systemImage: "arrow.triangle.2.circlepath")
                             .foregroundStyle(.orange)
                             .lineLimit(2)
+                    } else if toUpdateShown > 0 {
+                        Label(trn(toUpdateShown, one: "1 copy to update after your adjustments: Print and Save do it first.",
+                                  other: "%d copies to update after your adjustments: Print and Save do it first."),
+                              systemImage: "slider.horizontal.3")
+                            .foregroundStyle(.orange)
+                            .lineLimit(2)
                     } else {
                         Label(trn(generatedCopies.count, one: "1 copy ready", other: "%d copies ready"), systemImage: "checkmark.circle.fill")
                             .foregroundStyle(.green)
@@ -464,9 +545,9 @@ struct ContentView: View {
                     }
                     Spacer(minLength: Design.s)
                     if records != nil {
-                        Button(tr("Add to print queue")) { addToQueue() }
+                        Button(tr("Add to print queue")) { withCurrentCopies(addToQueue) }
                             .buttonStyle(.link)
-                            .disabled(copiesOutdated || isPrinting || isQueueing)
+                            .disabled(copiesOutdated || isPrinting || isQueueing || isPreparing)
                             .help(tr("Keeps the sheets, exactly as they would print now, in the print queue (Option-Command-P)"))
                     }
                     Button(tr("Show in Finder")) {
@@ -494,9 +575,9 @@ struct ContentView: View {
                     }
                     Spacer(minLength: 0)
                     Button(settings.saveFolderBookmark != nil ? tr("Save to another folder…") : tr("Save to a folder…")) {
-                        showingSaveFolderPicker = true
+                        withCurrentCopies { showingSaveFolderPicker = true }
                     }
-                    .disabled(copiesOutdated || isSaving)
+                    .disabled(cannotSave)
                     if settings.saveFolderBookmark != nil {
                         Button(trf("Forget %@", settings.saveFolderDisplayName)) { settings.clearSaveFolder() }
                     }
@@ -512,7 +593,7 @@ struct ContentView: View {
         case .success(let urls):
             guard let folder = urls.first else { return }
             // Remember the folder only once it has been used successfully.
-            save(to: folder) { try? settings.chooseSaveFolder(at: folder) }
+            withCurrentCopies { save(to: folder) { try? settings.chooseSaveFolder(at: folder) } }
         case .failure(let error):
             statusMessage = trf("Folder selection failed: %@", error.localizedDescription)
             statusKind = .error
@@ -521,18 +602,34 @@ struct ContentView: View {
 
     /// Each photo's pixels per inch on the sheet it would print on now (1.3): the layout, the white
     /// border, Fit or Fill and its frame, on the borderless Postcard.
-    private var photoResolutions: [URL: Double] {
+    private func photoResolutions(on sheets: SheetsShown) -> [URL: Double] {
         var result: [URL: Double] = [:]
+        let layouts = sheets.layoutByPhoto
         for url in selectedPhotos {
-            if let ppi = resolution(of: url) { result[url] = ppi }
+            if let ppi = resolution(of: url, layouts: layouts) { result[url] = ppi }
         }
         return result
     }
 
+    /// The sheets as the window shows them now.
+    private struct SheetsShown {
+        var arrangement = SheetArrangement()
+        /// How many photos share the sheet of each photo of the list; those left out where they would print.
+        var layoutByPhoto: [URL: SheetLayout] = [:]
+    }
+
+    private var sheetsShown: SheetsShown {
+        if settings.repeatsPhotos { return SheetsShown(arrangement: arrangement, layoutByPhoto: copiesPerSheet) }
+        let whole = wholeArrangement
+        guard !leftOut.isEmpty else { return SheetsShown(arrangement: whole, layoutByPhoto: whole.layoutByPhoto) }
+        let shown = whole.leavingOut(leftOut)
+        return SheetsShown(arrangement: shown, layoutByPhoto: whole.layoutByPhoto.merging(shown.layoutByPhoto) { _, shown in shown })
+    }
+
     /// One photo's pixels per inch on the sheet (the inspector needs only the photo on screen).
-    private func resolution(of url: URL) -> Double? {
+    private func resolution(of url: URL, layouts: [URL: SheetLayout]) -> Double? {
         guard let size = photoSizes[url] else { return nil }
-        return PrintResolution.ppi(photo: size, layout: settings.photosPerSheet, fit: settings.printFit,
+        return PrintResolution.ppi(photo: size, layout: layouts[url] ?? settings.photosPerSheet, fit: settings.printFit,
                                    style: PhotoFrames.shared.style(for: url, default: settings.sheetStyle),
                                    spacing: settings.sheetSpacing, area: settings.sheetPaper.area)
     }
@@ -550,39 +647,58 @@ struct ContentView: View {
 
     /// The sheets of several photos: the arrangement chosen, kept in step with the list.
     private var arrangement: SheetArrangement {
-        if settings.repeatEachPhoto, settings.photosPerSheet != .one {
-            return .repeating(printedPhotos, layout: settings.photosPerSheet)
+        if settings.repeatsPhotos {
+            return .repeating(printedPhotos, layout: settings.photosPerSheet, own: copiesPerSheet)
         }
         return wholeArrangement.leavingOut(leftOut)
     }
 
     /// The same with the places kept for the photos left out of the print.
     private var wholeArrangement: SheetArrangement {
-        sheetArrangement.reconciled(with: selectedPhotos, layout: settings.photosPerSheet)
+        // Places chosen for 2 or 4 photos per sheet say nothing of an order for sheets of one photo.
+        if settings.photosPerSheet == .one, sheetArrangement.perSheet != 1, !sheetArrangement.hasOwnCounts {
+            return .listOrder(selectedPhotos, layout: .one)
+        }
+        return sheetArrangement.reconciled(with: selectedPhotos, layout: settings.photosPerSheet)
+    }
+
+    /// Another number of photos on one of the sheets shown (of copies, while each photo is repeated).
+    private func setCount(_ layout: SheetLayout, sheet: Int) {
+        var shown = arrangement
+        guard shown.ranges.indices.contains(sheet) else { return }
+        if settings.repeatsPhotos {
+            guard let photo = shown.places[shown.ranges[sheet].lowerBound] else { return }
+            copiesPerSheet[photo] = layout == settings.photosPerSheet ? nil : layout
+        } else {
+            shown.setCount(layout, ofSheet: sheet)
+            rearrange(shown)
+        }
     }
 
     /// The sheets changed in the Postcard layout view.
     private func rearrange(_ shown: SheetArrangement) {
-        // Back to the list order: the photos left out too, and from here on the sheets follow the list as before
-        // any photo was moved (a photo removed leaves no empty place).
-        sheetArrangement = shown.isListOrder(of: printedPhotos)
-            ? SheetArrangement()
-            : wholeArrangement.merging(shown, leavingOut: leftOut)
+        sheetArrangement = wholeArrangement.changed(to: shown, of: selectedPhotos, leavingOut: leftOut)
     }
 
-    /// The sheets of the copies on hand: the places chosen in the Postcard layout view for several
-    /// photos per sheet, else the copies in list order.
-    private var copySheets: [[URL?]] {
-        let layout = settings.photosPerSheet
-        if layout != .one, generatedSources.count == generatedCopies.count {
-            return arrangement.mapped(Dictionary(zip(generatedSources, generatedCopies), uniquingKeysWith: { first, _ in first }))
+    /// A sheet of the copies on hand: its places and how many photos it is made for.
+    private struct CopySheet {
+        var places: [URL?]
+        var layout: SheetLayout
+    }
+
+    /// The sheets of the copies on hand that have a photo, as the Postcard layout view shows them.
+    private var copySheets: [CopySheet] {
+        let shown: SheetArrangement
+        let places: [[URL?]]
+        if generatedSources.count == generatedCopies.count {
+            shown = arrangement
+            places = shown.mapped(Dictionary(zip(generatedSources, generatedCopies), uniquingKeysWith: { first, _ in first }))
+        } else {
+            let layout = settings.photosPerSheet
+            shown = settings.repeatsPhotos ? .repeating(generatedCopies, layout: layout) : .listOrder(generatedCopies, layout: layout)
+            places = shown.sheets
         }
-        if layout != .one, settings.repeatEachPhoto {
-            return SheetArrangement.repeating(generatedCopies, layout: layout).sheets
-        }
-        return stride(from: 0, to: generatedCopies.count, by: layout.rawValue).map {
-            generatedCopies[$0..<min($0 + layout.rawValue, generatedCopies.count)].map { Optional($0) }
-        }
+        return zip(places, shown.layouts).map { CopySheet(places: $0, layout: $1) }.filter { $0.places.contains { $0 != nil } }
     }
 
     /// Where the crop of each photo lies (Fill the paper), by its corrected copy.
@@ -598,6 +714,8 @@ struct ContentView: View {
     private struct CopiesOnHand {
         /// The original photo of each corrected copy.
         var originals: [URL: URL]
+        /// What the photos were adjusted with when their copies were made.
+        var adjustments: [URL: PhotoAdjustments]
         var settings: CopySettings
         /// Whether black point compensation was applied (an ICC v4 profile may impose it).
         var appliedBlackPointCompensation: Bool
@@ -610,6 +728,7 @@ struct ContentView: View {
         let settings = generatedWith ?? currentCopySettings
         return CopiesOnHand(
             originals: known ? Dictionary(zip(generatedCopies, generatedSources), uniquingKeysWith: { first, _ in first }) : [:],
+            adjustments: madeAdjustments,
             settings: settings,
             appliedBlackPointCompensation: generatedWithBPC ?? settings.blackPointCompensation)
     }
@@ -670,17 +789,24 @@ struct ContentView: View {
     }
 
     /// A record of the history or of the queue for a sheet of the copies on hand.
-    private func record(title: String, files: [URL], from copies: CopiesOnHand, printer: String, paper: String, withBorder: Bool,
+    private func record(title: String, files: [URL], layout: SheetLayout, from copies: CopiesOnHand, printer: String, paper: String, withBorder: Bool,
                         area: PrintRaster.PixelRect, state: PrintRecord.State, sent: Date?) -> PrintRecord {
         PrintRecord(title: title, photos: files.map { (copies.original(of: $0) ?? $0).lastPathComponent },
                     intent: copies.settings.intent.rawValue, blackPointCompensation: copies.appliedBlackPointCompensation,
-                    profile: settings.activeProfileName, layout: settings.photosPerSheet.rawValue, fit: settings.printFit.rawValue,
+                    profile: settings.activeProfileName, layout: layout.rawValue, fit: settings.printFit.rawValue,
                     printer: printer, paper: paper, area: area, created: sent ?? Date(), state: state, sent: sent,
                     frame: settings.sheetStyle.rawValue, gapBetween: settings.sheetGapBetween, gapEdge: settings.sheetGapEdge,
                     frames: ownFrames(of: files, from: copies), photoPrism: serverUIDs(of: files, from: copies, in: .photoPrism),
                     immich: serverUIDs(of: files, from: copies, in: .immich), withBorder: withBorder ? true : nil,
-                    margin: settings.hasPhotoMargin ? settings.photoMargin : nil,
-                    marginBelow: settings.hasPhotoMargin ? settings.photoMarginBelow : nil)
+                    margin: settings.hasPhotoMargin && layout == .one ? settings.photoMargin : nil,
+                    marginBelow: settings.hasPhotoMargin && layout == .one ? settings.photoMarginBelow : nil,
+                    adjustments: adjustments(of: files, from: copies))
+    }
+
+    /// The adjustments of each photo of a sheet, when some has any (nil otherwise).
+    private func adjustments(of files: [URL], from copies: CopiesOnHand) -> [PhotoAdjustments]? {
+        let each = files.map { copies.original(of: $0).flatMap { copies.adjustments[$0] } ?? PhotoAdjustments.none }
+        return each.contains { !$0.isNone } ? each : nil
     }
 
     /// The server's photo of each photo of a sheet, when some came from it (nil otherwise).
@@ -694,23 +820,23 @@ struct ContentView: View {
     private func scanCheck(of places: [URL?], raster: PrintRaster.Bitmap, area: PrintRaster.PixelRect, from copies: CopiesOnHand,
                            fit: PrintFit, layout: SheetLayout, position: CropPosition, decoration: SheetDecoration) async throws -> ScanCheck {
         guard let profile = try settings.readProfile() else { throw ScanCheckAnalysis.Problem.noPrinterProfile }
-        let originals = places.map { $0.flatMap(copies.original(of:)) }
+        let originals = places.map { $0.flatMap(copies.original(of:)) }, adjustments = copies.adjustments
         return try await Task.detached(priority: .userInitiated) {
-            try ScanCheckAnalysis.prepare(raster: raster, area: area, originals: originals, layout: layout, fit: fit, position: position,
-                                          decoration: decoration, printerICC: profile)
+            try ScanCheckAnalysis.prepare(raster: raster, area: area, originals: originals, adjustments: adjustments, layout: layout, fit: fit,
+                                          position: position, decoration: decoration, printerICC: profile)
         }.value
     }
 
     /// Before printing or queueing sheets to be checked with the scanner: says when one of them has few
     /// even areas, and asks whether to go on.
-    private func confirmScanCheck(_ sheets: [[URL?]], from copies: CopiesOnHand, fit: PrintFit, layout: SheetLayout,
+    private func confirmScanCheck(_ sheets: [[URL?]], layouts: [SheetLayout], from copies: CopiesOnHand, fit: PrintFit,
                                   positions: [URL: CropPosition], decorations: [SheetDecoration], target: PrintService.SheetTarget) async throws -> Bool {
         var fewest = ScanCheck.most
         for (index, places) in sheets.enumerated() {
             let position = places.compactMap { $0 }.first.flatMap { positions[$0] } ?? .centre
-            guard let sheet = try await PrintService.prepareSheet(places, fit: fit, layout: layout, position: position,
+            guard let sheet = try await PrintService.prepareSheet(places, fit: fit, layout: layouts[index], position: position,
                                                                   decoration: decorations[index], target: target) else { continue }
-            let check = try await scanCheck(of: places, raster: sheet.raster, area: sheet.area, from: copies, fit: fit, layout: layout,
+            let check = try await scanCheck(of: places, raster: sheet.raster, area: sheet.area, from: copies, fit: fit, layout: layouts[index],
                                             position: position, decoration: decorations[index])
             fewest = min(fewest, check.areas.count)
         }
@@ -723,14 +849,14 @@ struct ContentView: View {
         // From here on, also while the questions are asked: a second print cannot start.
         isPrinting = true
         let fit = settings.printFit
-        let layout = settings.photosPerSheet
-        let sheets = copySheets.filter { $0.contains { $0 != nil } }
+        let copySheets = self.copySheets
+        let sheets = copySheets.map(\.places), layouts = copySheets.map(\.layout)
         let positions = copyCropPositions
         let withBorder = settings.printsWithBorder
         let copies = copiesOnHand, look = self.look(of: copies)
         // The line of each sheet in the history, but for what the print dialog decides (filled in below).
-        let made = sheets.map { places in
-            record(title: "", files: places.compactMap { $0 }, from: copies, printer: "", paper: "", withBorder: withBorder,
+        let made = copySheets.map { sheet in
+            record(title: "", files: sheet.places.compactMap { $0 }, layout: sheet.layout, from: copies, printer: "", paper: "", withBorder: withBorder,
                    area: settings.sheetPaper.area, state: .sent, sent: nil)
         }
         Task {
@@ -743,10 +869,13 @@ struct ContentView: View {
                 isPrinting = false
                 return
             }
-            if asks { showDefaultStatus() }
             printRun += 1
             let run = printRun
-            if let problem = await PrintAlerts.problems(printer: printer, sheets: sheets.count, supplies: records?.supplies),
+            show(.init(text: tr("Checking the printer…"), kind: .progress))
+            let problem = await PrintAlerts.problems(printer: printer, paper: settings.printChoice.paper, sheets: sheets.count,
+                                                     supplies: records?.supplies, reader: printerSettings)
+            showDefaultStatus()
+            if let problem,
                !PrintAlerts.confirmPrinting(despite: problem) {
                 show(.init(text: tr("Printing cancelled."), kind: .info))
                 isPrinting = false
@@ -768,7 +897,7 @@ struct ContentView: View {
                 statusKind = .progress
                 do {
                     let target = printService.sheetTarget(remembered: settings.printChoice, withBorder: withBorder)
-                    guard try await confirmScanCheck(sheets, from: copies, fit: fit, layout: layout, positions: positions,
+                    guard try await confirmScanCheck(sheets, layouts: layouts, from: copies, fit: fit, positions: positions,
                                                      decorations: sheetDecorations, target: target) else {
                         show(.init(text: tr("Printing cancelled."), kind: .info))
                         isPrinting = false
@@ -799,7 +928,7 @@ struct ContentView: View {
                 } else if checks {
                     do {
                         let position = sheets[index].compactMap { $0 }.first.flatMap { positions[$0] } ?? .centre
-                        let check = try await scanCheck(of: sheets[index], raster: raster, area: area, from: copies, fit: fit, layout: layout,
+                        let check = try await scanCheck(of: sheets[index], raster: raster, area: area, from: copies, fit: fit, layout: layouts[index],
                                                         position: position, decoration: sheetDecorations[index])
                         scanned = check.areas.isEmpty ? nil : check
                         settings.checksWithScanner = false
@@ -824,7 +953,7 @@ struct ContentView: View {
                     log.historyProblem = error.localizedDescription
                 }
             }
-            let outcome = await printService.print(sheets: sheets, fit: fit, layout: layout, remembered: settings.printChoice, withBorder: withBorder,
+            let outcome = await printService.print(sheets: sheets, layouts: layouts, fit: fit, remembered: settings.printChoice, withBorder: withBorder,
                                                    positions: positions, decorations: sheetDecorations,
                                                    recheck: PrintAlerts.recheck(asked: printer, sheets: sheets.count, records: records),
                                                    onSent: keep, in: NSApp.keyWindow)
@@ -845,19 +974,24 @@ struct ContentView: View {
     /// sheets are made and stored one at a time, off the main thread: the window stays responsive.
     private func addToQueue() {
         guard let records, !generatedCopies.isEmpty, !isPrinting, !isQueueing, !copiesOutdated else { return }
-        let sheets = copySheets.filter { $0.contains { $0 != nil } }
+        let copySheets = self.copySheets
+        let sheets = copySheets.map(\.places), layouts = copySheets.map(\.layout)
         guard !sheets.isEmpty else { return }
         let positions = copyCropPositions
         let fit = settings.printFit
-        let layout = settings.photosPerSheet
         let withBorder = settings.printsWithBorder
         let target = printService.sheetTarget(remembered: settings.printChoice, withBorder: withBorder)
         // The record of each sheet is made now, with the settings of the copies on hand.
         let copies = copiesOnHand, look = self.look(of: copies)
-        let made = sheets.map { places in
-            record(title: "", files: places.compactMap { $0 }, from: copies, printer: target.printer, paper: target.paper,
+        let made = copySheets.map { sheet in
+            record(title: "", files: sheet.places.compactMap { $0 }, layout: sheet.layout, from: copies, printer: target.printer, paper: target.paper,
                    withBorder: target.withBorder, area: target.area, state: .queued, sent: nil)
         }
+        let adjustmentsOfSheets = sheets.map { places in
+            Dictionary(places.compactMap { $0.flatMap(copies.original(of:)) }.map { ($0, copies.adjustments[$0] ?? PhotoAdjustments.none) }, uniquingKeysWith: { first, _ in first })
+        }
+        // Said now, not as each sheet is stored: a photo taken off the list meanwhile was not adjusted again.
+        for (record, adjustments) in zip(made, adjustmentsOfSheets) { PhotoEdits.shared.noteQueued(record.id, adjustments) }
         isQueueing = true
         Task {
             await loadDates(of: sheets, from: copies, look: look)
@@ -868,7 +1002,7 @@ struct ContentView: View {
                 if checks {
                     statusMessage = tr("Choosing the areas to check with the scanner…")
                     statusKind = .progress
-                    guard try await confirmScanCheck(sheets, from: copies, fit: fit, layout: layout, positions: positions,
+                    guard try await confirmScanCheck(sheets, layouts: layouts, from: copies, fit: fit, positions: positions,
                                                      decorations: sheetDecorations, target: target) else {
                         showDefaultStatus()
                         isQueueing = false
@@ -879,13 +1013,13 @@ struct ContentView: View {
                     statusMessage = trf("Adding sheet %d of %d to the print queue…", index + 1, sheets.count)
                     statusKind = .progress
                     let position = places.compactMap { $0 }.first.flatMap { positions[$0] } ?? .centre
-                    guard let sheet = try await PrintService.prepareSheet(places, fit: fit, layout: layout, position: position,
+                    guard let sheet = try await PrintService.prepareSheet(places, fit: fit, layout: layouts[index], position: position,
                                                                           decoration: sheetDecorations[index], target: target)
                     else { continue }
                     var entry = made[index]
                     entry.title = sheet.title
                     if checks {
-                        let check = try await scanCheck(of: places, raster: sheet.raster, area: sheet.area, from: copies, fit: fit, layout: layout,
+                        let check = try await scanCheck(of: places, raster: sheet.raster, area: sheet.area, from: copies, fit: fit, layout: layouts[index],
                                                         position: position, decoration: sheetDecorations[index])
                         entry.scanCheck = check.areas.isEmpty ? nil : check
                     }
@@ -969,7 +1103,7 @@ struct ContentView: View {
             defer { isSaving = false }
             do {
                 let saved = try await Task.detached(priority: .userInitiated) { try ExportService.save(copies: copies, to: folder, as: format) }.value
-                if generatedCopies == copies { savedFolder = folder }
+                if generatedCopies == copies, copiesToUpdate.isEmpty { savedFolder = folder }
                 onSaved()
                 guard statusOverride == progress else { return }
                 statusMessage = trn(saved.count, one: "Saved 1 copy to %@. Originals and existing files were not modified.", other: "Saved %d copies to %@. Originals and existing files were not modified.", folder.lastPathComponent)
@@ -1012,7 +1146,7 @@ struct ContentView: View {
     @ViewBuilder
     private var workKeeper: some View {
         if let work {
-            WorkKeeper(work: work, photos: selectedPhotos, selected: currentPhoto, arrangement: sheetArrangement, crops: cropPositions, leftOut: leftOut,
+            WorkKeeper(work: work, photos: selectedPhotos, selected: currentPhoto, arrangement: sheetArrangement, copies: copiesPerSheet, crops: cropPositions, leftOut: leftOut,
                        isReady: workRestored, serverUID: { servers?[$1].photoUID(of: $0) })
                 .task { await reopenWork() }
         }
@@ -1024,19 +1158,26 @@ struct ContentView: View {
         guard let work, !workRestored else { return }
         // The window closed and opened again: the list it had.
         let restored = work.isRestored ? WorkInProgress.Restored(snapshot: work.current) : await work.restore()
+        // A photo of the last session opened again from outside meanwhile is in both lists: it keeps its
+        // place among those just opened, and has back what was typed and chosen for it.
         let already = Set(selectedPhotos)
-        let photos = restored.snapshot.photos.filter { !already.contains($0.url) }
-        for photo in photos {
-            access.retain(photo.url)
+        let returning = restored.snapshot.photos(returningTo: already)
+        let photos = returning.filter { !already.contains($0.url) }
+        photos.forEach { access.retain($0.url) }
+        for photo in returning {
             PhotoCaptions.shared.prefill(photo.url, caption: photo.caption, place: photo.place, date: photo.date)
-            if let frame = photo.frame { PhotoFrames.shared.set(frame, for: photo.url, common: settings.sheetStyle) }
+            if let frame = photo.frame, PhotoFrames.shared.ownStyle(for: photo.url) == nil { PhotoFrames.shared.set(frame, for: photo.url, common: settings.sheetStyle) }
             if let crop = photo.crop, cropPositions[photo.url] == nil { cropPositions[photo.url] = crop }
+            if let copies = photo.copiesPerSheet, copiesPerSheet[photo.url] == nil { copiesPerSheet[photo.url] = copies }
             if photo.isLeftOut { leftOut.insert(photo.url) }
+            if PhotoEdits.shared.adjustments(of: photo.url).isNone { PhotoEdits.shared.set(photo.adjustments, for: photo.url) }
+            if let test = photo.testSheet, PhotoEdits.shared.testSheet(of: photo.url) == nil { PhotoEdits.shared.setTestSheet(test, for: photo.url) }
             if let uid = photo.photoPrism { servers?.photoPrism.adopt(photo.url, uid: uid) }
             if let uid = photo.immich { servers?.immich.adopt(photo.url, uid: uid) }
         }
-        if !photos.isEmpty {
-            if sheetArrangement == SheetArrangement() { sheetArrangement = restored.snapshot.arrangement }
+        if !returning.isEmpty {
+            sheetArrangement = .reopening(restored.snapshot.arrangement, of: restored.snapshot.photos.map(\.url),
+                                          before: sheetArrangement, of: selectedPhotos, layout: settings.photosPerSheet)
             selectedPhotos = photos.map(\.url) + selectedPhotos
             if previewPhoto == nil { previewPhoto = restored.snapshot.selected ?? selectedPhotos.first }
             resetGeneratedCopies()
@@ -1106,11 +1247,13 @@ struct ContentView: View {
     private func removePhoto(_ url: URL) {
         // The next photo takes its place on screen (the one before, for the last).
         if currentPhoto == url { previewPhoto = Self.neighbour(of: url, in: selectedPhotos) }
-        if leftOut.contains(url) {
-            sheetArrangement = sheetArrangement.removing(leftOut: url, from: selectedPhotos, layout: settings.photosPerSheet)
-        }
+        sheetArrangement = sheetArrangement.removing(url, from: selectedPhotos, leavingOut: leftOut, layout: settings.photosPerSheet)
         selectedPhotos.removeAll { $0 == url }
+        // The last photo removed leaves a new list, as Clear does.
+        if selectedPhotos.isEmpty { sheetArrangement = SheetArrangement() }
         cropPositions[url] = nil
+        copiesPerSheet[url] = nil
+        PhotoEdits.shared.clear(url)
         access.release(url)
         if leftOut.remove(url) != nil {
             // It was not going to print: the copies of the others stay, and their conversion goes on.
@@ -1137,7 +1280,8 @@ struct ContentView: View {
         if !madeCopies.isEmpty, !covered(by: madeSources) { resetGeneratedCopies() }
         // What was saved is no longer what would be saved now.
         savedFolder = nil
-        if !isPreparing, !isPrinting, !isQueueing, !isSaving { showDefaultStatus() }
+        // How a print sent before is going stays: it is said again only when it changes.
+        if statusKind != .progress, !isPreparing, !isPrinting, !isQueueing, !isSaving { showDefaultStatus() }
     }
 
     /// The photo after `url` in the list, or the one before when it is the last.
@@ -1150,6 +1294,8 @@ struct ContentView: View {
         showDefaultStatus()
         selectedPhotos.removeAll()
         cropPositions.removeAll()
+        copiesPerSheet.removeAll()
+        PhotoEdits.shared.clearAll()
         leftOut.removeAll()
         // A new list starts with its photos in their order, not in the places left by the old one.
         sheetArrangement = SheetArrangement()
@@ -1163,6 +1309,7 @@ struct ContentView: View {
         stopOutdatedConversion()
         madeCopies.removeAll()
         madeSources.removeAll()
+        madeAdjustments.removeAll()
         generatedWith = nil
         generatedWithBPC = nil
         generatedFolder = nil
@@ -1237,9 +1384,11 @@ struct ContentView: View {
         return names.prefix(shown).joined(separator: ", ") + " " + trf("and %d more", names.count - shown)
     }
 
-    private func prepareCopies() {
+    /// Makes the corrected copies. `updating`: only those of the photos adjusted since, the others are kept; `next` then goes on
+    /// with what was asked (print, save, queue), if the copies still match the photos when they are ready.
+    private func prepareCopies(updating: Bool = false, then next: (() -> Void)? = nil) {
         // Not while sheets are made for the queue from the copies on hand.
-        guard !isQueueing else { return }
+        guard !isQueueing, !isPreparing else { return }
         do {
             guard let profileURL = try settings.resolveProfileURL() else {
                 statusMessage = tr("Choose the ICC profile in Settings first.")
@@ -1247,8 +1396,16 @@ struct ContentView: View {
                 return
             }
 
-            let photoURLs = printedPhotos
-            guard !photoURLs.isEmpty else { return }
+            // Fixed here: a slider moved during the conversion leaves its copy to be made again.
+            let adjustments = PhotoEdits.shared.all(of: selectedPhotos)
+            // The copies to update of the photos left out are not made now, but stay as they are: without them the photo printed
+            // again would ask for every copy to be made again, not only its own.
+            let takesOver = updating && !copiesOutdated && madeSources.count == madeCopies.count
+            let onHand = CopiesToMake(sources: takesOver ? madeSources : [], copies: madeCopies, made: madeAdjustments, now: adjustments, leftOut: leftOut)
+            let ready = onHand.ready, waiting = onHand.waiting
+            guard !printedPhotos.isEmpty else { return }
+            // The good copy of a photo left out for now comes along, for when it is printed again.
+            let photoURLs = selectedPhotos.filter { !leftOut.contains($0) || ready[$0] != nil }
             converting = photoURLs
             conversionOutdated = false
             // The chosen temporary folder (kept open by the settings), or the system one if it is
@@ -1279,6 +1436,8 @@ struct ContentView: View {
                     printerProfileURL: profileURL,
                     intent: intent,
                     blackPointCompensation: bpc,
+                    adjustments: adjustments,
+                    reusing: ready,
                     temporaryParent: parent,
                     progress: { done, total in batchProgress.update(completed: done, total: total) },
                     shouldCancel: { Task.isCancelled }
@@ -1287,27 +1446,32 @@ struct ContentView: View {
             conversionWork = work
 
             Task {
+                var didUpdate = false
                 do {
                     let result = try await work.value
                     // The copies on hand are always those of the list: a photo removed meanwhile must
                     // not print, and one added has no copy. One left out meanwhile keeps its copy.
                     let listed = Set(selectedPhotos)
                     let made = zip(photoURLs, result.files).filter { listed.contains($0.0) }
-                    guard !made.isEmpty, covered(by: photoURLs) else {
+                    let kept = waiting.filter { listed.contains($0.photo) }
+                    guard !work.isCancelled, !made.isEmpty, covered(by: photoURLs) else {
                         try? FileManager.default.removeItem(at: result.folder)
                         throw ColorCorrectionService.CorrectionError.cancelled
                     }
 
-                    madeCopies = made.map(\.1)
+                    madeCopies = made.map(\.1) + kept.map(\.copy)
                     // The copies are ready to print: show how they go on the sheets.
-                    copiesGeneratedCount += 1
-                    madeSources = made.map(\.0)
+                    if next == nil { copiesGeneratedCount += 1 }
+                    madeSources = made.map(\.0) + kept.map(\.photo)
+                    madeAdjustments = adjustments
+                    for copy in kept { madeAdjustments[copy.photo] = copy.adjustments.isNone ? nil : copy.adjustments }
+                    outdatedByAdjustments = CopiesWatch.outdated(madeSources, made: madeAdjustments)
                     generatedWith = copySettings
                     generatedWithBPC = result.effectiveBlackPointCompensation
                     generatedFolder = result.folder
                     savedFolder = nil
                     generatedSummary = trf("%@ · BPC %@", intent.title, result.effectiveBlackPointCompensation ? tr("yes") : tr("no"))
-                    var message = trn(made.count, one: "1 corrected copy generated: print it or save it.", other: "%d corrected copies generated: print them or save them.")
+                    var message = trn(generatedCopies.count, one: "1 corrected copy generated: print it or save it.", other: "%d corrected copies generated: print them or save them.")
                     if !result.assumedSRGBSources.isEmpty {
                         message += trf(" No embedded profile (assumed sRGB): %@.", Self.names(of: result.assumedSRGBSources))
                     }
@@ -1319,6 +1483,7 @@ struct ContentView: View {
                     }
                     statusMessage = message
                     statusKind = .success
+                    didUpdate = true
                 } catch ColorCorrectionService.CorrectionError.cancelled {
                     if selectedPhotos.isEmpty {
                         showDefaultStatus()
@@ -1335,10 +1500,55 @@ struct ContentView: View {
                 }
                 conversionWork = nil
                 isPreparing = false
+                guard let next, didUpdate else { return }
+                if copiesToUpdate.isEmpty, !copiesOutdated {
+                    next()
+                } else {
+                    show(.init(text: tr("The photos or the settings changed while the copies were being made: nothing was printed or saved. Ask again."), kind: .warning))
+                }
             }
         } catch {
             statusMessage = trf("Unable to access the ICC profile: %@", error.localizedDescription)
             statusKind = .error
         }
+    }
+}
+
+/// What becomes of the copies on hand when only those of the photos adjusted since are made again.
+struct CopiesToMake {
+    /// The copies still good, by their photo.
+    private(set) var ready: [URL: URL] = [:]
+    /// Those to update whose photo is left out of the print, with the adjustments they were made with.
+    private(set) var waiting: [(photo: URL, copy: URL, adjustments: PhotoAdjustments)] = []
+
+    init(sources: [URL], copies: [URL], made: [URL: PhotoAdjustments], now: [URL: PhotoAdjustments], leftOut: Set<URL>) {
+        for (photo, copy) in zip(sources, copies) {
+            let adjustments = made[photo] ?? PhotoAdjustments.none
+            if adjustments == now[photo] ?? PhotoAdjustments.none {
+                ready[photo] = copy
+            } else if leftOut.contains(photo) {
+                waiting.append((photo: photo, copy: copy, adjustments: adjustments))
+            }
+        }
+    }
+}
+
+/// Tells the window which copies were made with other adjustments than their photo has now. A view of its own, so that
+/// a moving slider draws the window again only when that changes.
+private struct CopiesWatch: View {
+    let photos: [URL]
+    let made: [URL: PhotoAdjustments]
+    @Binding var outdated: Set<URL>
+
+    @MainActor
+    static func outdated(_ photos: [URL], made: [URL: PhotoAdjustments]) -> Set<URL> {
+        Set(photos.filter { PhotoEdits.shared.adjustments(of: $0) != (made[$0] ?? PhotoAdjustments.none) })
+    }
+
+    var body: some View {
+        let now = Self.outdated(photos, made: made)
+        Color.clear
+            .onChange(of: now, initial: true) { if outdated != now { outdated = now } }
+            .accessibilityHidden(true)
     }
 }

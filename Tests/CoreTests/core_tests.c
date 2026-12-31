@@ -877,6 +877,247 @@ static void test_chart_sample_degenerate(void) {
     for (int c = 0; c < 3; c++) CHECK(out[c] == scan[(2 * W + 2) * 3 + c], "identity: channel %d is %u", c, out[c]);
 }
 
+/* ---- Photo adjustments ------------------------------------------------------------------- */
+
+static uint8_t *working_icc(size_t *size) {
+    *size = 0;
+    CHECK(selphy_working_profile(NULL, size) == SELPHY_OK && *size > 128, "working profile size");
+    uint8_t *icc = (uint8_t *)malloc(*size);
+    CHECK(selphy_working_profile(icc, size) == SELPHY_OK, "working profile");
+    return icc;
+}
+
+static void adjust16(selphy_adjustments a, double mean, const uint16_t *in, uint16_t *out, size_t n) {
+    selphy_adjuster *adjuster = NULL;
+    CHECK(selphy_adjuster_create(&a, mean, &adjuster) == SELPHY_OK && adjuster != NULL, "adjuster");
+    selphy_adjuster_apply_rgb16(adjuster, in, out, n);
+    selphy_adjuster_free(adjuster);
+}
+
+/* A repeatable setting: each value anywhere in its range, some left at 0. */
+static selphy_adjustments random_adjustments(uint32_t *seed) {
+    int v[8];
+    for (int i = 0; i < 8; i++) {
+        *seed = *seed * 1664525u + 1013904223u;
+        const int limit = i == 0 ? SELPHY_ADJUST_EXPOSURE_MAX : SELPHY_ADJUST_MAX;
+        v[i] = (*seed >> 8) % 4 == 0 ? 0 : (int)((*seed >> 12) % (uint32_t)(2 * limit + 1)) - limit;
+    }
+    return (selphy_adjustments){v[0], v[1], v[2], v[3], v[4], v[5], v[6], v[7]};
+}
+
+static void test_adjust_errors(void) {
+    selphy_adjuster *adjuster = NULL;
+    selphy_adjustments a = {0};
+    CHECK(selphy_adjuster_create(NULL, 50, &adjuster) == SELPHY_ERR_ARGUMENT, "no adjustments");
+    CHECK(selphy_adjuster_create(&a, 50, NULL) == SELPHY_ERR_ARGUMENT, "no place for the adjuster");
+    CHECK(selphy_adjuster_create(&a, NAN, &adjuster) == SELPHY_ERR_ARGUMENT, "lightness not a number");
+    a.exposure = 16;
+    CHECK(selphy_adjuster_create(&a, 50, &adjuster) == SELPHY_ERR_ARGUMENT && adjuster == NULL, "exposure out of range");
+    a.exposure = 0;
+    a.vibrance = -101;
+    CHECK(selphy_adjuster_create(&a, 50, &adjuster) == SELPHY_ERR_ARGUMENT && adjuster == NULL, "vibrance out of range");
+    const uint8_t garbage[64] = {1, 2, 3};
+    selphy_transform *t = NULL;
+    CHECK(selphy_working_transform_create(garbage, sizeof garbage, &t) == SELPHY_ERR_SOURCE_PROFILE && t == NULL, "garbage source");
+    size_t small = 10;
+    uint8_t icc[10];
+    CHECK(selphy_working_profile(icc, &small) == SELPHY_ERR_ARGUMENT && small > 10, "no room for the profile");
+}
+
+/* Each control moves the colours the way its name says; the ends of the scale stay. */
+static void test_adjust_directions(void) {
+    enum { N = 7 };
+    /* sRGB: black, dark, middle and light grey, white, a dull blue, a skin tone. */
+    static const uint16_t srgb[N * 3] = {0, 0, 0, 12000, 12000, 12000, 30000, 30000, 30000, 52000, 52000, 52000, 65535, 65535, 65535,
+                                         24000, 28000, 33000, 50000, 34000, 25000};
+    uint16_t in[N * 3], out[N * 3];
+    double before[N * 3], after[N * 3];
+    selphy_transform *t = NULL;
+    size_t size = 0;
+    uint8_t *icc = working_icc(&size);
+    CHECK(selphy_working_transform_create(NULL, 0, &t) == SELPHY_OK, "to the working space");
+    selphy_transform_apply_rgb16(t, srgb, in, N);
+    selphy_transform_free(t);
+    CHECK(selphy_source_to_lab(icc, size, in, before, N) == SELPHY_OK, "Lab before");
+    static const struct { selphy_adjustments a; int pixel, channel, sign; const char *name; } cases[] = {
+        {{10, 0, 0, 0, 0, 0, 0, 0}, 2, 0, 1, "+1 EV lightens"}, {{-10, 0, 0, 0, 0, 0, 0, 0}, 2, 0, -1, "-1 EV darkens"},
+        {{0, 60, 0, 0, 0, 0, 0, 0}, 3, 0, 1, "contrast lightens the lights"}, {{0, 60, 0, 0, 0, 0, 0, 0}, 1, 0, -1, "contrast darkens the darks"},
+        {{0, -60, 0, 0, 0, 0, 0, 0}, 3, 0, -1, "less contrast darkens the lights"},
+        {{0, 0, 60, 0, 0, 0, 0, 0}, 3, 0, 1, "highlights up"}, {{0, 0, -60, 0, 0, 0, 0, 0}, 3, 0, -1, "highlights down"},
+        {{0, 0, 0, 60, 0, 0, 0, 0}, 2, 0, 1, "midtones up"}, {{0, 0, 0, 0, 60, 0, 0, 0}, 1, 0, 1, "shadows up"},
+        {{0, 0, 0, 0, -60, 0, 0, 0}, 1, 0, -1, "shadows down"},
+        {{0, 0, 0, 0, 0, 60, 0, 0}, 2, 2, 1, "warmer is yellower"}, {{0, 0, 0, 0, 0, -60, 0, 0}, 2, 2, -1, "colder is bluer"},
+        {{0, 0, 0, 0, 0, 0, 60, 0}, 2, 1, 1, "tint towards magenta"}, {{0, 0, 0, 0, 0, 0, -60, 0}, 2, 1, -1, "tint towards green"},
+        {{0, 0, 0, 0, 0, 0, 0, 60}, 5, 2, -1, "vibrance: a bluer blue"}, {{0, 0, 0, 0, 0, 0, 0, -60}, 5, 2, 1, "less vibrance: a duller blue"}};
+    for (size_t i = 0; i < sizeof cases / sizeof cases[0]; i++) {
+        adjust16(cases[i].a, 50, in, out, N);
+        CHECK(selphy_source_to_lab(icc, size, out, after, N) == SELPHY_OK, "Lab after");
+        const int k = cases[i].pixel * 3 + cases[i].channel;
+        CHECK((after[k] - before[k]) * cases[i].sign > 1.0, "%s: %.2f -> %.2f", cases[i].name, before[k], after[k]);
+        CHECK(fabs(after[0]) < 0.05, "%s: black stays (L* %.3f)", cases[i].name, after[0]);
+        if (cases[i].a.exposure >= 0)
+            CHECK(selphy_delta_e2000(before + 12, after + 12) < 0.05, "%s: white stays", cases[i].name);
+        if (cases[i].a.temperature == 0 && cases[i].a.tint == 0)
+            for (int g = 1; g < 4; g++)
+                CHECK(hypot(after[g * 3 + 1], after[g * 3 + 2]) < 0.2, "%s: grey %d stays grey", cases[i].name, g);
+    }
+    /* A real EV: one stop less halves the light. */
+    adjust16((selphy_adjustments){.exposure = -10}, 50, in, out, N);
+    for (int p = 2; p < N; p++) {
+        const double ratio = pow(out[p * 3 + 1] / 65535.0, 2.19921875) / pow(in[p * 3 + 1] / 65535.0, 2.19921875);
+        CHECK(fabs(ratio - 0.5) < 0.001, "-1 EV: pixel %d at %.4f of its light", p, ratio);
+    }
+    /* All at 0: at most rounding. */
+    adjust16((selphy_adjustments){0}, 50, in, out, N);
+    for (int i = 0; i < N * 3; i++) CHECK(abs(out[i] - in[i]) <= 40, "nothing changed: value %d, %u -> %u", i, in[i], out[i]);
+    free(icc);
+}
+
+/* Whatever is chosen, and however extreme: a grey ramp never turns back, up to the printer's own values. */
+static void test_adjust_monotonic(const uint8_t *prn, size_t prn_n) {
+    enum { N = 1024 };
+    static uint16_t in[N * 3], out[N * 3], again[N * 3], device[N * 3];
+    static double lab[N * 3];
+    for (int i = 0; i < N; i++) in[i * 3] = in[i * 3 + 1] = in[i * 3 + 2] = (uint16_t)(i * 65535 / (N - 1));
+    size_t size = 0;
+    uint8_t *icc = working_icc(&size);
+    selphy_transform *print = make(icc, size, prn, prn_n, SELPHY_INTENT_PERCEPTUAL, 1, 0);
+    uint32_t seed = 2027;
+    double steepest = 0;
+    for (int trial = 0; trial < 60; trial++) {
+        const selphy_adjustments a = random_adjustments(&seed);
+        adjust16(a, 10 + trial * 80.0 / 59, in, out, N);
+        memcpy(again, in, sizeof in);
+        adjust16(a, 10 + trial * 80.0 / 59, again, again, N);
+        CHECK(memcmp(out, again, sizeof out) == 0, "trial %d: the same in place", trial);
+        CHECK(selphy_source_to_lab(icc, size, out, lab, N) == SELPHY_OK, "Lab");
+        double back = 0, step = 0;
+        for (int i = 1; i < N; i++) {
+            back = fmax(back, lab[(i - 1) * 3] - lab[i * 3]);
+            step = fmax(step, lab[i * 3] - lab[(i - 1) * 3]);
+        }
+        steepest = fmax(steepest, step);
+        CHECK(back < 0.02, "trial %d: tones turned back by %.3f L*", trial, back);
+        selphy_transform_apply_rgb16(print, out, device, N);
+        CHECK(selphy_printer_predict_lab(prn, prn_n, SELPHY_INTENT_RELATIVE_COLORIMETRIC, device, lab, N) == SELPHY_OK, "print");
+        back = 0;
+        for (int i = 1; i < N; i++) back = fmax(back, lab[(i - 1) * 3] - lab[i * 3]);
+        CHECK(back < 0.35, "trial %d: the print's tones turned back by %.3f L*", trial, back);
+    }
+    printf("adjusted grey ramps: largest step %.2f L* of 1024\n", steepest);
+    selphy_transform_free(print);
+    free(icc);
+}
+
+/* The purest colours of the working space, which a ProPhoto photo can hold and which are almost black (or white) by their
+   luminance: the first step of a control must not turn a bright blue black. */
+static void test_adjust_pure_colours(void) {
+    enum { SIDE = 18, N = SIDE * SIDE * SIDE };
+    static uint16_t in[N * 3], out[N * 3];
+    for (int i = 0; i < N; i++) {
+        in[i * 3] = (uint16_t)(i / (SIDE * SIDE) * 3855);
+        in[i * 3 + 1] = (uint16_t)(i / SIDE % SIDE * 3855);
+        in[i * 3 + 2] = (uint16_t)(i % SIDE * 3855);
+    }
+    for (int control = 0; control < 8; control++) {
+        for (int sign = -1; sign <= 1; sign += 2) {
+            int v[8] = {0};
+            v[control] = sign;
+            adjust16((selphy_adjustments){v[0], v[1], v[2], v[3], v[4], v[5], v[6], v[7]}, 50, in, out, N);
+            double most = 0;   /* in linear light */
+            int where = 0;
+            for (int i = 0; i < N * 3; i++) {
+                const double change = fabs(pow(out[i] / 65535.0, 2.19921875) - pow(in[i] / 65535.0, 2.19921875));
+                if (change > most) { most = change; where = i / 3; }
+            }
+            /* Less vibrance takes most from them: dulled, they keep the luminance they have. */
+            CHECK(most < (control == 7 && sign < 0 ? 0.55 : 0.2), "control %d by %d: %u %u %u -> %u %u %u", control, sign,
+                  in[where * 3], in[where * 3 + 1], in[where * 3 + 2], out[where * 3], out[where * 3 + 1], out[where * 3 + 2]);
+        }
+    }
+    /* Dark, saturated blues and purples of an sRGB photo: no black specks among them at full vibrance. */
+    enum { DARK = 40 };
+    static uint16_t srgb[DARK * DARK * 3], dark[DARK * DARK * 3], vivid[DARK * DARK * 3];
+    static double before[DARK * DARK * 3], after[DARK * DARK * 3];
+    for (int i = 0; i < DARK * DARK; i++) {
+        srgb[i * 3] = (uint16_t)(i / DARK * 257);
+        srgb[i * 3 + 1] = 0;
+        srgb[i * 3 + 2] = (uint16_t)((i % DARK + 20) * 257);
+    }
+    size_t size = 0;
+    uint8_t *icc = working_icc(&size);
+    selphy_transform *t = NULL;
+    CHECK(selphy_working_transform_create(NULL, 0, &t) == SELPHY_OK, "to the working space");
+    selphy_transform_apply_rgb16(t, srgb, dark, DARK * DARK);
+    selphy_transform_free(t);
+    adjust16((selphy_adjustments){.vibrance = 100}, 50, dark, vivid, DARK * DARK);
+    CHECK(selphy_source_to_lab(icc, size, dark, before, DARK * DARK) == SELPHY_OK
+          && selphy_source_to_lab(icc, size, vivid, after, DARK * DARK) == SELPHY_OK, "Lab");
+    for (int i = 0; i < DARK * DARK; i++)
+        CHECK(hypot(after[i * 3 + 1], after[i * 3 + 2]) > hypot(before[i * 3 + 1], before[i * 3 + 2]), "sRGB %d 0 %d: not livelier, %.1f %.1f %.1f",
+              srgb[i * 3] / 257, srgb[i * 3 + 2] / 257, after[i * 3], after[i * 3 + 1], after[i * 3 + 2]);
+    free(icc);
+}
+
+/* Bright yellows and oranges (a sunflower, a sunset), almost white by their luminance: more light must not take their colour
+   away at once, which drew a pale patch with a hard edge inside a petal. */
+static void test_adjust_bright_colours(void) {
+    enum { SIDE = 52, N = SIDE * SIDE };   /* red at its end, green and blue in steps of 5 */
+    static uint16_t srgb[N * 3], in[N * 3], out[N * 3];
+    static double lab[16][N * 3];
+    for (int i = 0; i < N; i++) {
+        srgb[i * 3] = 65535;
+        srgb[i * 3 + 1] = (uint16_t)(i / SIDE * 5 * 257);
+        srgb[i * 3 + 2] = (uint16_t)(i % SIDE * 5 * 257);
+    }
+    size_t size = 0;
+    uint8_t *icc = working_icc(&size);
+    selphy_transform *t = NULL;
+    CHECK(selphy_working_transform_create(NULL, 0, &t) == SELPHY_OK, "to the working space");
+    selphy_transform_apply_rgb16(t, srgb, in, N);
+    selphy_transform_free(t);
+    double edge = 0, step = 0, back = 0;
+    for (int e = 0; e < 16; e++) {
+        adjust16((selphy_adjustments){.exposure = e}, 50, in, out, N);
+        CHECK(selphy_source_to_lab(icc, size, out, lab[e], N) == SELPHY_OK, "Lab");
+        for (int i = 0; i < N; i++) {
+            const double *now = lab[e] + i * 3;
+            /* The next green, the same colour one step of the exposure before. */
+            if (i >= SIDE) edge = fmax(edge, sqrt(pow(now[0] - now[-3 * SIDE], 2) + pow(now[1] - now[1 - 3 * SIDE], 2) + pow(now[2] - now[2 - 3 * SIDE], 2)));
+            if (e == 0) continue;
+            const double *was = lab[e - 1] + i * 3;
+            step = fmax(step, sqrt(pow(now[0] - was[0], 2) + pow(now[1] - was[1], 2) + pow(now[2] - was[2], 2)));
+            back = fmax(back, was[0] - now[0]);
+        }
+    }
+    printf("brighter yellows and oranges: at most %.1f between neighbours, %.1f in a step\n", edge, step);
+    CHECK(edge < 14, "neighbouring colours %.1f apart", edge);
+    CHECK(step < 16, "one step of the exposure changes a colour by %.1f", step);
+    CHECK(back < 0.05, "more light darkens a colour by %.2f L*", back);
+    free(icc);
+}
+
+/* The contrast turns around the photo's own lightness: that tone hardly moves. */
+static void test_adjust_contrast_pivot(void) {
+    size_t size = 0;
+    uint8_t *icc = working_icc(&size);
+    for (int l = 40; l <= 60; l += 10) {
+        const double y = pow((l + 16) / 116.0, 3.0);
+        const uint16_t v = (uint16_t)lround(pow(y, 1 / 2.19921875) * 65535);
+        const uint16_t in[3] = {v, v, v};
+        uint16_t out[3];
+        double lab[3];
+        CHECK(fabs(selphy_working_mean_lightness(in, 1) - l) < 0.01, "mean lightness %d", l);
+        for (int c = -100; c <= 100; c += 50) {
+            adjust16((selphy_adjustments){.contrast = c}, l, in, out, 1);
+            CHECK(selphy_source_to_lab(icc, size, out, lab, 1) == SELPHY_OK, "Lab");
+            CHECK(fabs(lab[0] - l) < 1.5, "contrast %d around L* %d: now %.2f", c, l, lab[0]);
+        }
+    }
+    CHECK(selphy_working_mean_lightness(NULL, 0) == 50, "no photo");
+    free(icc);
+}
+
 int main(int argc, char **argv) {
     if (argc < 2) {
         fprintf(stderr, "usage: %s <printer-profile.icc>\n", argv[0]);
@@ -914,6 +1155,12 @@ int main(int argc, char **argv) {
     test_chart_sample_degenerate();
     test_check_align();
     test_check_align_wide_margin();
+    test_adjust_errors();
+    test_adjust_directions();
+    test_adjust_monotonic(prn, prn_n);
+    test_adjust_contrast_pivot();
+    test_adjust_pure_colours();
+    test_adjust_bright_colours();
 
     free(prn);
     printf("%d checks, %d failures\n", checks, failures);

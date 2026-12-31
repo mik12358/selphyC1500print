@@ -3,7 +3,78 @@
 Versioning: `0.0.x` pre-releases while verification is incomplete; `1.0.0` only once the
 checklist in `Documentation/RELEASE.md` is fully ticked.
 
+## [2.3.0, in development]
+
+### Added
+- **Adjustments for each photo**: exposure (in EV, from -1.5 to +1.5), contrast, highlights, midtones, shadows, temperature, tint and
+  vibrance, at the top of the inspector. They act on the photo before the conversion for the printer; the file is not changed, and with
+  everything at 0 the copies are the same as before, bit by bit. The preview follows the sliders; the checks, the maps and the statistics
+  are worked out when they stop, and compare the print with the photo as adjusted (*Original* stays the file). Each value can be typed;
+  the adjustments can be copied, pasted, applied to all the photos, reset, and are found again when the app is opened.
+  Very pure or very dark blues (ProPhoto photos, vibrance at its end) stay blue: they do not turn black. Bright yellows and oranges keep
+  their colour with more light, instead of turning pale all at once.
+- A photo adjusted after its copy was made has a *Copy to update*: *Print*, *Save* and *Add to print queue* make only those copies again
+  first, then go on; *Cancel* meanwhile stops that too, also while the only copy is being made.
+
+- **Test sheet**: four versions of a photo on one Postcard, for the exposure (steps of 0.4 EV), the temperature, or both, each with its
+  number and value. It prints or joins the print queue; then the number that looks best on paper is chosen in the panel, and the photo
+  takes those adjustments. The last test sheet of each photo is remembered with the list.
+- The sheets of several photos, the pictures of the frames and the check with the scanner use the photo as adjusted; the history says the
+  adjustments of each sheet, and a sheet in the queue says when its photo was adjusted again after it was added.
+
+### Changed
+- *On the printer*: Image Optimize *Off* is green, with a tick: it is how it should be.
+
+### Fixed
+- Two sheets with the same title still printing when the app is opened again: each gets its own ending in the history, also when one is
+  over before the other.
+- Leaving a photo out of the print, or printing it again, no longer wipes how a print already sent is going from the status line.
+
 ## [Unreleased]
+
+### Added
+- **Photos per sheet chosen sheet by sheet**: in the *Postcard layout* view each sheet has its own number under it (1, 2 or
+  4), for example one photo on the first sheet and four on the second. The number in the inspector is for all the sheets
+  that have none of their own, and for new ones. When a sheet takes fewer photos, those left out move on to the next sheet; when it takes more, the
+  free places stay empty until they are filled (by dragging, or with *Back to the list order*, which keeps each sheet's
+  number). *Same number on every sheet* goes back to one number for all. A number stays with its sheet's photos when the
+  inspector's changes, or when photos of other sheets are removed or left out. With *Repeat each photo* the number is that of the
+  copies of each photo. *Repeat each photo*, the white borders and the white margin around the photo stay one choice for all the sheets of their kind.
+- In the *Postcard layout* view, *This sheet* or *All the sheets*, also with one photo per sheet.
+- **Exact messages from the printer** (over Wi-Fi): the SELPHY itself is asked what it needs. Before printing the app says that the
+  paper or ink cassette is missing or is for another paper size (*Print anyway* is still there); while a sheet prints,
+  ink used up, ink missing, paper of another size, paper badly loaded, cover open, finished prints to take out, flat battery
+  and more each have their own sentence, instead of a general one. Over USB, or when the printer does not answer, the messages are those of before.
+- **How many sheets are loaded**: when the paper cassette is taken out and put back, the app asks how many sheets are in it now, for
+  its count in *Print Queue and History*. Over Wi-Fi, while the app is open; printing does not wait for the answer. It can be turned off
+  (*Don't ask again*, or Settings > General).
+
+### Fixed
+- With a photo left out of the print, an empty place chosen for another could leave a whole empty sheet among those shown (never printed).
+- **Long captions no longer run off the print**: a caption (or the place in the postmark) too long for its line is written smaller, down
+  to half the size, and only beyond that cut with an ellipsis. On the stamp it no longer runs over the year. Captions that already fitted print as before.
+- A photo of the last session opened again from the Finder, or shared to the app, while the app starts keeps its caption, frame,
+  crop and copies (they were lost), and the arrangement of the sheets comes back also when all the photos were opened that way.
+- A picture dragged from a web page that comes only as an address is no longer added as a photo that cannot be read.
+- A photo of more than 100 megapixels is refused with a message that names it and says the limit.
+- The chosen folder for temporary copies deleted, or its disk disconnected, while the app is open: the copies go to the system's folder, with
+  the message there already was, instead of failing.
+- Print queue and history: when the lists of two folders are brought together, the old file is kept aside if something in it could not
+  be read, as at launch; and one unreadable sheet no longer makes one more copy of the list, and the same warning, at every launch until the list next changes.
+- Print queue and history: a chosen folder that could not be remembered for the next launch no longer takes the sheets with it.
+- With no printer at all on the Mac, the message says that the printer is not there, not that the print system does not answer.
+- **Photos no longer stay dark in the main window** after a hue was selected in the Statistics window: the preview is dimmed only while the
+  *Gamut* view of that window can be seen on the screen, and the label over the photo says why. Only the preview was dark, never copies or prints.
+- Validation assistant: a new session starts with the test pictures of the app already chosen, as its text says; clicking the
+  ColorChecker edition already chosen no longer deletes its measurements; a sheet printed again, or sheets made with another printer
+  profile, no longer keep the scan of the earlier ones; the reports are entirely in English in every language of the app, as they
+  were meant to be (the findings on the scanner and the name of the ColorChecker were not).
+
+### Changed
+- Before printing, what the Mac remembers of paper, ink and covers from the last print no longer counts when the SELPHY itself answers.
+- With one photo per sheet the photos print in the order of the list, also after they were moved with 2 or 4 per sheet.
+- With long lists of photos the main window answers faster: the arrangement of the sheets is worked out once each time it is drawn, not
+  up to ten times. The corrected copies and the prints are the same, bit by bit.
 
 ## [2.1.2 for macOS 14-26] - 2026-12-30
 

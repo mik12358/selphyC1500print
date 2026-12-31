@@ -28,7 +28,7 @@ struct PrinterSettingsBox: View {
         case .checking:
             caption(tr("Reading…"))
         case .read(let menu, _):
-            row("Image Optimize", menu.imageOptimize.map { $0 ? tr("On") : tr("Off") }, stands: menu.imageOptimize == true)
+            row("Image Optimize", menu.imageOptimize.map { $0 ? tr("On") : tr("Off") }, mark: menu.imageOptimize.map { $0 ? .warning : .success })
             if menu.imageOptimize == true {
                 caption(tr("It changes the corrected colours: switch it off on the printer (Setup > Print settings)."))
             }
@@ -42,18 +42,18 @@ struct PrinterSettingsBox: View {
         }
     }
 
-    private func row(_ name: String, _ value: String?, stands: Bool = false) -> some View {
+    private func row(_ name: String, _ value: String?, mark: MessageKind? = nil) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: Design.s) {
             Text(verbatim: name)
             Spacer(minLength: Design.s)
-            if stands {
-                Image(systemName: MessageKind.warning.symbol)
-                    .foregroundStyle(MessageKind.warning.color)
+            if let mark {
+                Image(systemName: mark.symbol)
+                    .foregroundStyle(mark.color)
                     .accessibilityHidden(true)
             }
             Text(value ?? tr("Unknown"))
-                .fontWeight(stands ? .semibold : .regular)
-                .foregroundStyle(stands ? MessageKind.warning.color : .secondary)
+                .fontWeight(mark == .warning ? .semibold : .regular)
+                .foregroundStyle(mark?.color ?? .secondary)
         }
         .font(.callout)
         .accessibilityElement(children: .combine)

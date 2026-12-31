@@ -6,6 +6,8 @@ import SwiftUI
 struct FrameControls: View {
     @Environment(AppSettings.self) private var settings
     let photo: URL?
+    /// Beside the sheets of several photos, where a frame can be dragged onto one of them.
+    var onSheets = false
 
     var body: some View {
         @Bindable var settings = settings
@@ -14,7 +16,7 @@ struct FrameControls: View {
         let style = PhotoFrames.shared.style(for: photo, default: settings.sheetStyle)
         VStack(alignment: .leading, spacing: 6) {
             FrameStrip(photo: photo)
-            Text(settings.photosPerSheet == .one
+            Text(!onSheets
                  ? tr("Click a frame to choose it. The photo is made smaller to leave room for it, never cropped.")
                  : tr("Click a frame for all the photos, or drag it onto one photo for that photo only (right-click the photo to go back). The photos are made smaller, never cropped."))
                 .font(.caption)
@@ -242,6 +244,7 @@ struct FrameStrip: View {
         }
         .scrollIndicators(.visible)
         .task(id: IconKey(photo: settings.frameThumbnails == .photo ? photo : nil,
+                          adjustments: settings.frameThumbnails == .photo ? PhotoEdits.shared.adjustments(of: photo) : .none,
                           texts: settings.frameThumbnails == .photo ? photo.map { PhotoCaptions.shared.shownTexts(for: $0) } : nil,
                           style: settings.frameThumbnails, language: settings.language,
                           year: settings.calendarYear, month: settings.calendarMonth)) {
@@ -252,7 +255,7 @@ struct FrameStrip: View {
                     await PhotoCaptions.shared.loadDates(for: [photo])
                     if Task.isCancelled { return }
                 }
-                await icons.prepare(photo: photo, language: settings.language, calendarYear: settings.calendarYear,
+                await icons.prepare(photo: photo, adjustments: PhotoEdits.shared.adjustments(of: photo), language: settings.language, calendarYear: settings.calendarYear,
                                     calendarMonth: settings.calendarMonth)
             }
         }
@@ -260,6 +263,7 @@ struct FrameStrip: View {
 
     private struct IconKey: Equatable {
         var photo: URL?
+        var adjustments: PhotoAdjustments
         /// The photo's caption, place and date: the pictures write them.
         var texts: SheetTexts?
         var style: FrameThumbnailStyle
@@ -360,11 +364,11 @@ final class FrameIcons {
     /// one is complete (never half one photo, half another); the sets of the last few photos are
     /// kept, so that going back to a photo shows them at once. A call replaced by a newer one (the
     /// view's task, cancelled) stops before drawing.
-    func prepare(photo: URL?, language: AppLanguage, calendarYear: Int, calendarMonth: Int) async {
+    func prepare(photo: URL?, adjustments: PhotoAdjustments = .none, language: AppLanguage, calendarYear: Int, calendarMonth: Int) async {
         var texts = photo.map { PhotoCaptions.shared.shownTexts(for: $0) } ?? Self.sampleTexts(language)
         if texts.caption.isEmpty { texts.caption = Self.sampleTexts(language).caption }
         if texts.place.isEmpty { texts.place = Self.sampleTexts(language).place }
-        let key = [photo?.path ?? "-", language.rawValue, "\(calendarYear)-\(calendarMonth)", texts.caption, texts.place,
+        let key = [photo?.path ?? "-", adjustments.key, language.rawValue, "\(calendarYear)-\(calendarMonth)", texts.caption, texts.place,
                    texts.date.map { "\($0.timeIntervalSinceReferenceDate)" } ?? "-"].joined(separator: "|")
         guard shown != key else { return }
         if let index = recent.firstIndex(where: { $0.key == key }) {
@@ -380,7 +384,7 @@ final class FrameIcons {
         let decoration = SheetDecoration(texts: [texts], calendarYear: calendarYear, calendarMonth: calendarMonth,
                                          greetingYear: calendarYear, language: language)
         let made = await Background.run(priority: .utility) { stop -> [SheetStyle: CGImage] in
-            guard let source = photo.flatMap({ ThumbnailCache.shared.thumbnail(url: $0, maxPixel: Self.photoPixels) }) ?? Self.samplePhoto()
+            guard let source = photo.flatMap({ ThumbnailCache.shared.thumbnail(url: $0, maxPixel: Self.photoPixels, adjustments: adjustments) }) ?? Self.samplePhoto()
             else { return [:] }
             return Self.makeIcons(decoration, photo: source, stop: stop)
         }

@@ -467,11 +467,8 @@ final class PrintRecordsTests: XCTestCase {
         XCTAssertEqual(store.storageWarning, "The chosen folder cannot be reached.", "a save that works does not hide it")
     }
 
-    func testAnUnreadableRecordIsLeftOutNotTheWholeList() throws {
-        let store = PrintRecordStore(folder: folder)
-        let kept = try store.add(record("kept", state: .queued), sheet: noisyBitmap(seed: 4))
-        let index = folder.appendingPathComponent("records.json")
-        // A second record that this app cannot read (an unknown state, as a newer app might write).
+    /// A second record that this app cannot read (an unknown state, as a newer app might write).
+    private func addUnreadableRecord(to index: URL) throws {
         var json = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: index)) as? [String: Any])
         var list = try XCTUnwrap(json["records"] as? [[String: Any]])
         var odd = list[0]
@@ -480,6 +477,39 @@ final class PrintRecordsTests: XCTestCase {
         list.append(odd)
         json["records"] = list
         try JSONSerialization.data(withJSONObject: json).write(to: index)
+    }
+
+    private func keptAside(in folder: URL) throws -> [String] {
+        try FileManager.default.contentsOfDirectory(atPath: folder.path).filter { $0.hasPrefix("records-unreadable-") }
+    }
+
+    /// Lists brought together: what could not be read in the other one is kept aside there too.
+    func testAnUnreadableRecordOfAnotherFolderIsKeptAside() throws {
+        let own = folder.appendingPathComponent("own", isDirectory: true)
+        let chosen = folder.appendingPathComponent("chosen", isDirectory: true)
+        let theirs = try PrintRecordStore(folder: chosen).add(record("theirs", state: .queued), sheet: noisyBitmap(seed: 1))
+        try addUnreadableRecord(to: chosen.appendingPathComponent("records.json"))
+        let store = PrintRecordStore(folder: own)
+        let mine = try store.add(record("mine", state: .queued), sheet: noisyBitmap(seed: 2))
+        try store.relocate(to: chosen)
+        XCTAssertEqual(Set(store.records.map(\.id)), [mine.id, theirs.id])
+        XCTAssertEqual(try keptAside(in: chosen).count, 1)
+        XCTAssertNotNil(store.storageWarning, "the user is told")
+
+        let late = try PrintRecordStore(folder: own).add(record("late", state: .queued), sheet: noisyBitmap(seed: 3))
+        try addUnreadableRecord(to: own.appendingPathComponent("records.json"))
+        XCTAssertEqual(try store.takeIn(from: own), 1)
+        XCTAssertEqual(Set(store.records.map(\.id)), [mine.id, theirs.id, late.id])
+        XCTAssertEqual(try keptAside(in: own).count, 1)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: own.appendingPathComponent("records.json").path))
+        XCTAssertEqual(try store.takeIn(from: own), 0)
+    }
+
+    func testAnUnreadableRecordIsLeftOutNotTheWholeList() throws {
+        let store = PrintRecordStore(folder: folder)
+        let kept = try store.add(record("kept", state: .queued), sheet: noisyBitmap(seed: 4))
+        let index = folder.appendingPathComponent("records.json")
+        try addUnreadableRecord(to: index)
 
         let reopened = PrintRecordStore(folder: folder)
         XCTAssertEqual(reopened.records.map(\.id), [kept.id], "the readable record is kept")
@@ -487,6 +517,9 @@ final class PrintRecordsTests: XCTestCase {
         XCTAssertNotNil(reopened.storageWarning)
         let names = try FileManager.default.contentsOfDirectory(atPath: folder.path)
         XCTAssertTrue(names.contains { $0.hasPrefix("records-unreadable-") }, "the old file is kept aside: \(names)")
+        // Once: the next launch finds a list it can read.
+        XCTAssertNil(PrintRecordStore(folder: folder).storageWarning)
+        XCTAssertEqual(try keptAside(in: folder).count, 1)
     }
 
     func testSheetsKeptInTheAppsFolderComeBackToTheChosenFolder() throws {
@@ -528,6 +561,7 @@ final class PrintRecordsTests: XCTestCase {
         let second = PrintQueue.matchingJob(in: jobs, titled: "IMG_1", sentAt: sent, excluding: [11])
         XCTAssertEqual(second?.id, 12, "a job already followed is not taken twice")
         XCTAssertNil(PrintQueue.matchingJob(in: jobs, titled: "IMG_1", sentAt: sent, excluding: [11, 12]))
+        XCTAssertEqual(PrintQueue.matchingJob(in: jobs, titled: "IMG_1", sentAt: sent, excluding: [], newest: true)?.id, 12, "sheets followed from the newest")
     }
 
     func testASheetOfSeveralPhotosIsTheSameWhenEachIsMadeInTurn() throws {

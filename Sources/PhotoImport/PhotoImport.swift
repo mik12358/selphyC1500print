@@ -19,8 +19,9 @@ public enum PhotoImport {
     public static let contentTypeIdentifiers: [String] =
         ["public.heic", "public.heif", "public.avif", "public.jpeg-xl", "public.jpeg", "public.png", "public.tiff", "org.webmproject.webp"]
 
+    /// A file on disk of one of those formats (a picture dragged from a web page can come as its address).
     public static func isSupported(_ url: URL) -> Bool {
-        fileExtensions.contains(url.pathExtension.lowercased())
+        url.isFileURL && fileExtensions.contains(url.pathExtension.lowercased())
     }
 
     /// The type to ask a sharing app for: the first type it offers (apps list their best

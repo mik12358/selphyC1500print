@@ -37,6 +37,11 @@ class _CheckArea(ctypes.Structure):
                 ("lab", ctypes.c_double * 3), ("spread", ctypes.c_double)]
 
 
+class _Adjustments(ctypes.Structure):
+    _fields_ = [(name, ctypes.c_int) for name in
+                ("exposure", "contrast", "highlights", "midtones", "shadows", "temperature", "tint", "vibrance")]
+
+
 _lib = None
 
 
@@ -54,6 +59,13 @@ def lib():
             ctypes.POINTER(_Options), ctypes.POINTER(ctypes.c_void_p)]
         _lib.selphy_transform_apply_rgb16.argtypes = [ctypes.c_void_p, u16, u16, ctypes.c_size_t]
         _lib.selphy_transform_free.argtypes = [ctypes.c_void_p]
+        _lib.selphy_working_profile.argtypes = [ctypes.c_char_p, ctypes.POINTER(ctypes.c_size_t)]
+        _lib.selphy_working_transform_create.argtypes = [ctypes.c_char_p, ctypes.c_size_t, ctypes.POINTER(ctypes.c_void_p)]
+        _lib.selphy_working_mean_lightness.argtypes = [u16, ctypes.c_size_t]
+        _lib.selphy_working_mean_lightness.restype = ctypes.c_double
+        _lib.selphy_adjuster_create.argtypes = [ctypes.POINTER(_Adjustments), ctypes.c_double, ctypes.POINTER(ctypes.c_void_p)]
+        _lib.selphy_adjuster_apply_rgb16.argtypes = [ctypes.c_void_p, u16, u16, ctypes.c_size_t]
+        _lib.selphy_adjuster_free.argtypes = [ctypes.c_void_p]
         _lib.selphy_delta_e2000.argtypes = [ctypes.c_double * 3, ctypes.c_double * 3]
         _lib.selphy_delta_e2000.restype = ctypes.c_double
         _lib.selphy_homography4.argtypes = [f64, f64, f64]
@@ -113,6 +125,46 @@ def correct(printer_icc, rgb16, intent=INTENT_PERCEPTUAL, black_point_compensati
         return out
     finally:
         lib().selphy_transform_free(handle)
+
+
+def working_profile():
+    """ICC bytes of the space the photo adjustments work in."""
+    size = ctypes.c_size_t()
+    _check(lib().selphy_working_profile(None, ctypes.byref(size)))
+    out = ctypes.create_string_buffer(size.value)
+    _check(lib().selphy_working_profile(out, ctypes.byref(size)))
+    return out.raw
+
+
+def to_working(rgb16, source_icc=None):
+    """Source RGB (uint16) -> working space (uint16)."""
+    rgb = _rgb16(rgb16)
+    handle = ctypes.c_void_p()
+    _check(lib().selphy_working_transform_create(source_icc, len(source_icc) if source_icc else 0, ctypes.byref(handle)))
+    try:
+        out = np.zeros_like(rgb)
+        lib().selphy_transform_apply_rgb16(handle, rgb, out, len(rgb))
+        return out
+    finally:
+        lib().selphy_transform_free(handle)
+
+
+def mean_lightness(working_rgb16):
+    rgb = _rgb16(working_rgb16)
+    return lib().selphy_working_mean_lightness(rgb, len(rgb))
+
+
+def adjust(working_rgb16, mean_l, **values):
+    """The app's photo adjustments, from working space to working space."""
+    rgb = _rgb16(working_rgb16)
+    handle = ctypes.c_void_p()
+    _check(lib().selphy_adjuster_create(ctypes.byref(_Adjustments(**values)), mean_l, ctypes.byref(handle)))
+    try:
+        out = np.zeros_like(rgb)
+        lib().selphy_adjuster_apply_rgb16(handle, rgb, out, len(rgb))
+        return out
+    finally:
+        lib().selphy_adjuster_free(handle)
 
 
 def printer_from_lab(printer_icc, lab):

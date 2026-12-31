@@ -151,6 +151,7 @@ final class InputMatrixTests: XCTestCase {
             throw XCTSkip("This Mac cannot write HEIC files.")
         }
 
+        XCTAssertFalse(PhotoFiles.isSupported(try XCTUnwrap(URL(string: "https://example.com/photo.jpg"))), "an address dragged from a web page")
         XCTAssertTrue(PhotoFiles.isSupported(heic))
         XCTAssertTrue(PhotoFiles.isSupported(URL(fileURLWithPath: "/p/IMG_0001.HEIF")), "upper case, and the .heif extension")
         let heicSource = try XCTUnwrap(CGImageSourceCreateWithURL(heic as CFURL, nil))
@@ -179,6 +180,24 @@ final class InputMatrixTests: XCTestCase {
             diagnostic("Format check: \(name) corrected \(fromFile), from PNG \(fromPNG)")
         }
         XCTAssertTrue(PhotoFiles.isSupported(URL(fileURLWithPath: "/p/a.AVIF")))
+    }
+
+    /// A photo beyond the limit of the app is refused with a message that names it and says the limit.
+    func testAPhotoWithTooManyPixelsIsRefusedWithAClearMessage() throws {
+        let width = 10_001, height = 10_000
+        let provider = try XCTUnwrap(CGDataProvider(data: Data(count: width * height) as CFData))
+        let image = try XCTUnwrap(CGImage(width: width, height: height, bitsPerComponent: 8, bitsPerPixel: 8, bytesPerRow: width,
+                                          space: try XCTUnwrap(CGColorSpace(name: CGColorSpace.genericGrayGamma2_2)), bitmapInfo: [],
+                                          provider: provider, decode: nil, shouldInterpolate: false, intent: .defaultIntent))
+        let url = temporaryURL("png")
+        defer { try? FileManager.default.removeItem(at: url) }
+        let destination = try XCTUnwrap(CGImageDestinationCreateWithURL(url as CFURL, UTType.png.identifier as CFString, 1, nil))
+        CGImageDestinationAddImage(destination, image, nil)
+        XCTAssertTrue(CGImageDestinationFinalize(destination))
+        XCTAssertThrowsError(try ColorCorrectionService.loadSource(from: url)) { error in
+            guard case ColorCorrectionService.CorrectionError.tooManyPixels = error else { return XCTFail("\(error)") }
+            XCTAssertTrue(error.localizedDescription.contains(url.lastPathComponent) && error.localizedDescription.contains("100"))
+        }
     }
 
     /// An HDR image (PQ or HLG) is refused with a message that says so, not printed with wrong colours.

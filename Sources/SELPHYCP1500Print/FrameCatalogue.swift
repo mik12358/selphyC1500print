@@ -149,7 +149,8 @@ struct PolaroidCaption: FrameDesign {
     func window(_ place: FramePlace) -> FrameWindow { place.inset(0, 6, 0, 24, band: 24) }
     func paint(_ f: FramePainting) {
         let p = f.painter, m = f.mm, b = f.bounds
-        p.text(f.ctx, f.texts.caption, at: CGPoint(x: b.midX, y: f.below + f.window.band * 0.52), size: 6 * m, font: .hand, color: 0x1F2A44, align: .center)
+        p.text(f.ctx, f.texts.caption, at: CGPoint(x: b.midX, y: f.below + f.window.band * 0.52), size: 6 * m, font: .hand, color: 0x1F2A44, align: .center,
+               maxWidth: b.width - 6 * m)
         p.text(f.ctx, p.longDate(f.texts.date), at: CGPoint(x: b.midX, y: f.below + f.window.band * 0.84), size: 4.2 * m, font: .hand,
                color: 0x5A6275, align: .center)
     }
@@ -163,7 +164,7 @@ struct ClassicCaption: FrameDesign {
     func paint(_ f: FramePainting) {
         let p = f.painter, m = f.mm, b = f.bounds
         p.text(f.ctx, f.texts.caption, at: CGPoint(x: b.midX, y: f.below + f.window.band * 0.50), size: 5 * m, font: .serifItalic,
-               color: 0x2B2B2B, align: .center)
+               color: 0x2B2B2B, align: .center, maxWidth: b.width - 6 * m)
         p.text(f.ctx, p.monthYear(f.texts.date).uppercased(with: f.decoration.language.locale),
                at: CGPoint(x: b.midX, y: f.below + f.window.band * 0.86), size: 2.6 * m, font: .serif, color: 0x7A7A7A, align: .center,
                tracking: 0.9 * m)
@@ -177,7 +178,8 @@ struct TypewriterCaption: FrameDesign {
     func window(_ place: FramePlace) -> FrameWindow { place.inset(8, 8, 8, 8 + 13, band: 13) }
     func paint(_ f: FramePainting) {
         let p = f.painter, m = f.mm
-        p.text(f.ctx, f.texts.caption, at: CGPoint(x: f.photo.minX, y: f.below + f.window.band * 0.48), size: 4 * m, font: .typewriter, color: 0x262626)
+        p.text(f.ctx, f.texts.caption, at: CGPoint(x: f.photo.minX, y: f.below + f.window.band * 0.48), size: 4 * m, font: .typewriter, color: 0x262626,
+               maxWidth: f.bounds.maxX - 3 * m - f.photo.minX)
         p.text(f.ctx, p.numericDate(f.texts.date), at: CGPoint(x: f.photo.minX, y: f.below + f.window.band * 0.86), size: 3.2 * m,
                font: .typewriter, color: 0x6B6B6B)
     }
@@ -229,7 +231,7 @@ struct MatFrame: FrameDesign {
     var texts: FrameTexts { [.caption, .date] }
     var backdrop: Int? { 0xF2EEE6 }
     func window(_ place: FramePlace) -> FrameWindow { place.inset(15, 12, 15, 17) }
-    func paint(_ f: FramePainting) { f.painter.paintMat(f.ctx, photo: f.photo, texts: f.texts) }
+    func paint(_ f: FramePainting) { f.painter.paintMat(f.ctx, bounds: f.bounds, photo: f.photo, texts: f.texts) }
 }
 
 struct FilmFrame: FrameDesign {

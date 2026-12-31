@@ -335,7 +335,8 @@ class Printer(http.server.BaseHTTPRequestHandler):
 
 
 def answer_cpnp(address):
-    """Canon's status, as far as the app reads it: the print finish (satin) and Image Optimize."""
+    """Canon's status, as far as the app reads it: the print finish (satin), Image Optimize, the cassettes (the paper one
+    is out while "paper-out" is in the folder) and the error whose code, as in 0x10101, is in the file "cpnp-error"."""
     questions = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     questions.bind((address, 8609))
     while True:
@@ -343,6 +344,13 @@ def answer_cpnp(address):
         if Printer.away or len(question) != 16 or question[:4] != b"CPNP":
             continue
         state = bytearray(512)
+        state[0], state[2], state[3] = 1, 1 if (Printer.folder / "paper-out").exists() else 4, 4
+        try:
+            code = int((Printer.folder / "cpnp-error").read_text(), 0)
+            state[0] = 241
+            state[68:72] = struct.pack("<I", code)
+        except (OSError, ValueError):
+            pass
         state[43] = 4
         state[44] = 2 if (Printer.folder / "image-optimize").exists() else 1
         questions.sendto(b"CPNP\x81\x20\x00\x00" + question[8:10] + b"\x00\x00" + struct.pack(">I", len(state)) + state, sender)

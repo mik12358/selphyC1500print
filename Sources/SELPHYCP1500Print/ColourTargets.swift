@@ -73,6 +73,24 @@ struct ReferenceSet: Codable, Equatable, Identifiable, Sendable {
     static func builtIn(id: String) -> ReferenceSet? { builtIn.first { $0.id == id } }
 
     var title: String { "\(model.title), \(edition)" }
+    /// A title in English, whatever language it was made in: the reports are in English, and a measurement keeps
+    /// the title of its reference in the language of the day.
+    static func inEnglish(_ title: String) -> String {
+        for language in AppLanguage.allCases {
+            guard let table = language.table else { continue }
+            for key in ["ColorChecker Classic (24 patches)", "ColorChecker SG (140 patches)"] {
+                guard let local = table[key], title.hasPrefix(local + ", ") else { continue }
+                var edition = String(title.dropFirst(local.count + 2))
+                let imported = "imported from %@", parts = (table[imported] ?? imported).components(separatedBy: "%@")
+                if parts.count == 2, edition.count > parts[0].count + parts[1].count, edition.hasPrefix(parts[0]), edition.hasSuffix(parts[1]) {
+                    edition = imported.replacingOccurrences(of: "%@", with: String(edition.dropFirst(parts[0].count).dropLast(parts[1].count)))
+                }
+                return key + ", " + edition
+            }
+        }
+        return title
+    }
+
     var isImported: Bool { id.hasPrefix("imported-") }
 }
 

@@ -256,6 +256,47 @@ final class ScannerFirstSessionTests: XCTestCase {
         XCTAssertTrue(text.contains("- P04: 8 bits per channel instead of 16"), text)
     }
 
+    /// REPORT.md and the file for an AI are in English, whatever the language of the app.
+    func testTheReportsAreInEnglishInEveryLanguage() throws {
+        defer { Localizer.shared.language = .english }
+        let sixteen = ScanFileInfo(bitsPerComponent: 16, dpi: 300, profileName: "ProPhoto RGB", embeddedICC: Data([1]))
+        let eight = ScanFileInfo(bitsPerComponent: 8, dpi: 300, profileName: nil, embeddedICC: nil)
+        func reports(_ language: AppLanguage) throws -> [String] {
+            Localizer.shared.language = language
+            var data = ValidationSessionData()
+            data.importedReference = ReferenceSet(id: "imported-x", model: .classic24, edition: trf("imported from %@", "mine.csv"), note: "", source: "",
+                                                  patches: ReferenceSet.default.patches)
+            data.referenceID = "imported-x"
+            var first = check(info: eight)
+            first.referenceTitle = data.reference.title
+            data.scannerCheck = first
+            data.againCheck = check(info: sixteen)
+            data.scans["P01"] = ScanEntry(name: "P01.tif", bookmark: Data(), info: eight)
+            let findings = ValidationFindings.make(results: [:], models: [:], scannerCheck: data.scannerCheck, visual: [])
+            return [ValidationReport.markdown(results: [:], models: [:], scannerCheck: data.scannerCheck, againCheck: data.againCheck,
+                                              scanDifferences: data.scanDifferences(in: .report), visual: [], record: ""),
+                    ValidationAIExport.markdown(session: data, models: [:], findings: findings,
+                                                context: .init(appVersion: "1", date: Date(timeIntervalSince1970: 0), printerProfileName: "p", paper: nil))]
+        }
+        let english = try reports(.english)
+        for text in english {
+            XCTAssertTrue(text.contains("ColorChecker Classic (24 patches), imported from mine.csv"), text)
+            XCTAssertTrue(text.contains("The scan has 8 bits per channel"), text)
+            XCTAssertTrue(text.contains("- P01: 8 bits per channel instead of 16; embedded profile “none” instead of “ProPhoto RGB”"), text)
+        }
+        for language in AppLanguage.allCases { XCTAssertEqual(try reports(language), english, language.rawValue) }
+    }
+
+    func testTheTitleOfAReferenceIsPutBackInEnglish() {
+        for language in AppLanguage.allCases {
+            let model = language.table?["ColorChecker SG (140 patches)"] ?? "ColorChecker SG (140 patches)"
+            let imported = (language.table?["imported from %@"] ?? "imported from %@").replacingOccurrences(of: "%@", with: "a, b.txt")
+            XCTAssertEqual(ReferenceSet.inEnglish(model + ", " + imported), "ColorChecker SG (140 patches), imported from a, b.txt", language.rawValue)
+            XCTAssertEqual(ReferenceSet.inEnglish(model + ", from November 2014"), "ColorChecker SG (140 patches), from November 2014", language.rawValue)
+        }
+        XCTAssertEqual(ReferenceSet.inEnglish("x"), "x")
+    }
+
     func testTheScannerProfileIsRememberedBetweenSessions() throws {
         let suite = "selphy-scanner-\(UUID().uuidString)"
         addTeardownBlock { UserDefaults().removePersistentDomain(forName: suite) }

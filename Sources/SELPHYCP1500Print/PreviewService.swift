@@ -10,8 +10,11 @@ import SELPHYColorCore
 enum PreviewService {
     /// The three renderings, all with the EXIF orientation applied.
     struct Preview {
-        /// The photo as sRGB numbers, i.e. what would reach the printer without any correction.
+        /// The photo as the file has it, untouched.
         let original: CGImage
+        /// The photo with its adjustments (the original without any), before the printer conversion: what the print is
+        /// compared with.
+        let adjusted: CGImage
         /// Expected print of the uncorrected numbers.
         let uncorrected: CGImage
         /// Expected print of the pre-corrected numbers.
@@ -56,7 +59,7 @@ enum PreviewService {
         var isBlackAndWhite: Bool { neutralShare >= Double(SELPHY_NEUTRAL_IMAGE_SHARE) }
     }
 
-    struct Options {
+    struct Options: Equatable, Sendable {
         var intent: RenderingIntent
         var blackPointCompensation: Bool
         /// Simulate the paper tint and brightness instead of mapping paper white to display white.
@@ -65,6 +68,8 @@ enum PreviewService {
         var previewBlackPointCompensation = false
         /// Longest side of the preview images, in pixels.
         var maxDimension = 1400
+        /// The photo's own adjustments.
+        var adjustments = PhotoAdjustments.none
     }
 
     /// The display the preview is shown on: ICC bytes for the core and the matching colour space

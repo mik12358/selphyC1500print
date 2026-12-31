@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 import Charts
 import UniformTypeIdentifiers
@@ -15,6 +16,16 @@ final class StatisticsModel {
     private(set) var total = 0
     private(set) var isWorking = false
     @ObservationIgnored private var rowsRun = 0
+    /// The photos and the settings of the rows.
+    @ObservationIgnored private var rowsOf: RowsBase?
+
+    private struct RowsBase: Equatable {
+        var photos: [URL]
+        var intent: RenderingIntent
+        var blackPointCompensation: Bool
+        var profile: Data
+    }
+
     private(set) var scope: DeltaEScope?
     /// Why there is no scope or no comparison of the intents: the photo cannot be read (nil: being computed).
     private(set) var scopeError: String?
@@ -50,14 +61,21 @@ final class StatisticsModel {
     static var parallelism: Int { max(1, min(4, ProcessInfo.processInfo.activeProcessorCount / 2)) }
 
     func loadRows(photos: [URL], printerICC: Data, profileDigest: Data, intent: RenderingIntent,
-                  blackPointCompensation: Bool) async {
+                  blackPointCompensation: Bool, adjustments: [URL: PhotoAdjustments] = [:]) async {
         // A cancelled run ends after the one that replaces it has started: only the last one says it is over.
         rowsRun += 1
         let run = rowsRun
         isWorking = true
         defer { if run == rowsRun { isWorking = false } }
-        rows = []
-        statistics = [:]
+        // Only the adjustments of some photos changed: the rows stay on screen (and the list where it was scrolled), each
+        // replaced in its place as it is worked out again.
+        let base = RowsBase(photos: photos, intent: intent, blackPointCompensation: blackPointCompensation, profile: profileDigest)
+        let keepsRows = rowsOf == base && rows.map(\.url) == photos
+        rowsOf = base
+        if !keepsRows {
+            rows = []
+            statistics = [:]
+        }
         done = 0
         total = photos.count
         let store = store
@@ -69,7 +87,7 @@ final class StatisticsModel {
                 next += 1
                 group.addTask(priority: .utility) {
                     Self.row(index, url: url, store: store, printerICC: printerICC, profileDigest: profileDigest,
-                             intent: intent, blackPointCompensation: blackPointCompensation)
+                             intent: intent, blackPointCompensation: blackPointCompensation, adjustments: adjustments[url] ?? PhotoAdjustments.none)
                 }
             }
             while let result = await group.next() {
@@ -77,15 +95,19 @@ final class StatisticsModel {
                     group.cancelAll()
                     return
                 }
-                rows.insert(result.1, at: results.place(for: result.0))
-                statistics[photos[result.0]] = result.1.statistics
+                if !keepsRows {
+                    rows.insert(result.1, at: results.place(for: result.0))
+                } else if rows[result.0] != result.1 {
+                    rows[result.0] = result.1
+                }
+                if statistics[photos[result.0]] != result.1.statistics { statistics[photos[result.0]] = result.1.statistics }
                 done += 1
                 if next < photos.count {
                     let index = next, url = photos[next]
                     next += 1
                     group.addTask(priority: .utility) {
                         Self.row(index, url: url, store: store, printerICC: printerICC, profileDigest: profileDigest,
-                                 intent: intent, blackPointCompensation: blackPointCompensation)
+                                 intent: intent, blackPointCompensation: blackPointCompensation, adjustments: adjustments[url] ?? PhotoAdjustments.none)
                     }
                 }
             }
@@ -94,23 +116,23 @@ final class StatisticsModel {
 
     nonisolated private static func row(
         _ index: Int, url: URL, store: AnalysisStore, printerICC: Data, profileDigest: Data, intent: RenderingIntent,
-        blackPointCompensation: Bool
+        blackPointCompensation: Bool, adjustments: PhotoAdjustments
     ) -> (Int, PhotoAnalysisRow) {
         let entry = store.entries(url: url, printerICC: printerICC, profileDigest: profileDigest,
-                                  intents: [intent], blackPointCompensation: blackPointCompensation)[0]
+                                  intents: [intent], blackPointCompensation: blackPointCompensation, adjustments: adjustments)[0]
         return (index, entry.row)
     }
 
     /// The ΔE distribution of `photo` along `axis`, for the rendering intent in use.
     func loadScope(photo: URL?, printerICC: Data, profileDigest: Data, intent: RenderingIntent,
-                   blackPointCompensation: Bool, axis: ScopeAxis) async {
+                   blackPointCompensation: Bool, axis: ScopeAxis, adjustments: PhotoAdjustments = .none) async {
         guard let photo else {
             scope = nil
             scopeError = nil
             gamutPoints = []
             return
         }
-        let key = "\(photo.path)|\(intent.rawValue)|\(blackPointCompensation)|\(profileDigest.base64EncodedString())"
+        let key = "\(photo.path)|\(intent.rawValue)|\(blackPointCompensation)|\(profileDigest.base64EncodedString())|\(adjustments.key)"
         var maps = key == scopeMapsKey ? scopeMaps : nil
         if maps == nil {
             scope = nil
@@ -120,7 +142,7 @@ final class StatisticsModel {
             do {
                 maps = try await Task.detached(priority: .utility) {
                     try PreviewSession().quickAnalysis(sourceURL: photo, printerICC: printerICC, intent: intent,
-                                                       blackPointCompensation: blackPointCompensation).maps
+                                                       blackPointCompensation: blackPointCompensation, adjustments: adjustments).maps
                 }.value
             } catch {
                 problem = error.localizedDescription
@@ -163,21 +185,23 @@ final class StatisticsModel {
                        points: SlicePoint.sample(maps, selection: selection)),
              GamutSelectionMask.make(maps, selection: selection))
         }.value
-        if Task.isCancelled { return }
+        // Cleared or changed in the meantime (the window closed, too): this mask would darken the preview for nothing.
+        if Task.isCancelled || highlight.selection != selection { return }
         slice = made.0
         highlight.mask = made.1.image.map {
             GamutHighlight.Mask(photo: photo, image: $0, share: made.1.share, summary: selection.summary)
         }
     }
 
-    func loadIntents(photo: URL?, printerICC: Data, profileDigest: Data, blackPointCompensation: Bool) async {
+    func loadIntents(photo: URL?, printerICC: Data, profileDigest: Data, blackPointCompensation: Bool,
+                     adjustments: PhotoAdjustments = .none) async {
         intentResults = []
         intentsError = nil
         guard let photo else { return }
         let store = store
         let entries = await Task.detached(priority: .utility) {
             store.entries(url: photo, printerICC: printerICC, profileDigest: profileDigest,
-                          intents: RenderingIntent.allCases, blackPointCompensation: blackPointCompensation)
+                          intents: RenderingIntent.allCases, blackPointCompensation: blackPointCompensation, adjustments: adjustments)
         }.value
         if Task.isCancelled { return }
         intentResults = entries.compactMap(\.result)
@@ -219,6 +243,8 @@ struct StatisticsView: View {
     @State private var sortOrder = [KeyPathComparator(\PhotoAnalysisRow.sortMean, order: .reverse)]
     @AppStorage("scopeAxis") private var scopeAxis: ScopeAxis = .width
     @AppStorage("gamutPrintShift") private var printShift: PrintShift = .corrected
+    /// Any part of the window can be seen: not closed, in the Dock, or wholly behind others.
+    @State private var isOnScreen = false
     @AppStorage("statisticsTab") private var tab: StatisticsTab = .summary
     private let highlight = GamutHighlight.shared
 
@@ -227,6 +253,7 @@ struct StatisticsView: View {
         var intent: RenderingIntent
         var bpc: Bool
         var profile: Data?
+        var adjustments: [URL: PhotoAdjustments]
     }
 
     private struct ScopeKey: Equatable {
@@ -235,6 +262,7 @@ struct StatisticsView: View {
         var bpc: Bool
         var profile: Data?
         var axis: ScopeAxis
+        var adjustments: PhotoAdjustments
     }
 
     private struct SliceKey: Equatable {
@@ -247,11 +275,20 @@ struct StatisticsView: View {
         var photo: URL?
         var bpc: Bool
         var profile: Data?
+        var adjustments: PhotoAdjustments
     }
 
     private var photos: [URL] { selection.photos }
     private var selected: URL? { selection.selected }
+    private var edits: PhotoEdits { .shared }
+    /// While a slider moves, the figures wait for it to stop.
+    private static func waitForTheSlider() async -> Bool {
+        try? await Task.sleep(for: .milliseconds(300))
+        return !Task.isCancelled
+    }
     private var selectedRow: PhotoAnalysisRow? { model.rows.first { $0.url == selected } }
+    /// Whether the user can see what darkens the photo in the main window.
+    private var explainsTheMask: Bool { isOnScreen && tab == .gamut && !photos.isEmpty }
     private var sortedRows: [PhotoAnalysisRow] { model.rows.sorted(using: sortOrder) }
 
     var body: some View {
@@ -290,20 +327,32 @@ struct StatisticsView: View {
         .navigationTitle(tr("Colour deviation statistics"))
         .onAppear { loadProfile() }
         .onChange(of: settings.profileBookmark) { loadProfile() }
-        .task(id: RowsKey(photos: photos, intent: settings.renderingIntent, bpc: settings.blackPointCompensation, profile: profileDigest)) {
+        .task(id: RowsKey(photos: photos, intent: settings.renderingIntent, bpc: settings.blackPointCompensation, profile: profileDigest,
+                          adjustments: edits.all(of: photos))) {
             guard let printerICC, let profileDigest else { return }
+            let adjustments = edits.all(of: photos)
+            if !adjustments.isEmpty, await !Self.waitForTheSlider() { return }
             await model.loadRows(photos: photos, printerICC: printerICC, profileDigest: profileDigest,
-                                 intent: settings.renderingIntent, blackPointCompensation: settings.blackPointCompensation)
+                                 intent: settings.renderingIntent, blackPointCompensation: settings.blackPointCompensation,
+                                 adjustments: adjustments)
         }
         .task(id: ScopeKey(photo: selected, intent: settings.renderingIntent, bpc: settings.blackPointCompensation,
-                           profile: profileDigest, axis: scopeAxis)) {
+                           profile: profileDigest, axis: scopeAxis, adjustments: edits.adjustments(of: selected))) {
             guard let printerICC, let profileDigest else { return }
+            let adjustments = edits.adjustments(of: selected)
+            if !adjustments.isNone, await !Self.waitForTheSlider() { return }
             await model.loadScope(photo: selected, printerICC: printerICC, profileDigest: profileDigest,
                                   intent: settings.renderingIntent, blackPointCompensation: settings.blackPointCompensation,
-                                  axis: scopeAxis)
+                                  axis: scopeAxis, adjustments: adjustments)
         }
         .onChange(of: scopeAxis) { ScopeHighlight.shared.marker = nil }
+        .background(WindowVisibility { visible, closing in
+            isOnScreen = visible
+            if closing { highlight.clear() }
+        })
+        .onChange(of: explainsTheMask, initial: true) { _, explained in highlight.isExplained = explained }
         .onDisappear {
+            highlight.isExplained = false
             ScopeHighlight.shared.marker = nil
             // The dimmed preview would make no sense without this window to explain it.
             highlight.clear()
@@ -311,10 +360,13 @@ struct StatisticsView: View {
         .task(id: SliceKey(selection: highlight.selection, photo: selected, maps: model.mapsVersion)) {
             await model.updateGamutSelection(highlight.selection, photo: selected)
         }
-        .task(id: IntentsKey(photo: selected, bpc: settings.blackPointCompensation, profile: profileDigest)) {
+        .task(id: IntentsKey(photo: selected, bpc: settings.blackPointCompensation, profile: profileDigest,
+                             adjustments: edits.adjustments(of: selected))) {
             guard let printerICC, let profileDigest else { return }
+            let adjustments = edits.adjustments(of: selected)
+            if !adjustments.isNone, await !Self.waitForTheSlider() { return }
             await model.loadIntents(photo: selected, printerICC: printerICC, profileDigest: profileDigest,
-                                    blackPointCompensation: settings.blackPointCompensation)
+                                    blackPointCompensation: settings.blackPointCompensation, adjustments: adjustments)
         }
     }
 
@@ -779,6 +831,42 @@ struct StatisticsView: View {
     }
 }
 
+/// Tells whether the window it is in can be seen on the screen, and when it closes: the view of a closed window can
+/// live on, and its `onDisappear` cannot be relied on for that.
+struct WindowVisibility: NSViewRepresentable {
+    let changed: @MainActor (_ visible: Bool, _ closing: Bool) -> Void
+
+    func makeNSView(context: Context) -> Probe { Probe(changed: changed) }
+    func updateNSView(_ view: Probe, context: Context) { view.changed = changed }
+
+    final class Probe: NSView {
+        var changed: @MainActor (Bool, Bool) -> Void
+
+        init(changed: @escaping @MainActor (Bool, Bool) -> Void) {
+            self.changed = changed
+            super.init(frame: .zero)
+        }
+
+        @available(*, unavailable)
+        required init?(coder: NSCoder) { fatalError("not used") }
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            let center = NotificationCenter.default
+            center.removeObserver(self)
+            if let window {
+                center.addObserver(self, selector: #selector(visibilityChanged), name: NSWindow.didChangeOcclusionStateNotification, object: window)
+                center.addObserver(self, selector: #selector(windowCloses), name: NSWindow.willCloseNotification, object: window)
+            }
+            // Not while SwiftUI is putting the views in place.
+            Task { [weak self] in self?.visibilityChanged() }
+        }
+
+        @objc private func visibilityChanged() { changed(window?.occlusionState.contains(.visible) ?? false, false) }
+        @objc private func windowCloses() { changed(false, true) }
+    }
+}
+
 extension DeviationBand {
     var color: Color { Color(.sRGB, red: rgb.red, green: rgb.green, blue: rgb.blue, opacity: 1) }
 }
@@ -901,7 +989,21 @@ struct StatisticsPhotoView: View {
     let photo: URL?
     let marks: Marks
     @State private var image: CGImage?
+    /// The photo `image` is of.
+    @State private var shownPhoto: URL?
     @State private var unreadable = false
+
+    private struct PhotoKey: Equatable {
+        var photo: URL?
+        var adjustments: PhotoAdjustments
+    }
+
+    private var adjustments: PhotoAdjustments { PhotoEdits.shared.adjustments(of: photo) }
+
+    private var caption: String {
+        adjustments.isNone ? tr("The original photo: what you explore in the plots is shown on it.")
+            : tr("The photo as adjusted: what you explore in the plots is shown on it.")
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -930,24 +1032,29 @@ struct StatisticsPhotoView: View {
             .aspectRatio(image.map { CGFloat($0.width + 12) / CGFloat(max(1, $0.height + 12)) } ?? 1.5, contentMode: .fit)
             .clipShape(RoundedRectangle(cornerRadius: 6))
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            Text(tr("The original photo: what you explore in the plots is shown on it."))
+            Text(caption)
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
         }
-        .task(id: photo) {
+        .task(id: PhotoKey(photo: photo, adjustments: adjustments)) {
             unreadable = false
             guard let photo else { image = nil; return }
+            let adjustments = adjustments
+            // While a slider of the main window moves, only its last value.
+            if shownPhoto == photo { try? await Task.sleep(for: .milliseconds(300)) }
+            guard !Task.isCancelled else { return }
             let made = await Task.detached(priority: .userInitiated) {
-                ThumbnailCache.shared.thumbnail(url: photo, maxPixel: 1200)
+                ThumbnailCache.shared.thumbnail(url: photo, maxPixel: 1200, adjustments: adjustments)
             }.value
             // The photo chosen before this one may be ready later.
             guard !Task.isCancelled else { return }
             image = made
+            shownPhoto = photo
             unreadable = made == nil
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(tr("The original photo: what you explore in the plots is shown on it."))
+        .accessibilityLabel(caption)
     }
 }
 

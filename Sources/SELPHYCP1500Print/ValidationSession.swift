@@ -204,6 +204,12 @@ struct PhotoSlot: Codable, Equatable, Sendable {
     /// One of the test pictures that come with the app (no bookmark needed).
     var builtIn: Bool? = nil
 
+    /// The test pictures that come with the app, one per role; empty in a copy of the app without them.
+    static var builtInSet: [PhotoSlot] {
+        guard BuiltInTestPhotos.available else { return [] }
+        return PhotoRole.allCases.map { PhotoSlot(role: $0, name: BuiltInTestPhotos.fileName(for: $0), bookmark: Data(), builtIn: true) }
+    }
+
     /// The file of this photograph: the built-in picture, or the bookmarked file of the user.
     var url: URL? {
         builtIn == true ? BuiltInTestPhotos.url(for: role) : Bookmarks.resolve(bookmark)
@@ -336,7 +342,7 @@ struct ValidationSessionData: Codable, Equatable {
         let usedBuiltIn = !photos.isEmpty && photos.allSatisfy { $0.builtIn == true }
         photos.removeAll { $0.role.isRetired }
         if usedBuiltIn && BuiltInTestPhotos.available {
-            photos = PhotoRole.allCases.map { PhotoSlot(role: $0, name: BuiltInTestPhotos.fileName(for: $0), bookmark: Data(), builtIn: true) }
+            photos = PhotoSlot.builtInSet
         }
         plan = []
         scans = [:]
@@ -379,15 +385,19 @@ struct ValidationSessionData: Codable, Equatable {
     /// The scan the chart scans must match: the ColorChecker of measuring day, else the first.
     var referenceScanInfo: ScanFileInfo? { againCheck?.scanInfo ?? scannerCheck?.scanInfo }
 
-    var recheckComparison: RecheckComparison? { RecheckComparison(first: scannerCheck, again: againCheck) }
+    var recheckComparison: RecheckComparison? { recheck(in: .interface) }
+
+    func recheck(in w: ReportWording) -> RecheckComparison? { RecheckComparison(first: scannerCheck, again: againCheck, w) }
 
     /// How each analysed chart scan was saved differently from the ColorChecker scan.
-    var scanDifferences: [String: [String]] {
+    var scanDifferences: [String: [String]] { scanDifferences(in: .interface) }
+
+    func scanDifferences(in w: ReportWording) -> [String: [String]] {
         guard let reference = referenceScanInfo else { return [:] }
         var out: [String: [String]] = [:]
         for (code, entry) in scans {
             if let info = entry.info {
-                let differences = info.differences(from: reference)
+                let differences = info.differences(from: reference, w)
                 if !differences.isEmpty { out[code] = differences }
             }
         }

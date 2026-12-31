@@ -13,7 +13,7 @@ final class PhotoSelection {
 
 /// Results of the quick analysis (statistics row and intent result), kept for the whole session so
 /// that reopening the Statistics window, or going back to a photo, does not compute them again.
-/// One entry per photo file (path and modification date), rendering intent, BPC and printer
+/// One entry per photo file (path and modification date), its adjustments, rendering intent, BPC and printer
 /// profile (content digest). Only the small results are kept, not the per-pixel maps.
 ///
 /// Thread-safe: the dictionary is guarded by a mutex, the analysis runs outside it.
@@ -29,6 +29,7 @@ final class AnalysisStore: Sendable {
     private struct Key: Hashable {
         let path: String
         let modified: Date?
+        let adjustments: PhotoAdjustments
         let intent: RenderingIntent
         let blackPointCompensation: Bool
         let profile: Data
@@ -59,14 +60,15 @@ final class AnalysisStore: Sendable {
     /// together, decoding the photo once. Failures are returned (as rows with an error) but not
     /// kept, so that a later call tries again.
     func entries(
-        url: URL, printerICC: Data, profileDigest: Data, intents: [RenderingIntent], blackPointCompensation: Bool
+        url: URL, printerICC: Data, profileDigest: Data, intents: [RenderingIntent], blackPointCompensation: Bool,
+        adjustments: PhotoAdjustments = .none
     ) -> [Entry] {
         let hasAccess = url.startAccessingSecurityScopedResource()
         defer { if hasAccess { url.stopAccessingSecurityScopedResource() } }
         // From the file system: a URL object caches resource values.
         let modified = (try? FileManager.default.attributesOfItem(atPath: url.path))?[.modificationDate] as? Date
         let keys = intents.map {
-            Key(path: url.path, modified: modified, intent: $0, blackPointCompensation: blackPointCompensation, profile: profileDigest)
+            Key(path: url.path, modified: modified, adjustments: adjustments, intent: $0, blackPointCompensation: blackPointCompensation, profile: profileDigest)
         }
         var found = locked { state in keys.map { state.storage[$0] } }
         let missing = intents.indices.filter { found[$0] == nil }
@@ -76,7 +78,7 @@ final class AnalysisStore: Sendable {
         do {
             let analyses = try PreviewSession().quickAnalyses(
                 sourceURL: url, printerICC: printerICC, intents: missingIntents,
-                blackPointCompensation: blackPointCompensation
+                blackPointCompensation: blackPointCompensation, adjustments: adjustments
             )
             var computed: [(Key, Entry)] = []
             for (index, analysis) in zip(missing, analyses) {

@@ -25,7 +25,9 @@ extension ValidationAssistantView {
                 VStack(alignment: .leading, spacing: 10) {
                     filesStepRow(1, done: photoSheetCount > 0 || model.data.plan.isEmpty == false,
                                  title: tr("Check the photographs"),
-                                 detail: tr("The test pictures of the app are already in place; replace them with yours, or leave some out, in the table above."))
+                                 detail: model.data.photos.allSatisfy { $0.builtIn != true }
+                                    ? tr("In the table above, choose the photographs to print: the test pictures of the app, or your own.")
+                                    : tr("The test pictures of the app are already in place; replace them with yours, or leave some out, in the table above."))
                     filesStepRow(2, done: !model.data.plan.isEmpty, title: tr("Make the print order"),
                                  detail: tr("Draws the random order of the sheets and gives each one its code. Changing the photographs afterwards makes it again.")) {
                         Button(model.data.plan.isEmpty ? tr("Make the print order") : tr("Shuffle the print order again")) { model.makePlan() }

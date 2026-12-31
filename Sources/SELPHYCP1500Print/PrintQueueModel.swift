@@ -54,9 +54,11 @@ enum PrintAlerts {
         return alert.runModal() == .alertFirstButtonReturn
     }
 
-    /// What the printer reports and what the supplies count says about printing `sheets` sheets.
-    static func problems(printer: String, sheets: Int, supplies: Supplies?) async -> String? {
-        let reported = await PrintMonitor.problemBeforePrinting(printer)
+    /// What the printer reports and what the supplies count says about printing `sheets` sheets. `paper`: the one used last;
+    /// after a Card or L, chosen in the print dialog, their cassettes raise no alarm.
+    static func problems(printer: String, paper: String, sheets: Int, supplies: Supplies?, reader: PrinterSettingsReader?) async -> String? {
+        let reported = await PrintMonitor.problemBeforePrinting(printer, onPostcard: PrinterSetup.isForPostcard(paper),
+                                                                isSilent: reader?.isKnownSilent ?? false)
         let parts = [reported, supplies?.shortage(for: sheets)].compactMap { $0 }
         return parts.isEmpty ? nil : parts.joined(separator: " ")
     }
@@ -229,14 +231,15 @@ final class PrintQueueModel {
         func isRecent(_ record: PrintRecord) -> Bool { now.timeIntervalSince(record.sent ?? .distantPast) < Self.longestWait }
         for record in left where !isRecent(record) { store.markEnded(record.id, .unknown) }
         // Sheets with the same title one after the other, the newest first: the printer tells its jobs apart only by title, and
-        // names the newest.
+        // names the newest. Each takes the newest job left: with the job of an earlier sheet, over before its own, it would ask the
+        // printer too soon and be given the ending of that sheet.
         return Dictionary(grouping: left.filter(isRecent), by: \.title).values.map { group in
             let records = group.sorted { $0.date > $1.date }
             return Task {
                 for record in records {
                     let sheet = PrintService.SentSheet(file: URL(fileURLWithPath: record.title), title: record.title, printer: record.printer,
                                                        paper: record.paper, sentAt: record.date, copies: record.sheetsUsed, job: record.job)
-                    let result = await PrintMonitor.follow(sheet, every: interval, found: { store.setJob($0, for: record.id) }) { _ in }
+                    let result = await PrintMonitor.follow(sheet, every: interval, newestFirst: true, found: { store.setJob($0, for: record.id) }) { _ in }
                     store.markEnded(record.id, result)
                 }
             }
@@ -288,11 +291,14 @@ final class PrintQueueModel {
             report(tr("Printing cancelled."), .info)
             return false
         }
-        if let problem = await PrintAlerts.problems(printer: printer, sheets: sheets, supplies: store.supplies),
+        report(tr("Checking the printer…"), .progress)
+        if let problem = await PrintAlerts.problems(printer: printer, paper: settings.printChoice.paper, sheets: sheets,
+                                                    supplies: store.supplies, reader: printerSettings),
            !PrintAlerts.confirmPrinting(despite: problem) {
             report(tr("Printing cancelled."), .info)
             return false
         }
+        clearStatus()
         return true
     }
 

@@ -113,6 +113,20 @@ final class BorderlessJobTests: XCTestCase {
         XCTAssertTrue(borderless.onPaper(first) == source)
     }
 
+    /// Sheets with a different number of photos in one print (2.2): each as if it were printed with others of its kind.
+    func testSheetsWithTheirOwnNumberOfPhotosInOnePrint() async throws {
+        let photos = try (0..<4).map { try photo(width: 600, height: 400 + 10 * $0, seed: UInt64(40 + $0)) }
+        let sheets: [[URL?]] = [[photos[0]], [nil], [photos[1], photos[2]], [photos[3], nil, photos[0], nil]]
+        let outcome = await PrintService().print(sheets: sheets, layouts: [.one, .one, .two, .four], fit: .fill, remembered: remembered, showsPanel: false, in: nil)
+        guard case .sent(let sent) = outcome else { return XCTFail("\(outcome)") }
+        XCTAssertEqual(sent.count, 3, "an empty sheet is not printed")
+        for (sheet, (places, layout)) in zip(sent, [(sheets[0], SheetLayout.one), (sheets[2], .two), (sheets[3], .four)]) {
+            try await assertAsTriedOnPaper(sheet, "\(layout.rawValue) photos")
+            let alone = await PrintService().print(sheets: [places], fit: .fill, layout: layout, remembered: remembered, showsPanel: false, in: nil)
+            XCTAssertTrue(alone.sent.first?.raster == sheet.raster, "\(layout.rawValue) photos")
+        }
+    }
+
     /// With an A4 remembered for the SELPHY (issue #3) the sheet still goes out for the borderless Postcard.
     func testALargePaperRememberedDoesNotReachThePrinter() async throws {
         let photo = try photo(width: 600, height: 800, seed: 21)
@@ -168,7 +182,7 @@ final class BorderlessJobTests: XCTestCase {
         let last = await PrintService().print(stored: [.init(file: sheet, title: "forgotten again \(id)")], remembered: remembered, showsPanel: false, in: nil)
         let lost = try XCTUnwrap(last.printed.first)
         let answers = OneAnswer()
-        let witness = PrinterWitness(answers: { answers.next() }, finished: { _, _, _ in nil })
+        let witness = PrinterWitness(state: { answers.next() ? CPNP.Status() : nil }, finished: { _, _, _ in nil })
         // Its answer comes before the job is looked at.
         let result = await PrintMonitor.follow(lost, every: .milliseconds(300), asking: .seconds(60), patience: .seconds(1), witness: witness) { _ in }
         XCTAssertEqual(result, .unconfirmed)
@@ -176,7 +190,7 @@ final class BorderlessJobTests: XCTestCase {
         let other = await PrintService().print(stored: [.init(file: sheet, title: "one lost \(id)")], remembered: remembered, showsPanel: false, in: nil)
         let whole = try XCTUnwrap(other.printed.first)
         let once = OneAnswer()
-        let sure = PrinterWitness(answers: { once.next() }, finished: { _, _, _ in PrinterWitness.Finished(job: 1_000_000, ending: .printed) })
+        let sure = PrinterWitness(state: { once.next() ? CPNP.Status() : nil }, finished: { _, _, _ in PrinterWitness.Finished(job: 1_000_000, ending: .printed) })
         let printed = await PrintMonitor.follow(whole, every: .milliseconds(300), asking: .seconds(60), witness: sure) { _ in }
         XCTAssertEqual(printed, .completed)
     }

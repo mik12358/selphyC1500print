@@ -86,5 +86,15 @@ final class TemporaryFolderTests: XCTestCase {
         try settings.chooseTemporaryFolder(at: gone)
         try FileManager.default.removeItem(at: gone)
         XCTAssertThrowsError(try AppSettings(defaults: defaults).temporaryFolder())
+
+        // Also when it disappears after it has been used, with the app still open; and it is found again once it is back.
+        let removed = try folder()
+        try settings.chooseTemporaryFolder(at: removed)
+        XCTAssertNotNil(try settings.temporaryFolder())
+        try FileManager.default.removeItem(at: removed)
+        XCTAssertThrowsError(try settings.temporaryFolder())
+        try FileManager.default.createDirectory(at: removed, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: removed) }
+        XCTAssertNotNil(try settings.temporaryFolder())
     }
 }

@@ -18,22 +18,50 @@ enum PrintMonitor {
         case unknown
     }
 
+    /// Told of everything a printer says of itself while the app checks or follows a print (PaperReload).
+    @MainActor static var heard: (@MainActor @Sendable (CPNP.Status, String) -> Void)?
+
     /// Before printing: a sentence about what stops `printer` from printing now, nil when nothing
-    /// does (or when the print system cannot be asked).
-    static func problemBeforePrinting(_ printer: String) async -> String? {
+    /// does (or when the print system cannot be asked). A SELPHY on the network is asked itself: `onPostcard`, the print
+    /// is for the Postcard; `isSilent`, it has just been asked in vain.
+    static func problemBeforePrinting(_ printer: String, onPostcard: Bool = false, isSilent: Bool = false) async -> String? {
         let status = await Task.detached(priority: .userInitiated) { PrintQueue.status(of: printer) }.value
-        return status.flatMap { $0 }.flatMap { problem(in: $0, of: printer) }
+        guard let status = status.flatMap({ $0 }) else { return nil }
+        guard !isSilent, isSELPHY(status, name: printer), let witness = PrinterWitness(deviceURI: status.deviceURI) else {
+            return problem(in: status, of: printer)
+        }
+        let answer = await confirmed(witness, onPostcard: onPostcard) { said in await heard?(said, printer) }
+        return problem(in: status, of: printer, heard: answer, onPostcard: onPostcard)
+    }
+
+    /// What the printer says, asked again after a moment when it is not ready: a printer just woken up, or a cassette being
+    /// put in, must not raise a false alarm. `noting` is told of both answers: a cassette put back in between was out.
+    static func confirmed(_ witness: PrinterWitness, onPostcard: Bool, after wait: Duration = .seconds(1),
+                          noting: @Sendable (CPNP.Status) async -> Void = { _ in }) async -> CPNP.Status? {
+        guard let first = await witness.state() else { return nil }
+        await noting(first)
+        guard first.problemBeforePrinting(onPostcard: onPostcard) != nil else { return first }
+        try? await Task.sleep(for: wait)
+        guard let second = await witness.state() else { return first }
+        await noting(second)
+        return second
+    }
+
+    private static func isSELPHY(_ status: PrintQueue.Status, name: String) -> Bool {
+        PrinterSetup.namesSELPHY(name) || PrinterSetup.namesSELPHY(status.makeAndModel)
     }
 
     /// The same for a state already read. What the queue says of a printer that does not answer is left out: it is
     /// what the Mac remembers of the last job, true or not now, and the printer is not asked. The sheet is sent, and
-    /// `ConnectionWatch` tells whether the printer is there.
-    static func problem(in status: PrintQueue.Status, of printer: String) -> String? {
+    /// `ConnectionWatch` tells whether the printer is there. `heard`: the printer's own answer; then nothing the queue
+    /// remembers about paper, ink and covers counts.
+    static func problem(in status: PrintQueue.Status, of printer: String, heard: CPNP.Status? = nil, onPostcard: Bool = false) -> String? {
         if status.accepting == false {
             return trf("The printer %@ does not accept jobs at the moment: check it in System Settings > Printers & Scanners.", printer)
         }
-        let reasons = status.reasons.filter { !PrintQueue.isUnreachable($0) }
-        return PrintQueue.explanation(of: status.isPaused ? reasons + ["paused"] : reasons)
+        let paused = status.isPaused ? ["paused"] : []
+        if let heard { return PrintQueue.explanation(of: paused, problem: heard.problemBeforePrinting(onPostcard: onPostcard)) }
+        return PrintQueue.explanation(of: status.reasons.filter { !PrintQueue.isUnreachable($0) } + paused)
     }
 
     /// Tells a printer that is being reached from one that cannot be: the reasons are the same, only
@@ -44,13 +72,13 @@ enum PrintMonitor {
         private var unreachableSince: ContinuousClock.Instant?
 
         /// `answers`: the printer itself has just answered (PrinterWitness). Then it is there, whatever the print
-        /// system still says, and at most the connection for the sheet is being made.
-        mutating func progress(for reasons: [String], answers: Bool = false, at now: ContinuousClock.Instant) -> Progress {
+        /// system still says, and at most the connection for the sheet is being made. `problem`: what it said stops it.
+        mutating func progress(for reasons: [String], answers: Bool = false, problem: CPNP.Problem? = nil, at now: ContinuousClock.Instant) -> Progress {
             guard reasons.contains(where: PrintQueue.isUnreachable) else {
                 unreachableSince = nil
-                return .printing(PrintQueue.explanation(of: reasons))
+                return .printing(PrintQueue.explanation(of: reasons, problem: problem))
             }
-            let other = PrintQueue.explanation(of: reasons.filter { !PrintQueue.isUnreachable($0) })
+            let other = PrintQueue.explanation(of: reasons.filter { !PrintQueue.isUnreachable($0) }, problem: problem)
             if answers {
                 unreachableSince = nil
                 return other == nil && reasons.contains(where: PrintQueue.isConnecting) ? .connecting : .printing(other)
@@ -108,22 +136,52 @@ enum PrintMonitor {
         }
     }
 
-    /// Asks the printer again and again whether it is there, while a sheet prints.
+    /// What the printer says stops the sheet being followed. A picture it could not read, already said at the first
+    /// answer, was an earlier one: it counts only once the printer has said something else.
+    struct ProblemWatch: Equatable {
+        private(set) var problem: CPNP.Problem?
+        private var isEarlier = true
+
+        mutating func note(_ said: CPNP.Problem?) {
+            if said != .pictureUnreadable { isEarlier = false }
+            problem = isEarlier ? nil : said
+        }
+    }
+
+    /// Asks the printer again and again whether it is there, and what stops it, while a sheet prints.
     @MainActor
     private final class Presence {
         var evidence = Evidence()
+        /// The print system reports something the user must do.
+        var isNeedy = false
+        /// What stops the printer, by its own last word; nil also when it no longer answers.
+        var problem: CPNP.Problem? { evidence.isAnswering ? said.problem : nil }
+        private var said = ProblemWatch()
         private var task: Task<Void, Never>?
 
-        func watch(_ witness: PrinterWitness, every interval: Duration) {
+        /// While something is wrong the user is at the printer: it is asked more often, so that the message goes as soon as it is
+        /// put right. Those further questions, unanswered, are not held against the printer: what makes it silent stays as it was.
+        func watch(_ witness: PrinterWitness, of printer: String, every interval: Duration) {
             task = Task { [weak self] in
+                var regular = ContinuousClock.now
                 while !Task.isCancelled {
-                    let answered = await witness.answers()
-                    guard !Task.isCancelled, let self else { return }
-                    self.evidence.note(answered: answered)
-                    try? await Task.sleep(for: interval)
+                    let isRegular = ContinuousClock.now >= regular
+                    if isRegular || self?.isInNeed == true {
+                        let state = await witness.state()
+                        guard !Task.isCancelled, let self else { return }
+                        if state != nil || isRegular { self.evidence.note(answered: state != nil) }
+                        if let state {
+                            self.said.note(state.problem)
+                            PrintMonitor.heard?(state, printer)
+                        }
+                        if isRegular { regular = .now + interval }
+                    }
+                    try? await Task.sleep(for: min(.seconds(2), max(.milliseconds(10), ContinuousClock.now.duration(to: regular))))
                 }
             }
         }
+
+        private var isInNeed: Bool { isNeedy || problem != nil }
 
         func stop() { task?.cancel() }
     }
@@ -147,10 +205,10 @@ enum PrintMonitor {
     /// change while it prints, `found` the id of its job when it was not known. Stops (`.unknown`) when the
     /// task is cancelled. `witness`: the printer to ask besides the print system (nil: that of the queue, if
     /// it is a SELPHY on the network). `patience`: how long a printer that has gone silent is waited for, at the end, before
-    /// its sheet is called not confirmed.
+    /// its sheet is called not confirmed. `newestFirst`: of the jobs with its title it takes the newest, not the oldest.
     @MainActor
     static func follow(_ sheet: PrintService.SentSheet, every interval: Duration = .seconds(2), asking: Duration = .seconds(10), patience: Duration = .seconds(45),
-                       witness given: PrinterWitness? = nil, found: (Int) -> Void = { _ in },
+                       witness given: PrinterWitness? = nil, newestFirst: Bool = false, found: (Int) -> Void = { _ in },
                        update: (Progress) -> Void) async -> Progress {
         let printer = sheet.printer
         // Known from the start, for a borderless sheet: kept before anything else is waited for.
@@ -158,10 +216,10 @@ enum PrintMonitor {
         let status = await Task.detached { PrintQueue.status(of: printer) }.value
         guard let answer = status, let queueStatus = answer else { return .unknown }
         let queue = queueStatus.queue
-        let isSELPHY = PrinterSetup.namesSELPHY(printer) || PrinterSetup.namesSELPHY(queueStatus.makeAndModel)
+        let isSELPHY = isSELPHY(queueStatus, name: printer)
         let witness = given ?? (isSELPHY ? PrinterWitness(deviceURI: queueStatus.deviceURI) : nil)
         let presence = Presence()
-        if let witness { presence.watch(witness, every: asking) }
+        if let witness { presence.watch(witness, of: printer, every: asking) }
         defer { presence.stop() }
         var last: Progress?
         var connection = ConnectionWatch()
@@ -175,7 +233,7 @@ enum PrintMonitor {
                 lookup = await Task.detached { PrintQueue.job(id: jobID, on: queue) }.value
             } else {
                 let taken = takenJobs
-                lookup = await Task.detached { PrintQueue.job(titled: title, on: queue, sentAt: sent, excluding: taken) }.value
+                lookup = await Task.detached { PrintQueue.job(titled: title, on: queue, sentAt: sent, excluding: taken, newest: newestFirst) }.value
                 // Another sheet may have taken it while the list was read: read again.
                 if let job = lookup.flatMap({ $0 }), takenJobs.contains(job.id) { continue }
             }
@@ -244,7 +302,7 @@ enum PrintMonitor {
                 return .failed(tr("The job was cancelled."))
             case .aborted:
                 let reasons = await Task.detached { PrintQueue.status(of: queue) }.value??.reasons ?? []
-                return .failed(PrintQueue.explanation(of: reasons) ?? tr("The print system stopped the job."))
+                return .failed(PrintQueue.explanation(of: reasons, problem: presence.problem) ?? tr("The print system stopped the job."))
             case .pending, .held, .processing, .stopped, .unknown:
                 let printerStatus = await Task.detached { PrintQueue.status(of: queue) }.value
                 var reasons = printerStatus??.reasons ?? []
@@ -252,7 +310,8 @@ enum PrintMonitor {
                 // While the printer is off the print system may give no reason at all.
                 if presence.evidence.isSilent { reasons.append("offline") }
                 if job.state == .stopped || printerStatus??.isPaused == true { reasons.append("paused") }
-                let progress = connection.progress(for: reasons, answers: presence.evidence.isAnswering, at: .now)
+                presence.isNeedy = PrintQueue.explanation(of: reasons.filter { $0 != "paused" && !PrintQueue.isUnreachable($0) }) != nil
+                let progress = connection.progress(for: reasons, answers: presence.evidence.isAnswering, problem: presence.problem, at: .now)
                 if progress != last { update(progress); last = progress }
             }
             try? await Task.sleep(for: interval)

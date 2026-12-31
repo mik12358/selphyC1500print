@@ -65,6 +65,7 @@ final class RealisticPrinterTests: XCTestCase {
         let after = try await endings(["slow again"])
         XCTAssertEqual(after, [.completed], "back to normal")
         try await checkImageOptimize()
+        try await checkWhatThePrinterSays()
     }
 
     /// Image Optimize changed on the printer between two readings.
@@ -76,8 +77,33 @@ final class RealisticPrinterTests: XCTestCase {
         for isOn in [false, true, false] {
             if isOn { try Data().write(to: mark) } else { try? FileManager.default.removeItem(at: mark) }
             let state = await reader.read()
-            XCTAssertEqual(state, .read(.init(imageOptimize: isOn, finish: .satin), printer: Self.queue))
+            XCTAssertEqual(state, .read(.init(imageOptimize: isOn, finish: .satin, paper: .postcard, ink: .postcard), printer: Self.queue))
         }
+    }
+
+    /// The paper cassette taken out and put back before a print, then an error the print system knows nothing of.
+    private func checkWhatThePrinterSays() async throws {
+        let path = try XCTUnwrap(ProcessInfo.processInfo.environment["SELPHY_TEST_REALISTIC"])
+        let folder = URL(fileURLWithPath: path, isDirectory: true)
+        let out = folder.appendingPathComponent("paper-out"), error = folder.appendingPathComponent("cpnp-error")
+        defer { for file in [out, error] { try? FileManager.default.removeItem(at: file) } }
+        let reload = PaperReload(settings: try interfaceSettings(profile: false))
+        PrintMonitor.heard = reload.note
+        defer { PrintMonitor.heard = nil }
+        func problem() async -> String? { await PrintMonitor.problemBeforePrinting(Self.queue, onPostcard: true) }
+        let ready = await problem()
+        XCTAssertNil(ready)
+        try Data().write(to: out)
+        let missing = await problem()
+        XCTAssertEqual(missing, CPNP.Problem.paperCassetteMissing.explanation)
+        XCTAssertFalse(reload.isAsking)
+        try FileManager.default.removeItem(at: out)
+        let back = await problem()
+        XCTAssertNil(back)
+        XCTAssertTrue(reload.isAsking, "the cassette is back: how many sheets?")
+        try Data("0x10201".utf8).write(to: error)
+        let ink = await problem()
+        XCTAssertEqual(ink, CPNP.Problem.inkUsedUp.explanation)
     }
 
     /// Odd answers to "which jobs have finished?": none keeps the app waiting, none makes a good sheet a lost one.

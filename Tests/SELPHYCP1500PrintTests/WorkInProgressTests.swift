@@ -58,9 +58,12 @@ final class WorkInProgressTests: XCTestCase {
     func testEverythingOfTheListComesBack() async throws {
         let place = try makePlace()
         let a = try place.photo("a.jpg"), b = try place.photo("b.jpg"), c = try place.photo("c.jpg")
+        let test = TestSheet(kind: .both, versions: TestSheet.versions(.both, around: PhotoAdjustments([.exposure: -3])),
+                             made: Date(timeIntervalSince1970: 1_800_000_000), intent: "perceptual", profile: "p.icc")
         var snapshot = WorkSnapshot()
         snapshot.photos = [WorkSnapshot.Photo(url: a, caption: "Estate", place: "Roma"),
-                           WorkSnapshot.Photo(url: b, frame: .holly, crop: CropPosition(x: 0.2, y: 0.9)),
+                           WorkSnapshot.Photo(url: b, frame: .holly, crop: CropPosition(x: 0.2, y: 0.9),
+                                              adjustments: PhotoAdjustments([.exposure: -3, .vibrance: 40]), testSheet: test),
                            WorkSnapshot.Photo(url: c, frame: .plain, isLeftOut: true)]
         snapshot.selected = b
         snapshot.arrangement = SheetArrangement(places: [c, nil, a, b], perSheet: 2)
@@ -75,9 +78,56 @@ final class WorkInProgressTests: XCTestCase {
         XCTAssertEqual(photos.map(\.frame), [nil, .holly, .plain])
         XCTAssertEqual(photos.map(\.isLeftOut), [false, false, true])
         XCTAssertEqual(photos.map(\.crop), [nil, CropPosition(x: 0.2, y: 0.9), nil])
+        XCTAssertEqual(photos.map(\.testSheet), [nil, test, nil])
+        XCTAssertEqual(photos.map(\.adjustments), [.none, PhotoAdjustments([.exposure: -3, .vibrance: 40]), .none])
         XCTAssertEqual(restored.snapshot.selected?.lastPathComponent, "b.jpg")
         XCTAssertEqual(restored.snapshot.arrangement.places.map { $0?.lastPathComponent }, ["c.jpg", nil, "a.jpg", "b.jpg"], "empty places too")
         XCTAssertEqual(restored.snapshot.arrangement.perSheet, 2)
+        XCTAssertFalse(restored.snapshot.arrangement.hasOwnCounts)
+    }
+
+    /// The number of photos chosen for one sheet, of copies for one photo; an unreasonable one in the file is dropped.
+    /// A photo of the last session opened again from the Finder while the list comes back keeps what was typed for it.
+    func testAPhotoOpenedAgainMeanwhileKeepsWhatBelongsToIt() {
+        let a = URL(fileURLWithPath: "/p/a.jpg"), b = URL(fileURLWithPath: "/p/b.jpg")
+        let first = WorkSnapshot.Photo(url: a, caption: "Orcia", place: "Siena", frame: .polaroid, crop: CropPosition(x: 0.2, y: 0.5), isLeftOut: true,
+                                       copiesPerSheet: .four)
+        let second = WorkSnapshot.Photo(url: b, caption: "Pienza", isLeftOut: true)
+        let snapshot = WorkSnapshot(photos: [first, second])
+        XCTAssertEqual(snapshot.photos(returningTo: []), [first, second])
+        var printed = first
+        printed.isLeftOut = false
+        XCTAssertEqual(snapshot.photos(returningTo: [a]), [printed, second], "all of it, and printed: it was just opened")
+        XCTAssertEqual(snapshot.photos(returningTo: [a, b]).map(\.caption), ["Orcia", "Pienza"])
+    }
+
+    func testTheNumbersOfTheSheetsComeBack() async throws {
+        let place = try makePlace()
+        let a = try place.photo("a.jpg"), b = try place.photo("b.jpg"), c = try place.photo("c.jpg")
+        var snapshot = WorkSnapshot()
+        snapshot.photos = [WorkSnapshot.Photo(url: a), WorkSnapshot.Photo(url: b, copiesPerSheet: .four), WorkSnapshot.Photo(url: c)]
+        snapshot.arrangement = SheetArrangement(places: [a, nil, b, c], perSheet: 2, ownCounts: [nil, 1, 1])
+        await leave(snapshot, in: place)
+        let restored = await place.open().restore()
+        XCTAssertEqual(restored.snapshot.arrangement.sheets.map { $0.map { $0?.lastPathComponent } }, [["a.jpg", nil], ["b.jpg"], ["c.jpg"]])
+        XCTAssertEqual(restored.snapshot.arrangement.ownCounts, [nil, 1, 1])
+        XCTAssertEqual(restored.snapshot.photos.map(\.copiesPerSheet), [nil, .four, nil])
+        // In list order only the numbers are kept: that of a photo deleted since does not pass to the next one.
+        snapshot.arrangement = SheetArrangement(places: [], perSheet: 2, ownCounts: [1])
+        await leave(snapshot, in: place)
+        let same = await place.open().restore()
+        XCTAssertEqual(same.snapshot.arrangement.ownCounts, [1])
+        try FileManager.default.removeItem(at: a)
+        let fewer = await place.open().restore()
+        XCTAssertEqual(fewer.missing, 1)
+        XCTAssertFalse(fewer.snapshot.arrangement.hasOwnCounts)
+        XCTAssertFalse(SheetArrangement(places: [a, b], perSheet: 2, ownCounts: [3]).hasOwnCounts)
+        // Nor does that of a photo already gone when the list is written, which cannot be kept.
+        snapshot.arrangement = SheetArrangement(places: [], perSheet: 2, ownCounts: [1])
+        await leave(snapshot, in: place)
+        let written = await place.open().restore()
+        XCTAssertEqual(place.names(written), ["b.jpg", "c.jpg"])
+        XCTAssertFalse(written.snapshot.arrangement.hasOwnCounts)
     }
 
     func testAMovedPhotoIsFollowedAndADeletedOneIsLeftOut() async throws {

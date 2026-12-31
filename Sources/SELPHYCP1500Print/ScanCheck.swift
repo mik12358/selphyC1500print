@@ -164,13 +164,15 @@ enum ScanCheckAnalysis {
 
     /// The check of a sheet just made from the copies on hand. `originals`: the photo before the
     /// correction in each place, for the colours they have there.
-    static func prepare(raster: PrintRaster.Bitmap, area: PrintRaster.PixelRect, originals: [URL?], layout: SheetLayout, fit: PrintFit,
-                        position: CropPosition, decoration: SheetDecoration, printerICC: Data) throws -> ScanCheck {
+    static func prepare(raster: PrintRaster.Bitmap, area: PrintRaster.PixelRect, originals: [URL?], adjustments: [URL: PhotoAdjustments] = [:],
+                        layout: SheetLayout, fit: PrintFit, position: CropPosition, decoration: SheetDecoration, printerICC: Data) throws -> ScanCheck {
         let sheet = onPaper(raster, area: area)
         var plain = decoration
         plain.colours = nil
-        // Reduced photos are enough for the mean colour of squares of 5 mm.
-        let photos = originals.map { $0.flatMap { url in url.withSecurityScope { Thumbnail.make(url: $0, maxPixel: 1800) } } }
+        // Reduced photos are enough for the mean colour of squares of 5 mm; as adjusted, which is what the print is to match.
+        let photos = originals.map { $0.flatMap { url in
+            url.withSecurityScope { Thumbnail.make(url: $0, maxPixel: 1800, adjustments: adjustments[url] ?? PhotoAdjustments.none) }
+        } }
         let paper = BorderlessRaster.postcard.isRaster(raster) ? SheetPaper.borderless.area : area
         let complete = zip(originals, photos).allSatisfy { ($0 == nil) == ($1 == nil) } && photos.contains { $0 != nil }
         guard complete else { return try prepare(sheet, printerICC: printerICC) }
