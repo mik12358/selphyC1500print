@@ -560,6 +560,10 @@ final class WindowTests: XCTestCase {
             settings.theme = .neutralGrey
             try snapshot(ContentView(initialPhotos: examples).environment(settings).environment(selection), size: size,
                          name: "readme-1-main-grey", dark: true, wait: 10, to: out)
+            // The adjustments (2.3): the landscape a little lighter and warmer, then the test sheets.
+            try ReadmeAdjustments.render(to: out, landscape: examples[0], settings: settings) { name, view, viewSize, wait in
+                try snapshot(view, size: viewSize, name: name, dark: true, wait: wait, to: out)
+            }
             settings.theme = .dark
             try ReadmeFrames.render(to: out)
             settings.theme = .neutralGrey
