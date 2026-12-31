@@ -205,10 +205,10 @@ enum PrintMonitor {
     /// change while it prints, `found` the id of its job when it was not known. Stops (`.unknown`) when the
     /// task is cancelled. `witness`: the printer to ask besides the print system (nil: that of the queue, if
     /// it is a SELPHY on the network). `patience`: how long a printer that has gone silent is waited for, at the end, before
-    /// its sheet is called not confirmed.
+    /// its sheet is called not confirmed. `newestFirst`: of the jobs with its title it takes the newest, not the oldest.
     @MainActor
     static func follow(_ sheet: PrintService.SentSheet, every interval: Duration = .seconds(2), asking: Duration = .seconds(10), patience: Duration = .seconds(45),
-                       witness given: PrinterWitness? = nil, found: (Int) -> Void = { _ in },
+                       witness given: PrinterWitness? = nil, newestFirst: Bool = false, found: (Int) -> Void = { _ in },
                        update: (Progress) -> Void) async -> Progress {
         let printer = sheet.printer
         // Known from the start, for a borderless sheet: kept before anything else is waited for.
@@ -233,7 +233,7 @@ enum PrintMonitor {
                 lookup = await Task.detached { PrintQueue.job(id: jobID, on: queue) }.value
             } else {
                 let taken = takenJobs
-                lookup = await Task.detached { PrintQueue.job(titled: title, on: queue, sentAt: sent, excluding: taken) }.value
+                lookup = await Task.detached { PrintQueue.job(titled: title, on: queue, sentAt: sent, excluding: taken, newest: newestFirst) }.value
                 // Another sheet may have taken it while the list was read: read again.
                 if let job = lookup.flatMap({ $0 }), takenJobs.contains(job.id) { continue }
             }

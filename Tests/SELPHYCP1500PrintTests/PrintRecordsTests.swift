@@ -561,6 +561,7 @@ final class PrintRecordsTests: XCTestCase {
         let second = PrintQueue.matchingJob(in: jobs, titled: "IMG_1", sentAt: sent, excluding: [11])
         XCTAssertEqual(second?.id, 12, "a job already followed is not taken twice")
         XCTAssertNil(PrintQueue.matchingJob(in: jobs, titled: "IMG_1", sentAt: sent, excluding: [11, 12]))
+        XCTAssertEqual(PrintQueue.matchingJob(in: jobs, titled: "IMG_1", sentAt: sent, excluding: [], newest: true)?.id, 12, "sheets followed from the newest")
     }
 
     func testASheetOfSeveralPhotosIsTheSameWhenEachIsMadeInTurn() throws {

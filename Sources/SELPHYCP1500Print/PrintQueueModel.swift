@@ -231,14 +231,15 @@ final class PrintQueueModel {
         func isRecent(_ record: PrintRecord) -> Bool { now.timeIntervalSince(record.sent ?? .distantPast) < Self.longestWait }
         for record in left where !isRecent(record) { store.markEnded(record.id, .unknown) }
         // Sheets with the same title one after the other, the newest first: the printer tells its jobs apart only by title, and
-        // names the newest.
+        // names the newest. Each takes the newest job left: with the job of an earlier sheet, over before its own, it would ask the
+        // printer too soon and be given the ending of that sheet.
         return Dictionary(grouping: left.filter(isRecent), by: \.title).values.map { group in
             let records = group.sorted { $0.date > $1.date }
             return Task {
                 for record in records {
                     let sheet = PrintService.SentSheet(file: URL(fileURLWithPath: record.title), title: record.title, printer: record.printer,
                                                        paper: record.paper, sentAt: record.date, copies: record.sheetsUsed, job: record.job)
-                    let result = await PrintMonitor.follow(sheet, every: interval, found: { store.setJob($0, for: record.id) }) { _ in }
+                    let result = await PrintMonitor.follow(sheet, every: interval, newestFirst: true, found: { store.setJob($0, for: record.id) }) { _ in }
                     store.markEnded(record.id, result)
                 }
             }

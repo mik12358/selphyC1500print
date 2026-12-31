@@ -25,6 +25,10 @@ checklist in `Documentation/RELEASE.md` is fully ticked.
 ### Changed
 - *On the printer*: Image Optimize *Off* is green, with a tick: it is how it should be.
 
+### Fixed
+- Two sheets with the same title still printing when the app is opened again: each gets its own ending in the history, also when one is
+  over before the other.
+
 ## [Unreleased]
 
 ### Added

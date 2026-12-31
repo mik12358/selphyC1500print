@@ -104,9 +104,9 @@ enum PrintQueue {
     /// title (the same photo printed twice, a sheet printed again) each get their own job.
     /// The whole history is read here (a job that already finished must be found too), but only
     /// until the sheet's job is found: from then on it is followed by id (`job(id:on:)`).
-    static func job(titled title: String, on queue: String, sentAt sent: Date, excluding taken: Set<Int> = []) -> Job?? {
+    static func job(titled title: String, on queue: String, sentAt sent: Date, excluding taken: Set<Int> = [], newest: Bool = false) -> Job?? {
         guard let jobs = jobs(on: queue) else { return nil }
-        return .some(matchingJob(in: jobs, titled: title, sentAt: sent, excluding: taken))
+        return .some(matchingJob(in: jobs, titled: title, sentAt: sent, excluding: taken, newest: newest))
     }
 
     /// The job with id `id`; `.some(nil)`: it is no longer listed. Looked for among the jobs not
@@ -123,9 +123,9 @@ enum PrintQueue {
     }
 
     /// See `job(titled:on:sentAt:excluding:)`.
-    static func matchingJob(in jobs: [Job], titled title: String, sentAt sent: Date, excluding taken: Set<Int>) -> Job? {
-        jobs.filter { $0.title == title && $0.created >= sent.addingTimeInterval(-5) && !taken.contains($0.id) }
-            .min { $0.id < $1.id }
+    static func matchingJob(in jobs: [Job], titled title: String, sentAt sent: Date, excluding taken: Set<Int>, newest: Bool = false) -> Job? {
+        let matching = jobs.filter { $0.title == title && $0.created >= sent.addingTimeInterval(-5) && !taken.contains($0.id) }
+        return newest ? matching.max { $0.id < $1.id } : matching.min { $0.id < $1.id }
     }
 
     /// Pairs marker-names with marker-levels (both comma-separated, in the same order).
