@@ -107,7 +107,7 @@ private struct PhotoAdjustmentsControls: View {
                 group(tr("Colour"), PhotoAdjustments.Control.colours)
                 // One under the other where the words of the language are too long for one line.
                 ViewThatFits(in: .horizontal) {
-                    HStack {
+                    HStack(spacing: 0) {
                         withoutButton
                         Spacer(minLength: Design.s)
                         resetButton
@@ -195,7 +195,7 @@ private struct PhotoAdjustmentsControls: View {
     /// Shows the photo without its adjustments for as long as it is pressed.
     private var withoutButton: some View {
         Label(tr("Hold: without"), systemImage: "eye")
-            .lineLimit(1)
+            .fixedSize()
             .padding(.horizontal, Design.s)
             .padding(.vertical, Design.xxs)
             .background(RoundedRectangle(cornerRadius: Design.corner / 2).fill(Color.secondary.opacity(analysis.showsUnadjusted ? 0.4 : 0.18)))
