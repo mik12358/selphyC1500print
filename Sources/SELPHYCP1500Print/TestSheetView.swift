@@ -82,7 +82,7 @@ struct TestSheetView: View {
         let display = PreviewService.Display.current()
         do {
             guard let icc = try settings.readProfile() else { throw ScanCheckAnalysis.Problem.noPrinterProfile }
-            let result = await Background.run(priority: .userInitiated) { stop in
+            let result = await Background.run(priority: .userInitiated) { stop -> Result<(PrintRaster.Bitmap, CGImage), any Error> in
                 Result {
                     let (sheet, across) = try TestSheet.make(photo: photo, versions: versions, labels: labels, printerICC: icc, intent: intent,
                                                    blackPointCompensation: compensation, stop: stop)

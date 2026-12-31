@@ -254,13 +254,7 @@ struct ContentView: View {
                 }
                 if inspectorVisible && !showsWelcome && library == nil {
                     Divider()
-                    MainInspector(analysis: analysis, openSettings: showSettings,
-                                  resolution: currentPhoto.flatMap { resolution(of: $0, layouts: sheets.layoutByPhoto) }, photoSize: currentPhoto.flatMap { photoSizes[$0] },
-                                  hasFrame: PhotoFrames.shared.style(for: currentPhoto, default: settings.sheetStyle) != .plain,
-                                  isAlone: (currentPhoto.flatMap { sheets.layoutByPhoto[$0] } ?? settings.photosPerSheet) == .one,
-                                  layouts: Set(sheets.arrangement.layouts).union(sheets.arrangement.hasOwnCounts ? [] : [settings.photosPerSheet]),
-                                  hasOwnCounts: sheets.arrangement.hasOwnCounts, hasSeveralPhotos: printedPhotos.count > 1,
-                                  photo: currentPhoto, photos: selectedPhotos)
+                    inspector(sheets)
                         .frame(width: Design.inspectorWidth.ideal)
                         .transition(.move(edge: .trailing))
                 }
@@ -298,13 +292,7 @@ struct ContentView: View {
         // Keep the Statistics window in step with the photo list and the previewed photo, and
         // follow a photo chosen there.
         .background { workKeeper }
-        .background { CopiesWatch(photos: madeSources, made: madeAdjustments, outdated: $outdatedByAdjustments) }
-        // "Saved to…" no longer holds once a copy is to be made again.
-        .onChange(of: outdatedByAdjustments) {
-            guard toUpdateShown > 0 else { return }
-            savedFolder = nil
-            if !isPreparing, !isPrinting, !isQueueing, !isSaving { showDefaultStatus() }
-        }
+        .background { copiesWatch }
         // The server shown turned off in Settings: back to the photos to print.
         .onChange(of: settings.usePhotoPrism) { leaveServerTurnedOff() }
         .onChange(of: settings.useImmich) { leaveServerTurnedOff() }
@@ -332,6 +320,27 @@ struct ContentView: View {
         .onChange(of: selection.selected) { followSelection() }
         // Also while a photo server is shown: the question waits for the photos to print to be back.
         .modifier(PaperReloadWatch(reader: printerSettings))
+    }
+
+    private func inspector(_ sheets: SheetsShown) -> MainInspector {
+        MainInspector(analysis: analysis, openSettings: showSettings,
+                      resolution: currentPhoto.flatMap { resolution(of: $0, layouts: sheets.layoutByPhoto) }, photoSize: currentPhoto.flatMap { photoSizes[$0] },
+                      hasFrame: PhotoFrames.shared.style(for: currentPhoto, default: settings.sheetStyle) != .plain,
+                      isAlone: (currentPhoto.flatMap { sheets.layoutByPhoto[$0] } ?? settings.photosPerSheet) == .one,
+                      layouts: Set(sheets.arrangement.layouts).union(sheets.arrangement.hasOwnCounts ? [] : [settings.photosPerSheet]),
+                      hasOwnCounts: sheets.arrangement.hasOwnCounts, hasSeveralPhotos: printedPhotos.count > 1,
+                      photo: currentPhoto, photos: selectedPhotos)
+    }
+
+    /// Follows the adjustments of the photos whose copies are on hand.
+    private var copiesWatch: some View {
+        CopiesWatch(photos: madeSources, made: madeAdjustments, outdated: $outdatedByAdjustments)
+            // "Saved to…" no longer holds once a copy is to be made again.
+            .onChange(of: outdatedByAdjustments) {
+                guard toUpdateShown > 0 else { return }
+                savedFolder = nil
+                if !isPreparing, !isPrinting, !isQueueing, !isSaving { showDefaultStatus() }
+            }
     }
 
     /// What the menus can do in this window now (nil = not available).
