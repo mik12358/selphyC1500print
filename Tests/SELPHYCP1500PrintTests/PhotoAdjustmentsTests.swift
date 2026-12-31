@@ -58,6 +58,8 @@ final class PhotoAdjustmentsTests: XCTestCase {
                                                   bitmapInfo: CGBitmapInfo.byteOrder32Big.rawValue | CGImageAlphaInfo.noneSkipLast.rawValue))
             context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
         }
+        // The fourth byte is no colour, and not every image has the same in it.
+        for index in stride(from: 3, to: bytes.count, by: 4) { bytes[index] = 255 }
         return bytes
     }
 
@@ -409,7 +411,8 @@ final class PhotoAdjustmentsTests: XCTestCase {
         XCTAssertTrue(record([one, one]).settingsSummary.hasSuffix("adjusted: Exposure +0.3 EV, Contrast \u{2212}25"), record([one, one]).settingsSummary)
         XCTAssertTrue(record([one, .none]).settingsSummary.hasSuffix("adjusted photos"))
         XCTAssertFalse(record(nil).settingsSummary.contains("adjusted"))
-        XCTAssertEqual(try JSONDecoder().decode(PrintRecord.self, from: JSONEncoder().encode(record([one, .none]))), record([one, .none]))
+        let mixed = record([one, .none])
+        XCTAssertEqual(try JSONDecoder().decode(PrintRecord.self, from: JSONEncoder().encode(mixed)), mixed)
     }
 
     func testASheetInTheQueueKnowsThatItsPhotoChanged() {

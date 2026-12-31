@@ -448,6 +448,23 @@ final class InterfaceTests: XCTestCase {
         XCTAssertTrue(FileManager.default.fileExists(atPath: file.path))
     }
 
+    /// The window of the test sheet makes the sheet by itself, and offers to print it only then.
+    func testTheTestSheetIsMadeAndCanBeQueued() throws {
+        let settings = try interfaceSettings(profile: true)
+        let photo = try interfacePhotos(1)[0]
+        let store = PrintRecordStore(folder: photo.deletingLastPathComponent().appendingPathComponent("records"))
+        defer { PhotoEdits.shared.clear(photo) }
+        var said: PrintReport.Message?
+        let window = HostedView(TestSheetView(photo: photo, adjustments: .none, queue: PrintQueueModel(store: store)) { said = $0 }.environment(settings))
+        defer { window.close() }
+        XCTAssertTrue(window.waitUntil(timeout: 60) { window.control(tr("Add to Print Queue"))?.enabled == true }, window.dump())
+        window.press(tr("Add to Print Queue"))
+        XCTAssertTrue(window.waitUntil(timeout: 30) { said != nil }, window.dump())
+        XCTAssertEqual(said?.kind, .success)
+        XCTAssertEqual(store.queue.count, 1)
+        XCTAssertEqual(PhotoEdits.shared.testSheet(of: photo)?.versions.count, 4)
+    }
+
     func testGeneratingTheCopiesShowsThemAndThePrintActionsAndClearingRemovesThem() throws {
         let settings = try interfaceSettings(profile: true)
         let selection = PhotoSelection()

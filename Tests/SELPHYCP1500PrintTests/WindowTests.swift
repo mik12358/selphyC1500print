@@ -229,7 +229,7 @@ final class WindowTests: XCTestCase {
         for language in AppLanguage.allCases {
             settings.language = language
             try snapshot(TestSheetView(photo: files[0], adjustments: .none, queue: testQueue, kind: .both) { _ in }.environment(settings),
-                         size: CGSize(width: 580, height: 640), name: "06m-test-sheet-\(language.rawValue)", dark: true, wait: 3, to: out)
+                         size: CGSize(width: 580, height: 640), name: "06m-test-sheet-\(language.rawValue)", dark: true, wait: language == .english ? 15 : 1, to: out)
             try snapshot(MainInspector(analysis: PreviewAnalysis(), openSettings: {}, photo: files[0], photos: files).themed(.neutralGrey)
                             .environment(settings).environment(testQueue),
                          size: CGSize(width: 280, height: 860), name: "06k-adjustments-\(language.rawValue)", dark: true, wait: 1, to: out)

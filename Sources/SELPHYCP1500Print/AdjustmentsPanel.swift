@@ -167,6 +167,8 @@ private struct AdjustmentRow: View {
 
     /// What is being typed; nil: the value as it is.
     @State private var typed: String?
+    /// The value is a field only once it is clicked: a field always there would take the keyboard when the window opens.
+    @State private var isField = false
     @FocusState private var isTyping: Bool
 
     private var value: Int { PhotoEdits.shared.adjustments(of: photo)[control] }
@@ -187,15 +189,25 @@ private struct AdjustmentRow: View {
                     .disabled(value == 0)
                     .help(tr("Back to 0 (or double-click the name)"))
                     .accessibilityLabel(trf("Reset: %@", control.title))
-                TextField(control.title, text: Binding(get: { typed ?? shown }, set: { typed = $0 }))
-                    .labelsHidden()
-                    .textFieldStyle(.plain)
-                    .font(.callout.monospacedDigit())
-                    .multilineTextAlignment(.trailing)
-                    .frame(width: 44)
-                    .focused($isTyping)
-                    .onSubmit(commit)
-                    .onChange(of: isTyping) { _, typing in if !typing { commit() } }
+                if isField {
+                    TextField(control.title, text: Binding(get: { typed ?? shown }, set: { typed = $0 }))
+                        .labelsHidden()
+                        .textFieldStyle(.plain)
+                        .font(.callout.monospacedDigit())
+                        .multilineTextAlignment(.trailing)
+                        .frame(width: 44)
+                        .focused($isTyping)
+                        .onAppear { isTyping = true }
+                        .onSubmit { commit(); isField = false }
+                        .onChange(of: isTyping) { _, typing in if !typing { commit(); isField = false } }
+                } else {
+                    Button { isField = true } label: {
+                        Text(shown).font(.callout.monospacedDigit()).frame(width: 44, alignment: .trailing).contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(control.title)
+                    .accessibilityValue(shown)
+                }
                 if control == .exposure { Text(verbatim: "EV").font(.callout).foregroundStyle(.secondary) }
             }
             Slider(value: Binding(get: { Double(value) }, set: { set(Int($0.rounded())) }),

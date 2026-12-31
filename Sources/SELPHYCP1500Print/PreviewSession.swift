@@ -633,7 +633,7 @@ final class PreviewSession: Sendable {
         let isAdjusted = !options.adjustments.isNone
         // The print is compared with the photo as adjusted: the change was asked for, it is not an error of the print.
         let sRGBDevice = isAdjusted ? try timed("sRGB copy") { try sRGBCopy(of: loaded) } : decoded.sRGBDevice
-        try checkWanted()
+        if isAdjusted { try checkWanted() }
         let corrected = try correct(loaded, sRGBDevice: sRGBDevice, printerICC: printerICC, intent: options.intent,
                                     blackPointCompensation: options.blackPointCompensation, checkWanted: checkWanted)
         let analysis = corrected.analysis
