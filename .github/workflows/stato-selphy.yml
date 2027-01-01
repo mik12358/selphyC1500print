@@ -79,6 +79,12 @@ jobs:
           sleep 1; screencapture -x out/window-downloads-live.png || true
           kill $app2
           python3 "development utilities/StatoSELPHY/check_downloads.py" --reopened out/download.json "$store"
+          # The two charts.
+          for chart in versions time; do
+            "$app" -tab downloads -releasesFile /tmp/releases.json -downloadsShow $chart & app4=$!
+            sleep 5; screencapture -x "out/chart-$chart.png" || true
+            kill $app4
+          done
           # A damaged history is left as it is.
           echo damaged > "$store"
           "$app" -tab downloads -releasesFile /tmp/releases.json -downloadsCSV /tmp/damaged.csv & app3=$!

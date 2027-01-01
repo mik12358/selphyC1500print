@@ -30,12 +30,14 @@ struct DownloadHistory: Codable, Sendable {
     /// One row for each version, newest first.
     func compare(_ before: Reading, _ after: Reading) -> [VersionRow] {
         releases.sorted { $0.value > $1.value }.compactMap { tag, released in
-            // A version that was not out yet had no downloads; one merely missing is unknown.
-            let old = before.counts[tag] ?? (released > before.date ? 0 : nil)
-            let new = after.counts[tag] ?? (released > after.date ? 0 : nil)
             guard before.counts[tag] != nil || after.counts[tag] != nil else { return nil }
-            return VersionRow(tag: tag, released: released, before: old, after: new)
+            return VersionRow(tag: tag, released: released, before: count(tag, in: before), after: count(tag, in: after))
         }
+    }
+
+    /// A version that was not out yet had no downloads; one merely missing is unknown.
+    func count(_ tag: String, in reading: Reading) -> Int? {
+        reading.counts[tag] ?? ((releases[tag] ?? .distantPast) > reading.date ? 0 : nil)
     }
 
     /// One line for each version and reading, for a spreadsheet set to Italian.

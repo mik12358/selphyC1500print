@@ -1,8 +1,9 @@
 import SwiftUI
 
-/// How many times each version was downloaded, compared between two days.
+/// How many times each version was downloaded: compared between two days, or drawn.
 struct DownloadsView: View {
     let downloads: Downloads
+    @AppStorage("downloadsShow") private var show = "table"
     /// Nil follows the newest day and the one before it.
     @State private var chosenBefore: Date?
     @State private var chosenAfter: Date?
@@ -27,12 +28,21 @@ struct DownloadsView: View {
                     Text("Ultima lettura: \(moment(last.date))").foregroundStyle(.secondary)
                 }
                 Spacer()
+                Picker("Mostra", selection: $show) {
+                    Text("Confronto").tag("table")
+                    Text("Per versione").tag("versions")
+                    Text("Nel tempo").tag("time")
+                }
+                .pickerStyle(.segmented).labelsHidden().fixedSize()
+                Spacer()
                 Button("Esporta CSV…") { downloads.export() }.disabled(days.isEmpty)
             }
             if let problem = downloads.problem {
                 Label(problem, systemImage: "exclamationmark.triangle").foregroundStyle(.orange).textSelection(.enabled)
             }
-            if let before, let after {
+            if show != "table", !days.isEmpty {
+                DownloadCharts(kind: show == "time" ? .time : .versions, history: downloads.history)
+            } else if let before, let after {
                 HStack {
                     dayPicker("Confronta", days, before) { chosenBefore = $0 }
                     dayPicker("con", days, after) { chosenAfter = $0 }
@@ -45,6 +55,10 @@ struct DownloadsView: View {
                 }
             } else {
                 ContentUnavailableView("Nessuna lettura", systemImage: "arrow.down.circle")
+            }
+            if show == "time" {
+                Text("Una linea per versione, con i download totali a ogni lettura. Passa il puntatore sul grafico per leggere i numeri di un giorno nell'elenco. I colori si ripetono ogni otto versioni con un simbolo diverso; il tratteggio è l'app per macOS 14-26.")
+                    .font(.caption).foregroundStyle(.secondary)
             }
             Text("Conta gli zip dell'app, non i file .sha256. Sono download, non persone. Le letture si salvano quando apri l'app e ogni sei ore finché resta aperta; per ogni giorno vale l'ultima.")
                 .font(.caption).foregroundStyle(.secondary)
@@ -85,10 +99,12 @@ struct DownloadsView: View {
 
     private func number(_ text: String?) -> Text { Text(text ?? "–").monospacedDigit() }
     private func signed(_ value: Int) -> String { value > 0 ? "+\(value)" : String(value) }
-    private func day(_ date: Date) -> String {
+    private func day(_ date: Date) -> String { Self.day(date) }
+    private func moment(_ date: Date) -> String { Self.moment(date) }
+    static func day(_ date: Date) -> String {
         date.formatted(.dateTime.day().month(.abbreviated).year(.twoDigits).locale(Locale(identifier: "it_IT")))
     }
-    private func moment(_ date: Date) -> String {
+    static func moment(_ date: Date) -> String {
         "\(day(date)), \(date.formatted(.dateTime.hour().minute().locale(Locale(identifier: "it_IT"))))"
     }
 }

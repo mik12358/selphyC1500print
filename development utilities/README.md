@@ -35,7 +35,9 @@ error, an interruption or when it quits. Commands whose effect is unknown are le
 GitHub gives only the current download count of each release. *Stato SELPHY* reads it when it opens, every six
 hours while it stays open and with **Leggi adesso**, and keeps every reading in
 `~/Library/Application Support/Stato SELPHY/download.json`. The tab compares any two days with a reading, version by
-version, and lists the total of each day; **Esporta CSV…** saves all the readings. Only the zips of the app count, not the
+version, and lists the total of each day; **Esporta CSV…** saves all the readings. **Per versione** draws the total of each version as bars, **Nel tempo** one line for each version; the list beside them
+chooses the versions, from 1.3.0 on by default, and the choice is kept. Lines start at the first reading or, for a version
+that came out later, from zero at its release. Only the zips of the app count, not the
 `.sha256` files. Days on which the app was never opened have no reading, and cannot be recovered later.
 
 The history starts with three readings of 29, 30 and 31 December 2026 (`FirstReadings.json`). In the first two the seven
