@@ -94,8 +94,8 @@ final class BorderlessRasterTests: XCTestCase {
             for (layout, style) in [(SheetLayout.one, SheetStyle.polaroid), (.one, .film), (.two, .stamp), (.four, .calendar), (.four, .candyCane)] {
                 let places: [PrintRaster.PlaceSource?] = (0..<layout.rawValue).map { _ in { photo } }
                 let decoration = SheetDecoration(style: style)
-                let laidOut = try PrintRaster.renderDecorated(lazy: places, layout: layout, area: area, fit: .fit, decoration: decoration)
-                let sent = try PrintRaster.renderDecorated(lazy: places, layout: layout, area: area, fit: .fit, decoration: decoration,
+                let laidOut = try PrintRaster.renderDecorated(lazy: places, sizes: PrintRaster.sizes(of: places.map { _ in photo }), layout: layout, area: area, fit: .fit, decoration: decoration)
+                let sent = try PrintRaster.renderDecorated(lazy: places, sizes: PrintRaster.sizes(of: places.map { _ in photo }), layout: layout, area: area, fit: .fit, decoration: decoration,
                                                            borderless: borderless)
                 XCTAssertTrue(borderless.isRaster(sent))
                 XCTAssertTrue(borderless.onPaper(sent) == laidOut, "\(width)x\(height) \(layout) \(style)")
