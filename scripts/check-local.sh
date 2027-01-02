@@ -17,6 +17,7 @@ echo "== translations"
 
 echo "== consistency"
 "$python" scripts/check-consistency.py
+"$python" scripts/make-whats-new.py --check
 
 echo "== Python validation tools"
 SELPHY_CORE_LIB="$PWD/build/libselphy_core_shared.so" "$python" -W ignore -m unittest discover -s validation/tests 2>&1 | tail -n 3

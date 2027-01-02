@@ -5,6 +5,10 @@ checklist in `Documentation/RELEASE.md` is fully ticked.
 
 ## [Unreleased]
 
+### Documentation
+- The website has a *What's new* section, with the new features version by version. It is made from the *Highlights* of this
+  file by `scripts/make-whats-new.py`.
+
 ## [2.2.0 for macOS 14-26] - 2027-01-03
 
 SELPHY CP1500 Print for Macs with Apple silicon and macOS 14, 15 or 26. If your Mac has macOS 27, use the normal 2.2.0. The same news: photos per sheet chosen sheet by sheet, exact messages from the printer, how many sheets are loaded, and many fixes.
@@ -27,6 +31,13 @@ once, then go to *System Settings > Privacy & Security* and choose *Open Anyway*
 ## [2.2.0] - 2027-01-03
 
 Photos per sheet chosen sheet by sheet, exact messages from the printer over Wi-Fi, how many sheets are loaded, a faster window with long lists, and many fixes.
+
+### Highlights
+Every sheet its own layout, and a printer that says what it needs.
+
+- **Photos per sheet, sheet by sheet**: one photo on the first sheet, four on the next, all in one print. [See how](https://mik12358.github.io/selphyC1500print/#layouts)
+- **Exact messages from the printer**: over Wi-Fi the SELPHY itself says what it needs, such as paper, ink or an open cover. [See how](https://mik12358.github.io/selphyC1500print/#printer)
+- **How many sheets are loaded**: put the paper cassette back and the app asks, so its count of the paper left stays right. [See how](https://mik12358.github.io/selphyC1500print/#queue)
 
 ### Added
 - **Photos per sheet chosen sheet by sheet**: in the *Postcard layout* view each sheet has its own number under it (1, 2 or
@@ -164,6 +175,9 @@ once, then go to *System Settings > Privacy & Security* and choose *Open Anyway*
 
 Leave photos out of a print without removing them from the list, and no more false "The printer cannot be reached" before printing.
 
+### Highlights
+- **Leave photos out of a print**: untick a photo and it stays in the list, with its caption and frame, until you want it again.
+
 ### Added
 - **Leave photos out of a print** without removing them from *To print*: untick a photo in the list and it stays
   there, dimmed, with its caption, frame and crop, but is not converted, saved or printed until you tick it again.
@@ -180,6 +194,13 @@ Leave photos out of a print without removing them from the list, and no more fal
 ## [2.1.0] - 2026-12-29
 
 The app talks with the printer better: it shows the SELPHY's own settings, says more exactly how each sheet ended, and can check a printed photo with your scanner. Also a white margin around the photo, and many fixes to printing.
+
+### Highlights
+The printer's own settings in the app, and prints checked with your scanner.
+
+- **On the printer**: see over Wi-Fi whether Image Optimize is on, before it changes the colours. [See how](https://mik12358.github.io/selphyC1500print/#printer)
+- **Check a print with the scanner**: the colours on the paper beside those expected. [See how](https://mik12358.github.io/selphyC1500print/#scanner)
+- **White margin around the photo**: from 2 to 30 mm, for one photo per sheet.
 
 ### Added
 - **On the printer**, in the inspector under *Paper on the SELPHY*: whether **Image Optimize** is on in the
@@ -409,6 +430,13 @@ Fixes only: a photo removed while the copies are being made no longer prints, ev
 ## [2.0.0] - 2026-12-24
 Borderless prints come out as the preview shows, the Postcard can be printed with a border too, dot for dot, and photos can come from your own Immich server (experimental).
 
+### Highlights
+Borderless as in the preview, or with a border.
+
+- **Borderless prints as the preview shows them**: the printer's own enlargement is made up for. [See how](https://mik12358.github.io/selphyC1500print/#paper)
+- **The Postcard with a border**: white all around, printed dot for dot. [See how](https://mik12358.github.io/selphyC1500print/#paper)
+- **Photos from Immich** (experimental): your own server in the sidebar. [See how](https://mik12358.github.io/selphyC1500print/#library)
+
 ### Added
 - **Photos from Immich (experimental)**: the app browses your own Immich server (version 3 or
   later) like PhotoPrism: albums and photos by day in the sidebar, originals downloaded for
@@ -480,6 +508,13 @@ Borderless prints come out as the preview shows, the Postcard can be printed wit
 
 ## [1.4.0] - 2026-12-22
 Your list of photos is there again when the app opens, frames print in the colours you see, PhotoPrism only if you use it, and German, French and Spanish.
+
+### Highlights
+Your list is there again, in five languages.
+
+- **Pick up where you left off**: photos, captions, frames and sheets are there when the app opens.
+- **German, French and Spanish**, besides English and Italian.
+- **Frames in the colours you see**: frames, captions and postmarks are corrected for the printer too. [See how](https://mik12358.github.io/selphyC1500print/#frames)
 
 ### Added
 - **The photos of the last session are there again** when the app opens: the list with the photo on
@@ -590,6 +625,13 @@ PhotoPrism more robust: downloads of photos with the same name, Stop, the larger
 ## [1.3.0] - 2026-12-19
 Photos from your PhotoPrism on the local network (albums, marks, originals, captions and places filled in, printed mark, automatic refresh), the resolution of each photo on the sheet, and *Repeat each photo* for two or four copies per sheet.
 
+### Highlights
+Photos from your PhotoPrism, and their resolution on the paper.
+
+- **PhotoPrism in the sidebar**: pick photos from your albums, with captions and places filled in. [See how](https://mik12358.github.io/selphyC1500print/#library)
+- **Resolution on the sheet**: photos too small to print sharp are marked before you print.
+- **Repeat each photo**: two or four copies of every photo, one sheet for each. [See how](https://mik12358.github.io/selphyC1500print/#layouts)
+
 ### Added
 - **Resolution on the sheet**: the inspector shows the photo's pixels per inch on the place it
   prints on now (photos per sheet, white border, Fit or Fill, frame), and the list marks
@@ -636,6 +678,13 @@ Fixes: a sheet no longer comes out enlarged and off-centre after *Scale to fit p
 
 ## [1.2.5] - 2026-12-13
 1.1 and 1.2 together, as a full release after 1.0.3: photos from other apps and from the iPhone, print queue and history, ink and paper count, frames, captions and dates, a clearer Statistics window and the Correction by ΔE view. The same app as pre-release 1.2.4.
+
+### Highlights
+Frames and captions, a print queue, and photos from your iPhone.
+
+- **Frames, captions and dates**: Polaroid, stamps, film, calendar, Christmas and more. [See how](https://mik12358.github.io/selphyC1500print/#frames)
+- **Print queue and history**: print later, or print a sheet again as it was. [See how](https://mik12358.github.io/selphyC1500print/#queue)
+- **From the iPhone and other apps**: AirDrop, the Share menu and Open With.
 
 ### Added (since 1.0.3)
 - **Photos from other apps and from the iPhone** (1.1): *SELPHY CP1500 Print* in the Share menu
@@ -925,6 +974,12 @@ The Settings window fits the screen again: its settings are in three tabs (Colou
 ## [1.0.0] - 2026-12-08
 First official release: every physical check and every check on a real Mac passed; the
 "experimental" label is dropped. Ad-hoc signed and not notarised, as before.
+
+### Highlights
+The first official release, checked on real prints.
+
+- **Colours corrected for the CP1500**: each photo converted with the printer's own ICC profile. [See how](https://mik12358.github.io/selphyC1500print/#how)
+- **The print before you print**: a preview of the expected print, without and with the correction. [See how](https://mik12358.github.io/selphyC1500print/#features)
 
 ### Towards 1.0: the physical checks are done (owner, 2026-12-08)
 - Every physical check (track P: correction, Image Optimize, route, borderless border,

@@ -29,6 +29,7 @@ history: `CHANGELOG.md`; versions and releases: `Documentation/RELEASE.md`.
 ## Releases (only when asked)
 1. Bump `CFBundleShortVersionString` in `Packaging/Info.plist` and turn `## [Unreleased]` in
    `CHANGELOG.md` into `## [x.y.z] - date` with a one-line summary (it becomes the release notes).
+   Something new: start the section with `### Highlights` and run `scripts/make-whats-new.py` (the site's *What's new*, see `Documentation/RELEASE.md`).
 2. Commit on `next`, CI green, `git push origin next:main`.
 3. `gh workflow run "macOS build" --repo mik12358/selphyC1500print --ref main -f release=true`.
    The workflow reuses the app built and verified on `next` for the same commit, runs the 24 MP

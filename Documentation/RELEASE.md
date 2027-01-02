@@ -32,8 +32,11 @@ every release's notes.
   fast-forward), so `main` is always green and every release comes from a tested commit.
 
 ## How to release
-1. Update `CHANGELOG.md` (a `## [x.y.z]` section is required: it becomes the release notes)
-   and the version in `Packaging/Info.plist`; on `next`, wait for green CI, then move `main` to it.
+1. Update `CHANGELOG.md` (a `## [x.y.z]` section is required: it becomes the release notes). A version with something new
+   starts with `### Highlights`: a headline and two to four one-line items, required for every `x.y.0`. Then run
+   `scripts/make-whats-new.py`: it writes the site's *What's new* from them (the checks fail if it was not run). Versions
+   still in development never go on the site: only sections with a number and a date are read. Set
+   the version in `Packaging/Info.plist`; on `next`, wait for green CI, then move `main` to it.
 2. Either push the tag (`git tag vX.Y.Z && git push origin vX.Y.Z`) or run the workflow manually on `main` (Actions → macOS build → Run workflow, "release" ticked; on another branch it publishes a pre-release): the CI then creates the tag.
 3. The workflow publishes the zip and its SHA-256 as a GitHub release (a pre-release for `0.x` and for a release started from any branch other than `main`, such as a
    feature line published before it reaches `main`; the app's update check offers only full releases).
@@ -57,7 +60,7 @@ name, an identifier (`it.spinolo.selphycp1500print-macos14-26`), settings and up
 - A `plan` job decides what each run does. A push of `main` to a commit already green on `next`
   checks nothing twice; a push that changes only documentation or the showcase site (the
   Markdown files at the top such as `README.md`, `CHANGELOG.md` and `CLAUDE.md`, `Documentation/`,
-  `docs/`, and `scripts/make-site-images.py`, `make-social-card.py`, `make-readme-frames.py`)
+  `docs/`, and `scripts/make-site-images.py`, `make-social-card.py`, `make-readme-frames.py`, `make-whats-new.py`)
   runs only the quick consistency and translation checks (seconds, on Linux): no colour core
   build, no PhotoPrism job, no macOS jobs. That holds only when the previous commit of that
   branch was verified by a green run.
