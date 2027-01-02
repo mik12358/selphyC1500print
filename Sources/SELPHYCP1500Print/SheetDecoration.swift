@@ -116,22 +116,22 @@ extension PrintRaster {
     /// and texts around it. With no decoration, the same sheet as `renderSheet` / `render`.
     static func renderDecorated(places sources: [Bitmap?], layout: SheetLayout, area: PixelRect, fit: PrintFit,
                                 decoration: SheetDecoration) throws -> Bitmap {
-        try renderDecorated(lazy: sources.map { source -> PlaceSource? in source.map { bitmap in { bitmap } } }, layout: layout, area: area, fit: fit,
-                            decoration: decoration)
+        try renderDecorated(lazy: sources.map { source -> PlaceSource? in source.map { bitmap in { bitmap } } }, sizes: sizes(of: sources), layout: layout,
+                            area: area, fit: fit, decoration: decoration)
     }
 
-    /// The same with each photo made only when its place is drawn (see `PlaceSource`).
+    /// The same with each photo made only when its place is drawn (see `PlaceSource`); `sizes`: those of the photos.
     /// With `borderless`, the printer's own raster of a borderless sheet (BorderlessRaster): the same
     /// sheet, dot for dot, with its edges continued past the paper.
-    static func renderDecorated(lazy sources: [PlaceSource?], layout: SheetLayout, area: PixelRect, fit: PrintFit,
+    static func renderDecorated(lazy sources: [PlaceSource?], sizes: [CGSize?], layout: SheetLayout, area: PixelRect, fit: PrintFit,
                                 decoration: SheetDecoration, borderless: BorderlessRaster? = nil) throws -> Bitmap {
         if decoration.isPlain {
             if layout == .one, let first = sources.first, let make = first {
                 return try render(make(), area: area, fit: fit, margin: decoration.spacing.margin, borderless: borderless)
             }
-            return try renderSheet(lazy: sources, layout: layout, area: area, spacing: decoration.spacing, borderless: borderless)
+            return try renderSheet(lazy: sources, sizes: sizes, layout: layout, area: area, spacing: decoration.spacing, borderless: borderless)
         }
-        let places = cells(for: layout, width: area.width, height: area.height, spacing: decoration.spacing)
+        let places = cells(for: layout, photos: sizes, width: area.width, height: area.height, decoration: decoration)
         var sheet = Bitmap(white: area.width, area.height)
         if decoration.isUniform(places: places.count) {
             SheetPainter(decoration: decoration.forPlace(0), layout: layout).paintSheetBackground(&sheet)
@@ -181,7 +181,7 @@ struct SeededRandom {
 }
 
 /// Draws the frames. Lengths are in millimetres on the sheet (`mm` turns them into dots) and are
-/// scaled down for two or four photos per sheet.
+/// scaled down for several photos per sheet.
 struct SheetPainter {
     let decoration: SheetDecoration
     let layout: SheetLayout
@@ -194,6 +194,8 @@ struct SheetPainter {
         switch layout {
         case .one: return dots
         case .two: return dots * 0.72
+        // The strips are as much lower than the places of two.
+        case .three: return dots * 0.47
         case .four: return dots * 0.55
         }
     }
@@ -322,7 +324,7 @@ struct SheetPainter {
                  maxWidth: p.width - (year.isEmpty ? 0 : yearWidth + 2 * m))
         }
         if withPostmark {
-            // As designed on a whole sheet; smaller in the places of a sheet of two or four photos,
+            // As designed on a whole sheet; smaller in the places of a sheet of several photos,
             // and under the stamp in a place taller than wide (owner's choice, 2026-12-13).
             let k = postmarkScale(b)
             let below = postmarkBelow(b)
@@ -350,12 +352,12 @@ struct SheetPainter {
     }
 
     /// The size of the postmark beside a stamp: as designed on a whole sheet (1); in the place of
-    /// a sheet of two or four photos, by its short side against the sheet's (never larger).
+    /// a sheet of several photos, by its short side against the sheet's (never larger).
     func postmarkScale(_ place: CGRect) -> CGFloat {
         layout == .one ? 1 : min(1, min(place.width, place.height) / (100 * mm))
     }
 
-    /// With two or four photos per sheet, a place taller than wide has the postmark under the
+    /// With several photos per sheet, a place taller than wide has the postmark under the
     /// stamp, so that the photo is not made too narrow; elsewhere it is on the right.
     func postmarkBelow(_ place: CGRect) -> Bool {
         layout != .one && place.height > place.width

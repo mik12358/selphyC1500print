@@ -39,6 +39,7 @@ struct SELPHYCP1500PrintApp: App {
     @State private var work: WorkInProgress
     @State private var printerSettings: PrinterSettingsReader
     @State private var paperReload: PaperReload
+    @State private var paperReloadPopUp: PaperReloadPopUp
     /// Whether the main window is there: it can be closed while another one stays open.
     @State private var hasMainWindow = true
 
@@ -73,10 +74,13 @@ struct SELPHYCP1500PrintApp: App {
         _validation = State(initialValue: validation)
         let printerSettings = PrinterSettingsReader(settings: settings)
         _printerSettings = State(initialValue: printerSettings)
-        let paperReload = PaperReload(settings: settings)
+        let paperReload = PaperReload(settings: settings, store: records)
         printerSettings.heard = paperReload.note
         PrintMonitor.heard = paperReload.note
         _paperReload = State(initialValue: paperReload)
+        let popUp = PaperReloadPopUp(reload: paperReload)
+        popUp.follow()
+        _paperReloadPopUp = State(initialValue: popUp)
         let printQueue = PrintQueueModel(store: records)
         printQueue.printerSettings = printerSettings
         _printQueue = State(initialValue: printQueue)
@@ -105,7 +109,6 @@ struct SELPHYCP1500PrintApp: App {
                 .environment(printQueue)
                 .environment(servers)
                 .environment(printerSettings)
-                .environment(paperReload)
                 .onAppear {
                     AppTheme.apply(settings.theme)
                     hasMainWindow = true

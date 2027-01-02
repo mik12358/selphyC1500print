@@ -60,10 +60,10 @@ final class BorderlessRasterTests: XCTestCase {
     /// The owner's sheet: four photos, 4 mm between them, 2 mm at the edge.
     func testTheWhiteBordersComeOutAsChosen() throws {
         let spacing = PrintRaster.Spacing(betweenMillimetres: 4, edgeMillimetres: 2)
-        for layout in [SheetLayout.two, .four] {
+        for layout in [SheetLayout.two, .three, .four] {
             let cells = PrintRaster.cells(for: layout, width: area.width, height: area.height, spacing: spacing)
             let photo = flat(width: cells[0].width, height: cells[0].height)
-            let sent = try PrintRaster.renderSheet(lazy: cells.map { _ in { photo } }, layout: layout, area: area, spacing: spacing,
+            let sent = try PrintRaster.renderSheet(lazy: cells.map { _ in { photo } }, sizes: PrintRaster.sizes(of: cells.map { _ in photo }), layout: layout, area: area, spacing: spacing,
                                                    borderless: borderless)
             XCTAssertTrue(borderless.isRaster(sent))
             let after = borderless.onPaper(sent)

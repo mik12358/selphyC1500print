@@ -176,7 +176,11 @@ enum ScanCheckAnalysis {
         let paper = BorderlessRaster.postcard.isRaster(raster) ? SheetPaper.borderless.area : area
         let complete = zip(originals, photos).allSatisfy { ($0 == nil) == ($1 == nil) } && photos.contains { $0 != nil }
         guard complete else { return try prepare(sheet, printerICC: printerICC) }
-        let original = try PrintImageView.makeRaster(places: photos, layout: layout, fit: fit, position: position, decoration: plain, area: paper)
+        // The places are those of the sheet printed: decided by the photos themselves, not by the reduced ones.
+        let sizes = zip(originals, photos).map { url, photo in
+            url.flatMap(ImageInfo.orientedPixelSize(of:)) ?? photo.map { CGSize(width: $0.width, height: $0.height) }
+        }
+        let original = try PrintImageView.makeRaster(places: photos, layout: layout, fit: fit, position: position, decoration: plain, area: paper, sizes: sizes)
         return try prepare(sheet, original: onPaper(original, area: paper), printerICC: printerICC)
     }
 

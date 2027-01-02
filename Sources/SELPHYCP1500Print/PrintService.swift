@@ -47,7 +47,7 @@ struct CropPosition: Equatable, Hashable, Sendable {
 /// part of the sheet (turned a quarter turn if it lies the other way), never cropped or
 /// stretched; what is left of its part stays white.
 enum SheetLayout: Int, CaseIterable, Identifiable, Sendable {
-    case one = 1, two = 2, four = 4
+    case one = 1, two = 2, three = 3, four = 4
 
     var id: Int { rawValue }
 
@@ -55,7 +55,19 @@ enum SheetLayout: Int, CaseIterable, Identifiable, Sendable {
         switch self {
         case .one: tr("1 photo per sheet")
         case .two: tr("2 photos per sheet")
+        case .three: tr("3 photos per sheet")
         case .four: tr("4 photos per sheet")
+        }
+    }
+
+    /// How the upright sheet can be divided: the usual way first, then those for panoramic photos, whose long places
+    /// are taken when the photos come out larger there (`PrintRaster.cells(for:photos:width:height:decoration:)`, 2.4).
+    var grids: [(rows: Int, columns: Int)] {
+        switch self {
+        case .one: [(1, 1)]
+        case .two: [(2, 1), (1, 2)]
+        case .three: [(3, 1), (1, 3)]
+        case .four: [(2, 2), (4, 1), (1, 4)]
         }
     }
 }
@@ -380,17 +392,19 @@ final class PrintImageView: NSView {
     /// The printer's raster of a sheet for the printable `area`: the one function that makes it,
     /// for printing and for the queue alike (callable off the main thread). Each photo is made into
     /// a bitmap only when its place is drawn, so that a sheet of several large photos holds one of
-    /// them at full size at a time.
+    /// them at full size at a time. `sizes`: those of the photos to print, when `places` are reduced copies of them, whose
+    /// rounded proportions could divide the sheet in another way.
     nonisolated static func makeRaster(places: [CGImage?], layout: SheetLayout, fit: PrintFit, position: CropPosition,
                                        decoration: SheetDecoration, area: PrintRaster.PixelRect,
-                                       borderless: BorderlessRaster? = nil) throws -> PrintRaster.Bitmap {
+                                       borderless: BorderlessRaster? = nil, sizes: [CGSize?]? = nil) throws -> PrintRaster.Bitmap {
+        let sizes = sizes ?? places.map { $0.map { CGSize(width: $0.width, height: $0.height) } }
         let lazy = places.map { place -> PrintRaster.PlaceSource? in place.map { image in { try PrintRaster.bitmap(from: image) } } }
         // One photo per sheet without a frame of its own prints as without frames (Fill and its
         // crop position apply), even when the other photos have one.
         let framed = layout == .one ? decoration.style(at: 0) != .plain : !decoration.isPlain
         if framed {
             // A frame keeps the whole photo, made smaller: no crop, so no crop position.
-            return try PrintRaster.renderDecorated(lazy: lazy, layout: layout, area: area, fit: fit, decoration: decoration,
+            return try PrintRaster.renderDecorated(lazy: lazy, sizes: sizes, layout: layout, area: area, fit: fit, decoration: decoration,
                                                    borderless: borderless)
         }
         if layout == .one {
@@ -398,7 +412,7 @@ final class PrintImageView: NSView {
             return try PrintRaster.render(try PrintRaster.bitmap(from: image), area: area, fit: fit, position: position,
                                           margin: decoration.spacing.margin, borderless: borderless)
         }
-        return try PrintRaster.renderSheet(lazy: lazy, layout: layout, area: area, spacing: decoration.spacing, borderless: borderless)
+        return try PrintRaster.renderSheet(lazy: lazy, sizes: sizes, layout: layout, area: area, spacing: decoration.spacing, borderless: borderless)
     }
 
     /// The raster of a sheet already made: the same dots again on the paper it was made for; made for

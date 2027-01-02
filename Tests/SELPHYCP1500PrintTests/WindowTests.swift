@@ -264,12 +264,37 @@ final class WindowTests: XCTestCase {
                          size: CGSize(width: 860, height: 560), name: "06i-sheets-mixed-\(language.rawValue)", dark: true, wait: 2, to: out)
         }
         settings.language = .english
+        // Panoramic photos (2.4): two in columns, four and three in strips, two with a 3:2 photo as before.
+        let wide = try (0..<4).map { index -> URL in
+            let photo = try PrintRaster.bitmap(from: try XCTUnwrap(CGImageSourceCreateImageAtIndex(try XCTUnwrap(CGImageSourceCreateWithURL(files[index] as CFURL, nil)), 0, nil)))
+            let lying = photo.width >= photo.height ? photo : PrintRaster.turnedClockwise(photo)
+            var strip = PrintRaster.Bitmap(white: lying.width, max(1, lying.width * 10 / 27))
+            strip.paste(lying, x: 0, y: (strip.height - lying.height) / 2)
+            let url = files[index].deletingLastPathComponent().appendingPathComponent("wide-\(index).png")
+            try PrintRecordStore.write(strip, to: url)
+            return url
+        }
+        let shared: [URL] = [wide[0], wide[1], wide[0], wide[1], wide[2], wide[3], wide[2], wide[3], wide[0], wide[1], files[0]]
+        let panoramas = SheetArrangement(places: shared.map { Optional($0) }, perSheet: 2, ownCounts: [nil, 4, 3])
+        try snapshot(SheetsLayoutView(arrangement: panoramas, listPhotos: wide + [files[0]], current: nil, onChange: { _ in })
+                        .environment(settings).background(ThemePalette.middleGrey),
+                     size: CGSize(width: 1160, height: 560), name: "06k-sheets-panoramic", dark: true, wait: 2, to: out)
+        try snapshot(SheetsLayoutView(arrangement: panoramas, listPhotos: wide + [files[0]], current: nil, onChange: { _ in }, decoration: SheetDecoration(style: .stamp))
+                        .environment(settings).background(ThemePalette.middleGrey),
+                     size: CGSize(width: 1160, height: 560), name: "06l-sheets-panoramic-stamps", dark: true, wait: 3, to: out)
+        for style in [SheetStyle.polaroid, .stampPostmark, .film, .calendar, .holly, .greenGold] {
+            let three = SheetArrangement(places: files.prefix(3).map { Optional($0) }, perSheet: 3)
+            try snapshot(SheetsLayoutView(arrangement: three, listPhotos: files, current: nil, onChange: { _ in },
+                                          decoration: SheetDecoration(style: style, calendarYear: 2027, calendarMonth: 8))
+                            .environment(settings).background(ThemePalette.middleGrey),
+                         size: CGSize(width: 420, height: 580), name: "06m-three-\(style.rawValue)", dark: true, wait: 2, to: out)
+        }
         try snapshot(MainInspector(analysis: PreviewAnalysis(), openSettings: {}, layouts: [.one, .two, .four], hasOwnCounts: true, hasSeveralPhotos: true)
                         .themed(.neutralGrey).environment(settings),
                      size: CGSize(width: 280, height: 760), name: "06j-inspector-mixed", dark: true, wait: 1, to: out)
         // Several photos per sheet: the layout view with the photo on screen in the first place.
         let layoutImage = try XCTUnwrap(CGImageSourceCreateImageAtIndex(try XCTUnwrap(CGImageSourceCreateWithURL(files[0] as CFURL, nil)), 0, nil))
-        for layout in [SheetLayout.two, .four] {
+        for layout in [SheetLayout.two, .three, .four] {
             try snapshot(PostcardLayoutView(image: layoutImage, fit: .fit, layout: layout).environment(settings)
                             .background(ThemePalette.middleGrey),
                          size: CGSize(width: 520, height: 640), name: "06e-sheet-\(layout.rawValue)-photos", dark: true, wait: 1, to: out)
@@ -372,15 +397,16 @@ final class WindowTests: XCTestCase {
             if state == .failed { records.markFinished(entry.id, printed: false, problem: "No paper: put paper in the cassette.") }
         }
         let queueModel = PrintQueueModel(store: records)
-        // The paper cassette taken out and put back: the question about the sheets, in the queue's window.
-        let reload = PaperReload(settings: settings)
+        // The paper cassette taken out and put back: the question about the sheets, in its own window.
+        let reload = PaperReload(settings: settings, store: records)
         reload.note(CPNP.Status(paper: .missing), of: "Canon SELPHY CP1500")
         reload.note(CPNP.Status(paper: .postcard), of: "Canon SELPHY CP1500")
         XCTAssertTrue(reload.isAsking)
-        try snapshot(PrintQueueView(model: queueModel).environment(settings).environment(reload), size: CGSize(width: 760, height: 720),
-                     name: "11e-print-queue-paper-back", dark: true, wait: 2, to: out)
-        try snapshot(ContentView(initialPhotos: files, copiesReady: true).environment(settings).environment(PhotoSelection()).environment(records).environment(reload),
-                     size: CGSize(width: 1240, height: 780), name: "11f-main-paper-back", dark: true, wait: 4, to: out)
+        for language in AppLanguage.allCases {
+            settings.language = language
+            try snapshot(PaperReloadView(reload: reload), size: CGSize(width: 400, height: 210), name: "11f-paper-back-\(language.rawValue)", dark: true, wait: 1, to: out)
+        }
+        settings.language = .english
         try snapshot(PrintQueueView(model: queueModel).environment(settings), size: CGSize(width: 760, height: 720),
                      name: "11b-print-queue-grey", dark: true, wait: 2, to: out)
         settings.theme = .light

@@ -15,12 +15,14 @@ enum PrintResolution {
     static let postcard = PrintRaster.PixelRect(x: 0, y: 0, width: PrintRaster.postcardWidth, height: PrintRaster.postcardHeight)
 
     /// The photo's size on the sheet, in printer dots, along its own width (after the quarter
-    /// turn the print may give it, it is the same side of the photo).
+    /// turn the print may give it, it is the same side of the photo). `cell`: a place of its sheet, which depends on the
+    /// other photos there (all its places have the same size); nil: as if it were the only photo.
     static func placedWidth(photo: CGSize, layout: SheetLayout, fit: PrintFit, style: SheetStyle,
-                            spacing: PrintRaster.Spacing, area: PrintRaster.PixelRect = postcard) -> Int {
+                            spacing: PrintRaster.Spacing, area: PrintRaster.PixelRect = postcard, cell given: PrintRaster.PixelRect? = nil) -> Int {
         let w = max(1, Int(photo.width.rounded())), h = max(1, Int(photo.height.rounded()))
         let cell = layout == .one ? PrintRaster.PixelRect(x: 0, y: 0, width: area.width, height: area.height)
-            : PrintRaster.cells(for: layout, width: area.width, height: area.height, spacing: spacing)[0]
+            : given ?? PrintRaster.cells(for: layout, photos: [CGSize(width: w, height: h)], width: area.width, height: area.height,
+                                         decoration: SheetDecoration(style: style, spacing: spacing))[0]
         if style != .plain {
             let painter = SheetPainter(decoration: SheetDecoration(style: style, spacing: spacing), layout: layout)
             return painter.framedPhotoRect(photo: CGSize(width: w, height: h), cell: cell).width
@@ -35,8 +37,8 @@ enum PrintResolution {
     /// The photo's pixels per inch on the sheet: 300 when it is printed dot for dot, more when it
     /// is reduced, fewer when it is enlarged.
     static func ppi(photo: CGSize, layout: SheetLayout, fit: PrintFit, style: SheetStyle,
-                    spacing: PrintRaster.Spacing, area: PrintRaster.PixelRect = postcard) -> Double {
-        let placed = placedWidth(photo: photo, layout: layout, fit: fit, style: style, spacing: spacing, area: area)
+                    spacing: PrintRaster.Spacing, area: PrintRaster.PixelRect = postcard, cell: PrintRaster.PixelRect? = nil) -> Double {
+        let placed = placedWidth(photo: photo, layout: layout, fit: fit, style: style, spacing: spacing, area: area, cell: cell)
         return Double(PrintRaster.dpi) * Double(max(1, photo.width)) / Double(placed)
     }
 

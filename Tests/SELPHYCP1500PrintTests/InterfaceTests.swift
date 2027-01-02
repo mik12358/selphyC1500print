@@ -1083,6 +1083,58 @@ final class InterfaceTests: XCTestCase {
             XCTAssertTrue(window.waitUntil { visible.allSatisfy { step in window.shows(step.title) } }, window.dump())
         }
     }
+
+    /// The cassette is back (2.4): the question comes up in a window of its own, over the others, and leaves them the keyboard.
+    func testTheQuestionAboutThePaperHasItsOwnWindow() throws {
+        HostedView.prepareApplication()
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("selphy-paper-\(UUID().uuidString)", isDirectory: true)
+        addTeardownBlock { try? FileManager.default.removeItem(at: folder) }
+        let store = PrintRecordStore(folder: folder), reload = PaperReload(settings: try interfaceSettings(profile: false), store: store)
+        var isBusy = true
+        let popUp = PaperReloadPopUp(reload: reload, isBusy: { isBusy })
+        defer { popUp.panel?.orderOut(nil) }
+        func pump(until condition: () -> Bool) -> Bool {
+            let end = Date().addingTimeInterval(5)
+            while !condition(), Date() < end { RunLoop.current.run(until: Date().addingTimeInterval(0.05)) }
+            return condition()
+        }
+        func isShown() -> Bool { popUp.panel?.isVisible ?? false }
+        let selphy = "Canon SELPHY CP1500"
+        func refill() {
+            reload.note(CPNP.Status(paper: .missing), of: selphy)
+            reload.note(CPNP.Status(paper: .postcard), of: selphy)
+        }
+        popUp.follow()
+        XCTAssertNil(popUp.panel, "nothing to ask yet")
+        refill()
+        XCTAssertTrue(reload.isAsking)
+        RunLoop.current.run(until: Date().addingTimeInterval(0.8))
+        XCTAssertFalse(isShown(), "the print dialog is open")
+        isBusy = false
+        XCTAssertTrue(pump { isShown() })
+        let panel = try XCTUnwrap(popUp.panel)
+        XCTAssertFalse(panel.isKeyWindow, "the keyboard stays where it was")
+        XCTAssertTrue(panel.becomesKeyOnlyIfNeeded)
+        XCTAssertEqual(panel.level, .floating)
+        XCTAssertFalse(panel.hidesOnDeactivate)
+        XCTAssertGreaterThan(panel.frame.height, 100, "as large as its text")
+        reload.note(CPNP.Status(paper: .missing), of: selphy)
+        XCTAssertTrue(pump { !isShown() }, "taken out again")
+        reload.note(CPNP.Status(paper: .postcard), of: selphy)
+        XCTAssertTrue(pump { isShown() })
+        reload.answer(12)
+        XCTAssertTrue(pump { !isShown() })
+        XCTAssertEqual(store.supplies.paperLeft, 12)
+        refill()
+        XCTAssertTrue(pump { isShown() })
+        panel.close()
+        XCTAssertFalse(reload.isAsking, "closed: not now")
+        XCTAssertEqual(store.supplies.paperLeft, 12)
+        refill()
+        XCTAssertTrue(pump { isShown() }, "asked again the next time")
+        reload.settings.asksSheetsLoaded = false
+        XCTAssertTrue(pump { !isShown() }, "turned off in Settings")
+    }
 }
 
 /// The models behind the windows notify their views of every change the views read, and of

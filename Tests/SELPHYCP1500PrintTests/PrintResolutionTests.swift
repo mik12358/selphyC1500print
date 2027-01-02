@@ -40,6 +40,15 @@ final class PrintResolutionTests: XCTestCase {
         XCTAssertEqual(ppi(600, 400, .four, fit: .fill), ppi(600, 400, .four, fit: .fit), "several photos are always fitted")
     }
 
+    /// Two panoramas share the sheet side by side: 1496 dots long, where they were 1133; next to a 3:2 photo, as before.
+    func testThePlaceOfAPanoramaDependsOnItsSheet() {
+        let xpan = CGSize(width: 2700, height: 1000), sheet = PrintResolution.postcard
+        XCTAssertEqual(ppi(2700, 1000, .two), 300 * 2700 / 1496, accuracy: 0.5)
+        let cell = PrintRaster.cells(for: .two, photos: [xpan, CGSize(width: 1500, height: 1000)], width: sheet.width, height: sheet.height,
+                                     decoration: SheetDecoration())[1]
+        XCTAssertEqual(PrintResolution.ppi(photo: xpan, layout: .two, fit: .fit, style: .plain, spacing: standard, cell: cell), 300 * 2700 / 1133, accuracy: 0.5)
+    }
+
     func testAFrameOrAWiderBorderMakesThePhotoSmaller() {
         XCTAssertGreaterThan(ppi(1000, 1500, .one, style: .stamp), ppi(1000, 1500, .one))
         XCTAssertGreaterThan(ppi(600, 400, .four, style: .polaroid), ppi(600, 400, .four))

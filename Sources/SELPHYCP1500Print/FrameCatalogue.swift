@@ -8,7 +8,7 @@ import Foundation
 //  2. a design below (group, title, texts used, backdrop, where the photo goes, what is drawn);
 //  3. its line in `SheetStyle.design`, which the compiler asks for;
 //  4. the Italian entry of its title in `ItalianStrings.swift`.
-// `SheetDecorationTests` then runs it through the photo checks with one, two and four photos
+// `SheetDecorationTests` then runs it through the photo checks with one to four photos
 // (photo pixels exact, proportions kept, something drawn around it, the same every time).
 // Drawing helpers shared by the designs (text, dates, stamps, holly, gold...) are on `SheetPainter`.
 
@@ -203,7 +203,7 @@ struct StampFrame: FrameDesign {
     /// The band under the photo for the caption and year (millimetres).
     let band: CGFloat
     var texts: FrameTexts = []
-    /// A postmark and wavy cancel lines beside the stamp (with two or four photos per sheet too,
+    /// A postmark and wavy cancel lines beside the stamp (with several photos per sheet too,
     /// smaller: owner's choice, 2026-12-13).
     var postmark = false
 

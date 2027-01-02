@@ -72,7 +72,7 @@ final class SheetDecorationTests: XCTestCase {
         }
         for style in styles where style != .plain {
             for (layout, source) in [(SheetLayout.one, photo(width: 400, height: 600)), (.two, photo(width: 600, height: 400)),
-                                     (.four, photo(width: 300, height: 450))] {
+                                     (.three, photo(width: 600, height: 400)), (.four, photo(width: 300, height: 450))] {
                 var decoration = self.decoration(style)
                 decoration.colours = colours
                 let painter = SheetPainter(decoration: decoration, layout: layout)
@@ -130,6 +130,7 @@ final class SheetDecorationTests: XCTestCase {
         XCTAssertEqual(one.postmarkScale(sheet), 1)
         XCTAssertFalse(one.postmarkBelow(sheet))
         for (layout, source) in [(SheetLayout.two, photo(width: 600, height: 400)), (.four, photo(width: 300, height: 450)),
+                                 (.three, photo(width: 600, height: 400)), (.three, photo(width: 400, height: 600)),
                                  (.four, photo(width: 450, height: 300))] {
             let size = CGSize(width: source.width, height: source.height)
             let cell = PrintRaster.cells(for: layout, width: postcard.width, height: postcard.height)[0]

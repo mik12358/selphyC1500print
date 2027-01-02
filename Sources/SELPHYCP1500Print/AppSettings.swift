@@ -146,7 +146,7 @@ final class AppSettings {
         didSet { defaults.set(previewNeutralSurround, forKey: Keys.previewNeutralSurround) }
     }
 
-    /// Photos per sheet when printing the corrected copies: 1, 2 or 4, on the sheets without a number of their own.
+    /// Photos per sheet when printing the corrected copies: 1 to 4, on the sheets without a number of their own.
     var photosPerSheet: SheetLayout {
         didSet { defaults.set(photosPerSheet.rawValue, forKey: Keys.photosPerSheet) }
     }
@@ -160,7 +160,7 @@ final class AppSettings {
     /// The paper the sheets are made for and shown on.
     var sheetPaper: SheetPaper { printsWithBorder ? .withBorder : .borderless }
 
-    /// With 2 or 4 photos per sheet, each sheet filled with copies of one photo (1.3): one sheet
+    /// With several photos per sheet, each sheet filled with copies of one photo (1.3): one sheet
     /// per photo. Off by default.
     var repeatEachPhoto: Bool {
         didSet { defaults.set(repeatEachPhoto, forKey: Keys.repeatEachPhoto) }

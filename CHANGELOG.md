@@ -3,6 +3,24 @@
 Versioning: `0.0.x` pre-releases while verification is incomplete; `1.0.0` only once the
 checklist in `Documentation/RELEASE.md` is fully ticked.
 
+## [2.4.0, in development]
+
+### Added
+- **Panoramic photos larger on the sheet**: with several photos per sheet, a sheet with panoramic photos (at least twice as long as they
+  are wide, such as XPan frames) is divided into long places, two columns or four strips, when that makes its photos at least a tenth larger in all.
+  Two 2.7:1 photos on a sheet go from 96 x 36 to 127 x 47 mm each, four from 71 x 26 to 93 x 34 mm. It is done by itself, sheet by
+  sheet; nothing is cropped or stretched. Sheets without panoramic photos, and the calendar frame, print as before.
+- **3 photos per sheet**, in three strips (three columns for very long panoramas), in the inspector, under each sheet, and with *Repeat each photo*.
+
+### Changed
+- **The question about the sheets loaded is a small window of its own**, in place of the strip in the main window and in the print queue, which was easy
+  to miss. It stays above the other windows, those of other apps too, does not take the keyboard, and waits for an open dialog to close.
+  Printing goes on meanwhile. *Paper loaded* in the print queue answers it too.
+
+### Fixed
+- Sheets left: the sheets printed between the cassette's return and the answer are now subtracted; they were not when the answer came late.
+- Sheets left: when the paper ends part of the way through the copies of a sheet, the copies already out are no longer subtracted from the new paper.
+
 ## [2.3.0, in development]
 
 ### Added

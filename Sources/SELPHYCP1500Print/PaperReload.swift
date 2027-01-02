@@ -1,3 +1,4 @@
+import AppKit
 import Observation
 import SwiftUI
 
@@ -7,18 +8,21 @@ import SwiftUI
 @MainActor
 @Observable
 final class PaperReload {
-    /// The question is on screen, in the windows that show it.
+    /// The question is to be on screen (PaperReloadPopUp).
     var isAsking: Bool { isPending && settings.asksSheetsLoaded }
     private var isPending = false
     /// The answer being given.
     var sheets = Supplies.paperCassetteCapacity
 
-    @ObservationIgnored private let settings: AppSettings
+    @ObservationIgnored let settings: AppSettings
+    /// Where the count is kept: it starts when the cassette is back, whenever the answer comes.
+    @ObservationIgnored private let store: PrintRecordStore?
     /// The printer last seen without its cassette.
     @ObservationIgnored private var withoutCassette: String?
 
-    init(settings: AppSettings) {
+    init(settings: AppSettings, store: PrintRecordStore? = nil) {
         self.settings = settings
+        self.store = store
     }
 
     /// Everything the printer says of itself, whoever asked it.
@@ -27,56 +31,149 @@ final class PaperReload {
         case .missing?:
             withoutCassette = printer
             // Taken out again: the question comes back with it.
-            isPending = false
+            dismiss()
         case .card?, .large?, .postcard?:
             guard withoutCassette == printer else { return }
             withoutCassette = nil
             guard settings.asksSheetsLoaded else { return }
             sheets = Supplies.paperCassetteCapacity
+            store?.cassetteIsBack()
             isPending = true
         case nil:
             break
         }
     }
 
-    func dismiss() { isPending = false }
+    /// The cassette held `sheets` sheets when it was put back.
+    func answer(_ sheets: Int) {
+        store?.loadPaper(sheets: sheets, whenCassetteCameBack: true)
+        dismiss()
+    }
+
+    func dismiss() {
+        guard isPending else { return }
+        isPending = false
+        store?.cassetteQuestionIsOver()
+    }
 
     func neverAskAgain() {
         settings.asksSheetsLoaded = false
-        isPending = false
+        dismiss()
     }
 }
 
-/// The question, in the main window and in the print queue's. Nothing waits for it.
-struct PaperReloadBanner: View {
+/// The question, in a window of its own (`PaperReloadPopUp`). Nothing waits for it.
+struct PaperReloadView: View {
     let reload: PaperReload
-    let store: PrintRecordStore
 
     var body: some View {
-        Card(padding: Design.m) {
-            VStack(alignment: .leading, spacing: Design.s) {
-                Label(tr("The paper cassette is back: how many sheets are in it now?"), systemImage: "tray.and.arrow.down")
-                    .lineLimit(2)
-                HStack(spacing: Design.m) {
-                    Stepper(value: Bindable(reload).sheets, in: 0...Supplies.paperCassetteCapacity) {
-                        Text(trn(reload.sheets, one: "1 sheet", other: "%d sheets")).monospacedDigit()
-                    }
-                    .fixedSize()
-                    Button(tr("Count them")) {
-                        store.loadPaper(sheets: reload.sheets)
-                        reload.dismiss()
-                    }
-                    .help(tr("The count of sheets left starts again from this number"))
-                    Button(tr("Not now")) { reload.dismiss() }
-                    Spacer(minLength: 0)
-                    Button(tr("Don't ask again")) { reload.neverAskAgain() }
-                        .buttonStyle(.link)
-                        .help(tr("It can be asked again from Settings > General"))
-                }
+        VStack(alignment: .leading, spacing: Design.m) {
+            Label(tr("The paper cassette is back: how many sheets did it hold when you put it in?"), systemImage: "tray.and.arrow.down")
+                .font(.headline)
+                .fixedSize(horizontal: false, vertical: true)
+            Stepper(value: Bindable(reload).sheets, in: 0...Supplies.paperCassetteCapacity) {
+                Text(trn(reload.sheets, one: "1 sheet", other: "%d sheets")).font(.title3).monospacedDigit()
             }
-            .font(.callout)
+            .fixedSize()
+            Text(tr("The sheets printed since then are subtracted by the app. Printing goes on meanwhile."))
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            HStack(spacing: Design.m) {
+                Button(tr("Don't ask again")) { reload.neverAskAgain() }
+                    .buttonStyle(.link)
+                    .help(tr("It can be asked again from Settings > General"))
+                Spacer(minLength: 0)
+                Button(tr("Not now")) { reload.dismiss() }
+                Button(tr("Count them")) { reload.answer(reload.sheets) }
+                    .buttonStyle(.borderedProminent)
+                    .help(tr("The count of sheets left starts again from this number"))
+            }
+        }
+        .padding(Design.l)
+        .frame(width: 400)
+        .background(reload.settings.theme.palette.windowBackground)
+        .themed(reload.settings.theme)
+    }
+}
+
+/// Shows the question above every window, those of other apps too, without taking the keyboard from any (2.4, the owner's
+/// request: a strip in the app's windows was missed). Not an alert: that would hold the main thread, which hands over the
+/// sheets and follows them.
+@MainActor
+final class PaperReloadPopUp: NSObject, NSWindowDelegate {
+    private let reload: PaperReload
+    /// A dialog of the app is open (that of the print, first of all): the question waits for it to close.
+    private let isBusy: @MainActor () -> Bool
+    private var waiting: Task<Void, Never>?
+    private(set) var panel: NSPanel?
+
+    init(reload: PaperReload, isBusy: @escaping @MainActor () -> Bool = PaperReloadPopUp.hasDialog) {
+        self.reload = reload
+        self.isBusy = isBusy
+    }
+
+    static func hasDialog() -> Bool {
+        NSApp.modalWindow != nil || NSApp.windows.contains { $0.isSheet && $0.isVisible }
+    }
+
+    /// Shows and hides the window with the question, from now on.
+    func follow() {
+        let asks = withObservationTracking { reload.isAsking } onChange: { [weak self] in
+            Task { @MainActor [weak self] in self?.follow() }
+        }
+        if asks { show() } else { hide() }
+    }
+
+    private func show() {
+        guard waiting == nil, panel?.isVisible != true else { return }
+        waiting = Task { [weak self] in
+            while let self, self.isBusy() {
+                try? await Task.sleep(for: .milliseconds(300))
+                if Task.isCancelled { return }
+            }
+            guard let self, !Task.isCancelled else { return }
+            self.waiting = nil
+            self.open()
         }
     }
+
+    private func hide() {
+        waiting?.cancel()
+        waiting = nil
+        panel?.orderOut(nil)
+    }
+
+    private func open() {
+        let panel = self.panel ?? makePanel()
+        self.panel = panel
+        panel.title = AppEdition.current.appName
+        panel.layoutIfNeeded()
+        panel.center()
+        panel.orderFrontRegardless()
+        // One bounce of the Dock icon, when another app is in front.
+        NSApp.requestUserAttention(.informationalRequest)
+    }
+
+    private func makePanel() -> NSPanel {
+        let panel = NSPanel(contentRect: CGRect(x: 0, y: 0, width: 400, height: 180), styleMask: [.titled, .closable, .nonactivatingPanel],
+                            backing: .buffered, defer: false)
+        let content = NSHostingController(rootView: PaperReloadView(reload: reload))
+        content.sizingOptions = [.preferredContentSize]
+        panel.contentViewController = content
+        panel.isReleasedWhenClosed = false
+        panel.level = .floating
+        panel.hidesOnDeactivate = false
+        panel.becomesKeyOnlyIfNeeded = true
+        // An alert of the app opened meanwhile does not stop it from being answered.
+        panel.worksWhenModal = true
+        panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
+        panel.delegate = self
+        return panel
+    }
+
+    /// Closed with its own button: not now.
+    func windowWillClose(_ notification: Notification) { reload.dismiss() }
 }
 
 /// Keeps asking the printer how it is while a window shows it, so that a cassette taken out and put back is noticed.

@@ -27,6 +27,8 @@ struct SheetsLayoutView: View {
     var repeating = false
     /// The number of photos (or of copies, while repeating) chosen for one sheet.
     var setCount: (SheetLayout, Int) -> Void = { _, _ in }
+    /// The sizes of the photos in pixels: they decide the places, as in the print (the thumbnail's until one is known).
+    var sizes: [URL: CGSize] = [:]
 
     @State private var thumbnails: [URL: CGImage] = [:]
     /// Those made large, for a photo alone on its sheet.
@@ -138,8 +140,14 @@ struct SheetsLayoutView: View {
         let scale = height / dots.height
         let size = CGSize(width: dots.width * scale, height: height)
         let area = paper.area
-        let cells = PrintRaster.cells(for: layout, width: area.width, height: area.height, spacing: spacing)
         let decorated = sheetDecoration(for: places)
+        let photos = places.map { photo -> CGSize? in
+            guard let photo else { return nil }
+            return sizes[photo] ?? thumbnails[photo].map { CGSize(width: $0.width, height: $0.height) }
+        }
+        var layoutDecoration = decorated
+        layoutDecoration.spacing = spacing
+        let cells = PrintRaster.cells(for: layout, photos: photos, width: area.width, height: area.height, decoration: layoutDecoration)
         let parts = PrintRaster.regions(of: cells, width: area.width, height: area.height)
         return ZStack(alignment: .topLeading) {
             Rectangle().fill(Color.white)

@@ -98,7 +98,7 @@ final class PhotoMarginTests: XCTestCase {
     func testOnlyOnePlainPhotoPerSheetHasTheMargin() {
         var spacing = PrintRaster.Spacing.standard
         spacing.margin = PhotoMargin(millimetres: 20, extraBelow: 0)
-        for layout in [SheetLayout.two, .four] {
+        for layout in [SheetLayout.two, .three, .four] {
             XCTAssertEqual(PrintRaster.cells(for: layout, width: 1181, height: 1748, spacing: spacing),
                            PrintRaster.cells(for: layout, width: 1181, height: 1748))
         }

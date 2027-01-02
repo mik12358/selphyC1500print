@@ -26,6 +26,8 @@ struct PreviewPanel: View {
         /// Another number of photos for one sheet.
         var setCount: (SheetLayout, Int) -> Void = { _, _ in }
         var cropPosition: (URL) -> CropPosition = { _ in .centre }
+        /// The sizes of the photos in pixels, as far as they are known: panoramic ones have places of their own.
+        var sizes: [URL: CGSize] = [:]
     }
 
     enum Mode: String, CaseIterable, Identifiable {
@@ -364,8 +366,10 @@ struct PreviewPanel: View {
             VStack(alignment: .leading, spacing: 8) {
             sheetsSwitch
             HStack(spacing: 10) {
+                // Numbers only: four titles side by side would not leave room for the text.
+                Text(tr("Photos per sheet")).fixedSize()
                 Picker(tr("Photos per sheet"), selection: Bindable(settings).photosPerSheet) {
-                    ForEach(SheetLayout.allCases) { Text($0.title).tag($0) }
+                    ForEach(SheetLayout.allCases) { Text(String($0.rawValue)).accessibilityLabel($0.title).tag($0) }
                 }
                 .pickerStyle(.segmented)
                 .labelsHidden()
@@ -432,7 +436,7 @@ struct PreviewPanel: View {
                                          select: { allSheets = true; sheets.select($0) },
                                          spacing: settings.sheetSpacing, fit: settings.printFit, cropPosition: sheets.cropPosition, paper: settings.sheetPaper, decoration: commonDecoration,
                                          setFrame: { style, photo in PhotoFrames.shared.set(style, for: photo, common: settings.sheetStyle) },
-                                         repeating: settings.repeatsPhotos, setCount: sheets.setCount)
+                                         repeating: settings.repeatsPhotos, setCount: sheets.setCount, sizes: sheets.sizes)
                     } else if photoStyle != .plain {
                         DecoratedSheetPreview(image: corrected(preview), photo: photo, layout: singleLayout)
                             .dropDestination(for: String.self) { items, _ in dropFrame(items) }
@@ -787,7 +791,8 @@ struct PostcardLayoutView: View {
             let size = CGSize(width: dots.width * scale, height: dots.height * scale)
             let origin = CGPoint(x: (geometry.size.width - size.width) / 2, y: (geometry.size.height - 16 - size.height) / 2)
             let area = paper.area
-            let cells = PrintRaster.cells(for: layout, width: area.width, height: area.height, spacing: spacing)
+            let cells = PrintRaster.cells(for: layout, photos: [CGSize(width: image.width, height: image.height)], width: area.width, height: area.height,
+                                          decoration: SheetDecoration(spacing: spacing))
             ZStack(alignment: .topLeading) {
                 Rectangle()
                     .fill(Color.white)

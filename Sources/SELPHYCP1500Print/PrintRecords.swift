@@ -65,6 +65,8 @@ struct PrintRecord: Codable, Identifiable, Equatable, Sendable {
     var withBorder: Bool? = nil
     /// How many copies of the sheet were asked for in the print dialog (nil: one).
     var copies: Int? = nil
+    /// The copies known to be out while the others are still to come (the paper ran out in between); nil: not known.
+    var copiesOut: Int? = nil
     /// One photo per sheet with a white margin: its width and what was added below the photo, in millimetres.
     var margin: Double? = nil
     var marginBelow: Double? = nil
@@ -88,6 +90,9 @@ struct PrintRecord: Codable, Identifiable, Equatable, Sendable {
 
     /// The sheets of paper it took, for the supplies count.
     var sheetsUsed: Int { max(1, copies ?? 1) }
+
+    /// Those of them not known to be out.
+    var sheetsToCome: Int { max(0, sheetsUsed - (copiesOut ?? 0)) }
 
     /// The frames drawn, each named once (none: empty).
     var frameStyles: [SheetStyle] {
@@ -152,6 +157,11 @@ struct Supplies: Codable, Equatable, Sendable {
     /// Sheets counted since the last reset (for the user's own bookkeeping).
     var printedSinceReset = 0
     var resetDate: Date?
+    /// While the app asks how many sheets were loaded (PaperReload): those that the cassette put back has given or will give
+    /// to sheets already sent. nil: no question. It goes with the question, so it is not kept between launches.
+    private(set) var takenSinceReload: Int?
+
+    enum CodingKeys: String, CodingKey { case inkLeft, inkCapacity, paperLeft, inkOwed, paperOwed, printedSinceReset, resetDate }
 
     /// The ink cassettes Canon sells for the CP1500 at Postcard size, in prints per cassette:
     /// KP-36IP and KP-108IN (36), RP-54 and RP-108 (54); the Card-size labels have 18.
@@ -167,9 +177,13 @@ struct Supplies: Codable, Equatable, Sendable {
         Self.take(onTheWay, from: &inkLeft, owed: &inkOwed)
     }
 
+    /// The cassette is back, and `onTheWay` sheets are still to come out of it; nil: the question is over.
+    mutating func cassetteIsBack(onTheWay: Int?) { takenSinceReload = onTheWay }
+
     mutating func loadPaper(sheets: Int, onTheWay: Int = 0) {
         paperLeft = min(max(0, sheets), Self.paperCassetteCapacity)
         paperOwed = nil
+        takenSinceReload = nil
         Self.take(onTheWay, from: &paperLeft, owed: &paperOwed)
     }
 
@@ -190,6 +204,7 @@ struct Supplies: Codable, Equatable, Sendable {
         Self.take(sheets, from: &inkLeft, owed: &inkOwed)
         Self.take(sheets, from: &paperLeft, owed: &paperOwed)
         printedSinceReset += sheets
+        takenSinceReload = takenSinceReload.map { $0 + sheets }
     }
 
     private static func take(_ sheets: Int, from left: inout Int?, owed: inout Int?) {
@@ -211,6 +226,7 @@ struct Supplies: Codable, Equatable, Sendable {
         Self.putBack(sheets, to: &inkLeft, owed: &inkOwed, atMost: inkCapacity ?? Int.max)
         Self.putBack(sheets, to: &paperLeft, owed: &paperOwed, atMost: Self.paperCassetteCapacity)
         printedSinceReset = max(0, printedSinceReset - sheets)
+        takenSinceReload = takenSinceReload.map { max(0, $0 - sheets) }
     }
 
     mutating func resetCount(at date: Date = Date()) {
@@ -564,6 +580,7 @@ final class PrintRecordStore {
         copy.finished = nil
         copy.problem = nil
         copy.copies = copies > 1 ? copies : nil
+        copy.copiesOut = nil
         copy.job = job
         // The same areas on another print: measured on its own, and compared with this one.
         copy.scanCheck?.measurements = []
@@ -597,6 +614,7 @@ final class PrintRecordStore {
         records[index].problem = nil
         if !wasCounted {
             records[index].copies = copies > 1 ? copies : nil
+            records[index].copiesOut = nil
             supplies.consume(records[index].sheetsUsed)
         }
         prune()
@@ -609,7 +627,7 @@ final class PrintRecordStore {
         records[index].state = printed ? .printed : .failed
         records[index].finished = date
         records[index].problem = printed ? nil : problem
-        if !printed { supplies.giveBack(records[index].sheetsUsed) }
+        if !printed { supplies.giveBack(records[index].sheetsToCome) }
         save()
     }
 
@@ -690,11 +708,43 @@ final class PrintRecordStore {
     // MARK: Supplies
 
     /// The sheets sent that have not come out yet.
-    private var sheetsOnTheWay: Int { records.filter(\.isOnTheWay).reduce(0) { $0 + $1.sheetsUsed } }
+    private var sheetsOnTheWay: Int { records.filter(\.isOnTheWay).reduce(0) { $0 + $1.sheetsToCome } }
+
+    /// When the paper ends part of the way through the copies of a sheet, those already out took none of the new paper. Nobody
+    /// tells how many they are, but the count does: what was sent beyond the paper there was (`paperOwed`) is what is still to
+    /// come. Only the first sheet on its way can be half done; where the count does not add up, it is taken whole.
+    private func noteCopiesOut() {
+        guard let owed = supplies.paperOwed,
+              let first = records.indices.filter({ records[$0].isOnTheWay }).min(by: { records[$0].date < records[$1].date }) else { return }
+        let whole = records[first].sheetsToCome, left = owed - (sheetsOnTheWay - whole)
+        // (Not finished yet: one at least is to come.)
+        guard whole > 1, left >= 0, left < whole else { return }
+        records[first].copiesOut = records[first].sheetsUsed - max(1, left)
+    }
+
+    /// The paper cassette was put back, and the user is asked what is in it: from now on what it gives is counted, so that the
+    /// answer is right whenever it comes.
+    func cassetteIsBack() {
+        noteCopiesOut()
+        updateSupplies { $0.cassetteIsBack(onTheWay: sheetsOnTheWay) }
+    }
+
+    /// The question was answered, or taken away.
+    func cassetteQuestionIsOver() {
+        if supplies.takenSinceReload != nil { supplies.cassetteIsBack(onTheWay: nil) }
+    }
 
     func loadInk(prints: Int) { updateSupplies { $0.loadInk(prints: prints, onTheWay: sheetsOnTheWay) } }
 
-    func loadPaper(sheets: Int) { updateSupplies { $0.loadPaper(sheets: sheets, onTheWay: sheetsOnTheWay) } }
+    /// `whenCassetteCameBack`: the sheets that were in it then (`cassetteIsBack`), not now.
+    func loadPaper(sheets: Int, whenCassetteCameBack: Bool = false) {
+        if whenCassetteCameBack, let taken = supplies.takenSinceReload {
+            updateSupplies { $0.loadPaper(sheets: sheets, onTheWay: taken) }
+        } else {
+            noteCopiesOut()
+            updateSupplies { $0.loadPaper(sheets: sheets, onTheWay: sheetsOnTheWay) }
+        }
+    }
 
     func updateSupplies(_ change: (inout Supplies) -> Void) {
         change(&supplies)

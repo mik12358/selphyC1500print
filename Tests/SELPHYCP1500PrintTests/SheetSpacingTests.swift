@@ -25,7 +25,7 @@ final class SheetSpacingTests: XCTestCase {
     func testCellsFollowTheChosenBorders() {
         for (between, edge) in [(0, 24), (59, 24), (24, 118), (118, 59)] {
             let spacing = PrintRaster.Spacing(between: between, edge: edge)
-            for layout in [SheetLayout.two, .four] {
+            for layout in [SheetLayout.two, .three, .four] {
                 let cells = PrintRaster.cells(for: layout, width: width, height: height, spacing: spacing)
                 XCTAssertEqual(cells.count, layout.rawValue)
                 XCTAssertEqual(Set(cells.map(\.width)).count, 1, "\(layout) \(spacing): equal parts")

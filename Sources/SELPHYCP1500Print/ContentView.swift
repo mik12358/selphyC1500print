@@ -31,7 +31,6 @@ struct ContentView: View {
     @Environment(PhotoServers.self) private var servers: PhotoServers?
     /// What the printer's own menu is set to (absent where the window is shown on its own, in the tests).
     @Environment(PrinterSettingsReader.self) private var printerSettings: PrinterSettingsReader?
-    @Environment(PaperReload.self) private var paperReload: PaperReload?
     /// The work in progress kept between launches (absent where the window is shown on its own).
     private let work: WorkInProgress?
     @AppStorage("sidebarVisible") private var sidebarVisible = true
@@ -339,7 +338,7 @@ struct ContentView: View {
 
     private func inspector(_ sheets: SheetsShown) -> MainInspector {
         MainInspector(analysis: analysis, openSettings: showSettings,
-                      resolution: currentPhoto.flatMap { resolution(of: $0, layouts: sheets.layoutByPhoto) }, photoSize: currentPhoto.flatMap { photoSizes[$0] },
+                      resolution: currentPhoto.flatMap { resolution(of: $0, on: sheets) }, photoSize: currentPhoto.flatMap { photoSizes[$0] },
                       hasFrame: PhotoFrames.shared.style(for: currentPhoto, default: settings.sheetStyle) != .plain,
                       isAlone: (currentPhoto.flatMap { sheets.layoutByPhoto[$0] } ?? settings.photosPerSheet) == .one,
                       layouts: Set(sheets.arrangement.layouts).union(sheets.arrangement.hasOwnCounts ? [] : [settings.photosPerSheet]),
@@ -476,7 +475,7 @@ struct ContentView: View {
                                                          change: { if !settings.repeatsPhotos { rearrange($0) } },
                                                          select: { previewPhoto = $0 },
                                                          setCount: setCount,
-                                                         cropPosition: { cropPositions[$0] ?? .centre }),
+                                                         cropPosition: { cropPositions[$0] ?? .centre }, sizes: photoSizes),
                              showLayout: copiesGeneratedCount,
                              cropPosition: currentPhoto.map { url in
                                  Binding(get: { cropPositions[url] ?? .centre },
@@ -491,12 +490,6 @@ struct ContentView: View {
                     .padding(.horizontal, Design.l)
                     .padding(.bottom, Design.s)
                     // Its texts get their lines before the preview takes the rest.
-                    .layoutPriority(2)
-            }
-            if let paperReload, paperReload.isAsking, let records {
-                PaperReloadBanner(reload: paperReload, store: records)
-                    .padding(.horizontal, Design.l)
-                    .padding(.bottom, Design.s)
                     .layoutPriority(2)
             }
             Divider()
@@ -604,9 +597,8 @@ struct ContentView: View {
     /// border, Fit or Fill and its frame, on the borderless Postcard.
     private func photoResolutions(on sheets: SheetsShown) -> [URL: Double] {
         var result: [URL: Double] = [:]
-        let layouts = sheets.layoutByPhoto
         for url in selectedPhotos {
-            if let ppi = resolution(of: url, layouts: layouts) { result[url] = ppi }
+            if let ppi = resolution(of: url, on: sheets) { result[url] = ppi }
         }
         return result
     }
@@ -616,9 +608,23 @@ struct ContentView: View {
         var arrangement = SheetArrangement()
         /// How many photos share the sheet of each photo of the list; those left out where they would print.
         var layoutByPhoto: [URL: SheetLayout] = [:]
+        /// A place of the sheet of each photo that shares it: how the sheet is divided depends on all its photos.
+        var cells: [URL: PrintRaster.PixelRect] = [:]
     }
 
     private var sheetsShown: SheetsShown {
+        var shown = sheetsWithoutCells
+        let area = settings.sheetPaper.area
+        for (places, layout) in zip(shown.arrangement.sheets, shown.arrangement.layouts) where layout != .one {
+            let decoration = SheetDecoration(style: settings.sheetStyle, styles: places.map { PhotoFrames.shared.ownStyle(for: $0) }, spacing: settings.sheetSpacing)
+            let cells = PrintRaster.cells(for: layout, photos: places.map { $0.flatMap { photoSizes[$0] } }, width: area.width, height: area.height,
+                                          decoration: decoration)
+            for case let photo? in places { shown.cells[photo] = cells[0] }
+        }
+        return shown
+    }
+
+    private var sheetsWithoutCells: SheetsShown {
         if settings.repeatsPhotos { return SheetsShown(arrangement: arrangement, layoutByPhoto: copiesPerSheet) }
         let whole = wholeArrangement
         guard !leftOut.isEmpty else { return SheetsShown(arrangement: whole, layoutByPhoto: whole.layoutByPhoto) }
@@ -627,11 +633,11 @@ struct ContentView: View {
     }
 
     /// One photo's pixels per inch on the sheet (the inspector needs only the photo on screen).
-    private func resolution(of url: URL, layouts: [URL: SheetLayout]) -> Double? {
+    private func resolution(of url: URL, on sheets: SheetsShown) -> Double? {
         guard let size = photoSizes[url] else { return nil }
-        return PrintResolution.ppi(photo: size, layout: layouts[url] ?? settings.photosPerSheet, fit: settings.printFit,
+        return PrintResolution.ppi(photo: size, layout: sheets.layoutByPhoto[url] ?? settings.photosPerSheet, fit: settings.printFit,
                                    style: PhotoFrames.shared.style(for: url, default: settings.sheetStyle),
-                                   spacing: settings.sheetSpacing, area: settings.sheetPaper.area)
+                                   spacing: settings.sheetSpacing, area: settings.sheetPaper.area, cell: sheets.cells[url])
     }
 
     /// Reads the pixel size of the photos not read yet, off the main thread.
@@ -655,7 +661,7 @@ struct ContentView: View {
 
     /// The same with the places kept for the photos left out of the print.
     private var wholeArrangement: SheetArrangement {
-        // Places chosen for 2 or 4 photos per sheet say nothing of an order for sheets of one photo.
+        // Places chosen for several photos per sheet say nothing of an order for sheets of one photo.
         if settings.photosPerSheet == .one, sheetArrangement.perSheet != 1, !sheetArrangement.hasOwnCounts {
             return .listOrder(selectedPhotos, layout: .one)
         }

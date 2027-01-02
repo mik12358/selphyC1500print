@@ -88,6 +88,81 @@ final class PrintRecordsTests: XCTestCase {
         XCTAssertNil(old.inkOwed)
     }
 
+    /// Six sheets sent with two in the cassette: it is filled, and the answer comes late. What came out meanwhile counts.
+    @MainActor
+    func testTheSheetsLoadedAreCountedFromWhenTheCassetteCameBack() throws {
+        let suite = "selphy-paper-count-\(UUID().uuidString)"
+        defer { UserDefaults().removePersistentDomain(forName: suite) }
+        let settings = AppSettings(defaults: try XCTUnwrap(UserDefaults(suiteName: suite))), selphy = "Canon SELPHY CP1500"
+        for late in [false, true] {
+            let store = PrintRecordStore(folder: folder.appendingPathComponent("late-\(late)")), reload = PaperReload(settings: settings, store: store)
+            func send() throws -> UUID { try store.add(record("s", state: .sent, sent: Date()), sheet: noisyBitmap()).id }
+            func refill() {
+                reload.note(CPNP.Status(paper: .missing), of: selphy)
+                reload.note(CPNP.Status(paper: .postcard), of: selphy)
+            }
+            store.loadPaper(sheets: 2)
+            var sheets = try (0..<8).map { _ in try send() }
+            for _ in 0..<2 { store.markEnded(sheets.removeFirst(), .completed) }
+            refill()
+            XCTAssertTrue(reload.isAsking)
+            if !late { reload.answer(18) }
+            for _ in 0..<3 { store.markEnded(sheets.removeFirst(), .completed) }
+            store.markEnded(sheets.removeFirst(), .failed("jam"))
+            sheets.append(try send())
+            if late { reload.answer(18) }
+            XCTAssertFalse(reload.isAsking)
+            XCTAssertEqual(store.supplies.paperLeft, 12, "late: \(late): 6 were to come, one failed, one more was sent")
+            for id in sheets { store.markEnded(id, .completed) }
+            XCTAssertEqual(store.supplies.paperLeft, 12)
+            XCTAssertNil(store.supplies.takenSinceReload)
+            // Filled again, with no answer; then the user says it in the print queue's window.
+            refill()
+            _ = try send()
+            reload.dismiss()
+            XCTAssertNil(store.supplies.takenSinceReload)
+            XCTAssertEqual(store.supplies.paperLeft, 11)
+            store.loadPaper(sheets: 10)
+            XCTAssertEqual(store.supplies.paperLeft, 9)
+            // Taken out again while it asks: the count starts from the last time it came back.
+            refill()
+            _ = try send()
+            refill()
+            _ = try send()
+            reload.answer(18)
+            XCTAssertEqual(store.supplies.paperLeft, 15, "three are on their way")
+        }
+    }
+
+    /// The paper ends part of the way through a sheet's copies: those already out took none of the new paper.
+    func testCopiesAlreadyOutAreNotTakenFromTheNewPaper() throws {
+        let store = PrintRecordStore(folder: folder)
+        store.updateSupplies { $0.loadInk(prints: 36); $0.loadPaper(sheets: 3) }
+        func send(_ copies: Int) throws -> UUID {
+            let queued = try store.add(record("c\(copies)", state: .queued), sheet: noisyBitmap())
+            store.markSent(queued.id, printer: "Canon SELPHY CP1500", paper: "Postcard", copies: copies)
+            return queued.id
+        }
+        let five = try send(5), two = try send(2)
+        XCTAssertEqual(store.supplies.paperOwed, 4)
+        store.cassetteIsBack()
+        XCTAssertEqual(store.record(five)?.copiesOut, 3)
+        store.loadPaper(sheets: 18, whenCassetteCameBack: true)
+        XCTAssertEqual(store.supplies.paperLeft, 14, "two of the five copies, and both of the other sheet")
+        store.markEnded(five, .failed("jam"))
+        XCTAssertEqual(store.supplies.paperLeft, 16, "only those that did not come out are given back")
+        XCTAssertEqual(store.supplies.inkLeft, 31)
+        store.markEnded(two, .completed)
+        // The count does not say when the paper ended (there was enough by it): the sheet is taken whole.
+        let four = try send(4)
+        store.loadPaper(sheets: 18)
+        XCTAssertNil(store.record(four)?.copiesOut)
+        XCTAssertEqual(store.supplies.paperLeft, 14)
+        XCTAssertEqual(PrintRecordStore(folder: folder).supplies, store.supplies)
+        // A sheet printed again starts from nothing.
+        XCTAssertNil(try store.duplicate(five, as: .queued).copiesOut)
+    }
+
     /// A cassette filled while sheets are still to come out is used by them too.
     func testANewCassetteServesTheSheetsStillToComeOut() throws {
         let store = PrintRecordStore(folder: folder)

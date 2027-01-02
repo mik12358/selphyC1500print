@@ -339,34 +339,71 @@ enum PrintRaster {
         }
     }
 
-    /// The parts of the printable area (relative to its top-left corner) the photos go into:
-    /// the whole area for one photo; for two, the area split across its long side; for four, two
+    /// The parts of the printable area (relative to its top-left corner) the photos go into, divided in the usual way:
+    /// the whole area for one photo; for two and three, the area split across its long side; for four, two
     /// by two. The parts are equal and centred; what does not divide evenly stays white.
     static func cells(for layout: SheetLayout, width: Int, height: Int, spacing: Spacing = .standard) -> [PixelRect] {
+        cells(grid: layout.grids[0], width: width, height: height, spacing: spacing)
+    }
+
+    /// `grid`: the rows and columns of an upright sheet; on a lying one they change places.
+    private static func cells(grid: (rows: Int, columns: Int), width: Int, height: Int, spacing: Spacing) -> [PixelRect] {
+        let isUpright = height >= width, rows = isUpright ? grid.rows : grid.columns, columns = isUpright ? grid.columns : grid.rows
+        if rows * columns == 1 { return [PixelRect(x: 0, y: 0, width: width, height: height)] }
         let gap = spacing.between, edge = spacing.edge
-        switch layout {
-        case .one:
-            return [PixelRect(x: 0, y: 0, width: width, height: height)]
-        case .two:
-            if height >= width {
-                let cellWidth = width - 2 * edge, cellHeight = (height - 2 * edge - gap) / 2
-                let x = (width - cellWidth) / 2, y = (height - (2 * cellHeight + gap)) / 2
-                return [PixelRect(x: x, y: y, width: cellWidth, height: cellHeight),
-                        PixelRect(x: x, y: y + cellHeight + gap, width: cellWidth, height: cellHeight)]
-            } else {
-                let cellWidth = (width - 2 * edge - gap) / 2, cellHeight = height - 2 * edge
-                let x = (width - (2 * cellWidth + gap)) / 2, y = (height - cellHeight) / 2
-                return [PixelRect(x: x, y: y, width: cellWidth, height: cellHeight),
-                        PixelRect(x: x + cellWidth + gap, y: y, width: cellWidth, height: cellHeight)]
+        let cellWidth = (width - 2 * edge - (columns - 1) * gap) / columns, cellHeight = (height - 2 * edge - (rows - 1) * gap) / rows
+        let x = (width - (columns * cellWidth + (columns - 1) * gap)) / 2, y = (height - (rows * cellHeight + (rows - 1) * gap)) / 2
+        return (0..<rows).flatMap { row in
+            (0..<columns).map { column in
+                PixelRect(x: x + column * (cellWidth + gap), y: y + row * (cellHeight + gap), width: cellWidth, height: cellHeight)
             }
-        case .four:
-            let cellWidth = (width - 2 * edge - gap) / 2, cellHeight = (height - 2 * edge - gap) / 2
-            let x = (width - (2 * cellWidth + gap)) / 2, y = (height - (2 * cellHeight + gap)) / 2
-            return [PixelRect(x: x, y: y, width: cellWidth, height: cellHeight),
-                    PixelRect(x: x + cellWidth + gap, y: y, width: cellWidth, height: cellHeight),
-                    PixelRect(x: x, y: y + cellHeight + gap, width: cellWidth, height: cellHeight),
-                    PixelRect(x: x + cellWidth + gap, y: y + cellHeight + gap, width: cellWidth, height: cellHeight)]
         }
+    }
+
+    /// The same for the photos of one sheet (`photos`: their sizes, nil for an empty place): panoramic photos get long places
+    /// (two columns, four strips...) when that makes them larger (2.4, the owner's request). What counts is the total area
+    /// of the photos as printed, in their frames, and another division is taken only for a tenth more of it. Sheets of 4:3, 3:2
+    /// and 16:9 photos stay as they always were. Everything that places photos asks here, with the sizes of the files.
+    static func cells(for layout: SheetLayout, photos: [CGSize?], width: Int, height: Int, decoration: SheetDecoration) -> [PixelRect] {
+        let usual = cells(for: layout, width: width, height: height, spacing: decoration.spacing)
+        guard layout != .one, photos.contains(where: { $0.map(isPanoramic) ?? false }),
+              // A design made for the shape of its place: the month under the photo.
+              !usual.indices.contains(where: { decoration.style(at: $0).design.keepsPlaceOrientation }),
+              let usualArea = photoArea(photos, in: usual, layout: layout, decoration: decoration) else { return usual }
+        var best = usual, bestArea = usualArea
+        for grid in layout.grids.dropFirst() {
+            let places = cells(grid: grid, width: width, height: height, spacing: decoration.spacing)
+            guard let area = photoArea(photos, in: places, layout: layout, decoration: decoration),
+                  area * 10 >= usualArea * 11, area > bestArea else { continue }
+            best = places
+            bestArea = area
+        }
+        return best
+    }
+
+    /// Twice as long as it is wide, or more.
+    private static func isPanoramic(_ photo: CGSize) -> Bool { max(photo.width, photo.height) >= 2 * min(photo.width, photo.height) }
+
+    /// The dots the photos cover in these places; nil when a place is too small for its frame.
+    private static func photoArea(_ photos: [CGSize?], in places: [PixelRect], layout: SheetLayout, decoration: SheetDecoration) -> Int? {
+        var total = 0
+        for (index, (photo, cell)) in zip(photos, places).enumerated() {
+            guard let photo else { continue }
+            guard cell.width > 0, cell.height > 0 else { return nil }
+            let width = max(1, Int(photo.width.rounded())), height = max(1, Int(photo.height.rounded()))
+            if decoration.style(at: index) == .plain {
+                let rect = placement(width: width, height: height, area: cell, fit: .fit).rect
+                total += rect.width * rect.height
+            } else {
+                let painter = SheetPainter(decoration: decoration.forPlace(index), layout: layout), size = CGSize(width: width, height: height)
+                let window = painter.photoWindow(in: painter.upright(cell: cell, photoLandscape: width > height).bounds, photo: size).rect
+                // (`window.width` would hide a negative one.)
+                guard window.size.width >= 1, window.size.height >= 1 else { return nil }
+                let rect = painter.fitRect(photo: size, in: window)
+                total += rect.width * rect.height
+            }
+        }
+        return total
     }
 
     /// The part of the sheet that belongs to each place: the place, the half of the white border
@@ -403,18 +440,22 @@ enum PrintRaster {
 
     /// The same with the photo of each place given (nil: the place stays white).
     static func renderSheet(places sources: [Bitmap?], layout: SheetLayout, area: PixelRect, spacing: Spacing = .standard) throws -> Bitmap {
-        try renderSheet(lazy: sources.map { source -> PlaceSource? in source.map { bitmap in { bitmap } } }, layout: layout, area: area, spacing: spacing)
+        try renderSheet(lazy: sources.map { source -> PlaceSource? in source.map { bitmap in { bitmap } } }, sizes: sizes(of: sources), layout: layout, area: area,
+                        spacing: spacing)
     }
 
     /// A photo made only when its place is drawn, and let go once it is placed: a sheet of four
     /// large photos never holds more than one of them at full size.
     typealias PlaceSource = () throws -> Bitmap
 
-    /// The same with each photo made when its place is drawn.
-    static func renderSheet(lazy sources: [PlaceSource?], layout: SheetLayout, area: PixelRect, spacing: Spacing = .standard,
+    static func sizes(of sources: [Bitmap?]) -> [CGSize?] { sources.map { $0.map { CGSize(width: $0.width, height: $0.height) } } }
+
+    /// The same with each photo made when its place is drawn; `sizes`: those of the photos, which decide the places.
+    static func renderSheet(lazy sources: [PlaceSource?], sizes: [CGSize?], layout: SheetLayout, area: PixelRect, spacing: Spacing = .standard,
                             borderless: BorderlessRaster? = nil) throws -> Bitmap {
         var sheet = Bitmap(white: borderless?.width ?? area.width, borderless?.height ?? area.height)
-        for (place, cell) in zip(sources, cells(for: layout, width: area.width, height: area.height, spacing: spacing)) {
+        let places = cells(for: layout, photos: sizes, width: area.width, height: area.height, decoration: SheetDecoration(spacing: spacing))
+        for (place, cell) in zip(sources, places) {
             guard let make = place else { continue }
             let source = try make()
             let turn = needsTurn(width: source.width, height: source.height, area: cell)

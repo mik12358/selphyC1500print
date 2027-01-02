@@ -109,7 +109,7 @@ final class PrintRasterTests: XCTestCase {
 
     func testTheSheetIsSharedInEqualPartsWithWhiteBorders() {
         let width = PrintRaster.postcardWidth, height = PrintRaster.postcardHeight, gap = PrintRaster.sheetGap
-        for layout in [SheetLayout.two, .four] {
+        for layout in [SheetLayout.two, .three, .four] {
             let cells = PrintRaster.cells(for: layout, width: width, height: height)
             XCTAssertEqual(cells.count, layout.rawValue)
             XCTAssertEqual(Set(cells.map(\.width)).count, 1, "\(layout): equal parts")
@@ -126,6 +126,7 @@ final class PrintRasterTests: XCTestCase {
         }
         let two = PrintRaster.cells(for: .two, width: width, height: height)
         XCTAssertGreaterThan(two[0].width, two[0].height, "two photos: the portrait sheet split across its long side")
+        XCTAssertEqual(PrintRaster.cells(for: .three, width: width, height: height), [25, 599, 1173].map { PrintRaster.PixelRect(x: 24, y: $0, width: 1133, height: 550) })
         let four = PrintRaster.cells(for: .four, width: width, height: height)
         XCTAssertLessThan(four[0].width, four[0].height, "four photos: two by two")
     }
@@ -137,7 +138,7 @@ final class PrintRasterTests: XCTestCase {
         let sizes = [(1800, 1200), (667, 1000), (1000, 1000), (3000, 1000)]
         let postcard = PrintRaster.PixelRect(x: 0, y: 0, width: PrintRaster.postcardWidth, height: PrintRaster.postcardHeight)
         // The geometry on the real sheet, with photos of camera size (arithmetic only)…
-        for layout in [SheetLayout.two, .four] {
+        for layout in [SheetLayout.two, .three, .four] {
             let cells = PrintRaster.cells(for: layout, width: postcard.width, height: postcard.height)
             for (index, (size, cell)) in zip(sizes, cells).enumerated() {
                 let turn = PrintRaster.needsTurn(width: size.0, height: size.1, area: cell)
@@ -154,7 +155,7 @@ final class PrintRasterTests: XCTestCase {
         // …and the pixels on a sheet a quarter of the size, with smaller photos of the same
         // proportions: the same code, a sixteenth of the work.
         let area = PrintRaster.PixelRect(x: 0, y: 0, width: postcard.width / 4, height: postcard.height / 4)
-        for layout in [SheetLayout.two, .four] {
+        for layout in [SheetLayout.two, .three, .four] {
             let sources = zip(colours, sizes).prefix(layout.rawValue).map { flat(width: $0.1.0 / 5, height: $0.1.1 / 5, $0.0) }
             let sheet = try PrintRaster.renderSheet(Array(sources), layout: layout, area: area)
             let cells = PrintRaster.cells(for: layout, width: area.width, height: area.height)
@@ -170,6 +171,89 @@ final class PrintRasterTests: XCTestCase {
                 XCTAssertEqual(rgb(sheet, x: first.x + first.width / 2, y: first.y + first.height + PrintRaster.sheetGap / 2), [255, 255, 255])
             }
         }
+    }
+
+    /// The places of the sheet for photos of these sizes.
+    private func places(_ layout: SheetLayout, _ photos: [CGSize?], style: SheetStyle = .plain, styles: [SheetStyle?] = [],
+                        spacing: PrintRaster.Spacing = .standard) -> [PrintRaster.PixelRect] {
+        PrintRaster.cells(for: layout, photos: photos, width: PrintRaster.postcardWidth, height: PrintRaster.postcardHeight,
+                          decoration: SheetDecoration(style: style, styles: styles, spacing: spacing))
+    }
+
+    /// Panoramic photos get long places when they come out larger there (2.4); every other photo stays where it was.
+    func testPanoramicPhotosGetTheLongPlaces() {
+        func usual(_ layout: SheetLayout, _ spacing: PrintRaster.Spacing = .standard) -> [PrintRaster.PixelRect] {
+            PrintRaster.cells(for: layout, width: PrintRaster.postcardWidth, height: PrintRaster.postcardHeight, spacing: spacing)
+        }
+        let xpan = CGSize(width: 2700, height: 1000), upright = CGSize(width: 1000, height: 2700), photo = CGSize(width: 1500, height: 1000)
+        for long in [xpan, upright] {
+            XCTAssertEqual(places(.two, [long, long]), [24, 602].map { PrintRaster.PixelRect(x: $0, y: 24, width: 554, height: 1700) }, "two columns")
+            XCTAssertEqual(places(.four, [long, long, long, long]), (0..<4).map { PrintRaster.PixelRect(x: 24, y: 24 + $0 * 431, width: 1133, height: 407) },
+                           "four strips")
+            XCTAssertEqual(places(.three, [long, long, long]), usual(.three), "three strips, already long")
+            XCTAssertEqual(places(.two, [nil, long]), places(.two, [long, long]), "an empty place counts for nothing")
+        }
+        // 6:1, as the panoramas of a phone can be: columns also for three and four.
+        let phone = CGSize(width: 12000, height: 2000)
+        XCTAssertEqual(places(.three, [phone, phone, phone])[0].height, 1700)
+        XCTAssertEqual(places(.four, [phone, phone, phone, phone]).map(\.height), [1700, 1700, 1700, 1700])
+        // The photos of every camera and phone, with any white border.
+        let wide = PrintRaster.Spacing(betweenMillimetres: 10, edgeMillimetres: 10), narrow = PrintRaster.Spacing(betweenMillimetres: 0, edgeMillimetres: 2)
+        for (w, h) in [(1, 1), (5, 4), (4, 3), (3, 2), (16, 9), (2, 1)] {
+            for size in [CGSize(width: w * 300, height: h * 300), CGSize(width: h * 300, height: w * 300)] {
+                for layout in [SheetLayout.two, .three, .four] {
+                    for spacing in [PrintRaster.Spacing.standard, wide, narrow] where (w, h) != (2, 1) || spacing == .standard {
+                        XCTAssertEqual(places(layout, Array(repeating: size, count: layout.rawValue), spacing: spacing), usual(layout, spacing), "\(layout) \(size)")
+                    }
+                }
+            }
+        }
+        XCTAssertEqual(places(.two, [xpan, photo]), usual(.two), "together they would be smaller")
+        XCTAssertEqual(places(.one, [xpan]), usual(.one))
+        XCTAssertEqual(places(.four, [nil, nil, nil, nil]), usual(.four))
+    }
+
+    /// With a frame, what counts is the photo inside it.
+    func testTheFrameCountsForTheLongPlaces() {
+        let xpan = CGSize(width: 2700, height: 1000), two = [CGSize?](repeating: xpan, count: 2)
+        let usual = PrintRaster.cells(for: .two, width: PrintRaster.postcardWidth, height: PrintRaster.postcardHeight)
+        XCTAssertNotEqual(places(.two, two, style: .stamp), usual)
+        XCTAssertNotEqual(places(.two, two, style: .dateOnly), usual)
+        XCTAssertEqual(places(.two, two, style: .polaroid), usual, "the band under the photo takes the gain")
+        for photo in [xpan, CGSize(width: 1000, height: 1000)] {
+            XCTAssertEqual(places(.two, [photo, photo], style: .calendar), usual, "the month keeps its place")
+        }
+        XCTAssertEqual(places(.two, two, styles: [nil, .calendar]), usual)
+        // The photos of every camera stay where they were in every frame, upright 16:9 under an instant photo's band too.
+        for style in SheetStyle.allCases {
+            for layout in [SheetLayout.two, .three, .four] {
+                let photos = (0..<layout.rawValue).map { $0 == 0 ? CGSize(width: 900, height: 1600) : CGSize(width: 1500, height: 1000) }
+                XCTAssertEqual(places(layout, photos, style: style),
+                               PrintRaster.cells(for: layout, width: PrintRaster.postcardWidth, height: PrintRaster.postcardHeight), "\(layout) \(style)")
+            }
+        }
+    }
+
+    /// The sheet as made: whole panoramas in the long places, with and without a frame, and the same from reduced copies
+    /// told the sizes of the photos.
+    func testAPanoramicSheetIsMadeInTheLongPlaces() throws {
+        let area = PrintRaster.PixelRect(x: 0, y: 0, width: PrintRaster.postcardWidth, height: PrintRaster.postcardHeight)
+        let photo = flat(width: 540, height: 200, [10, 20, 30]), cells = places(.two, [CGSize(width: 540, height: 200), nil])
+        let sheet = try PrintRaster.renderSheet(places: [photo, photo], layout: .two, area: area)
+        for cell in cells {
+            // 554 dots across, 1496 along: turned, whole, centred in its column.
+            XCTAssertEqual(rgb(sheet, x: cell.x + 2, y: cell.y + cell.height / 2), [10, 20, 30])
+            XCTAssertEqual(rgb(sheet, x: cell.x + cell.width / 2, y: cell.y + 110), [10, 20, 30])
+            XCTAssertEqual(rgb(sheet, x: cell.x + cell.width / 2, y: cell.y + 90), [255, 255, 255])
+        }
+        XCTAssertEqual(rgb(sheet, x: area.width / 2, y: area.height / 2), [255, 255, 255], "the border between them")
+        let stamps = try PrintRaster.renderDecorated(places: [photo, photo], layout: .two, area: area, fit: .fit, decoration: SheetDecoration(style: .stamp))
+        for cell in cells { XCTAssertEqual(rgb(stamps, x: cell.x + cell.width / 2, y: cell.y + cell.height / 2), [10, 20, 30]) }
+        let square = try PrintRaster.image(from: flat(width: 100, height: 100, [10, 20, 30])), size = CGSize(width: 540, height: 200)
+        let told = try PrintImageView.makeRaster(places: [square, square], layout: .two, fit: .fit, position: .centre, decoration: SheetDecoration(),
+                                                 area: area, sizes: [size, size])
+        XCTAssertEqual(rgb(told, x: cells[0].x + 10, y: cells[0].y + cells[0].height / 2), [10, 20, 30])
+        XCTAssertEqual(rgb(told, x: cells[0].x + 10, y: cells[0].y + 300), [255, 255, 255])
     }
 
     func testAnEmptyPlaceStaysWhite() throws {

@@ -88,7 +88,7 @@ final class PrintMatrixTests: XCTestCase {
     /// Two and four photos, with the smallest and the largest white borders, and an empty place.
     private func checkSeveralPhotos(_ paper: SheetPaper) throws {
         let area = target(paper).printable, image = try photo(600, 900), lying = try photo(900, 600)
-        for layout in [SheetLayout.two, .four] {
+        for layout in [SheetLayout.two, .three, .four] {
             for (between, edge) in [(0.0, 2.0), (10, 10), (4, 2)] {
                 let spacing = PrintRaster.Spacing(betweenMillimetres: between, edgeMillimetres: edge)
                 let what = "\(paper) \(layout) \(between)/\(edge)"

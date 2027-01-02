@@ -7,7 +7,6 @@ struct PrintQueueView: View {
     static let windowID = "print-queue"
 
     @Environment(AppSettings.self) private var settings
-    @Environment(PaperReload.self) private var paperReload: PaperReload?
     let model: PrintQueueModel
     @State private var confirmingClear = false
 
@@ -22,11 +21,6 @@ struct PrintQueueView: View {
                     historySection
                 }
                 .padding(Design.l)
-            }
-            if let paperReload, paperReload.isAsking {
-                PaperReloadBanner(reload: paperReload, store: store)
-                    .padding(.horizontal, Design.l)
-                    .padding(.vertical, Design.s)
             }
             Divider()
             StatusLine(text: statusText, kind: statusKind)
@@ -326,8 +320,8 @@ private struct SuppliesSection: View {
             Menu(tr("Paper loaded")) {
                 ForEach([Supplies.paperCassetteCapacity, 10, 5], id: \.self) { sheets in
                     Button(trn(sheets, one: "1 sheet", other: "%d sheets")) {
-                        store.loadPaper(sheets: sheets)
-                        paperReload?.dismiss()
+                        // Said here instead of in the window that asks: the same answer.
+                        if let paperReload, paperReload.isAsking { paperReload.answer(sheets) } else { store.loadPaper(sheets: sheets) }
                     }
                 }
                 Divider()
