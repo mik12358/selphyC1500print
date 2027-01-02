@@ -48,6 +48,23 @@ final class SheetDecorationTests: XCTestCase {
     func testEveryCaptionLeavesThePhotoUntouched() throws { try checkPhotoUntouched(SheetStyle.Group.captions.styles) }
     func testEveryStampLeavesThePhotoUntouched() throws { try checkPhotoUntouched(SheetStyle.Group.stamps.styles) }
     func testEveryClassicFrameLeavesThePhotoUntouched() throws { try checkPhotoUntouched(SheetStyle.Group.classic.styles) }
+    /// Three per sheet: the month beside the photo, which has the left half of its strip; elsewhere under it, as always.
+    func testTheMonthIsBesideThePhotoInAStrip() {
+        for layout in SheetLayout.allCases {
+            let cell = PrintRaster.cells(for: layout, width: postcard.width, height: postcard.height)[0]
+            let bounds = CGRect(x: 0, y: 0, width: cell.width, height: cell.height)
+            let window = SheetPainter(decoration: decoration(.calendar), layout: layout)
+                .photoWindow(in: bounds, photo: CGSize(width: 1500, height: 1000)).rect
+            XCTAssertEqual(SheetPainter.monthIsBeside(bounds), layout == .three, "\(layout)")
+            if layout == .three {
+                XCTAssertLessThanOrEqual(window.maxX, bounds.width * 0.48 + 1)
+                XCTAssertGreaterThan(window.width, bounds.width * 0.4)
+            } else {
+                XCTAssertLessThanOrEqual(window.maxY, bounds.height * 0.4 + 1, "\(layout)")
+            }
+        }
+    }
+
     func testTheCalendarLeavesThePhotoUntouched() throws { try checkPhotoUntouched(SheetStyle.Group.calendar.styles) }
     func testEveryChristmasFrameLeavesThePhotoUntouched() throws { try checkPhotoUntouched(SheetStyle.Group.christmas.styles) }
     func testEveryOccasionFrameLeavesThePhotoUntouched() throws { try checkPhotoUntouched(SheetStyle.Group.occasions.styles) }
@@ -145,7 +162,12 @@ final class SheetDecorationTests: XCTestCase {
             XCTAssertEqual(postmark.postmarkBelow(bounds), bounds.height > bounds.width, "\(layout)")
             let withPostmark = postmark.photoWindow(in: bounds, photo: size).rect
             let plain = stamp.photoWindow(in: bounds, photo: size).rect
-            XCTAssertLessThan(withPostmark.width, plain.width, "\(layout): the photo makes room for the postmark")
+            if layout == .three {
+                // A strip is long enough for both.
+                XCTAssertLessThanOrEqual(withPostmark.width, plain.width, "\(layout)")
+            } else {
+                XCTAssertLessThan(withPostmark.width, plain.width, "\(layout): the photo makes room for the postmark")
+            }
             let places = Array(repeating: Optional(source), count: layout.rawValue)
             let a = try PrintRaster.renderDecorated(places: places, layout: layout, area: postcard, fit: .fit, decoration: decoration(.stampPostmark))
             let b = try PrintRaster.renderDecorated(places: places, layout: layout, area: postcard, fit: .fit, decoration: decoration(.stamp))

@@ -121,7 +121,7 @@ final class WorkInProgressTests: XCTestCase {
         let fewer = await place.open().restore()
         XCTAssertEqual(fewer.missing, 1)
         XCTAssertFalse(fewer.snapshot.arrangement.hasOwnCounts)
-        XCTAssertFalse(SheetArrangement(places: [a, b], perSheet: 2, ownCounts: [3]).hasOwnCounts)
+        XCTAssertFalse(SheetArrangement(places: [a, b], perSheet: 2, ownCounts: [5]).hasOwnCounts)
         // Nor does that of a photo already gone when the list is written, which cannot be kept.
         snapshot.arrangement = SheetArrangement(places: [], perSheet: 2, ownCounts: [1])
         await leave(snapshot, in: place)

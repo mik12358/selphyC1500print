@@ -11,6 +11,7 @@ checklist in `Documentation/RELEASE.md` is fully ticked.
   Two 2.7:1 photos on a sheet go from 96 x 36 to 127 x 47 mm each, four from 71 x 26 to 93 x 34 mm. It is done by itself, sheet by
   sheet; nothing is cropped or stretched. Sheets without panoramic photos, and the calendar frame, print as before.
 - **3 photos per sheet**, in three strips (three columns for very long panoramas), in the inspector, under each sheet, and with *Repeat each photo*.
+  In the calendar frame the month is then beside the photo.
 
 ### Changed
 - **The question about the sheets loaded is a small window of its own**, in place of the strip in the main window and in the print queue, which was easy

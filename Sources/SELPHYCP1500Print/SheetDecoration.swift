@@ -559,6 +559,9 @@ struct SheetPainter {
 
     // MARK: Calendar (T2)
 
+    /// In the low strips of three photos per sheet the month goes to the right of the photo: under it there is no room for six weeks.
+    static func monthIsBeside(_ place: CGRect) -> Bool { place.width > 1.7 * place.height }
+
     func paintCalendar(_ ctx: CGContext, bounds b: CGRect, photo p: CGRect) {
         let m = mm
         let year = decoration.calendarYear, month = decoration.calendarMonth
@@ -568,8 +571,9 @@ struct SheetPainter {
         let formatter = DateFormatter()
         formatter.locale = decoration.language.locale
         let name = formatter.standaloneMonthSymbols[(month - 1 + 12) % 12].capitalized(with: decoration.language.locale)
-        let left = b.minX + 8 * m, right = b.maxX - 8 * m
-        let titleY = p.maxY + 13 * m
+        let isBeside = Self.monthIsBeside(b)
+        let left = isBeside ? b.minX + b.width * 0.48 + 6 * m : b.minX + 8 * m, right = b.maxX - 8 * m
+        let titleY = isBeside ? b.minY + 15 * m : p.maxY + 13 * m
         text(ctx, name, at: CGPoint(x: left, y: titleY), size: 9 * m, font: .serif, color: 0x222222)
         text(ctx, String(year), at: CGPoint(x: right, y: titleY), size: 6.5 * m, font: .serif, color: 0xB3202A, align: .right)
         ctx.setStrokeColor(color(0xCCCCCC))

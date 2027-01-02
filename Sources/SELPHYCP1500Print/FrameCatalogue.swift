@@ -273,10 +273,13 @@ struct WashiFrame: FrameDesign {
 struct CalendarFrame: FrameDesign {
     var group: SheetStyle.Group { .calendar }
     var title: String { tr("Month calendar") }
-    /// The photo sits above the month, whatever way it lies.
+    /// The photo sits above the month (beside it in a low strip), whatever way it lies.
     var keepsPlaceOrientation: Bool { true }
     func window(_ place: FramePlace) -> FrameWindow {
         let b = place.bounds, m = place.mm
+        if SheetPainter.monthIsBeside(b) {
+            return FrameWindow(rect: CGRect(x: b.minX + 8 * m, y: b.minY + 8 * m, width: b.width * 0.48 - 8 * m, height: b.height - 16 * m))
+        }
         let top = b.height * 0.40
         return FrameWindow(rect: CGRect(x: b.minX + 8 * m, y: b.minY + 8 * m, width: b.width - 16 * m, height: top - 8 * m))
     }

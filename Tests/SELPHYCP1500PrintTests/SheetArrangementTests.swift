@@ -177,7 +177,8 @@ final class SheetArrangementTests: XCTestCase {
         XCTAssertEqual(numbers.removing(a, from: all, layout: .four).reconciled(with: [b, c, d, e, f], layout: .four).sheets, [[b, c, d, e], [f, nil]])
         XCTAssertEqual(numbers.removing(c, from: all, layout: .four).reconciled(with: [a, b, d, e, f], layout: .four).sheets, [[a], [b, d, e, nil], [f, nil]],
                        "the photo on the sheet with its own number stays there")
-        XCTAssertEqual(SheetArrangement(places: [], perSheet: 4, ownCounts: [3, 0, 1]).ownCounts, [nil, nil, 1], "only numbers there are")
+        XCTAssertEqual(SheetArrangement(places: [], perSheet: 4, ownCounts: [5, 0, 1]).ownCounts, [nil, nil, 1], "only numbers there are")
+        XCTAssertEqual(SheetArrangement(places: [], perSheet: 4, ownCounts: [3]).ownCounts, [3], "three too (2.4)")
     }
 
     func testANumberStaysWithItsPhotosWhenTheCommonOneChanges() {

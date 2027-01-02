@@ -42,7 +42,7 @@ final class SheetSpacingTests: XCTestCase {
                     for b in cells where b.y == a.y && b.x > a.x {
                         XCTAssertEqual(b.x - (a.x + a.width), between, "\(layout) \(spacing): side by side")
                     }
-                    for b in cells where b.x == a.x && b.y > a.y {
+                    if let b = cells.filter({ $0.x == a.x && $0.y > a.y }).min(by: { $0.y < $1.y }) {
                         XCTAssertEqual(b.y - (a.y + a.height), between, "\(layout) \(spacing): one above the other")
                     }
                 }
