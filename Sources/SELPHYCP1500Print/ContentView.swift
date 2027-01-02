@@ -962,7 +962,7 @@ struct ContentView: View {
             let outcome = await printService.print(sheets: sheets, layouts: layouts, fit: fit, remembered: settings.printChoice, withBorder: withBorder,
                                                    positions: positions, decorations: sheetDecorations,
                                                    recheck: PrintAlerts.recheck(asked: printer, sheets: sheets.count, records: records),
-                                                   onSent: keep, in: NSApp.keyWindow)
+                                                   onSent: keep, in: PaperReloadPopUp.windowInUse)
             if let last = outcome.sent.last { settings.printChoice = PrintChoice(printer: last.printer, paper: last.paper) }
             let messages = PrintReport(outcome, warnings: [
                 outcome.scalingWarning, outcome.paperWarning, log.historyProblem.map { trf("Not kept in the history: %@", $0) },

@@ -189,7 +189,7 @@ extension ValidationModel {
             }
             // The sheets are made at the size of the Postcard: "fit" prints them dot for dot.
             let outcome = await printService.print(files: [file], fit: .fit, remembered: remembered, showsPanel: first,
-                                                   withBorder: sessionHasBorder, keeping: sessionOtherPaper, in: NSApp.keyWindow)
+                                                   withBorder: sessionHasBorder, keeping: sessionOtherPaper, in: PaperReloadPopUp.windowInUse)
             if let last = outcome.sent.last { settings.printChoice = PrintChoice(printer: last.printer, paper: last.paper) }
             guard case .sent = outcome, let sheet = outcome.printed.first else {
                 if case .failed(let error, _) = outcome {

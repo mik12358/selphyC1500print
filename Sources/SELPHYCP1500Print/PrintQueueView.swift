@@ -66,7 +66,7 @@ struct PrintQueueView: View {
                 SectionTitle(text: tr("Waiting to be printed"))
                 Spacer()
                 Button {
-                    Task { await model.printQueue(settings: settings, in: NSApp.keyWindow) }
+                    Task { await model.printQueue(settings: settings, in: PaperReloadPopUp.windowInUse) }
                 } label: {
                     Label(trn(store.queue.count, one: "Print 1 sheet…", other: "Print %d sheets…"), systemImage: "printer")
                 }
@@ -88,7 +88,7 @@ struct PrintQueueView: View {
                             .help(tr("Move down"))
                             .disabled(index == queue.count - 1 || model.isPrinting)
                         Button {
-                            Task { await model.printQueue([record.id], settings: settings, in: NSApp.keyWindow) }
+                            Task { await model.printQueue([record.id], settings: settings, in: PaperReloadPopUp.windowInUse) }
                         } label: { Image(systemName: "printer") }
                             .help(tr("Print this sheet now"))
                             .disabled(model.isPrinting)
@@ -122,7 +122,7 @@ struct PrintQueueView: View {
                 ForEach(history) { record in
                     RecordRow(record: record, sheetURL: record.hasSheet ? store.sheetURL(record.id) : nil) {
                         Button {
-                            Task { await model.printAgain(record.id, settings: settings, in: NSApp.keyWindow) }
+                            Task { await model.printAgain(record.id, settings: settings, in: PaperReloadPopUp.windowInUse) }
                         } label: { Label(tr("Print again…"), systemImage: "arrow.clockwise") }
                             .labelStyle(.titleAndIcon)
                             .disabled(!record.hasSheet || model.isPrinting)
@@ -320,8 +320,7 @@ private struct SuppliesSection: View {
             Menu(tr("Paper loaded")) {
                 ForEach([Supplies.paperCassetteCapacity, 10, 5], id: \.self) { sheets in
                     Button(trn(sheets, one: "1 sheet", other: "%d sheets")) {
-                        // Said here instead of in the window that asks: the same answer.
-                        if let paperReload, paperReload.isAsking { paperReload.answer(sheets) } else { store.loadPaper(sheets: sheets) }
+                        if let paperReload { paperReload.paperLoaded(sheets) } else { store.loadPaper(sheets: sheets) }
                     }
                 }
                 Divider()

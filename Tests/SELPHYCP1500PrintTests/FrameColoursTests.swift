@@ -106,6 +106,23 @@ final class FrameColoursTests: XCTestCase {
         }
     }
 
+    /// Rounded corners in a preview that simulates the paper: their tips have the colour of the border around the photo.
+    func testRoundedCornersShowTheSimulatedPaper() throws {
+        let photo = PrintRaster.Bitmap(width: 200, height: 300, pixels: [UInt8](repeating: 60, count: 200 * 300 * 4))
+        let cell = PrintRaster.PixelRect(x: 0, y: 0, width: PrintRaster.postcardWidth, height: PrintRaster.postcardHeight)
+        for purpose in [FrameColours.Purpose.print, .preview(paperWhite: true, monitorBlack: false)] {
+            let painter = SheetPainter(decoration: SheetDecoration(style: .rounded, colours: try make(.perceptual, purpose)), layout: .one)
+            let framed = try painter.framedCell(photo: photo, cell: cell, texts: SheetTexts(), index: 0)
+            let rect = painter.framedPhotoRect(photo: CGSize(width: 200, height: 300), cell: cell)
+            func pixel(_ x: Int, _ y: Int) -> [UInt8] { Array(framed.pixels[((y * framed.width + x) * 4)..<((y * framed.width + x) * 4 + 3)]) }
+            let border = pixel(2, 2)
+            if purpose == .print { XCTAssertEqual(border, [255, 255, 255]) } else { XCTAssertNotEqual(border, [255, 255, 255], "the paper is simulated") }
+            for (x, y) in [(rect.x, rect.y), (rect.x + rect.width - 1, rect.y), (rect.x + 3, rect.y + rect.height - 4), (rect.x + rect.width - 1, rect.y + rect.height - 1)] {
+                XCTAssertEqual(pixel(x, y), border, "\(purpose)")
+            }
+        }
+    }
+
     func testTheSameSettingsShareOneConversion() throws {
         let a = try make(.perceptual)
         XCTAssertTrue(a === (try make(.perceptual)))

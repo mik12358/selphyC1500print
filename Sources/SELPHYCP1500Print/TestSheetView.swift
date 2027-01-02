@@ -101,7 +101,7 @@ struct TestSheetView: View {
     private func add(printing: Bool) {
         guard let made, !isAdding else { return }
         isAdding = true
-        let window = NSApp.keyWindow?.sheetParent ?? NSApp.keyWindow
+        let window = PaperReloadPopUp.windowInUse?.sheetParent ?? PaperReloadPopUp.windowInUse
         dismiss()
         Task {
             report(await queue.addTestSheet(of: photo, made.test, sheet: made.sheet, blackPointCompensation: made.blackPointCompensation,

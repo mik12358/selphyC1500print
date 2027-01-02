@@ -1134,6 +1134,19 @@ final class InterfaceTests: XCTestCase {
         XCTAssertTrue(pump { isShown() }, "asked again the next time")
         reload.settings.asksSheetsLoaded = false
         XCTAssertTrue(pump { !isShown() }, "turned off in Settings")
+        reload.paperLoaded(10)
+        XCTAssertEqual(store.supplies.paperLeft, 10)
+        reload.settings.asksSheetsLoaded = true
+        XCTAssertFalse(reload.isAsking, "already said in the print queue's window")
+        refill()
+        reload.paperLoaded(5)
+        XCTAssertFalse(reload.isAsking)
+        XCTAssertEqual(store.supplies.paperLeft, 5)
+        // A print started after a click in the question: its dialog goes on the main window, not on one that goes away.
+        let main = NSWindow(), other = NSWindow()
+        XCTAssertTrue(PaperReloadPopUp.windowInUse(key: panel, main: main) === main)
+        XCTAssertTrue(PaperReloadPopUp.windowInUse(key: other, main: main) === other)
+        XCTAssertNil(PaperReloadPopUp.windowInUse(key: nil, main: main))
     }
 }
 

@@ -61,23 +61,24 @@ enum PrintRaster {
             }
         }
 
-        /// Turns white what lies outside the rounded corners of `rect`, the dots on the curve in part.
-        mutating func roundCorners(of rect: PixelRect, radius: CGFloat) {
+        /// Puts back what was under `rect` (`paper`, a picture of the same size) outside its rounded corners, in part for the dots on
+        /// the curve: white on a print, the colour of the paper in a preview that simulates it.
+        mutating func roundCorners(of rect: PixelRect, radius: CGFloat, paper: Bitmap) {
             let r = Double(radius), reach = Int(r.rounded(.up))
             guard reach > 0, reach * 2 <= min(rect.width, rect.height), rect.x >= 0, rect.y >= 0,
-                  rect.x + rect.width <= width, rect.y + rect.height <= height else { return }
+                  rect.x + rect.width <= width, rect.y + rect.height <= height, paper.width == width, paper.height == height else { return }
             for j in 0..<reach {
                 for i in 0..<reach {
                     // From the centre of the corner's circle to the middle of the dot.
                     let dx = r - Double(i) - 0.5, dy = r - Double(j) - 0.5
                     guard dx > 0, dy > 0 else { continue }
-                    let white = min(1, max(0, (dx * dx + dy * dy).squareRoot() - r + 0.5))
-                    guard white > 0 else { continue }
+                    let outside = min(1, max(0, (dx * dx + dy * dy).squareRoot() - r + 0.5))
+                    guard outside > 0 else { continue }
                     for (x, y) in [(rect.x + i, rect.y + j), (rect.x + rect.width - 1 - i, rect.y + j),
                                    (rect.x + i, rect.y + rect.height - 1 - j), (rect.x + rect.width - 1 - i, rect.y + rect.height - 1 - j)] {
                         let at = (y * width + x) * 4
                         for channel in at..<(at + 3) {
-                            pixels[channel] = UInt8((Double(pixels[channel]) * (1 - white) + 255 * white).rounded())
+                            pixels[channel] = UInt8((Double(pixels[channel]) * (1 - outside) + Double(paper.pixels[channel]) * outside).rounded())
                         }
                     }
                 }

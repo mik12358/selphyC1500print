@@ -50,6 +50,14 @@ final class PaperReload {
         dismiss()
     }
 
+    /// The user said it in the print queue's window: the answer to the question while it is asked; otherwise what is in the cassette
+    /// now, and a question hidden by its setting does not come back later for the same paper.
+    func paperLoaded(_ sheets: Int) {
+        if isAsking { return answer(sheets) }
+        store?.loadPaper(sheets: sheets)
+        dismiss()
+    }
+
     func dismiss() {
         guard isPending else { return }
         isPending = false
@@ -117,6 +125,14 @@ final class PaperReloadPopUp: NSObject, NSWindowDelegate {
         NSApp.modalWindow != nil || NSApp.windows.contains { $0.isSheet && $0.isVisible }
     }
 
+    /// The window a dialog opened now belongs to: the one in use, never the question's, which can have the keyboard after a click
+    /// in it and goes away by itself, with anything attached to it.
+    static var windowInUse: NSWindow? { windowInUse(key: NSApp.keyWindow, main: NSApp.mainWindow) }
+
+    static func windowInUse(key: NSWindow?, main: NSWindow?) -> NSWindow? { key is Panel ? main : key }
+
+    final class Panel: NSPanel {}
+
     /// Shows and hides the window with the question, from now on.
     func follow() {
         let asks = withObservationTracking { reload.isAsking } onChange: { [weak self] in
@@ -156,8 +172,8 @@ final class PaperReloadPopUp: NSObject, NSWindowDelegate {
     }
 
     private func makePanel() -> NSPanel {
-        let panel = NSPanel(contentRect: CGRect(x: 0, y: 0, width: 400, height: 180), styleMask: [.titled, .closable, .nonactivatingPanel],
-                            backing: .buffered, defer: false)
+        let panel = Panel(contentRect: CGRect(x: 0, y: 0, width: 400, height: 180), styleMask: [.titled, .closable, .nonactivatingPanel],
+                          backing: .buffered, defer: false)
         let content = NSHostingController(rootView: PaperReloadView(reload: reload))
         content.sizingOptions = [.preferredContentSize]
         panel.contentViewController = content

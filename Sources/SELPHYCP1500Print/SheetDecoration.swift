@@ -248,8 +248,10 @@ struct SheetPainter {
         // The frame's colours for the printer, once, before the photo (already corrected) goes in.
         decoration.colours?.convert(&canvas)
         if let placed, let photoRect {
+            let radius = style.design.cornerRadius * CGFloat(min(photoRect.width, photoRect.height))
+            let paper = radius > 0 ? canvas : nil
             canvas.paste(placed, x: photoRect.x, y: photoRect.y)
-            canvas.roundCorners(of: photoRect, radius: style.design.cornerRadius * CGFloat(min(photoRect.width, photoRect.height)))
+            if let paper { canvas.roundCorners(of: photoRect, radius: radius, paper: paper) }
         }
         return turn ? PrintRaster.turned(canvas) : canvas
     }

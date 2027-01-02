@@ -46,7 +46,7 @@ struct CheckerPrintView: View {
     }
 
     private func make(_ reference: ReferenceSet, printing: Bool) {
-        let window = NSApp.keyWindow?.sheetParent ?? NSApp.keyWindow
+        let window = PaperReloadPopUp.windowInUse?.sheetParent ?? PaperReloadPopUp.windowInUse
         dismiss()
         Task { await model.addChecker(reference, printing: printing, with: queue, settings: settings, in: window) }
     }
