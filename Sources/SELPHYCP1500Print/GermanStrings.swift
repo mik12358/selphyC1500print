@@ -1126,6 +1126,7 @@ enum GermanStrings {
         "Typewriter": "Schreibmaschine",
         "Valentine's Day": "Valentinstag",
         "Washi tape": "Washi-Tape",
+        "Rounded corners": "Abgerundete Ecken",
         "Between photos": "Zwischen den Fotos",
         "At the edge": "Am Rand",
         "White border between the photos": "Weißer Rand zwischen den Fotos",

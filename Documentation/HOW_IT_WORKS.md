@@ -81,7 +81,7 @@ paper that hugs the photo) and what it draws around the photo. To add one:
 
 The strip of frame cards (`FrameStrip`; pictures made by `FrameIcons` around the photo on screen, at most four at a time since each holds a whole 300 dpi sheet, or the drawings of `FrameDrawings`, by setting), the inspector's text fields, the preview, printing and the queue pick it up by
 themselves, and `SheetDecorationTests` checks it with one to four photos per sheet: the
-photo's pixels exactly as without a frame, its proportions kept, something drawn around it, the
+photo's pixels exactly as without a frame (but for the corners of *Rounded corners*, made white after the photo is placed: `Bitmap.roundCorners`), its proportions kept, something drawn around it, the
 same sheet every time. Lengths are in millimetres of a one-photo sheet and shrink by themselves
 for more photos; keep texts at least 3 mm from the edge of the sheet (borderless trim).
 

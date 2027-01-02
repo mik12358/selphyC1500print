@@ -676,6 +676,14 @@ enum FrameDrawings {
                 ctx.fill(CGRect(x: -w * 0.11, y: -h * 0.05, width: w * 0.22, height: h * 0.1))
                 ctx.restoreGState()
             }
+        case .rounded:
+            fill(ctx, b, 0xFFFFFF)
+            let photo = part(b, 0.06, 0.08, 0.88, 0.84)
+            ctx.saveGState()
+            ctx.addPath(CGPath(roundedRect: photo, cornerWidth: h * 0.16, cornerHeight: h * 0.16, transform: nil))
+            ctx.clip()
+            landscape(ctx, photo)
+            ctx.restoreGState()
         case .calendar:
             fill(ctx, b, 0xFFFFFF)
             landscape(ctx, part(b, 0.08, 0.06, 0.84, 0.42))

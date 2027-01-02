@@ -8,15 +8,15 @@ import Foundation
 /// and 2026-12-08); every decoration is drawn here with paths and text, no third-party artwork.
 /// The rules: a frame only scales the photo down to make room (whole photo, never cropped, never
 /// stretched); nothing is drawn on the photo, whose pixels are pasted last, exactly as without a
-/// frame; essentials stay at least 3 mm from the edges that a borderless print trims.
+/// frame (only *Rounded corners* leaves out the tips of its corners); essentials stay at least 3 mm from the edges that a borderless print trims.
 enum SheetStyle: String, CaseIterable, Identifiable, Sendable {
     case plain
     // Captions and dates (D1, D3, D4, D6)
     case polaroid, classic, typewriter, dateOnly
     // Stamps (F1, F2, F3; F5 and F6 are the same frames on a portrait photo and on several photos)
     case stamp, stampValue, stampPostmark
-    // Classic frames (G1 to G5)
-    case mat, film, deckle, album, washi
+    // Classic frames (G1 to G5, and rounded corners)
+    case mat, film, deckle, album, washi, rounded
     // Calendar (T2)
     case calendar
     // Christmas (N1, N2, N4, N9; N6 is holly with two photos) and other occasions (S1, S2)
@@ -249,6 +249,7 @@ struct SheetPainter {
         decoration.colours?.convert(&canvas)
         if let placed, let photoRect {
             canvas.paste(placed, x: photoRect.x, y: photoRect.y)
+            canvas.roundCorners(of: photoRect, radius: style.design.cornerRadius * CGFloat(min(photoRect.width, photoRect.height)))
         }
         return turn ? PrintRaster.turned(canvas) : canvas
     }

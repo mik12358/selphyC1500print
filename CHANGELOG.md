@@ -12,6 +12,9 @@ checklist in `Documentation/RELEASE.md` is fully ticked.
   sheet; nothing is cropped or stretched. Sheets without panoramic photos, and the calendar frame, print as before.
 - **3 photos per sheet**, in three strips (three columns for very long panoramas), in the inspector, under each sheet, and with *Repeat each photo*.
   In the calendar frame the month is then beside the photo.
+- **A frame with rounded corners** (*Rounded corners*, among the classic frames): the photo on white paper with its corners rounded, by an eighth of its
+  shorter side or so, to be left as it is or cut out along the curve. Alone on the sheet it has a white border of at least 3 mm; with more photos per sheet, the
+  one chosen for the sheet (wider with *Between photos*, for cutting). Only the tips of the corners are left out: nothing else of the photo changes.
 
 ### Changed
 - **The question about the sheets loaded is a small window of its own**, in place of the strip in the main window and in the print queue, which was easy

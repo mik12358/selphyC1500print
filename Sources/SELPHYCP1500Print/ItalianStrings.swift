@@ -1130,6 +1130,7 @@ enum ItalianStrings {
         "Typewriter": "Macchina da scrivere",
         "Valentine's Day": "San Valentino",
         "Washi tape": "Nastro washi",
+        "Rounded corners": "Angoli arrotondati",
         "Between photos": "Tra le foto",
         "At the edge": "Al bordo",
         "White border between the photos": "Bordo bianco tra le foto",

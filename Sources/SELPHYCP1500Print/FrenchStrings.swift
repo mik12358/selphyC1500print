@@ -1126,6 +1126,7 @@ enum FrenchStrings {
         "Typewriter": "Machine à écrire",
         "Valentine's Day": "Saint-Valentin",
         "Washi tape": "Ruban washi",
+        "Rounded corners": "Coins arrondis",
         "Between photos": "Entre les photos",
         "At the edge": "Au bord",
         "White border between the photos": "Bordure blanche entre les photos",

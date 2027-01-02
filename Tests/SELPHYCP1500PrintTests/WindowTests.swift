@@ -282,6 +282,14 @@ final class WindowTests: XCTestCase {
         try snapshot(SheetsLayoutView(arrangement: panoramas, listPhotos: wide + [files[0]], current: nil, onChange: { _ in }, decoration: SheetDecoration(style: .stamp))
                         .environment(settings).background(ThemePalette.middleGrey),
                      size: CGSize(width: 1160, height: 560), name: "06l-sheets-panoramic-stamps", dark: true, wait: 3, to: out)
+        // Rounded corners: panoramas, then one, two, three and four ordinary photos.
+        try snapshot(SheetsLayoutView(arrangement: panoramas, listPhotos: wide + [files[0]], current: nil, onChange: { _ in }, decoration: SheetDecoration(style: .rounded))
+                        .environment(settings).background(ThemePalette.middleGrey),
+                     size: CGSize(width: 1160, height: 560), name: "06n-rounded-panoramic", dark: true, wait: 3, to: out)
+        let ordinary = SheetArrangement(places: (0..<10).map { Optional(files[$0 % files.count]) }, perSheet: 4, ownCounts: [1, 2, 3, 4])
+        try snapshot(SheetsLayoutView(arrangement: ordinary, listPhotos: files, current: nil, onChange: { _ in }, decoration: SheetDecoration(style: .rounded))
+                        .environment(settings).background(ThemePalette.middleGrey),
+                     size: CGSize(width: 1160, height: 560), name: "06n-rounded", dark: true, wait: 3, to: out)
         for style in [SheetStyle.polaroid, .stampPostmark, .film, .calendar, .holly, .greenGold] {
             let three = SheetArrangement(places: files.prefix(3).map { Optional($0) }, perSheet: 3)
             try snapshot(SheetsLayoutView(arrangement: three, listPhotos: files, current: nil, onChange: { _ in },

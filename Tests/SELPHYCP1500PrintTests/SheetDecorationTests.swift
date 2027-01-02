@@ -48,6 +48,41 @@ final class SheetDecorationTests: XCTestCase {
     func testEveryCaptionLeavesThePhotoUntouched() throws { try checkPhotoUntouched(SheetStyle.Group.captions.styles) }
     func testEveryStampLeavesThePhotoUntouched() throws { try checkPhotoUntouched(SheetStyle.Group.stamps.styles) }
     func testEveryClassicFrameLeavesThePhotoUntouched() throws { try checkPhotoUntouched(SheetStyle.Group.classic.styles) }
+    /// Rounded corners (2.4): white outside the curve, the same at the four corners, and every other dot of the photo as it was;
+    /// a thin white border around it alone on the sheet, its whole place with others, panoramas in long places included.
+    func testRoundedCornersLeaveOutOnlyTheTips() throws {
+        for (layout, source) in [(SheetLayout.one, photo(width: 400, height: 600)), (.two, photo(width: 600, height: 400)),
+                                 (.two, photo(width: 810, height: 300)), (.three, photo(width: 810, height: 300)), (.four, photo(width: 300, height: 450))] {
+            let size = CGSize(width: source.width, height: source.height), decoration = decoration(.rounded)
+            let sizes = [CGSize?](repeating: size, count: layout.rawValue)
+            let cell = PrintRaster.cells(for: layout, photos: sizes, width: postcard.width, height: postcard.height, decoration: decoration)[0]
+            let plain = PrintRaster.cells(for: layout, photos: sizes, width: postcard.width, height: postcard.height, decoration: SheetDecoration())[0]
+            XCTAssertEqual(cell, plain, "\(layout): the same places as without a frame")
+            let painter = SheetPainter(decoration: decoration, layout: layout)
+            let (bounds, turn) = painter.upright(cell: cell, photoLandscape: source.width > source.height)
+            let rect = painter.framedPhotoRect(photo: size, cell: cell)
+            let margin = layout == .one ? 35 : 0
+            XCTAssertTrue(bounds.insetBy(dx: CGFloat(margin), dy: CGFloat(margin)).contains(CGRect(x: rect.x, y: rect.y, width: rect.width, height: rect.height)))
+            var framed = try painter.framedCell(photo: source, cell: cell, texts: SheetTexts(), index: 0)
+            // Turned back: a quarter turn is undone by three more.
+            if turn { for _ in 0..<3 { framed = PrintRaster.turned(framed) } }
+            let scaled = try PrintRaster.resampled(source, width: rect.width, height: rect.height)
+            let radius = 0.12 * Double(min(rect.width, rect.height))
+            var changedInside = 0, leftOutside = 0
+            for y in 0..<rect.height {
+                for x in 0..<rect.width {
+                    let dx = radius - 0.5 - Double(min(x, rect.width - 1 - x)), dy = radius - 0.5 - Double(min(y, rect.height - 1 - y))
+                    let distance = dx > 0 && dy > 0 ? (dx * dx + dy * dy).squareRoot() : 0
+                    let s = (y * rect.width + x) * 4, d = ((rect.y + y) * framed.width + rect.x + x) * 4
+                    if distance < radius - 0.51, scaled.pixels[s..<(s + 3)] != framed.pixels[d..<(d + 3)] { changedInside += 1 }
+                    if distance > radius + 0.51, framed.pixels[d..<(d + 3)].contains(where: { $0 != 255 }) { leftOutside += 1 }
+                }
+            }
+            XCTAssertEqual(changedInside, 0, "\(layout): the photo inside the curve")
+            XCTAssertEqual(leftOutside, 0, "\(layout): white outside it")
+        }
+    }
+
     /// Three per sheet: the month beside the photo, which has the left half of its strip; elsewhere under it, as always.
     func testTheMonthIsBesideThePhotoInAStrip() {
         for layout in SheetLayout.allCases {
@@ -112,6 +147,8 @@ final class SheetDecorationTests: XCTestCase {
                             || scaled.pixels[s + 2] != framed.pixels[d + 2] { differences += 1 }
                     }
                 }
+                // (Rounded corners: see testRoundedCornersLeaveOutOnlyTheTips.)
+                if style == .rounded { continue }
                 XCTAssertEqual(differences, 0, "\(style) \(layout): nothing drawn on the photo")
                 // The frame draws something around it (all but the plain sheet).
                 var marked = 0

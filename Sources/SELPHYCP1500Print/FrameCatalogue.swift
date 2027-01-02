@@ -24,6 +24,8 @@ protocol FrameDesign: Sendable {
     var backdrop: Int? { get }
     /// Whether the place keeps its own orientation instead of turning with the photo.
     var keepsPlaceOrientation: Bool { get }
+    /// The radius of the photo's corners, as a part of its shorter side; 0: square, the photo whole.
+    var cornerRadius: CGFloat { get }
     /// Where the photo goes in its place (it is then scaled whole into `rect`, centred).
     func window(_ place: FramePlace) -> FrameWindow
     /// What is drawn around the photo, after the backdrop and before the photo is pasted.
@@ -34,6 +36,7 @@ extension FrameDesign {
     var texts: FrameTexts { [] }
     var backdrop: Int? { nil }
     var keepsPlaceOrientation: Bool { false }
+    var cornerRadius: CGFloat { 0 }
     func paint(_ frame: FramePainting) {}
 }
 
@@ -121,6 +124,7 @@ extension SheetStyle {
         case .deckle: return DeckleFrame()
         case .album: return AlbumFrame()
         case .washi: return WashiFrame()
+        case .rounded: return RoundedFrame()
         case .calendar: return CalendarFrame()
         case .holly: return HollyFrame()
         case .snowflakes: return SnowflakesFrame()
@@ -222,7 +226,7 @@ struct StampFrame: FrameDesign {
     }
 }
 
-// MARK: - Classic frames (G1 to G5)
+// MARK: - Classic frames (G1 to G5, and the rounded corners of 2.4)
 
 struct MatFrame: FrameDesign {
     var group: SheetStyle.Group { .classic }
@@ -266,6 +270,15 @@ struct WashiFrame: FrameDesign {
     var backdrop: Int? { 0xE7E2D6 }
     func window(_ place: FramePlace) -> FrameWindow { place.hugging(margin: 9, border: 5, band: 0) }
     func paint(_ f: FramePainting) { f.painter.paintWashi(f.ctx, bounds: f.bounds, photo: f.photo, window: f.window) }
+}
+
+/// Rounded corners on white paper, which can be cut out along them (owner's request and example, 2027-01-02). Alone on the sheet
+/// the photo has a thin white border, which survives the shift of a borderless print; with others, the one chosen for the sheet.
+struct RoundedFrame: FrameDesign {
+    var group: SheetStyle.Group { .classic }
+    var title: String { tr("Rounded corners") }
+    var cornerRadius: CGFloat { 0.12 }
+    func window(_ place: FramePlace) -> FrameWindow { place.layout == .one ? place.inset(3, 3, 3, 3) : FrameWindow(rect: place.bounds) }
 }
 
 // MARK: - Calendar (T2)

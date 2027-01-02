@@ -1126,6 +1126,7 @@ enum SpanishStrings {
         "Typewriter": "Máquina de escribir",
         "Valentine's Day": "San Valentín",
         "Washi tape": "Cinta washi",
+        "Rounded corners": "Esquinas redondeadas",
         "Between photos": "Entre las fotos",
         "At the edge": "En el borde",
         "White border between the photos": "Borde blanco entre las fotos",
